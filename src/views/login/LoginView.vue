@@ -69,12 +69,12 @@ const handleLogin = async () => {
   height: 100vh;
   display: flex;
   justify-content: center;
-  align-items: center;
+  align-items: flex-start;
+  padding-top: 10vh;
   background-color: #f0f2f5;
-  background-image: url('https://gw.alipayobjects.com/zos/rmsportal/TVYTbAXWheQpRcWDaDMu.svg'); /* 借用一个简单的背景图 */
+  background-image: url("https://pic2.ziyuan.wang/user/tanfuhua/2024/08/v2-e2d0fa9819c540732a4e7e980d5b48a9_r_26ba0cd0fea17.jpg");
   background-repeat: no-repeat;
-  background-position: center 110px;
-  background-size: 100%;
+  background-size: 100% 100%;
 }
 
 .login-card {

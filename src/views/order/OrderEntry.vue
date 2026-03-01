@@ -31,33 +31,43 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="产品类型" prop="productType">
-          <el-radio-group v-model="orderForm.productType">
-            <el-radio label="double_polished">双抛片</el-radio>
-            <el-radio label="single_polished">单抛片</el-radio>
-            <el-radio label="rough">毛坯片</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="工艺流程" prop="processId">
-          <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%">
-            <el-option label="标准流程 A" value="p001" />
-            <el-option label="定制流程 B" value="p002" />
-          </el-select>
-        </el-form-item>
-        
-        <!-- 分批次日期 -->
-        <el-form-item label="分批交付日期">
-          <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
-            <el-date-picker
-              v-model="orderForm.batchDates[index]"
-              type="date"
-              placeholder="选择日期"
-              style="margin-right: 10px"
-            />
-            <el-button type="danger" :icon="Delete" circle @click="removeBatchDate(index)" v-if="orderForm.batchDates.length > 1" />
-          </div>
-          <el-button type="primary" link @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3">+ 添加批次</el-button>
-        </el-form-item>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="产品类型" prop="productType">
+              <el-radio-group v-model="orderForm.productType">
+                <el-radio label="double_polished">双抛片</el-radio>
+                <el-radio label="single_polished">单抛片</el-radio>
+                <el-radio label="rough">毛坯片</el-radio>
+              </el-radio-group>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="工艺流程" prop="processId">
+              <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%">
+                <el-option label="标准流程 A" value="p001" />
+                <el-option label="定制流程 B" value="p002" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <!-- 分批次日期 -->
+            <el-form-item label="分批交付日期">
+              <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
+                <el-date-picker
+                  v-model="orderForm.batchDates[index]"
+                  type="date"
+                  placeholder="选择日期"
+                  style="margin-right: 10px; flex: 1;"
+                />
+                <el-button type="danger" :icon="Delete" circle @click="removeBatchDate(index)" v-if="orderForm.batchDates.length > 1" />
+              </div>
+              <el-button type="primary" link @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3">+ 添加批次</el-button>
+            </el-form-item>
+          </el-col>
+        </el-row>
 
         <el-form-item>
           <el-button type="primary" @click="submitForm(orderFormRef)">提交订单</el-button>

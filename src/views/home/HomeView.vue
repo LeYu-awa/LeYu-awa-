@@ -119,6 +119,13 @@ onMounted(() => {
 <style scoped>
 .home-container {
   padding: 8px;
+  --el-color-primary: #50799E;
+  --el-color-primary-light-3: #7da1c2;
+  --el-color-primary-light-5: #9cbcdf;
+  --el-color-primary-light-7: #bcd7f1;
+  --el-color-primary-light-8: #d3e5f8;
+  --el-color-primary-light-9: #e6f1fc;
+  --el-color-primary-dark-2: #3a5c7a;
 }
 .stat-card {
   /* height: 100%; */

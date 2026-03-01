@@ -519,15 +519,15 @@ onMounted(() => {
   background-color: #E6E8EB;
 }
 .step-item.selected {
-  background-color: #ECF5FF;
-  border: 1px solid #D9ECFF;
+  background-color: #e6f1fc;
+  border: 1px solid #d3e5f8;
   cursor: default;
 }
 .step-index {
   display: inline-block;
   width: 20px;
   height: 20px;
-  background-color: #409EFF;
+  background-color: #50799E;
   color: white;
   border-radius: 50%;
   text-align: center;

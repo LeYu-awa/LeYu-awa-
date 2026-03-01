@@ -6,7 +6,7 @@ export const useUserStore = defineStore('user', () => {
   const userInfo = ref({
     username: 'admin',
     role: 'admin',
-    name: '系统管理员'
+    name: '管理员'
   })
 
   const login = async (_loginForm: any) => {

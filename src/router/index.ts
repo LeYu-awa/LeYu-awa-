@@ -8,6 +8,11 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import('../views/login/LoginView.vue')
   },
   {
+    path: '/user/set_password',
+    name: 'SetPassword',
+    component: () => import('../views/user/SetPassword.vue')
+  },
+  {
     path: '/',
     component: MainLayout,
     children: [
