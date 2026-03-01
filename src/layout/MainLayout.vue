@@ -1,10 +1,17 @@
 <template>
   <el-container class="layout-container">
-    <el-aside width="200px">
+    <el-aside width="256px" class="aside-container">
+      <div class="logo">
+        <img :src="logo" alt="logo" />
+        <span>生产管理 ERP</span>
+      </div>
       <el-menu
         :default-active="activeMenu"
         class="el-menu-vertical"
         router
+        background-color="#fff"
+        text-color="#6e6e6e"
+        active-text-color="#50799e"
       >
         <el-menu-item index="/">
           <el-icon><HomeFilled /></el-icon>
@@ -58,7 +65,7 @@
     <el-container>
       <el-header>
         <div class="header-content">
-          <h2>生产管理 ERP</h2>
+          <h2 style="opacity: 0;">生产管理 ERP</h2> <!-- 隐藏原来的标题，保持占位 -->
           <el-dropdown @command="handleCommand">
             <span class="el-dropdown-link user-info">
               {{ userInfo.name }}
@@ -97,6 +104,7 @@ import {
   ArrowDown
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
+import logo from '../assets/logo.png'
 
 const route = useRoute()
 const router = useRouter()
@@ -117,13 +125,67 @@ const handleCommand = (command: string) => {
 .layout-container {
   height: 100vh;
 }
-.el-aside {
-  background-color: #545c64;
-  color: #fff;
+.aside-container {
+  background-color: #fff;
+  box-shadow: 1px 0px 10px rgba(119, 119, 119, 0.27); /* Match mini-erp #7774 */
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
 }
+
+.logo {
+  height: 64px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(102, 102, 102, 0.13); /* Match mini-erp #6662 */
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.logo img {
+  width: 60px;
+  margin-left: 8px;
+  margin-top: -6px; /* Match mini-erp */
+}
+
+.logo span {
+  color: #50799e; /* Match mini-erp primary-color */
+  margin-left: 6px;
+  font-size: 14px;
+}
+
 .el-menu {
   border-right: none;
+  flex: 1;
 }
+
+/* Override menu item styles to match Ant Design Vue (mini-erp) */
+:deep(.el-menu-item), :deep(.el-sub-menu__title) {
+  height: 40px;
+  line-height: 40px;
+  color: #6e6e6e; /* Match mini-erp text-color */
+  font-size: 14px;
+  margin-bottom: 4px; /* Match mini-erp margin */
+}
+
+:deep(.el-menu-item.is-active) {
+  background-color: #D1DADE !important; /* Match mini-erp active background from screenshot */
+  color: #50799e !important; /* Match mini-erp primary-color */
+  border-right: 3px solid #50799e; /* Match mini-erp primary-color */
+}
+
+:deep(.el-sub-menu__title:hover), :deep(.el-menu-item:hover) {
+  color: #50799e !important; /* Match mini-erp primary-color */
+  background-color: transparent; 
+}
+
+/* Fix icon colors to match text */
+:deep(.el-icon) {
+  color: inherit; /* Follow text color */
+}
+
 .el-header {
   background-color: #fff;
   border-bottom: 1px solid #dcdfe6;
