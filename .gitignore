@@ -20,5 +20,18 @@ dist-ssr
 *.suo
 *.ntvs*
 *.njsproj
-*.sln
 *.sw?
+
+# Generated files
+auto-imports.d.ts
+components.d.ts
+
+# Build outputs
+backend/erp
+
+# Other projects
+django/
+mysql/
+nginx/
+uwsgi/
+mini-erp/
