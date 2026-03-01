@@ -1,13 +1,14 @@
 <template>
   <el-container class="layout-container">
-    <el-aside width="256px" class="aside-container">
+    <el-aside :width="isCollapse ? '64px' : '256px'" class="aside-container">
       <div class="logo">
         <img :src="logo" alt="logo" />
-        <span>生产管理 ERP</span>
+        <span v-show="!isCollapse">生产管理 ERP</span>
       </div>
       <el-menu
         :default-active="activeMenu"
         class="el-menu-vertical"
+        :collapse="isCollapse"
         router
         background-color="#fff"
         text-color="#6e6e6e"
@@ -65,7 +66,13 @@
     <el-container>
       <el-header>
         <div class="header-content">
-          <h2 style="opacity: 0;">生产管理 ERP</h2> <!-- 隐藏原来的标题，保持占位 -->
+          <div class="header-left">
+            <el-icon class="trigger" @click="toggleCollapse">
+              <component :is="isCollapse ? Expand : Fold" />
+            </el-icon>
+          </div>
+          <div class="header-title">铜陵智芯半导体有限公司
+          </div>
           <el-dropdown @command="handleCommand">
             <span class="el-dropdown-link user-info">
               {{ userInfo.name }}
@@ -90,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
@@ -101,7 +108,9 @@ import {
   Box,
   Setting,
   Search,
-  ArrowDown
+  ArrowDown,
+  Expand,
+  Fold
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
@@ -112,6 +121,11 @@ const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
 
 const activeMenu = computed(() => route.path)
+const isCollapse = ref(false)
+
+const toggleCollapse = () => {
+  isCollapse.value = !isCollapse.value
+}
 
 const handleCommand = (command: string) => {
   if (command === 'logout') {
@@ -127,11 +141,12 @@ const handleCommand = (command: string) => {
 }
 .aside-container {
   background-color: #fff;
-  box-shadow: 1px 0px 10px rgba(119, 119, 119, 0.27); /* Match mini-erp #7774 */
+  box-shadow: 1px 0px 10px rgba(119, 119, 119, 0.27);
   z-index: 10;
   display: flex;
   flex-direction: column;
   overflow: auto;
+  transition: width 0.3s;
 }
 
 .logo {
@@ -139,21 +154,24 @@ const handleCommand = (command: string) => {
   padding: 16px;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid rgba(102, 102, 102, 0.13); /* Match mini-erp #6662 */
+  border-bottom: 1px solid rgba(102, 102, 102, 0.13);
   cursor: pointer;
   font-weight: bold;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .logo img {
   width: 60px;
   margin-left: 8px;
-  margin-top: -6px; /* Match mini-erp */
+  margin-top: -6px;
 }
 
 .logo span {
-  color: #50799e; /* Match mini-erp primary-color */
+  color: #50799e;
   margin-left: 6px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .el-menu {
@@ -198,6 +216,30 @@ const handleCommand = (command: string) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+}
+
+.trigger {
+  font-size: 18px;
+  cursor: pointer;
+  transition: color 0.3s;
+  margin-right: 20px;
+}
+
+.trigger:hover {
+  color: #50799e;
+}
+
+.header-title {
+  color: #50799e;
+  font-weight: bold;
+  font-size: 20px;
+  flex: 1;
+  text-align: center;
 }
 .el-main {
   background-color: #f0f2f5;

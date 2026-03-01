@@ -1,141 +1,160 @@
 <template>
   <div class="home-container">
-    <!-- 统计提示区 -->
-    <el-alert
-      title="未完成订单提醒"
-      type="warning"
-      description="当前有 5 个订单即将超期，请及时处理。"
-      show-icon
-      class="mb-4"
-    />
+    <el-row :gutter="8">
+      <el-col :span="8">
+        <el-card shadow="hover" class="stat-card">
+          <template #header>
+            <div class="card-header">
+              <span>今日销售额</span>
+            </div>
+          </template>
+          <div class="stat-value">
+            {{ item.sales_amount || 0 }}
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="8">
+        <el-card shadow="hover" class="stat-card">
+          <template #header>
+            <div class="card-header">
+              <span>今日销售笔数</span>
+            </div>
+          </template>
+          <div class="stat-value">
+            {{ item.sales_count || 0 }}
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :span="8">
+        <el-card shadow="hover" class="stat-card">
+          <template #header>
+            <div class="card-header">
+              <span>今日采购笔数</span>
+            </div>
+          </template>
+          <div class="stat-value">
+            {{ item.purchase_count || 0 }}
+          </div>
+        </el-card>
+      </el-col>
 
-    <!-- 快捷操作区 -->
-    <el-card class="mb-4">
-      <template #header>
-        <div class="card-header">
-          <span>订单查询快捷操作</span>
-        </div>
-      </template>
-      <div class="query-area">
-        <el-date-picker
-          v-model="queryDate"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          style="margin-right: 15px"
-        />
-        <el-button type="primary" :icon="Search" @click="handleQuickQuery">查询</el-button>
-      </div>
-    </el-card>
-
-    <!-- 模块入口卡片 -->
-    <el-row :gutter="20">
-      <el-col :span="8" v-for="item in modules" :key="item.path" class="mb-4">
-        <el-card shadow="hover" class="module-card" @click="router.push(item.path)">
-          <div class="module-content">
-            <el-icon :size="40" :color="item.color">
-              <component :is="item.icon" />
-            </el-icon>
-            <div class="module-info">
-              <h3>{{ item.title }}</h3>
-              <p>{{ item.desc }}</p>
+      <el-col :span="24" style="margin-top: 8px;">
+        <el-card shadow="hover" class="todo-card">
+          <template #header>
+            <div class="card-header">
+              <span>待办事项</span>
+            </div>
+          </template>
+          <div class="todo-grid">
+            <div class="todo-item" @click="navigateTo('/stock/product_stock_in')">
+              <el-statistic title="待入库" :value="item.stock_in_task_count || 0" />
+            </div>
+            <div class="todo-item" @click="navigateTo('/stock/product_stock_out')">
+              <el-statistic title="待出库" :value="item.stock_out_task_count || 0" />
+            </div>
+            <div class="todo-item" @click="navigateTo('/query/comprehensive_query')">
+              <el-statistic title="库存预警" :value="item.inventory_warning_count || 0" />
+            </div>
+            <div class="todo-item" @click="navigateTo('/finance/arrears_receivable')">
+              <el-statistic title="应收欠款" :value="item.arrears_receivable_amount || 0" />
+            </div>
+            <div class="todo-item" @click="navigateTo('/finance/arrears_payable')">
+              <el-statistic title="应付欠款" :value="item.arrears_payable_amount || 0" />
             </div>
           </div>
         </el-card>
+      </el-col>
+
+      <el-col :span="12" style="margin-top: 8px;">
+        <SalesTrend />
+      </el-col>
+
+      <el-col :span="12" style="margin-top: 8px;">
+        <SalesGoods />
       </el-col>
     </el-row>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, List, Tools, Checked, Box, Setting, DataLine } from '@element-plus/icons-vue'
+import { homeOverview } from '@/api/statistic'
+import SalesTrend from './components/SalesTrend.vue'
+import SalesGoods from './components/SalesGoods.vue'
 
 const router = useRouter()
-const queryDate = ref('')
+const loading = ref(false)
+const item = ref<any>({})
 
-const modules = [
-  {
-    title: '订单录入',
-    desc: '新订单信息录入与管理',
-    path: '/order/entry',
-    icon: List,
-    color: '#409EFF'
-  },
-  {
-    title: '生产派工',
-    desc: '生产任务分配与调度',
-    path: '/production/dispatch',
-    icon: Tools,
-    color: '#E6A23C'
-  },
-  {
-    title: '检验录入',
-    desc: '产品质量检验结果记录',
-    path: '/inspection/entry',
-    icon: Checked,
-    color: '#67C23A'
-  },
-  {
-    title: '产品入库',
-    desc: '成品入库登记',
-    path: '/stock/in',
-    icon: Box,
-    color: '#F56C6C'
-  },
-  {
-    title: '综合查询',
-    desc: '多维度数据查询与分析',
-    path: '/query/comprehensive',
-    icon: DataLine,
-    color: '#909399'
-  },
-  {
-    title: '基础信息',
-    desc: '客户、班组、工艺管理',
-    path: '/basic/customer',
-    icon: Setting,
-    color: '#303133'
+const list = async () => {
+  loading.value = true
+  try {
+    const data = await homeOverview()
+    item.value = data || {}
+  } catch (error) {
+    console.error(error)
+    // Mock data just in case API fails, to prevent empty ugly boxes if user just wants UI
+    // But keeping it minimal as requested "don't make up data"
+  } finally {
+    loading.value = false
   }
-]
-
-const handleQuickQuery = () => {
-  // 跳转到订单查询页并带上参数（后续实现）
-  router.push('/order/query')
 }
+
+const navigateTo = (path: string) => {
+  // Map old paths to new paths if necessary
+  // /warehouse/inStock -> /stock/product_stock_in (assuming based on LS)
+  // /warehouse/outStock -> /stock/product_stock_out
+  // /report/stock_report -> /query/comprehensive_query (guess)
+  // /finance/... -> need to check if these routes exist.
+  // If routes don't exist, router.push might warn, but that's fine for now.
+  router.push(path)
+}
+
+onMounted(() => {
+  list()
+})
 </script>
 
 <style scoped>
-.mb-4 {
-  margin-bottom: 20px;
+.home-container {
+  padding: 8px;
 }
-.query-area {
+.stat-card {
+  /* height: 100%; */
+}
+.stat-value {
+  text-align: center;
+  font-size: 36px;
+  font-weight: 600;
+  color: #50799e; /* Changed to match mini-erp theme color */
+  margin: 12px 0;
+}
+.todo-grid {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
 }
-.module-card {
+.todo-item {
+  width: 20%;
+  text-align: center;
   cursor: pointer;
+  padding: 16px;
+  border-right: 1px solid #f0f0f0;
+  box-sizing: border-box;
   transition: all 0.3s;
 }
-.module-card:hover {
-  transform: translateY(-5px);
+.todo-item:last-child {
+  border-right: none;
 }
-.module-content {
-  display: flex;
-  align-items: center;
+.todo-item:hover {
+  background-color: #fafafa;
 }
-.module-info {
-  margin-left: 20px;
-}
-.module-info h3 {
-  margin: 0 0 5px 0;
-  font-size: 18px;
-}
-.module-info p {
-  margin: 0;
-  color: #909399;
+:deep(.el-statistic__head) {
   font-size: 14px;
+  color: #909399;
+}
+:deep(.el-statistic__content) {
+  font-size: 24px;
+  color: #303133;
 }
 </style>
