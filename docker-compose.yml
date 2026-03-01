@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:8.0
@@ -26,9 +24,7 @@ services:
       retries: 5
 
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: crpi-fxfn0d3muc4rao84.cn-beijing.personal.cr.aliyuncs.com/luoyubianguicheng/fengxu:backend-latest
     container_name: erp_backend
     restart: always
     ports:
@@ -44,6 +40,13 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/config.yaml:/app/config.yaml
+
+  frontend:
+    image: crpi-fxfn0d3muc4rao84.cn-beijing.personal.cr.aliyuncs.com/luoyubianguicheng/fengxu:frontend-latest
+    container_name: erp_frontend
+    restart: always
+    ports:
+      - "127.0.0.1:80:80"
 
 volumes:
   mysql_data:
