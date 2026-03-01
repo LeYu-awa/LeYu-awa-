@@ -29,7 +29,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: backend-builder
     container_name: erp_backend
     restart: always
     ports:
