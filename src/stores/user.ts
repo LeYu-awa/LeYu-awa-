@@ -9,9 +9,9 @@ export const useUserStore = defineStore('user', () => {
     name: '系统管理员'
   })
 
-  const login = async (loginForm: any) => {
+  const login = async (_loginForm: any) => {
     // 模拟登录请求
-    return new Promise((resolve) => {
+    return new Promise<boolean>((resolve) => {
       setTimeout(() => {
         token.value = 'mock-token-' + Date.now()
         localStorage.setItem('token', token.value)

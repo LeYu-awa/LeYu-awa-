@@ -8,10 +8,10 @@
       </template>
       <el-form :model="loginForm" :rules="rules" ref="loginFormRef" label-width="0">
         <el-form-item prop="username">
-          <el-input v-model="loginForm.username" placeholder="用户名" prefix-icon="User" />
+          <el-input v-model="loginForm.username" placeholder="用户名" :prefix-icon="User" />
         </el-form-item>
         <el-form-item prop="password">
-          <el-input v-model="loginForm.password" type="password" placeholder="密码" prefix-icon="Lock" show-password />
+          <el-input v-model="loginForm.password" type="password" placeholder="密码" :prefix-icon="Lock" show-password />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :loading="loading" class="login-button" @click="handleLogin">登录</el-button>
@@ -46,6 +46,7 @@ const rules = reactive<FormRules>({
 
 const handleLogin = async () => {
   if (!loginFormRef.value) return
+  
   await loginFormRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true

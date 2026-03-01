@@ -343,10 +343,10 @@ const handleSearch = () => {
   // 模拟前端搜索
   let result = mockData
   if (searchForm.name) {
-    result = result.filter(item => item.name.includes(searchForm.name))
+    result = result.filter((item: Process) => item.name.includes(searchForm.name))
   }
   if (searchForm.type) {
-    result = result.filter(item => item.productType === searchForm.type)
+    result = result.filter((item: Process) => item.productType === searchForm.type)
   }
   tableData.value = result
 }
@@ -402,7 +402,7 @@ const handleCopy = (row: Process) => {
 const handleDelete = (row: Process) => {
   ElMessageBox.confirm('确认删除该工艺流程吗？', '警告', { type: 'warning' })
     .then(() => {
-      const index = tableData.value.findIndex(item => item.id === row.id)
+      const index = tableData.value.findIndex((item: Process) => item.id === row.id)
       if (index !== -1) {
         tableData.value.splice(index, 1)
         ElMessage.success('删除成功')
@@ -448,7 +448,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         mockData.push(newProcess)
         ElMessage.success('新增成功')
       } else {
-        const index = tableData.value.findIndex(p => p.id === processForm.id)
+        const index = tableData.value.findIndex((p: Process) => p.id === processForm.id)
         if (index !== -1) {
           const updated = { ...processForm }
           updated.params = JSON.parse(JSON.stringify(processForm.params))
@@ -456,7 +456,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           tableData.value[index] = updated
           
           // 更新 mockData
-          const mockIndex = mockData.findIndex(p => p.id === processForm.id)
+          const mockIndex = mockData.findIndex((p: Process) => p.id === processForm.id)
           if (mockIndex !== -1) mockData[mockIndex] = updated
           
           ElMessage.success('更新成功')
