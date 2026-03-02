@@ -1,0 +1,124 @@
+package service
+
+import (
+	"erp-new/backend/models"
+	"erp-new/backend/repository"
+	"errors"
+	"strconv"
+
+	"gorm.io/gorm"
+)
+
+type UserService struct {
+	repo *repository.UserRepository
+}
+
+func NewUserService(repo *repository.UserRepository) *UserService {
+	return &UserService{repo: repo}
+}
+
+type CreateUserInput struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
+	RoleID   uint   `json:"role_id"`
+}
+
+type UpdateUserInput struct {
+	Email  string `json:"email"`
+	Phone  string `json:"phone"`
+	RoleID uint   `json:"role_id"`
+	Status int    `json:"status"`
+}
+
+type LoginInput struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+func (s *UserService) GetAllUsers() ([]models.User, error) {
+	return s.repo.FindAll()
+}
+
+func (s *UserService) GetUserByID(id uint) (*models.User, error) {
+	return s.repo.FindByID(id)
+}
+
+func (s *UserService) GetUserByIDString(idStr string) (*models.User, error) {
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		return nil, errors.New("invalid id")
+	}
+	return s.repo.FindByID(uint(id))
+}
+
+func (s *UserService) CreateUser(input CreateUserInput) (*models.User, error) {
+	user := &models.User{
+		Username: input.Username,
+		Password: input.Password,
+		Email:    input.Email,
+		Phone:    input.Phone,
+		RoleID:   input.RoleID,
+		Status:   1,
+	}
+	if user.RoleID == 0 {
+		user.RoleID = 2
+	}
+	err := s.repo.Create(user)
+	return user, err
+}
+
+func (s *UserService) UpdateUser(id uint, input UpdateUserInput) (*models.User, error) {
+	user, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	updates := map[string]interface{}{
+		"email":   input.Email,
+		"phone":   input.Phone,
+		"role_id": input.RoleID,
+		"status":  input.Status,
+	}
+
+	for k, v := range updates {
+		if v != "" && v != 0 {
+			s.repo.DB.Model(user).Update(k, v)
+		}
+	}
+
+	return s.repo.FindByID(id)
+}
+
+func (s *UserService) UpdateUserUser(idStr string, input UpdateUserInput) (*models.User, error) {
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		return nil, errors.New("invalid id")
+	}
+	return s.UpdateUser(uint(id), input)
+}
+
+func (s *UserService) DeleteUser(idStr string) error {
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		return errors.New("invalid id")
+	}
+	return s.repo.Delete(uint(id))
+}
+
+func (s *UserService) Login(input LoginInput) (*models.User, error) {
+	user, err := s.repo.FindByUsername(input.Username)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("invalid credentials")
+		}
+		return nil, err
+	}
+
+	if user.Status != 1 {
+		return nil, errors.New("user disabled")
+	}
+
+	return user, nil
+}

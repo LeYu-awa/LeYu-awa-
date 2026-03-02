@@ -2,9 +2,12 @@ package main
 
 import (
 	"erp-new/backend/config"
+	"erp-new/backend/controller"
 	"erp-new/backend/core"
 	"erp-new/backend/global"
+	"erp-new/backend/repository"
 	"erp-new/backend/routes"
+	"erp-new/backend/service"
 	"fmt"
 	"github.com/gin-gonic/gin"
 )
@@ -23,6 +26,10 @@ func main() {
 	db := core.InitDB(&cfg.Database)
 	_ = db
 	core.AutoMigrate()
+
+	userRepo := repository.NewUserRepository(global.DB)
+	userService := service.NewUserService(userRepo)
+	controller.InitUserService(userService)
 
 	r := gin.Default()
 	routes.InitRoutes(r)
