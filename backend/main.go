@@ -31,6 +31,11 @@ func main() {
 	userService := service.NewUserService(userRepo)
 	controller.InitUserService(userService)
 
+	customerRepo := repository.NewCustomerRepository(global.DB)
+	customerService := service.NewCustomerService(customerRepo)
+	controller.InitCustomerService(customerRepo)
+	_ = customerService
+
 	r := gin.Default()
 	routes.InitRoutes(r)
 

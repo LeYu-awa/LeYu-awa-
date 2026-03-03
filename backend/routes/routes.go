@@ -13,13 +13,23 @@ func InitRoutes(r *gin.Engine) {
 
 	r.POST("/api/login", controller.Login)
 
-	group := r.Group("/api/user")
-	group.Use(middleware.JWTAuth())
+	userGroup := r.Group("/api/user")
+	userGroup.Use(middleware.JWTAuth())
 	{
-		group.GET("", controller.ListUser)
-		group.GET("/:id", controller.GetUserByID)
-		group.POST("", controller.CreateUser)
-		group.PUT("/:id", controller.UpdateUser)
-		group.DELETE("/:id", controller.DeleteUser)
+		userGroup.GET("", controller.ListUser)
+		userGroup.GET("/:id", controller.GetUserByID)
+		userGroup.POST("", controller.CreateUser)
+		userGroup.PUT("/:id", controller.UpdateUser)
+		userGroup.DELETE("/:id", controller.DeleteUser)
+	}
+
+	customerGroup := r.Group("/api/customer")
+	customerGroup.Use(middleware.JWTAuth())
+	{
+		customerGroup.GET("", controller.ListCustomer)
+		customerGroup.GET("/:id", controller.GetCustomerByID)
+		customerGroup.POST("", controller.CreateCustomer)
+		customerGroup.PUT("/:id", controller.UpdateCustomer)
+		customerGroup.DELETE("/:id", controller.DeleteCustomer)
 	}
 }
