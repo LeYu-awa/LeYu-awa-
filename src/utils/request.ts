@@ -1,13 +1,17 @@
 import axios from 'axios'
+import { ElMessage } from 'element-plus'
 
 const service = axios.create({
-  baseURL: import.meta.env.VITE_APP_BASE_API || '/api',
+  baseURL: import.meta.env.VITE_APP_BASE_API || '', // 默认使用相对路径，由 Nginx 代理
   timeout: 5000
 })
 
 service.interceptors.request.use(
   config => {
-    // Add token or other headers if needed
+    const token = localStorage.getItem('token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
     return config
   },
   error => {
@@ -19,11 +23,17 @@ service.interceptors.request.use(
 service.interceptors.response.use(
   response => {
     const res = response.data
-    // You might want to adjust this based on your actual backend response structure
+    if (res.code === 401) {
+      ElMessage.error('登录已过期，请重新登录')
+      localStorage.removeItem('token')
+      window.location.href = '/login'
+      return Promise.reject(new Error('Unauthorized'))
+    }
     return res
   },
   error => {
     console.log('err' + error)
+    ElMessage.error(error.message || '请求失败')
     return Promise.reject(error)
   }
 )

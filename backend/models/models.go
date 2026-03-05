@@ -6,13 +6,19 @@ import (
 	"gorm.io/gorm"
 )
 
+type BaseModel struct {
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt gorm.DeletedAt `gorm:"index"`
+}
+
 // ============================================
 // 一、基础信息类（4个）
 // ============================================
 
 // Customer 客户表
 type Customer struct {
-	gorm.Model
+	BaseModel
 	CustomerID    int    `gorm:"primaryKey;autoIncrement;column:customer_id;comment:客户ID" json:"customer_id"`
 	CustomerName  string `gorm:"size:100;not null;column:customer_name;comment:客户名称" json:"customer_name"`
 	CustomerCode  string `gorm:"size:50;uniqueIndex;column:customer_code;comment:客户编码" json:"customer_code"`
@@ -22,7 +28,7 @@ type Customer struct {
 
 // Product 产品表
 type Product struct {
-	gorm.Model
+	BaseModel
 	ProductID        int      `gorm:"primaryKey;autoIncrement;column:product_id;comment:产品ID" json:"product_id"`
 	ProductName      string   `gorm:"size:100;not null;column:product_name;comment:产品名称" json:"product_name"`
 	ProductCode      string   `gorm:"size:50;uniqueIndex;column:product_code;comment:产品编码" json:"product_code"`
@@ -34,7 +40,7 @@ type Product struct {
 
 // Team 班组表
 type Team struct {
-	gorm.Model
+	BaseModel
 	TeamID       int       `gorm:"primaryKey;autoIncrement;column:team_id;comment:班组ID" json:"team_id"`
 	TeamName     string    `gorm:"size:50;uniqueIndex;not null;column:team_name;comment:班组名称" json:"team_name"`
 	TeamLeaderID *int      `gorm:"column:team_leader_id;comment:班组长ID" json:"team_leader_id"`
@@ -43,7 +49,7 @@ type Team struct {
 
 // Employee 员工表
 type Employee struct {
-	gorm.Model
+	BaseModel
 	EmployeeID   int    `gorm:"primaryKey;autoIncrement;column:employee_id;comment:员工ID" json:"employee_id"`
 	EmployeeNo   string `gorm:"size:20;uniqueIndex;not null;column:employee_no;comment:工号" json:"employee_no"`
 	EmployeeName string `gorm:"size:50;not null;column:employee_name;comment:员工姓名" json:"employee_name"`
@@ -58,7 +64,7 @@ type Employee struct {
 
 // Process 工艺流程表
 type Process struct {
-	gorm.Model
+	BaseModel
 	ProcessID   int                `gorm:"primaryKey;autoIncrement;column:process_id;comment:工艺ID" json:"process_id"`
 	ProcessCode string             `gorm:"size:50;uniqueIndex;column:process_code;comment:工艺编码" json:"process_code"`
 	ProcessName string             `gorm:"size:100;not null;column:process_name;comment:工艺名称" json:"process_name"`
@@ -68,7 +74,7 @@ type Process struct {
 
 // ProcessParameter 工艺参数表
 type ProcessParameter struct {
-	gorm.Model
+	BaseModel
 	ParamID     int     `gorm:"primaryKey;autoIncrement;column:param_id;comment:参数ID" json:"param_id"`
 	ProcessID   int     `gorm:"not null;index;column:process_id;comment:工艺ID" json:"process_id"`
 	ProcessStep string  `gorm:"size:50;not null;column:process_step;comment:工序步骤" json:"process_step"`
@@ -79,7 +85,7 @@ type ProcessParameter struct {
 
 // WorkOrder 生产工单表
 type WorkOrder struct {
-	gorm.Model
+	BaseModel
 	WorkOrderID     int                 `gorm:"primaryKey;autoIncrement;column:work_order_id;comment:工单ID" json:"work_order_id"`
 	WorkOrderNo     string              `gorm:"size:50;uniqueIndex;column:work_order_no;comment:工单编号" json:"work_order_no"`
 	OrderItemID     int                 `gorm:"not null;index;column:order_item_id;comment:订单项ID" json:"order_item_id"`
@@ -98,7 +104,7 @@ type WorkOrder struct {
 
 // WorkOrderExec 生产执行记录表
 type WorkOrderExec struct {
-	gorm.Model
+	BaseModel
 	ExecID         int        `gorm:"primaryKey;autoIncrement;column:exec_id;comment:执行ID" json:"exec_id"`
 	WorkOrderID    int        `gorm:"not null;index;column:work_order_id;comment:工单ID" json:"work_order_id"`
 	WorkOrder      *WorkOrder `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
@@ -114,7 +120,7 @@ type WorkOrderExec struct {
 
 // QualityStandard 质量标准表
 type QualityStandard struct {
-	gorm.Model
+	BaseModel
 	StandardID          int      `gorm:"primaryKey;autoIncrement;column:standard_id;comment:标准ID" json:"standard_id"`
 	ProductID           int      `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
 	Product             *Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
@@ -124,7 +130,7 @@ type QualityStandard struct {
 
 // QualityInspection 质量检验表
 type QualityInspection struct {
-	gorm.Model
+	BaseModel
 	InspectionID       int                 `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:检验ID" json:"inspection_id"`
 	WorkOrderID        int                 `gorm:"not null;index;column:work_order_id;comment:工单ID" json:"work_order_id"`
 	WorkOrder          *WorkOrder          `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
@@ -140,7 +146,7 @@ type QualityInspection struct {
 
 // QualityResult 质量结果表
 type QualityResult struct {
-	gorm.Model
+	BaseModel
 	ResultID       int                `gorm:"primaryKey;autoIncrement;column:result_id;comment:结果ID" json:"result_id"`
 	InspectionID   int                `gorm:"not null;index;column:inspection_id;comment:检验ID" json:"inspection_id"`
 	Inspection     *QualityInspection `gorm:"foreignKey:InspectionID" json:"inspection,omitempty"`
@@ -151,7 +157,7 @@ type QualityResult struct {
 
 // UnqualifiedHandle 不合格处理表
 type UnqualifiedHandle struct {
-	gorm.Model
+	BaseModel
 	HandleID       int                `gorm:"primaryKey;autoIncrement;column:handle_id;comment:处理ID" json:"handle_id"`
 	InspectionID   int                `gorm:"not null;index;column:inspection_id;comment:检验ID" json:"inspection_id"`
 	Inspection     *QualityInspection `gorm:"foreignKey:InspectionID" json:"inspection,omitempty"`
@@ -168,7 +174,7 @@ type UnqualifiedHandle struct {
 
 // Order 订单表
 type Order struct {
-	gorm.Model
+	BaseModel
 	OrderID      int         `gorm:"primaryKey;autoIncrement;column:order_id;comment:订单ID" json:"order_id"`
 	OrderNo      string      `gorm:"size:50;uniqueIndex;column:order_no;comment:订单编号" json:"order_no"`
 	CustomerID   int         `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
@@ -181,7 +187,7 @@ type Order struct {
 
 // OrderItem 订单明细表
 type OrderItem struct {
-	gorm.Model
+	BaseModel
 	ItemID            int         `gorm:"primaryKey;autoIncrement;column:item_id;comment:明细ID" json:"item_id"`
 	OrderID           int         `gorm:"not null;index;column:order_id;comment:订单ID" json:"order_id"`
 	Order             *Order      `gorm:"foreignKey:OrderID" json:"order,omitempty"`
@@ -196,7 +202,7 @@ type OrderItem struct {
 
 // Inventory 库存表
 type Inventory struct {
-	gorm.Model
+	BaseModel
 	InventoryID       int      `gorm:"primaryKey;autoIncrement;column:inventory_id;comment:库存ID" json:"inventory_id"`
 	ProductID         int      `gorm:"uniqueIndex;not null;column:product_id;comment:产品ID" json:"product_id"`
 	Product           *Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
@@ -207,7 +213,7 @@ type Inventory struct {
 
 // StockIn 入库表
 type StockIn struct {
-	gorm.Model
+	BaseModel
 	StockInID   int        `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:入库ID" json:"stock_in_id"`
 	StockInNo   string     `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:入库单号" json:"stock_in_no"`
 	WorkOrderID int        `gorm:"not null;column:work_order_id;comment:工单ID" json:"work_order_id"`
@@ -220,7 +226,7 @@ type StockIn struct {
 
 // StockOut 出库表
 type StockOut struct {
-	gorm.Model
+	BaseModel
 	StockOutID   int        `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
 	StockOutNo   string     `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:出库单号" json:"stock_out_no"`
 	OrderItemID  int        `gorm:"not null;column:order_item_id;comment:订单项ID" json:"order_item_id"`
@@ -237,7 +243,7 @@ type StockOut struct {
 
 // Role 角色表
 type Role struct {
-	gorm.Model
+	BaseModel
 	RoleID      int          `gorm:"primaryKey;autoIncrement;column:role_id;comment:角色ID" json:"role_id"`
 	RoleName    string       `gorm:"size:50;uniqueIndex;not null;column:role_name;comment:角色名称" json:"role_name"`
 	Description string       `gorm:"size:255;column:description;comment:描述" json:"description"`
@@ -247,7 +253,7 @@ type Role struct {
 
 // Permission 权限表
 type Permission struct {
-	gorm.Model
+	BaseModel
 	PermissionID   int    `gorm:"primaryKey;autoIncrement;column:permission_id;comment:权限ID" json:"permission_id"`
 	PermissionName string `gorm:"size:100;not null;column:permission_name;comment:权限名称" json:"permission_name"`
 	PermissionCode string `gorm:"size:100;uniqueIndex;column:permission_code;comment:权限编码" json:"permission_code"`
@@ -257,7 +263,7 @@ type Permission struct {
 
 // RolePermission 角色权限关联表
 type RolePermission struct {
-	gorm.Model
+	BaseModel
 	ID           int         `gorm:"primaryKey;autoIncrement;column:id;comment:ID" json:"id"`
 	RoleID       int         `gorm:"not null;index;column:role_id;comment:角色ID" json:"role_id"`
 	Role         *Role       `gorm:"foreignKey:RoleID" json:"role,omitempty"`
@@ -267,7 +273,7 @@ type RolePermission struct {
 
 // UserRole 用户角色关联表
 type UserRole struct {
-	gorm.Model
+	BaseModel
 	ID         int       `gorm:"primaryKey;autoIncrement;column:id;comment:ID" json:"id"`
 	EmployeeID int       `gorm:"not null;index;column:employee_id;comment:员工ID" json:"employee_id"`
 	Employee   *Employee `gorm:"foreignKey:EmployeeID" json:"employee,omitempty"`
@@ -281,7 +287,8 @@ type UserRole struct {
 
 // User 用户表
 type User struct {
-	gorm.Model
+	BaseModel
+	ID       uint   `gorm:"primaryKey;autoIncrement;column:id;comment:用户ID" json:"id"`
 	Username string `gorm:"unique;size:50;not null;column:username;comment:用户名" json:"username"`
 	Password string `gorm:"size:255;not null;column:password;comment:密码" json:"-"`
 	Email    string `gorm:"size:100;column:email;comment:邮箱" json:"email"`

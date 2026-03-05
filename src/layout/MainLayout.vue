@@ -3,7 +3,7 @@
     <el-aside :width="isCollapse ? '64px' : '256px'" class="aside-container">
       <div class="logo">
         <img :src="logo" alt="logo" />
-        <span v-show="!isCollapse">生产管理 ERP</span>
+        <span v-show="!isCollapse">铜陵智芯半导体</span>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -71,11 +71,11 @@
               <component :is="isCollapse ? Expand : Fold" />
             </el-icon>
           </div>
-          <div class="header-title">铜陵智芯半导体有限公司
+          <div class="header-title">铜陵智芯半导体
           </div>
-          <el-dropdown @command="handleCommand">
+          <el-dropdown @command="handleCommand" v-if="userInfo">
             <span class="el-dropdown-link user-info">
-              {{ userInfo.name }}
+              {{ userInfo.username }}
               <el-icon class="el-icon--right">
                 <arrow-down />
               </el-icon>

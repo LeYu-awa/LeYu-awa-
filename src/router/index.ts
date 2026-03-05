@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import MainLayout from '../layout/MainLayout.vue'
+import { useUserStore } from '../stores/user'
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -10,11 +11,14 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/user/set_password',
     name: 'SetPassword',
-    component: () => import('../views/user/SetPassword.vue')
+    component: () => import('../views/user/SetPassword.vue'),
+    meta: { requiresAuth: true }
   },
   {
     path: '/',
     component: MainLayout,
+    redirect: '/',
+    meta: { requiresAuth: true },
     children: [
       {
         path: '',
@@ -78,6 +82,19 @@ const routes: Array<RouteRecordRaw> = [
 const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.beforeEach((to, from, next) => {
+  const userStore = useUserStore()
+  const token = localStorage.getItem('token')
+  
+  if (to.meta.requiresAuth && !token) {
+    next('/login')
+  } else if (to.path === '/login' && token) {
+    next('/')
+  } else {
+    next()
+  }
 })
 
 export default router

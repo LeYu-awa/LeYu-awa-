@@ -14,28 +14,26 @@
         label-width="120px"
         class="stock-in-form"
       >
+        <!-- 1. 入库类别 -->
         <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="入库单号">
-              <el-input v-model="stockInForm.stockInNo" disabled placeholder="自动生成" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
+          <el-col :span="24">
             <el-form-item label="入库类别" prop="category">
               <el-radio-group v-model="stockInForm.category">
-                <el-radio label="self_made">自制入库</el-radio>
-                <el-radio label="purchased">外购入库</el-radio>
+                <el-radio label="self_made">自制</el-radio>
+                <el-radio label="purchased">外购</el-radio>
               </el-radio-group>
             </el-form-item>
           </el-col>
         </el-row>
 
+        <!-- 2. 生产单号及关联信息 -->
+        <div class="section-title">引用该单号的相关资料</div>
         <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="生产单号" prop="orderNo">
+          <el-col :span="6">
+            <el-form-item label="生产单号" prop="orderNo" label-width="80px">
               <el-select 
                 v-model="stockInForm.orderNo" 
-                placeholder="请选择生产单号" 
+                placeholder="请选择" 
                 style="width: 100%"
                 filterable
                 @change="handleOrderChange"
@@ -43,50 +41,69 @@
                 <el-option
                   v-for="item in orderList"
                   :key="item.orderNo"
-                  :label="item.orderNo + ' - ' + item.productName"
+                  :label="item.orderNo"
                   :value="item.orderNo"
                 />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="6">
+            <el-form-item label="客户名称" label-width="80px">
+              <el-input v-model="currentOrder.customerName" disabled />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="产品名称" label-width="80px">
+              <el-input v-model="currentOrder.productName" disabled />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="规格" label-width="60px">
+              <el-input v-model="currentOrder.specification" disabled />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="6">
+            <el-form-item label="单位" label-width="80px">
+              <el-input v-model="currentOrder.unit" disabled />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="入库数量(PCS)" prop="quantity" label-width="110px">
+              <el-input-number 
+                v-model="stockInForm.quantity" 
+                :min="minQuantity" 
+                :max="maxQuantity" 
+                style="width: 100%" 
+                :disabled="!stockInForm.orderNo || remainingQty <= 0"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="已入库数量(PCS)" label-width="130px">
+              <el-input v-model="currentOrder.stockedQty" disabled />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="入库单号" label-width="80px">
+              <el-input v-model="stockInForm.stockInNo" disabled placeholder="自动生成" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-divider />
+
+        <el-row :gutter="20">
+           <el-col :span="12">
             <el-form-item label="入库日期" prop="stockDate">
                <el-date-picker
                 v-model="stockInForm.stockDate"
                 type="date"
                 placeholder="选择日期"
+                value-format="YYYY-MM-DD"
                 style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="8">
-            <el-form-item label="订单总数">
-              <el-input v-model="currentOrder.totalQty" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="已入库数">
-              <el-input v-model="currentOrder.stockedQty" disabled />
-            </el-form-item>
-          </el-col>
-           <el-col :span="8">
-            <el-form-item label="剩余可入">
-              <el-input :value="remainingQty" disabled />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="入库数量" prop="quantity">
-              <el-input-number 
-                v-model="stockInForm.quantity" 
-                :min="1" 
-                :max="remainingQty" 
-                style="width: 100%" 
               />
             </el-form-item>
           </el-col>
@@ -144,6 +161,10 @@ const stockInForm = reactive<StockInForm>({
 })
 
 const currentOrder = reactive({
+  customerName: '',
+  productName: '',
+  specification: '',
+  unit: '',
   totalQty: 0,
   stockedQty: 0
 })
@@ -152,11 +173,43 @@ const remainingQty = computed(() => {
   return currentOrder.totalQty - currentOrder.stockedQty
 })
 
+const minQuantity = computed(() => {
+  return remainingQty.value > 0 ? 1 : 0
+})
+
+const maxQuantity = computed(() => {
+  return Math.max(0, remainingQty.value)
+})
+
 // 模拟订单数据
 const orderList = [
-  { orderNo: 'PO20231001001', productName: '晶圆 A', totalQty: 1000, stockedQty: 200 },
-  { orderNo: 'PO20231001002', productName: '晶圆 B', totalQty: 500, stockedQty: 450 },
-  { orderNo: 'PO20231001003', productName: '晶圆 C', totalQty: 2000, stockedQty: 0 }
+  { 
+    orderNo: 'PO20231001001', 
+    customerName: '华为技术有限公司',
+    productName: '晶圆 A', 
+    specification: '12英寸',
+    unit: 'PCS',
+    totalQty: 1000, 
+    stockedQty: 200 
+  },
+  { 
+    orderNo: 'PO20231001002', 
+    customerName: '小米通讯技术有限公司',
+    productName: '晶圆 B', 
+    specification: '8英寸',
+    unit: 'PCS',
+    totalQty: 500, 
+    stockedQty: 450 
+  },
+  { 
+    orderNo: 'PO20231001003', 
+    customerName: 'OPPO广东移动通信有限公司',
+    productName: '晶圆 C', 
+    specification: '12英寸',
+    unit: 'PCS',
+    totalQty: 2000, 
+    stockedQty: 0 
+  }
 ]
 
 const rules = reactive<FormRules>({
@@ -180,6 +233,10 @@ onMounted(() => {
 const handleOrderChange = (val: string) => {
   const order = orderList.find(o => o.orderNo === val)
   if (order) {
+    currentOrder.customerName = order.customerName
+    currentOrder.productName = order.productName
+    currentOrder.specification = order.specification
+    currentOrder.unit = order.unit
     currentOrder.totalQty = order.totalQty
     currentOrder.stockedQty = order.stockedQty
     stockInForm.quantity = 0 // 重置数量
@@ -190,6 +247,10 @@ const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
   await formEl.validate((valid, fields) => {
     if (valid) {
+      if (stockInForm.quantity <= 0) {
+        ElMessage.error('入库数量必须大于0')
+        return
+      }
       if (stockInForm.quantity > remainingQty.value) {
         ElMessage.error('入库数量不能超过剩余可入数量')
         return
@@ -201,12 +262,10 @@ const submitForm = async (formEl: FormInstance | undefined) => {
       const order = orderList.find(o => o.orderNo === stockInForm.orderNo)
       if (order) {
         order.stockedQty += stockInForm.quantity
-        handleOrderChange(stockInForm.orderNo)
+        handleOrderChange(stockInForm.orderNo) // 刷新界面
+        generateStockInNo() // 生成新单号
+        stockInForm.quantity = 0 // 重置数量
       }
-      
-      // 重置部分表单
-      stockInForm.quantity = 0
-      generateStockInNo()
     } else {
       console.log('error submit!', fields)
     }
@@ -219,8 +278,25 @@ const handleCancel = () => {
 </script>
 
 <style scoped>
+.stock-in-container {
+  padding: 20px;
+}
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 .stock-in-form {
-  max-width: 800px;
-  margin: 20px auto;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.section-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #606266;
+  margin: 20px 0 10px 0;
+  text-align: center;
+  border-bottom: 1px solid #EBEEF5;
+  padding-bottom: 10px;
 }
 </style>

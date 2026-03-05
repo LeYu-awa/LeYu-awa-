@@ -9,10 +9,16 @@ import (
 	"erp-new/backend/routes"
 	"erp-new/backend/service"
 	"fmt"
+
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+
+	_ "erp-new/backend/docs"
 )
 
 func main() {
+	fmt.Println("Starting ERP Backend...")
 	v := core.InitViper()
 	var cfg config.Config
 	if err := v.Unmarshal(&cfg); err != nil {
@@ -38,6 +44,8 @@ func main() {
 
 	r := gin.Default()
 	routes.InitRoutes(r)
+
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	global.Log.Info("Server starting...")
 	fmt.Printf("Server running on %s:%d\n", cfg.Server.Host, cfg.Server.Port)
