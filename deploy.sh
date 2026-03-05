@@ -16,7 +16,7 @@ cd "$PROJECT_DIR"
 REGISTRY="${REGISTRY:-}"
 IMAGE_TAG="${IMAGE_TAG:-latest}"
 SERVER_USER="${SERVER_USER:-ubuntu}"
-SERVER_HOST="${SERVER_HOST:-81.70.252.196}"
+SERVER_HOST="${SERVER_HOST:-}"
 SERVER_PATH="${SERVER_PATH:-/home/ubuntu/erp}"
 
 show_usage() {
@@ -26,7 +26,7 @@ show_usage() {
     echo "  -h, --help              显示帮助"
     echo "  -r, --registry REGISTRY Docker镜像仓库地址"
     echo "  -t, --tag TAG           镜像标签 (默认: latest)"
-    echo "  -s, --server HOST       服务器地址 (默认: 81.70.252.196)"
+    echo "  -s, --server HOST       服务器地址 (默认: 环境变量 SERVER_HOST)"
     echo "  -u, --user USER         SSH用户 (默认: ubuntu)"
     echo ""
     echo "示例:"
