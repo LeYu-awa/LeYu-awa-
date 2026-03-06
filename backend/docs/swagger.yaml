@@ -1,4 +1,16 @@
 definitions:
+  controller.BatchCreateEmployeeInput:
+    properties:
+      names:
+        items:
+          type: string
+        type: array
+      team_id:
+        type: integer
+    required:
+    - names
+    - team_id
+    type: object
   controller.CreateCustomerInput:
     properties:
       contact_person:
@@ -11,6 +23,69 @@ definitions:
         type: string
     required:
     - customer_name
+    type: object
+  controller.CreateDispatchInput:
+    properties:
+      dispatch_date:
+        type: string
+      dispatch_no:
+        type: string
+      operator_id:
+        type: integer
+      quantity:
+        type: integer
+      remark:
+        type: string
+      team_id:
+        type: integer
+      work_order_id:
+        type: integer
+    required:
+    - dispatch_date
+    - operator_id
+    - quantity
+    - team_id
+    - work_order_id
+    type: object
+  controller.CreateEmployeeInput:
+    properties:
+      employee_name:
+        type: string
+      employee_no:
+        type: string
+      position:
+        type: string
+      team_id:
+        type: integer
+    required:
+    - employee_name
+    - team_id
+    type: object
+  controller.CreateStockOutInput:
+    properties:
+      customer_material_code:
+        type: string
+      customer_purchase_order:
+        type: string
+      quantity:
+        type: integer
+      remark:
+        type: string
+      stock_out_date:
+        type: string
+      work_order_no:
+        type: string
+    required:
+    - quantity
+    - stock_out_date
+    - work_order_no
+    type: object
+  controller.CreateTeamInput:
+    properties:
+      team_name:
+        type: string
+    required:
+    - team_name
     type: object
   controller.CreateUserInput:
     properties:
@@ -48,9 +123,142 @@ definitions:
       status:
         type: integer
     type: object
+  service.ProcessInput:
+    properties:
+      customer:
+        type: string
+      cutting:
+        type: string
+      cutting_tolerance:
+        type: string
+      engraving:
+        type: string
+      engraving_tolerance:
+        type: string
+      fine_polish_center_thickness:
+        type: string
+      fine_polish_spec:
+        type: string
+      fine_polish_tolerance:
+        type: string
+      grinding_center_thickness:
+        type: string
+      grinding_spec:
+        type: string
+      grinding_tolerance:
+        type: string
+      incoming_size:
+        type: string
+      material_code:
+        type: string
+      polishing_center_thickness:
+        type: string
+      process_code:
+        type: string
+      product_name:
+        type: string
+      product_type:
+        type: string
+      remark:
+        type: string
+      rough_polish_spec:
+        type: string
+      rough_polish_tolerance:
+        type: string
+      rounding:
+        type: string
+      rounding_tolerance:
+        type: string
+      shaping:
+        type: string
+      shaping_tolerance:
+        type: string
+      specification:
+        type: string
+      supplier:
+        type: string
+      wire_cut_spec:
+        type: string
+    required:
+    - process_code
+    - product_name
+    - product_type
+    type: object
 info:
   contact: {}
 paths:
+  /api/statistic/home/overview:
+    get:
+      consumes:
+      - application/json
+      description: 获取首页统计卡片数据（今日销售、待办事项等）
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 首页概览数据
+      tags:
+      - statistic
+  /api/statistic/sales_top_ten:
+    get:
+      consumes:
+      - application/json
+      description: 获取商品销量排行
+      parameters:
+      - description: 开始日期
+        in: query
+        name: start_date
+        type: string
+      - description: 结束日期
+        in: query
+        name: end_date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 销售Top10
+      tags:
+      - statistic
+  /api/statistic/sales_trend:
+    get:
+      consumes:
+      - application/json
+      description: 获取销售额趋势图数据
+      parameters:
+      - description: 开始日期
+        in: query
+        name: start_date
+        type: string
+      - description: 结束日期
+        in: query
+        name: end_date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 销售趋势
+      tags:
+      - statistic
   /customer:
     get:
       consumes:
@@ -123,6 +331,365 @@ paths:
       summary: 更新客户
       tags:
       - customer
+  /dispatch:
+    post:
+      consumes:
+      - application/json
+      description: 创建派工单并记录派工执行
+      parameters:
+      - description: 派工信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateDispatchInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 创建派工
+      tags:
+      - dispatch
+  /dispatch/reference:
+    get:
+      consumes:
+      - application/json
+      description: 获取默认派工单号与默认日期
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 派工单引用信息
+      tags:
+      - dispatch
+  /employee:
+    post:
+      consumes:
+      - application/json
+      description: 新增单个人员
+      parameters:
+      - description: 人员信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateEmployeeInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 新增人员
+      tags:
+      - employee
+  /employee/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: 根据ID删除人员
+      parameters:
+      - description: 人员ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 删除人员
+      tags:
+      - employee
+  /employee/batch:
+    post:
+      consumes:
+      - application/json
+      description: 按班组批量新增人员
+      parameters:
+      - description: 批量人员信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.BatchCreateEmployeeInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 批量新增人员
+      tags:
+      - employee
+  /process:
+    get:
+      consumes:
+      - application/json
+      description: 按产品名称和产品类型查询工艺
+      parameters:
+      - description: 产品名称
+        in: query
+        name: name
+        type: string
+      - description: 产品类型
+        in: query
+        name: product_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取工艺列表
+      tags:
+      - process
+    post:
+      consumes:
+      - application/json
+      description: 创建工艺及参数
+      parameters:
+      - description: 工艺参数
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.ProcessInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 新增工艺
+      tags:
+      - process
+  /process/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: 根据ID删除工艺
+      parameters:
+      - description: 工艺ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 删除工艺
+      tags:
+      - process
+    get:
+      consumes:
+      - application/json
+      description: 根据ID获取工艺详情
+      parameters:
+      - description: 工艺ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取工艺详情
+      tags:
+      - process
+    put:
+      consumes:
+      - application/json
+      description: 更新指定工艺及参数
+      parameters:
+      - description: 工艺ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 工艺参数
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.ProcessInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 更新工艺
+      tags:
+      - process
+  /stock/out:
+    post:
+      consumes:
+      - application/json
+      description: 创建出库记录并扣减库存
+      parameters:
+      - description: 出库信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateStockOutInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 产品出库
+      tags:
+      - stock
+  /stock/out/reference:
+    get:
+      consumes:
+      - application/json
+      description: 根据生产单号查询出库所需的引用信息与库存数量
+      parameters:
+      - description: 生产单号
+        in: query
+        name: work_order_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 出库引用信息
+      tags:
+      - stock
+  /team:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有班组
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取班组列表
+      tags:
+      - team
+    post:
+      consumes:
+      - application/json
+      description: 新增一个班组
+      parameters:
+      - description: 班组信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateTeamInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 新增班组
+      tags:
+      - team
+  /team/{id}/members:
+    get:
+      consumes:
+      - application/json
+      description: 根据班组ID获取成员列表
+      parameters:
+      - description: 班组ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取班组成员列表
+      tags:
+      - employee
   /user:
     get:
       consumes:
@@ -195,4 +762,47 @@ paths:
       summary: 更新用户
       tags:
       - user
+  /user/set_password:
+    post:
+      consumes:
+      - application/json
+      description: 修改当前用户密码
+      parameters:
+      - description: 密码信息
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 修改密码
+      tags:
+      - user
+  /work_order/options:
+    get:
+      consumes:
+      - application/json
+      description: 获取生产派工可选的生产单号列表
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 生产单号选项
+      tags:
+      - dispatch
 swagger: "2.0"

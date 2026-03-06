@@ -114,6 +114,22 @@ type WorkOrderExec struct {
 	ActualQuantity int        `gorm:"not null;column:actual_quantity;comment:实际数量" json:"actual_quantity"`
 }
 
+// Dispatch 派工单表
+type Dispatch struct {
+	BaseModel
+	DispatchID   int        `gorm:"primaryKey;autoIncrement;column:dispatch_id;comment:派工ID" json:"dispatch_id"`
+	DispatchNo   string     `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:派工单号" json:"dispatch_no"`
+	WorkOrderID  int        `gorm:"not null;index;column:work_order_id;comment:工单ID" json:"work_order_id"`
+	WorkOrder    *WorkOrder `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
+	TeamID       int        `gorm:"not null;index;column:team_id;comment:班组ID" json:"team_id"`
+	Team         *Team      `gorm:"foreignKey:TeamID" json:"team,omitempty"`
+	OperatorID   int        `gorm:"not null;index;column:operator_id;comment:操作人员ID" json:"operator_id"`
+	Operator     *Employee  `gorm:"foreignKey:OperatorID" json:"operator,omitempty"`
+	DispatchDate time.Time  `gorm:"not null;column:dispatch_date;comment:派工日期" json:"dispatch_date"`
+	Quantity     int        `gorm:"not null;column:quantity;comment:派工数量" json:"quantity"`
+	Remark       string     `gorm:"size:255;column:remark;comment:备注" json:"remark"`
+}
+
 // ============================================
 // 三、质量管理类（4个）
 // ============================================
@@ -227,14 +243,20 @@ type StockIn struct {
 // StockOut 出库表
 type StockOut struct {
 	BaseModel
-	StockOutID   int        `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
-	StockOutNo   string     `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:出库单号" json:"stock_out_no"`
-	OrderItemID  int        `gorm:"not null;column:order_item_id;comment:订单项ID" json:"order_item_id"`
-	OrderItem    *OrderItem `gorm:"foreignKey:OrderItemID" json:"order_item,omitempty"`
-	ProductID    int        `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
-	Product      *Product   `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	Quantity     int        `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
-	StockOutDate time.Time  `gorm:"not null;column:stock_out_date;comment:出库日期" json:"stock_out_date"`
+	StockOutID            int        `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
+	StockOutNo            string     `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:出库单号" json:"stock_out_no"`
+	WorkOrderID           *int       `gorm:"index;column:work_order_id;comment:工单ID" json:"work_order_id"`
+	WorkOrderNo           string     `gorm:"size:50;index;column:work_order_no;comment:生产单号" json:"work_order_no"`
+	OrderItemID           int        `gorm:"not null;column:order_item_id;comment:订单项ID" json:"order_item_id"`
+	OrderItem             *OrderItem `gorm:"foreignKey:OrderItemID" json:"order_item,omitempty"`
+	ProductID             int        `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
+	Product               *Product   `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	CustomerPurchaseOrder string     `gorm:"size:100;column:customer_purchase_order;comment:客户采购单号" json:"customer_purchase_order"`
+	CustomerMaterialCode  string     `gorm:"size:100;column:customer_material_code;comment:客户物料编码" json:"customer_material_code"`
+	Unit                  string     `gorm:"size:20;column:unit;comment:单位" json:"unit"`
+	Quantity              int        `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
+	Remark                string     `gorm:"size:255;column:remark;comment:备注" json:"remark"`
+	StockOutDate          time.Time  `gorm:"not null;column:stock_out_date;comment:出库日期" json:"stock_out_date"`
 }
 
 // ============================================

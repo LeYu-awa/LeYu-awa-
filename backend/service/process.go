@@ -1,0 +1,218 @@
+package service
+
+import (
+	"erp-new/backend/models"
+	"erp-new/backend/repository"
+	"errors"
+	"strconv"
+	"strings"
+)
+
+type ProcessService struct {
+	repo *repository.ProcessRepository
+}
+
+func NewProcessService(repo *repository.ProcessRepository) *ProcessService {
+	return &ProcessService{repo: repo}
+}
+
+type ProcessInput struct {
+	ProcessCode               string `json:"process_code" binding:"required"`
+	MaterialCode              string `json:"material_code"`
+	ProductName               string `json:"product_name" binding:"required"`
+	Customer                  string `json:"customer"`
+	ProductType               string `json:"product_type" binding:"required"`
+	Specification             string `json:"specification"`
+	Supplier                  string `json:"supplier"`
+	IncomingSize              string `json:"incoming_size"`
+	Cutting                   string `json:"cutting"`
+	CuttingTolerance          string `json:"cutting_tolerance"`
+	Shaping                   string `json:"shaping"`
+	ShapingTolerance          string `json:"shaping_tolerance"`
+	Rounding                  string `json:"rounding"`
+	RoundingTolerance         string `json:"rounding_tolerance"`
+	Engraving                 string `json:"engraving"`
+	EngravingTolerance        string `json:"engraving_tolerance"`
+	WireCutSpec               string `json:"wire_cut_spec"`
+	GrindingSpec              string `json:"grinding_spec"`
+	GrindingCenterThickness   string `json:"grinding_center_thickness"`
+	GrindingTolerance         string `json:"grinding_tolerance"`
+	RoughPolishSpec           string `json:"rough_polish_spec"`
+	PolishingCenterThickness  string `json:"polishing_center_thickness"`
+	RoughPolishTolerance      string `json:"rough_polish_tolerance"`
+	FinePolishSpec            string `json:"fine_polish_spec"`
+	FinePolishCenterThickness string `json:"fine_polish_center_thickness"`
+	FinePolishTolerance       string `json:"fine_polish_tolerance"`
+	Remark                    string `json:"remark"`
+}
+
+type ProcessVO struct {
+	ProcessID                 int    `json:"process_id"`
+	ProcessCode               string `json:"process_code"`
+	MaterialCode              string `json:"material_code"`
+	ProductName               string `json:"product_name"`
+	Customer                  string `json:"customer"`
+	ProductType               string `json:"product_type"`
+	Specification             string `json:"specification"`
+	Supplier                  string `json:"supplier"`
+	IncomingSize              string `json:"incoming_size"`
+	Cutting                   string `json:"cutting"`
+	CuttingTolerance          string `json:"cutting_tolerance"`
+	Shaping                   string `json:"shaping"`
+	ShapingTolerance          string `json:"shaping_tolerance"`
+	Rounding                  string `json:"rounding"`
+	RoundingTolerance         string `json:"rounding_tolerance"`
+	Engraving                 string `json:"engraving"`
+	EngravingTolerance        string `json:"engraving_tolerance"`
+	WireCutSpec               string `json:"wire_cut_spec"`
+	GrindingSpec              string `json:"grinding_spec"`
+	GrindingCenterThickness   string `json:"grinding_center_thickness"`
+	GrindingTolerance         string `json:"grinding_tolerance"`
+	RoughPolishSpec           string `json:"rough_polish_spec"`
+	PolishingCenterThickness  string `json:"polishing_center_thickness"`
+	RoughPolishTolerance      string `json:"rough_polish_tolerance"`
+	FinePolishSpec            string `json:"fine_polish_spec"`
+	FinePolishCenterThickness string `json:"fine_polish_center_thickness"`
+	FinePolishTolerance       string `json:"fine_polish_tolerance"`
+	Remark                    string `json:"remark"`
+}
+
+func (s *ProcessService) ListProcess(name, productType string) ([]ProcessVO, error) {
+	processes, err := s.repo.FindAll(name, productType)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]ProcessVO, 0, len(processes))
+	for _, process := range processes {
+		result = append(result, s.toVO(process))
+	}
+	return result, nil
+}
+
+func (s *ProcessService) GetProcessByID(idStr string) (*ProcessVO, error) {
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		return nil, errors.New("invalid id")
+	}
+	process, err := s.repo.FindByID(uint(id))
+	if err != nil {
+		return nil, err
+	}
+	vo := s.toVO(*process)
+	return &vo, nil
+}
+
+func (s *ProcessService) CreateProcess(input ProcessInput) (*ProcessVO, error) {
+	if strings.TrimSpace(input.ProcessCode) == "" || strings.TrimSpace(input.ProductName) == "" || strings.TrimSpace(input.ProductType) == "" {
+		return nil, errors.New("process_code, product_name, product_type are required")
+	}
+	process := &models.Process{
+		ProcessCode: strings.TrimSpace(input.ProcessCode),
+		ProcessName: strings.TrimSpace(input.ProductName),
+		ProductType: strings.TrimSpace(input.ProductType),
+	}
+	if err := s.repo.CreateWithParams(process, s.toParamMap(input)); err != nil {
+		return nil, err
+	}
+	saved, err := s.repo.FindByID(uint(process.ProcessID))
+	if err != nil {
+		return nil, err
+	}
+	vo := s.toVO(*saved)
+	return &vo, nil
+}
+
+func (s *ProcessService) UpdateProcess(idStr string, input ProcessInput) (*ProcessVO, error) {
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		return nil, errors.New("invalid id")
+	}
+	process := &models.Process{
+		ProcessCode: strings.TrimSpace(input.ProcessCode),
+		ProcessName: strings.TrimSpace(input.ProductName),
+		ProductType: strings.TrimSpace(input.ProductType),
+	}
+	if err := s.repo.UpdateWithParams(uint(id), process, s.toParamMap(input)); err != nil {
+		return nil, err
+	}
+	saved, err := s.repo.FindByID(uint(id))
+	if err != nil {
+		return nil, err
+	}
+	vo := s.toVO(*saved)
+	return &vo, nil
+}
+
+func (s *ProcessService) DeleteProcess(idStr string) error {
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		return errors.New("invalid id")
+	}
+	return s.repo.Delete(uint(id))
+}
+
+func (s *ProcessService) toParamMap(input ProcessInput) map[string]string {
+	return map[string]string{
+		"material_code":                strings.TrimSpace(input.MaterialCode),
+		"customer":                     strings.TrimSpace(input.Customer),
+		"specification":                strings.TrimSpace(input.Specification),
+		"supplier":                     strings.TrimSpace(input.Supplier),
+		"incoming_size":                strings.TrimSpace(input.IncomingSize),
+		"cutting":                      strings.TrimSpace(input.Cutting),
+		"cutting_tolerance":            strings.TrimSpace(input.CuttingTolerance),
+		"shaping":                      strings.TrimSpace(input.Shaping),
+		"shaping_tolerance":            strings.TrimSpace(input.ShapingTolerance),
+		"rounding":                     strings.TrimSpace(input.Rounding),
+		"rounding_tolerance":           strings.TrimSpace(input.RoundingTolerance),
+		"engraving":                    strings.TrimSpace(input.Engraving),
+		"engraving_tolerance":          strings.TrimSpace(input.EngravingTolerance),
+		"wire_cut_spec":                strings.TrimSpace(input.WireCutSpec),
+		"grinding_spec":                strings.TrimSpace(input.GrindingSpec),
+		"grinding_center_thickness":    strings.TrimSpace(input.GrindingCenterThickness),
+		"grinding_tolerance":           strings.TrimSpace(input.GrindingTolerance),
+		"rough_polish_spec":            strings.TrimSpace(input.RoughPolishSpec),
+		"polishing_center_thickness":   strings.TrimSpace(input.PolishingCenterThickness),
+		"rough_polish_tolerance":       strings.TrimSpace(input.RoughPolishTolerance),
+		"fine_polish_spec":             strings.TrimSpace(input.FinePolishSpec),
+		"fine_polish_center_thickness": strings.TrimSpace(input.FinePolishCenterThickness),
+		"fine_polish_tolerance":        strings.TrimSpace(input.FinePolishTolerance),
+		"remark":                       strings.TrimSpace(input.Remark),
+	}
+}
+
+func (s *ProcessService) toVO(process models.Process) ProcessVO {
+	params := map[string]string{}
+	for _, item := range process.Parameters {
+		params[item.ParamName] = item.ParamValue
+	}
+	return ProcessVO{
+		ProcessID:                 process.ProcessID,
+		ProcessCode:               process.ProcessCode,
+		MaterialCode:              params["material_code"],
+		ProductName:               process.ProcessName,
+		Customer:                  params["customer"],
+		ProductType:               process.ProductType,
+		Specification:             params["specification"],
+		Supplier:                  params["supplier"],
+		IncomingSize:              params["incoming_size"],
+		Cutting:                   params["cutting"],
+		CuttingTolerance:          params["cutting_tolerance"],
+		Shaping:                   params["shaping"],
+		ShapingTolerance:          params["shaping_tolerance"],
+		Rounding:                  params["rounding"],
+		RoundingTolerance:         params["rounding_tolerance"],
+		Engraving:                 params["engraving"],
+		EngravingTolerance:        params["engraving_tolerance"],
+		WireCutSpec:               params["wire_cut_spec"],
+		GrindingSpec:              params["grinding_spec"],
+		GrindingCenterThickness:   params["grinding_center_thickness"],
+		GrindingTolerance:         params["grinding_tolerance"],
+		RoughPolishSpec:           params["rough_polish_spec"],
+		PolishingCenterThickness:  params["polishing_center_thickness"],
+		RoughPolishTolerance:      params["rough_polish_tolerance"],
+		FinePolishSpec:            params["fine_polish_spec"],
+		FinePolishCenterThickness: params["fine_polish_center_thickness"],
+		FinePolishTolerance:       params["fine_polish_tolerance"],
+		Remark:                    params["remark"],
+	}
+}

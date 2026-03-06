@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import moment from 'moment'
 import { salesTrendList } from '@/api/system'
@@ -36,8 +36,9 @@ const ranges: Record<string, [moment.Moment, moment.Moment]> = {
   '30天': [moment().add(-30, 'days').startOf('day'), moment().startOf('day')],
 }
 
-const handleRangeChange = (val: string) => {
-  dateRange.value = ranges[val]
+const handleRangeChange = (val: string | number | boolean | undefined) => {
+  const key = String(val ?? '7天')
+  dateRange.value = ranges[key] ?? ranges['7天']!
   fetchData()
 }
 

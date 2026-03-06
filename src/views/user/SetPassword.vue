@@ -78,6 +78,7 @@ const form = reactive({
 })
 
 const validateConfirm = (rule: any, value: any, callback: any) => {
+  void rule
   if (value === '') {
     callback(new Error('请再次输入新密码'))
   } else if (value !== form.new_password) {

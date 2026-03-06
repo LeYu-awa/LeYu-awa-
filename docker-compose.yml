@@ -24,7 +24,10 @@ services:
       retries: 5
 
   backend:
-    image: crpi-fxfn0d3muc4rao84.cn-beijing.personal.cr.aliyuncs.com/luoyubianguicheng/fengxu:backend-latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: erp_backend_local:latest
     container_name: erp_backend
     restart: always
     ports:
@@ -42,7 +45,10 @@ services:
       - ./backend/config.yaml:/app/config.yaml
 
   frontend:
-    image: crpi-fxfn0d3muc4rao84.cn-beijing.personal.cr.aliyuncs.com/luoyubianguicheng/fengxu:frontend-latest
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: erp_frontend_local:latest
     container_name: erp_frontend
     restart: always
     ports:

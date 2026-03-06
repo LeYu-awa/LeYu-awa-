@@ -35,6 +35,7 @@ func AutoMigrate() {
 		&models.ProcessParameter{},
 		&models.WorkOrder{},
 		&models.WorkOrderExec{},
+		&models.Dispatch{},
 		&models.QualityStandard{},
 		&models.QualityInspection{},
 		&models.QualityResult{},

@@ -142,7 +142,7 @@ const getStatusType = (status: string) => {
   if (status === '已完成') return 'success'
   if (status === '生产中') return 'primary'
   if (status === '待排产') return 'info'
-  return ''
+  return undefined
 }
 
 const handleQuery = () => {

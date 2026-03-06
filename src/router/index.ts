@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import MainLayout from '../layout/MainLayout.vue'
-import { useUserStore } from '../stores/user'
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -84,16 +83,15 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to, from, next) => {
-  const userStore = useUserStore()
+router.beforeEach((to) => {
   const token = localStorage.getItem('token')
   
   if (to.meta.requiresAuth && !token) {
-    next('/login')
+    return '/login'
   } else if (to.path === '/login' && token) {
-    next('/')
+    return '/'
   } else {
-    next()
+    return true
   }
 })
 

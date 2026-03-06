@@ -35,8 +35,9 @@ const ranges: Record<string, [moment.Moment, moment.Moment]> = {
   '30天': [moment().add(-30, 'days').startOf('day'), moment().startOf('day')],
 }
 
-const handleRangeChange = (val: string) => {
-  dateRange.value = ranges[val]
+const handleRangeChange = (val: string | number | boolean | undefined) => {
+  const key = String(val ?? '7天')
+  dateRange.value = ranges[key] ?? ranges['7天']!
   fetchData()
 }
 

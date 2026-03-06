@@ -119,8 +119,14 @@ const changeLanguage = () => {
 
 const updateRules = () => {
   const { t } = useI18n()
-  rules.username[0].message = t('login.usernameRequired')
-  rules.password[0].message = t('login.passwordRequired')
+  const usernameRules = rules.username as any
+  const passwordRules = rules.password as any
+  if (Array.isArray(usernameRules) && usernameRules[0]) {
+    usernameRules[0].message = t('login.usernameRequired')
+  }
+  if (Array.isArray(passwordRules) && passwordRules[0]) {
+    passwordRules[0].message = t('login.passwordRequired')
+  }
 }
 
 onMounted(() => {

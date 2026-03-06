@@ -1,0 +1,121 @@
+package controller
+
+import (
+	"erp-new/backend/repository"
+	"erp-new/backend/service"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+var processService *service.ProcessService
+
+func InitProcessService(repo *repository.ProcessRepository) {
+	processService = service.NewProcessService(repo)
+}
+
+// @Summary 获取工艺列表
+// @Description 按产品名称和产品类型查询工艺
+// @Tags process
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param name query string false "产品名称"
+// @Param product_type query string false "产品类型"
+// @Success 200 {object} map[string]interface{}
+// @Router /process [get]
+func ListProcess(c *gin.Context) {
+	name := c.Query("name")
+	productType := c.Query("product_type")
+	list, err := processService.ListProcess(name, productType)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+}
+
+// @Summary 获取工艺详情
+// @Description 根据ID获取工艺详情
+// @Tags process
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "工艺ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /process/{id} [get]
+func GetProcessByID(c *gin.Context) {
+	id := c.Param("id")
+	process, err := processService.GetProcessByID(id)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": process})
+}
+
+// @Summary 新增工艺
+// @Description 创建工艺及参数
+// @Tags process
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body service.ProcessInput true "工艺参数"
+// @Success 200 {object} map[string]interface{}
+// @Router /process [post]
+func CreateProcess(c *gin.Context) {
+	var input service.ProcessInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	process, err := processService.CreateProcess(input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Process created", "data": process})
+}
+
+// @Summary 更新工艺
+// @Description 更新指定工艺及参数
+// @Tags process
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "工艺ID"
+// @Param request body service.ProcessInput true "工艺参数"
+// @Success 200 {object} map[string]interface{}
+// @Router /process/{id} [put]
+func UpdateProcess(c *gin.Context) {
+	id := c.Param("id")
+	var input service.ProcessInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	process, err := processService.UpdateProcess(id, input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Process updated", "data": process})
+}
+
+// @Summary 删除工艺
+// @Description 根据ID删除工艺
+// @Tags process
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "工艺ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /process/{id} [delete]
+func DeleteProcess(c *gin.Context) {
+	id := c.Param("id")
+	if err := processService.DeleteProcess(id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Process deleted"})
+}

@@ -22,18 +22,18 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="生产单号" prop="orderNo">
+            <el-form-item label="生产单号" prop="workOrderId">
               <el-select 
-                v-model="dispatchForm.orderNo" 
+                v-model="dispatchForm.workOrderId" 
                 placeholder="请选择生产单号" 
                 style="width: 100%"
                 filterable
               >
                 <el-option
-                  v-for="item in orderList"
-                  :key="item.orderNo"
-                  :label="item.orderNo + ' - ' + item.productName"
-                  :value="item.orderNo"
+                  v-for="item in workOrders"
+                  :key="item.work_order_id"
+                  :label="item.work_order_no"
+                  :value="item.work_order_id"
                 />
               </el-select>
             </el-form-item>
@@ -50,10 +50,10 @@
                 @change="handleTeamChange"
               >
                 <el-option
-                  v-for="item in teamList"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
+                  v-for="item in teams"
+                  :key="item.team_id"
+                  :label="item.team_name"
+                  :value="item.team_id"
                 />
               </el-select>
             </el-form-item>
@@ -67,10 +67,10 @@
                 :disabled="!dispatchForm.teamId"
               >
                 <el-option
-                  v-for="item in currentOperators"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
+                  v-for="item in operators"
+                  :key="item.employee_id"
+                  :label="item.employee_name"
+                  :value="item.employee_id"
                 />
               </el-select>
             </el-form-item>
@@ -84,6 +84,7 @@
                 v-model="dispatchForm.dispatchDate"
                 type="date"
                 placeholder="选择日期"
+                value-format="YYYY-MM-DD"
                 style="width: 100%"
               />
             </el-form-item>
@@ -115,7 +116,7 @@
       <div class="print-preview">
         <h3>生产派工单</h3>
         <p><strong>单号：</strong>{{ dispatchForm.dispatchNo }}</p>
-        <p><strong>生产单号：</strong>{{ dispatchForm.orderNo }}</p>
+        <p><strong>生产单号：</strong>{{ getWorkOrderNo(dispatchForm.workOrderId) }}</p>
         <p><strong>班组：</strong>{{ getTeamName(dispatchForm.teamId) }}</p>
         <p><strong>操作人：</strong>{{ getOperatorName(dispatchForm.operatorId) }}</p>
         <p><strong>数量：</strong>{{ dispatchForm.quantity }}</p>
@@ -137,12 +138,13 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { Printer } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
+import { dispatchCreate, dispatchReference, teamList, teamMembers, workOrderOptions } from '@/api/production'
 
 interface DispatchForm {
   dispatchNo: string
-  orderNo: string
-  teamId: string
-  operatorId: string
+  workOrderId: number | null
+  teamId: number | null
+  operatorId: number | null
   dispatchDate: string
   quantity: number
   remark: string
@@ -153,83 +155,71 @@ const printVisible = ref(false)
 
 const dispatchForm = reactive<DispatchForm>({
   dispatchNo: '',
-  orderNo: '',
-  teamId: '',
-  operatorId: '',
+  workOrderId: null,
+  teamId: null,
+  operatorId: null,
   dispatchDate: dayjs().format('YYYY-MM-DD'),
   quantity: 0,
   remark: ''
 })
 
-// 模拟数据
-const orderList = [
-  { orderNo: 'PO20231001001', productName: '晶圆 A' },
-  { orderNo: 'PO20231001002', productName: '晶圆 B' }
-]
-
-const teamList = [
-  { id: 't001', name: '研磨班' },
-  { id: 't002', name: '抛光班' },
-  { id: 't003', name: '清洗班' }
-]
-
-const operatorData: Record<string, { id: string; name: string }[]> = {
-  't001': [
-    { id: 'op001', name: '张三' },
-    { id: 'op002', name: '李四' }
-  ],
-  't002': [
-    { id: 'op003', name: '王五' },
-    { id: 'op004', name: '赵六' }
-  ],
-  't003': [
-    { id: 'op005', name: '孙七' }
-  ]
-}
-
-const currentOperators = ref<{ id: string; name: string }[]>([])
+const workOrders = ref<any[]>([])
+const teams = ref<any[]>([])
+const operators = ref<any[]>([])
 
 const rules = reactive<FormRules>({
-  orderNo: [{ required: true, message: '请选择生产单号', trigger: 'change' }],
+  workOrderId: [{ required: true, message: '请选择生产单号', trigger: 'change' }],
   teamId: [{ required: true, message: '请选择班组', trigger: 'change' }],
   operatorId: [{ required: true, message: '请选择操作人员', trigger: 'change' }],
   dispatchDate: [{ required: true, message: '请选择派工日期', trigger: 'change' }],
   quantity: [{ required: true, message: '请输入数量', trigger: 'blur' }]
 })
 
-const generateDispatchNo = () => {
-  const date = dayjs().format('YYYYMM')
-  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0')
-  dispatchForm.dispatchNo = `PG${date}-${random}`
+const loadReference = async () => {
+  const res: any = await dispatchReference()
+  if (res.code === 200 && res.data) {
+    dispatchForm.dispatchNo = res.data.dispatch_no
+    dispatchForm.dispatchDate = res.data.dispatch_date || dayjs().format('YYYY-MM-DD')
+  }
 }
 
-onMounted(() => {
-  generateDispatchNo()
+const loadWorkOrders = async () => {
+  const res: any = await workOrderOptions()
+  if (res.code === 200) {
+    workOrders.value = res.data || []
+  }
+}
+
+const loadTeams = async () => {
+  const res: any = await teamList()
+  if (res.code === 200) {
+    teams.value = res.data || []
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadReference(), loadWorkOrders(), loadTeams()])
 })
 
-const handleTeamChange = (val: string) => {
-  dispatchForm.operatorId = ''
-  currentOperators.value = operatorData[val] || []
-}
-
-const submitForm = async (formEl: FormInstance | undefined) => {
-  if (!formEl) return
-  await formEl.validate((valid, fields) => {
-    if (valid) {
-      console.log('submit!', dispatchForm)
-      ElMessage.success('派工成功！')
-      generateDispatchNo() // 重新生成单号
-    } else {
-      console.log('error submit!', fields)
-    }
-  })
+const handleTeamChange = async (val: number) => {
+  dispatchForm.operatorId = null
+  operators.value = []
+  const res: any = await teamMembers(val)
+  if (res.code === 200) {
+    operators.value = res.data || []
+  }
 }
 
 const resetForm = (formEl: FormInstance | undefined) => {
   if (!formEl) return
   formEl.resetFields()
-  currentOperators.value = []
-  generateDispatchNo()
+  operators.value = []
+  dispatchForm.workOrderId = null
+  dispatchForm.teamId = null
+  dispatchForm.operatorId = null
+  dispatchForm.quantity = 0
+  dispatchForm.remark = ''
+  loadReference()
 }
 
 const handlePrint = () => {
@@ -241,7 +231,32 @@ const confirmPrint = () => {
   printVisible.value = false
 }
 
-const getTeamName = (id: string) => teamList.find(t => t.id === id)?.name || ''
-const getOperatorName = (id: string) => currentOperators.value.find(o => o.id === id)?.name || ''
+const submitForm = async (formEl: FormInstance | undefined) => {
+  if (!formEl) return
+  await formEl.validate(async (valid) => {
+    if (!valid) return
+    if (!dispatchForm.workOrderId || !dispatchForm.teamId || !dispatchForm.operatorId) return
+
+    const res: any = await dispatchCreate({
+      dispatch_no: dispatchForm.dispatchNo,
+      work_order_id: dispatchForm.workOrderId,
+      team_id: dispatchForm.teamId,
+      operator_id: dispatchForm.operatorId,
+      dispatch_date: dispatchForm.dispatchDate,
+      quantity: dispatchForm.quantity,
+      remark: dispatchForm.remark
+    })
+    if (res.code === 200) {
+      ElMessage.success('派工成功！')
+      await loadReference()
+    } else {
+      ElMessage.error(res.message || '派工失败')
+    }
+  })
+}
+
+const getTeamName = (id: number | null) => teams.value.find((t: any) => t.team_id === id)?.team_name || ''
+const getOperatorName = (id: number | null) => operators.value.find((o: any) => o.employee_id === id)?.employee_name || ''
+const getWorkOrderNo = (id: number | null) => workOrders.value.find((w: any) => w.work_order_id === id)?.work_order_no || ''
 
 </script>

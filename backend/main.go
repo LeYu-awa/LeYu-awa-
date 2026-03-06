@@ -42,6 +42,24 @@ func main() {
 	controller.InitCustomerService(customerRepo)
 	_ = customerService
 
+	teamRepo := repository.NewTeamRepository(global.DB)
+	controller.InitTeamService(teamRepo)
+
+	employeeRepo := repository.NewEmployeeRepository(global.DB)
+	controller.InitEmployeeService(employeeRepo, teamRepo)
+
+	processRepo := repository.NewProcessRepository(global.DB)
+	controller.InitProcessService(processRepo)
+
+	stockRepo := repository.NewStockRepository(global.DB)
+	controller.InitStockService(stockRepo)
+
+	dispatchRepo := repository.NewDispatchRepository(global.DB)
+	controller.InitDispatchService(dispatchRepo)
+
+	statisticRepo := repository.NewStatisticRepository(global.DB)
+	controller.InitStatisticService(statisticRepo)
+
 	r := gin.Default()
 	routes.InitRoutes(r)
 
