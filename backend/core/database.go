@@ -50,6 +50,14 @@ func AutoMigrate() {
 		&models.RolePermission{},
 		&models.UserRole{},
 		&models.User{},
+		&models.PurchaseRequest{},
+		&models.PurchaseRequestItem{},
+		&models.ProductionOrder{},
+		&models.ProductionBatch{},
+		&models.ProductionDispatch{},
+		&models.ProductStockIn{},
+		&models.ProductStockOut{},
+		&models.ProductStockReturn{},
 	)
 	InitDefaultData()
 }

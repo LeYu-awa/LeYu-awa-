@@ -4,6 +4,1356 @@
         "contact": {}
     },
     "paths": {
+        "/api/product_stock_in": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取所有产品入库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "获取产品入库列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "创建新的产品入库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "创建产品入库记录",
+                "parameters": [
+                    {
+                        "description": "产品入库信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.CreateProductStockInInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_in/production/:production_no": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据生产单号查询入库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "根据生产单号获取入库记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "生产单号",
+                        "name": "production_no",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_in/query": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据条件查询产品入库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "查询产品入库记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "生产单号",
+                        "name": "production_no",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "采购单号",
+                        "name": "purchase_no",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "客户编码",
+                        "name": "customer_code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "材料名称",
+                        "name": "material_name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "产品类型",
+                        "name": "product_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "规格",
+                        "name": "specification",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "开始日期",
+                        "name": "start_date",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "结束日期",
+                        "name": "end_date",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_in/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "按材料名称、产品类型、规格汇总入库数量",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "获取入库汇总",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_in/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据 ID 获取产品入库详情",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "根据 ID 获取产品入库记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "入库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "更新指定产品入库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "更新产品入库记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "入库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "产品入库信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.UpdateProductStockInInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "删除指定产品入库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_in"
+                ],
+                "summary": "删除产品入库记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "入库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取所有产品出库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "获取产品出库列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "创建新的产品出库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "创建产品出库记录",
+                "parameters": [
+                    {
+                        "description": "产品出库信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.CreateProductStockOutInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/:id/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "管理员审批出库单",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "审批出库单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "出库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "审批信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.ApproveStockOutInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/:id/complete": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "确认出库完成",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "完成出库",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "出库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/available_stock": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据规格、材料名称、产品类型获取可用库存",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "获取可用库存",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "规格",
+                        "name": "specification",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "材料名称",
+                        "name": "material_name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "产品类型",
+                        "name": "product_type",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/query": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据条件查询产品出库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "查询产品出库记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "规格",
+                        "name": "specification",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "材料名称",
+                        "name": "material_name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "产品类型",
+                        "name": "product_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "生产单号",
+                        "name": "production_no",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/return": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "创建新的产品退库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "创建产品退库记录",
+                "parameters": [
+                    {
+                        "description": "产品退库信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.CreateProductStockReturnInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/stock_out_id/:stock_out_id/returns": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据出库 ID 获取退库记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "获取出库退库记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "出库 ID",
+                        "name": "stock_out_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/product_stock_out/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据 ID 获取产品出库详情",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "product_stock_out"
+                ],
+                "summary": "根据 ID 获取产品出库记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "出库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/production_order": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取所有生产订单列表",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "获取生产订单列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "创建新的生产订单",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "创建生产订单",
+                "parameters": [
+                    {
+                        "description": "生产订单信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.CreateProductionOrderInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/production_order/query": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据条件查询生产订单",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "查询生产订单",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "开始日期",
+                        "name": "start_date",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "结束日期",
+                        "name": "end_date",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "客户名称",
+                        "name": "customer_name",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "生产单号",
+                        "name": "production_no",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/production_order/uncompleted": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取所有未完成的生产订单列表",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "获取未完成订单列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/production_order/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据 ID 获取生产订单详情",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "根据 ID 获取生产订单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "生产订单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "更新指定生产订单信息",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "更新生产订单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "生产订单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "生产订单信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.UpdateProductionOrderInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "删除指定生产订单",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "删除生产订单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "生产订单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/production_order/{id}/complete": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "将指定生产订单标记为完成",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "完成生产订单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "生产订单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/production_order/{id}/completed_quantity": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "更新生产订单的已完成数量",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "production_order"
+                ],
+                "summary": "更新已完成数量",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "生产订单 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "已完成数量",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/purchase_request": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取所有采购申请列表",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "获取采购申请列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "创建新的采购申请",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "创建采购申请",
+                "parameters": [
+                    {
+                        "description": "采购申请信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.CreatePurchaseRequestInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/purchase_request/pending": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取所有待审批的采购申请列表",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "获取待审批的采购申请",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/purchase_request/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "根据 ID 获取采购申请详情",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "根据 ID 获取采购申请",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "采购申请 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "更新指定采购申请信息",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "更新采购申请",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "采购申请 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "采购申请信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/controller.UpdatePurchaseRequestInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "删除指定采购申请",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "删除采购申请",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "采购申请 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/purchase_request/{id}/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "审批通过指定采购申请",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "审批通过采购申请",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "采购申请 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/purchase_request/{id}/reject": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "拒绝指定采购申请",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "purchase_request"
+                ],
+                "summary": "拒绝采购申请",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "采购申请 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/statistic/home/overview": {
             "get": {
                 "security": [
@@ -988,6 +2338,24 @@
         }
     },
     "definitions": {
+        "controller.ApproveStockOutInput": {
+            "type": "object",
+            "required": [
+                "approved",
+                "approver_id"
+            ],
+            "properties": {
+                "approved": {
+                    "type": "boolean"
+                },
+                "approver_id": {
+                    "type": "integer"
+                },
+                "remark": {
+                    "type": "string"
+                }
+            }
+        },
         "controller.BatchCreateEmployeeInput": {
             "type": "object",
             "required": [
@@ -1080,6 +2448,277 @@
                 }
             }
         },
+        "controller.CreateProductStockInInput": {
+            "type": "object",
+            "required": [
+                "material_name",
+                "stock_in_quantity",
+                "unit"
+            ],
+            "properties": {
+                "customer_code": {
+                    "type": "string"
+                },
+                "material_name": {
+                    "type": "string"
+                },
+                "operator_id": {
+                    "type": "integer"
+                },
+                "product_type": {
+                    "type": "string"
+                },
+                "production_no": {
+                    "type": "string"
+                },
+                "purchase_order_no": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "specification": {
+                    "type": "string"
+                },
+                "stock_in_date": {
+                    "type": "string"
+                },
+                "stock_in_quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "total_quantity": {
+                    "type": "integer"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "warehouse_location": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.CreateProductStockOutInput": {
+            "type": "object",
+            "required": [
+                "material_name",
+                "out_quantity",
+                "stock_in_id"
+            ],
+            "properties": {
+                "customer": {
+                    "type": "string"
+                },
+                "customer_code": {
+                    "type": "string"
+                },
+                "material_code": {
+                    "type": "string"
+                },
+                "material_name": {
+                    "type": "string"
+                },
+                "out_date": {
+                    "type": "string"
+                },
+                "out_person_id": {
+                    "type": "integer"
+                },
+                "out_quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "price": {
+                    "type": "number"
+                },
+                "product_type": {
+                    "type": "string"
+                },
+                "production_no": {
+                    "type": "string"
+                },
+                "purchase_order_no": {
+                    "type": "string"
+                },
+                "recipient_id": {
+                    "type": "integer"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "specification": {
+                    "type": "string"
+                },
+                "stock_in_id": {
+                    "type": "integer"
+                },
+                "stock_in_no": {
+                    "type": "string"
+                },
+                "stock_quantity": {
+                    "type": "integer"
+                },
+                "unit": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.CreateProductStockReturnInput": {
+            "type": "object",
+            "required": [
+                "return_quantity",
+                "stock_out_id"
+            ],
+            "properties": {
+                "remark": {
+                    "type": "string"
+                },
+                "return_date": {
+                    "type": "string"
+                },
+                "return_person_id": {
+                    "type": "integer"
+                },
+                "return_quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "stock_out_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "controller.CreateProductionBatchInput": {
+            "type": "object",
+            "required": [
+                "batch_no",
+                "quantity"
+            ],
+            "properties": {
+                "batch_date": {
+                    "type": "string"
+                },
+                "batch_no": {
+                    "type": "integer"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
+        "controller.CreateProductionOrderInput": {
+            "type": "object",
+            "required": [
+                "customer_id",
+                "delivery_date",
+                "order_no",
+                "product_id",
+                "product_name",
+                "product_type",
+                "production_no",
+                "quantity"
+            ],
+            "properties": {
+                "batch_dates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/controller.CreateProductionBatchInput"
+                    }
+                },
+                "customer_id": {
+                    "type": "integer"
+                },
+                "delivery_date": {
+                    "type": "string"
+                },
+                "order_no": {
+                    "type": "string"
+                },
+                "process_id": {
+                    "type": "integer"
+                },
+                "product_id": {
+                    "type": "integer"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "product_type": {
+                    "type": "string"
+                },
+                "production_no": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "specification": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.CreatePurchaseRequestInput": {
+            "type": "object",
+            "required": [
+                "department",
+                "items"
+            ],
+            "properties": {
+                "applicant_id": {
+                    "type": "integer"
+                },
+                "department": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/controller.CreatePurchaseRequestItemInput"
+                    }
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "request_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.CreatePurchaseRequestItemInput": {
+            "type": "object",
+            "required": [
+                "material_name",
+                "quantity",
+                "unit"
+            ],
+            "properties": {
+                "delivery_date": {
+                    "type": "string"
+                },
+                "material_name": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "specification": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "usage": {
+                    "type": "string"
+                }
+            }
+        },
         "controller.CreateStockOutInput": {
             "type": "object",
             "required": [
@@ -1153,6 +2792,108 @@
                     "type": "string"
                 },
                 "customer_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.UpdateProductStockInInput": {
+            "type": "object",
+            "properties": {
+                "customer_code": {
+                    "type": "string"
+                },
+                "material_name": {
+                    "type": "string"
+                },
+                "product_type": {
+                    "type": "string"
+                },
+                "production_no": {
+                    "type": "string"
+                },
+                "purchase_order_no": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "specification": {
+                    "type": "string"
+                },
+                "stock_in_quantity": {
+                    "type": "integer"
+                },
+                "total_quantity": {
+                    "type": "integer"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "warehouse_location": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.UpdateProductionOrderInput": {
+            "type": "object",
+            "properties": {
+                "batch_dates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/controller.CreateProductionBatchInput"
+                    }
+                },
+                "customer_id": {
+                    "type": "integer"
+                },
+                "delivery_date": {
+                    "type": "string"
+                },
+                "order_no": {
+                    "type": "string"
+                },
+                "process_id": {
+                    "type": "integer"
+                },
+                "product_id": {
+                    "type": "integer"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "product_type": {
+                    "type": "string"
+                },
+                "production_no": {
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "integer"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "specification": {
+                    "type": "string"
+                }
+            }
+        },
+        "controller.UpdatePurchaseRequestInput": {
+            "type": "object",
+            "properties": {
+                "department": {
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/controller.CreatePurchaseRequestItemInput"
+                    }
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "request_date": {
                     "type": "string"
                 }
             }

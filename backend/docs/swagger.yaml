@@ -1,4 +1,16 @@
 definitions:
+  controller.ApproveStockOutInput:
+    properties:
+      approved:
+        type: boolean
+      approver_id:
+        type: integer
+      remark:
+        type: string
+    required:
+    - approved
+    - approver_id
+    type: object
   controller.BatchCreateEmployeeInput:
     properties:
       names:
@@ -61,6 +73,192 @@ definitions:
     - employee_name
     - team_id
     type: object
+  controller.CreateProductStockInInput:
+    properties:
+      customer_code:
+        type: string
+      material_name:
+        type: string
+      operator_id:
+        type: integer
+      product_type:
+        type: string
+      production_no:
+        type: string
+      purchase_order_no:
+        type: string
+      remark:
+        type: string
+      specification:
+        type: string
+      stock_in_date:
+        type: string
+      stock_in_quantity:
+        minimum: 1
+        type: integer
+      total_quantity:
+        type: integer
+      unit:
+        type: string
+      warehouse_location:
+        type: string
+    required:
+    - material_name
+    - stock_in_quantity
+    - unit
+    type: object
+  controller.CreateProductStockOutInput:
+    properties:
+      customer:
+        type: string
+      customer_code:
+        type: string
+      material_code:
+        type: string
+      material_name:
+        type: string
+      out_date:
+        type: string
+      out_person_id:
+        type: integer
+      out_quantity:
+        minimum: 1
+        type: integer
+      price:
+        type: number
+      product_type:
+        type: string
+      production_no:
+        type: string
+      purchase_order_no:
+        type: string
+      recipient_id:
+        type: integer
+      remark:
+        type: string
+      specification:
+        type: string
+      stock_in_id:
+        type: integer
+      stock_in_no:
+        type: string
+      stock_quantity:
+        type: integer
+      unit:
+        type: string
+    required:
+    - material_name
+    - out_quantity
+    - stock_in_id
+    type: object
+  controller.CreateProductStockReturnInput:
+    properties:
+      remark:
+        type: string
+      return_date:
+        type: string
+      return_person_id:
+        type: integer
+      return_quantity:
+        minimum: 1
+        type: integer
+      stock_out_id:
+        type: integer
+    required:
+    - return_quantity
+    - stock_out_id
+    type: object
+  controller.CreateProductionBatchInput:
+    properties:
+      batch_date:
+        type: string
+      batch_no:
+        type: integer
+      quantity:
+        minimum: 1
+        type: integer
+    required:
+    - batch_no
+    - quantity
+    type: object
+  controller.CreateProductionOrderInput:
+    properties:
+      batch_dates:
+        items:
+          $ref: '#/definitions/controller.CreateProductionBatchInput'
+        type: array
+      customer_id:
+        type: integer
+      delivery_date:
+        type: string
+      order_no:
+        type: string
+      process_id:
+        type: integer
+      product_id:
+        type: integer
+      product_name:
+        type: string
+      product_type:
+        type: string
+      production_no:
+        type: string
+      quantity:
+        minimum: 1
+        type: integer
+      remark:
+        type: string
+      specification:
+        type: string
+    required:
+    - customer_id
+    - delivery_date
+    - order_no
+    - product_id
+    - product_name
+    - product_type
+    - production_no
+    - quantity
+    type: object
+  controller.CreatePurchaseRequestInput:
+    properties:
+      applicant_id:
+        type: integer
+      department:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/controller.CreatePurchaseRequestItemInput'
+        minItems: 1
+        type: array
+      remark:
+        type: string
+      request_date:
+        type: string
+    required:
+    - department
+    - items
+    type: object
+  controller.CreatePurchaseRequestItemInput:
+    properties:
+      delivery_date:
+        type: string
+      material_name:
+        type: string
+      quantity:
+        minimum: 1
+        type: integer
+      specification:
+        type: string
+      unit:
+        type: string
+      usage:
+        type: string
+    required:
+    - material_name
+    - quantity
+    - unit
+    type: object
   controller.CreateStockOutInput:
     properties:
       customer_material_code:
@@ -110,6 +308,73 @@ definitions:
       contact_phone:
         type: string
       customer_name:
+        type: string
+    type: object
+  controller.UpdateProductStockInInput:
+    properties:
+      customer_code:
+        type: string
+      material_name:
+        type: string
+      product_type:
+        type: string
+      production_no:
+        type: string
+      purchase_order_no:
+        type: string
+      remark:
+        type: string
+      specification:
+        type: string
+      stock_in_quantity:
+        type: integer
+      total_quantity:
+        type: integer
+      unit:
+        type: string
+      warehouse_location:
+        type: string
+    type: object
+  controller.UpdateProductionOrderInput:
+    properties:
+      batch_dates:
+        items:
+          $ref: '#/definitions/controller.CreateProductionBatchInput'
+        type: array
+      customer_id:
+        type: integer
+      delivery_date:
+        type: string
+      order_no:
+        type: string
+      process_id:
+        type: integer
+      product_id:
+        type: integer
+      product_name:
+        type: string
+      product_type:
+        type: string
+      production_no:
+        type: string
+      quantity:
+        type: integer
+      remark:
+        type: string
+      specification:
+        type: string
+    type: object
+  controller.UpdatePurchaseRequestInput:
+    properties:
+      department:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/controller.CreatePurchaseRequestItemInput'
+        type: array
+      remark:
+        type: string
+      request_date:
         type: string
     type: object
   controller.UpdateUserInput:
@@ -187,6 +452,861 @@ definitions:
 info:
   contact: {}
 paths:
+  /api/product_stock_in:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有产品入库记录
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取产品入库列表
+      tags:
+      - product_stock_in
+    post:
+      consumes:
+      - application/json
+      description: 创建新的产品入库记录
+      parameters:
+      - description: 产品入库信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateProductStockInInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 创建产品入库记录
+      tags:
+      - product_stock_in
+  /api/product_stock_in/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: 删除指定产品入库记录
+      parameters:
+      - description: 入库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 删除产品入库记录
+      tags:
+      - product_stock_in
+    get:
+      consumes:
+      - application/json
+      description: 根据 ID 获取产品入库详情
+      parameters:
+      - description: 入库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 根据 ID 获取产品入库记录
+      tags:
+      - product_stock_in
+    put:
+      consumes:
+      - application/json
+      description: 更新指定产品入库记录
+      parameters:
+      - description: 入库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 产品入库信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.UpdateProductStockInInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 更新产品入库记录
+      tags:
+      - product_stock_in
+  /api/product_stock_in/production/:production_no:
+    get:
+      consumes:
+      - application/json
+      description: 根据生产单号查询入库记录
+      parameters:
+      - description: 生产单号
+        in: path
+        name: production_no
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 根据生产单号获取入库记录
+      tags:
+      - product_stock_in
+  /api/product_stock_in/query:
+    get:
+      consumes:
+      - application/json
+      description: 根据条件查询产品入库记录
+      parameters:
+      - description: 生产单号
+        in: query
+        name: production_no
+        type: string
+      - description: 采购单号
+        in: query
+        name: purchase_no
+        type: string
+      - description: 客户编码
+        in: query
+        name: customer_code
+        type: string
+      - description: 材料名称
+        in: query
+        name: material_name
+        type: string
+      - description: 产品类型
+        in: query
+        name: product_type
+        type: string
+      - description: 规格
+        in: query
+        name: specification
+        type: string
+      - description: 开始日期
+        in: query
+        name: start_date
+        type: string
+      - description: 结束日期
+        in: query
+        name: end_date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 查询产品入库记录
+      tags:
+      - product_stock_in
+  /api/product_stock_in/summary:
+    get:
+      consumes:
+      - application/json
+      description: 按材料名称、产品类型、规格汇总入库数量
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取入库汇总
+      tags:
+      - product_stock_in
+  /api/product_stock_out:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有产品出库记录
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取产品出库列表
+      tags:
+      - product_stock_out
+    post:
+      consumes:
+      - application/json
+      description: 创建新的产品出库记录
+      parameters:
+      - description: 产品出库信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateProductStockOutInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 创建产品出库记录
+      tags:
+      - product_stock_out
+  /api/product_stock_out/:id/approve:
+    post:
+      consumes:
+      - application/json
+      description: 管理员审批出库单
+      parameters:
+      - description: 出库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 审批信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.ApproveStockOutInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 审批出库单
+      tags:
+      - product_stock_out
+  /api/product_stock_out/:id/complete:
+    post:
+      consumes:
+      - application/json
+      description: 确认出库完成
+      parameters:
+      - description: 出库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 完成出库
+      tags:
+      - product_stock_out
+  /api/product_stock_out/{id}:
+    get:
+      consumes:
+      - application/json
+      description: 根据 ID 获取产品出库详情
+      parameters:
+      - description: 出库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 根据 ID 获取产品出库记录
+      tags:
+      - product_stock_out
+  /api/product_stock_out/available_stock:
+    get:
+      consumes:
+      - application/json
+      description: 根据规格、材料名称、产品类型获取可用库存
+      parameters:
+      - description: 规格
+        in: query
+        name: specification
+        type: string
+      - description: 材料名称
+        in: query
+        name: material_name
+        type: string
+      - description: 产品类型
+        in: query
+        name: product_type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取可用库存
+      tags:
+      - product_stock_out
+  /api/product_stock_out/query:
+    get:
+      consumes:
+      - application/json
+      description: 根据条件查询产品出库记录
+      parameters:
+      - description: 规格
+        in: query
+        name: specification
+        type: string
+      - description: 材料名称
+        in: query
+        name: material_name
+        type: string
+      - description: 产品类型
+        in: query
+        name: product_type
+        type: string
+      - description: 生产单号
+        in: query
+        name: production_no
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 查询产品出库记录
+      tags:
+      - product_stock_out
+  /api/product_stock_out/return:
+    post:
+      consumes:
+      - application/json
+      description: 创建新的产品退库记录
+      parameters:
+      - description: 产品退库信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateProductStockReturnInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 创建产品退库记录
+      tags:
+      - product_stock_out
+  /api/product_stock_out/stock_out_id/:stock_out_id/returns:
+    get:
+      consumes:
+      - application/json
+      description: 根据出库 ID 获取退库记录
+      parameters:
+      - description: 出库 ID
+        in: path
+        name: stock_out_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取出库退库记录
+      tags:
+      - product_stock_out
+  /api/production_order:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有生产订单列表
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取生产订单列表
+      tags:
+      - production_order
+    post:
+      consumes:
+      - application/json
+      description: 创建新的生产订单
+      parameters:
+      - description: 生产订单信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreateProductionOrderInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 创建生产订单
+      tags:
+      - production_order
+  /api/production_order/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: 删除指定生产订单
+      parameters:
+      - description: 生产订单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 删除生产订单
+      tags:
+      - production_order
+    get:
+      consumes:
+      - application/json
+      description: 根据 ID 获取生产订单详情
+      parameters:
+      - description: 生产订单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 根据 ID 获取生产订单
+      tags:
+      - production_order
+    put:
+      consumes:
+      - application/json
+      description: 更新指定生产订单信息
+      parameters:
+      - description: 生产订单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 生产订单信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.UpdateProductionOrderInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 更新生产订单
+      tags:
+      - production_order
+  /api/production_order/{id}/complete:
+    post:
+      consumes:
+      - application/json
+      description: 将指定生产订单标记为完成
+      parameters:
+      - description: 生产订单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 完成生产订单
+      tags:
+      - production_order
+  /api/production_order/{id}/completed_quantity:
+    put:
+      consumes:
+      - application/json
+      description: 更新生产订单的已完成数量
+      parameters:
+      - description: 生产订单 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 已完成数量
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 更新已完成数量
+      tags:
+      - production_order
+  /api/production_order/query:
+    get:
+      consumes:
+      - application/json
+      description: 根据条件查询生产订单
+      parameters:
+      - description: 开始日期
+        in: query
+        name: start_date
+        type: string
+      - description: 结束日期
+        in: query
+        name: end_date
+        type: string
+      - description: 客户名称
+        in: query
+        name: customer_name
+        type: string
+      - description: 生产单号
+        in: query
+        name: production_no
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 查询生产订单
+      tags:
+      - production_order
+  /api/production_order/uncompleted:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有未完成的生产订单列表
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取未完成订单列表
+      tags:
+      - production_order
+  /api/purchase_request:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有采购申请列表
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取采购申请列表
+      tags:
+      - purchase_request
+    post:
+      consumes:
+      - application/json
+      description: 创建新的采购申请
+      parameters:
+      - description: 采购申请信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.CreatePurchaseRequestInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 创建采购申请
+      tags:
+      - purchase_request
+  /api/purchase_request/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: 删除指定采购申请
+      parameters:
+      - description: 采购申请 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 删除采购申请
+      tags:
+      - purchase_request
+    get:
+      consumes:
+      - application/json
+      description: 根据 ID 获取采购申请详情
+      parameters:
+      - description: 采购申请 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 根据 ID 获取采购申请
+      tags:
+      - purchase_request
+    put:
+      consumes:
+      - application/json
+      description: 更新指定采购申请信息
+      parameters:
+      - description: 采购申请 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 采购申请信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/controller.UpdatePurchaseRequestInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 更新采购申请
+      tags:
+      - purchase_request
+  /api/purchase_request/{id}/approve:
+    post:
+      consumes:
+      - application/json
+      description: 审批通过指定采购申请
+      parameters:
+      - description: 采购申请 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 审批通过采购申请
+      tags:
+      - purchase_request
+  /api/purchase_request/{id}/reject:
+    post:
+      consumes:
+      - application/json
+      description: 拒绝指定采购申请
+      parameters:
+      - description: 采购申请 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 拒绝采购申请
+      tags:
+      - purchase_request
+  /api/purchase_request/pending:
+    get:
+      consumes:
+      - application/json
+      description: 获取所有待审批的采购申请列表
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: 获取待审批的采购申请
+      tags:
+      - purchase_request
   /api/statistic/home/overview:
     get:
       consumes:

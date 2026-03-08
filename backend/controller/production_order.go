@@ -1,0 +1,349 @@
+package controller
+
+import (
+	"erp-new/backend/service"
+	"erp-new/backend/utils"
+	"github.com/gin-gonic/gin"
+	"net/http"
+	"strconv"
+)
+
+var productionOrderService *service.ProductionOrderService
+
+func InitProductionOrderService(svc *service.ProductionOrderService) {
+	productionOrderService = svc
+}
+
+type CreateProductionOrderInput struct {
+	OrderNo       string                     `json:"order_no" binding:"required"`
+	ProductionNo  string                     `json:"production_no" binding:"required"`
+	CustomerID    int                        `json:"customer_id" binding:"required"`
+	ProductID     int                        `json:"product_id" binding:"required"`
+	ProductName   string                     `json:"product_name" binding:"required"`
+	Specification string                     `json:"specification"`
+	Quantity      int                        `json:"quantity" binding:"required,min=1"`
+	DeliveryDate  string                     `json:"delivery_date" binding:"required"`
+	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType   string                     `json:"product_type" binding:"required"`
+	ProcessID     int                        `json:"process_id"`
+	Remark        string                     `json:"remark"`
+}
+
+type CreateProductionBatchInput struct {
+	BatchNo   int    `json:"batch_no" binding:"required"`
+	BatchDate string `json:"batch_date"`
+	Quantity  int    `json:"quantity" binding:"required,min=1"`
+}
+
+type UpdateProductionOrderInput struct {
+	OrderNo       string                     `json:"order_no"`
+	ProductionNo  string                     `json:"production_no"`
+	CustomerID    int                        `json:"customer_id"`
+	ProductID     int                        `json:"product_id"`
+	ProductName   string                     `json:"product_name"`
+	Specification string                     `json:"specification"`
+	Quantity      int                        `json:"quantity"`
+	DeliveryDate  string                     `json:"delivery_date"`
+	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType   string                     `json:"product_type"`
+	ProcessID     int                        `json:"process_id"`
+	Remark        string                     `json:"remark"`
+}
+
+// ListProductionOrders 获取生产订单列表
+// @Summary 获取生产订单列表
+// @Description 获取所有生产订单列表
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order [get]
+func ListProductionOrders(c *gin.Context) {
+	orders, err := productionOrderService.GetAllOrders()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
+}
+
+// GetProductionOrderByID 根据 ID 获取生产订单
+// @Summary 根据 ID 获取生产订单
+// @Description 根据 ID 获取生产订单详情
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "生产订单 ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/{id} [get]
+func GetProductionOrderByID(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+	
+	order, err := productionOrderService.GetOrderByID(uint(id))
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "Order not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": order})
+}
+
+// CreateProductionOrder 创建生产订单
+// @Summary 创建生产订单
+// @Description 创建新的生产订单
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body CreateProductionOrderInput true "生产订单信息"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order [post]
+func CreateProductionOrder(c *gin.Context) {
+	var input CreateProductionOrderInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	
+	deliveryDate, err := utils.ParseTime(input.DeliveryDate)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid delivery date format"})
+		return
+	}
+	
+	serviceInput := service.CreateProductionOrderInput{
+		OrderNo:       input.OrderNo,
+		ProductionNo:  input.ProductionNo,
+		CustomerID:    input.CustomerID,
+		ProductID:     input.ProductID,
+		ProductName:   input.ProductName,
+		Specification: input.Specification,
+		Quantity:      input.Quantity,
+		DeliveryDate:  deliveryDate,
+		ProductType:   input.ProductType,
+		ProcessID:     input.ProcessID,
+		Remark:        input.Remark,
+		BatchDates:    make([]service.CreateProductionBatchInput, len(input.BatchDates)),
+	}
+	
+	for i, batch := range input.BatchDates {
+		serviceInput.BatchDates[i] = service.CreateProductionBatchInput{
+			BatchNo:   batch.BatchNo,
+			Quantity:  batch.Quantity,
+		}
+		if batch.BatchDate != "" {
+			if t, err := utils.ParseTime(batch.BatchDate); err == nil {
+				serviceInput.BatchDates[i].BatchDate = t
+			}
+		}
+	}
+	
+	order, err := productionOrderService.CreateOrder(serviceInput)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order created", "data": order})
+}
+
+// UpdateProductionOrder 更新生产订单
+// @Summary 更新生产订单
+// @Description 更新指定生产订单信息
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "生产订单 ID"
+// @Param request body UpdateProductionOrderInput true "生产订单信息"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/{id} [put]
+func UpdateProductionOrder(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+	
+	var input UpdateProductionOrderInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	
+	serviceInput := service.UpdateProductionOrderInput{
+		OrderNo:       input.OrderNo,
+		ProductionNo:  input.ProductionNo,
+		CustomerID:    input.CustomerID,
+		ProductID:     input.ProductID,
+		ProductName:   input.ProductName,
+		Specification: input.Specification,
+		Quantity:      input.Quantity,
+		ProductType:   input.ProductType,
+		ProcessID:     input.ProcessID,
+		Remark:        input.Remark,
+	}
+	
+	if input.DeliveryDate != "" {
+		if t, err := utils.ParseTime(input.DeliveryDate); err == nil {
+			serviceInput.DeliveryDate = t
+		}
+	}
+	
+	if len(input.BatchDates) > 0 {
+		serviceInput.BatchDates = make([]service.CreateProductionBatchInput, len(input.BatchDates))
+		for i, batch := range input.BatchDates {
+			serviceInput.BatchDates[i] = service.CreateProductionBatchInput{
+				BatchNo:   batch.BatchNo,
+				Quantity:  batch.Quantity,
+			}
+			if batch.BatchDate != "" {
+				if t, err := utils.ParseTime(batch.BatchDate); err == nil {
+					serviceInput.BatchDates[i].BatchDate = t
+				}
+			}
+		}
+	}
+	
+	order, err := productionOrderService.UpdateOrder(uint(id), serviceInput)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order updated", "data": order})
+}
+
+// DeleteProductionOrder 删除生产订单
+// @Summary 删除生产订单
+// @Description 删除指定生产订单
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "生产订单 ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/{id} [delete]
+func DeleteProductionOrder(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+	
+	err = productionOrderService.DeleteOrder(uint(id))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order deleted"})
+}
+
+// GetUncompletedOrders 获取未完成订单
+// @Summary 获取未完成订单列表
+// @Description 获取所有未完成的生产订单列表
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/uncompleted [get]
+func GetUncompletedOrders(c *gin.Context) {
+	orders, err := productionOrderService.GetUncompletedOrders()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
+}
+
+// QueryProductionOrders 查询生产订单
+// @Summary 查询生产订单
+// @Description 根据条件查询生产订单
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param start_date query string false "开始日期"
+// @Param end_date query string false "结束日期"
+// @Param customer_name query string false "客户名称"
+// @Param production_no query string false "生产单号"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/query [get]
+func QueryProductionOrders(c *gin.Context) {
+	query := service.OrderQuery{
+		StartDate:    c.Query("start_date"),
+		EndDate:      c.Query("end_date"),
+		CustomerName: c.Query("customer_name"),
+		ProductionNo: c.Query("production_no"),
+	}
+	
+	orders, err := productionOrderService.QueryOrders(query)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
+}
+
+// CompleteProductionOrder 完成生产订单
+// @Summary 完成生产订单
+// @Description 将指定生产订单标记为完成
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "生产订单 ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/{id}/complete [post]
+func CompleteProductionOrder(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+	
+	err = productionOrderService.CompleteOrder(uint(id))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order completed"})
+}
+
+// UpdateCompletedQuantity 更新已完成数量
+// @Summary 更新已完成数量
+// @Description 更新生产订单的已完成数量
+// @Tags production_order
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path int true "生产订单 ID"
+// @Param request body object true "已完成数量"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/production_order/{id}/completed_quantity [put]
+func UpdateCompletedQuantity(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+	
+	var input struct {
+		Quantity int `json:"quantity" binding:"required,min=1"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	
+	err = productionOrderService.UpdateCompletedQuantity(uint(id), input.Quantity)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Completed quantity updated"})
+}

@@ -1,0 +1,98 @@
+package repository
+
+import (
+	"erp-new/backend/models"
+	"gorm.io/gorm"
+)
+
+type PurchaseRequestRepository struct {
+	DB *gorm.DB
+}
+
+func NewPurchaseRequestRepository(db *gorm.DB) *PurchaseRequestRepository {
+	return &PurchaseRequestRepository{DB: db}
+}
+
+func (r *PurchaseRequestRepository) FindAll() ([]models.PurchaseRequest, error) {
+	var requests []models.PurchaseRequest
+	err := r.DB.Preload("Applicant").Preload("Items").Find(&requests).Error
+	return requests, err
+}
+
+func (r *PurchaseRequestRepository) FindByID(id uint) (*models.PurchaseRequest, error) {
+	var request models.PurchaseRequest
+	err := r.DB.Preload("Applicant").Preload("Items").First(&request, id).Error
+	if err != nil {
+		return nil, err
+	}
+	return &request, nil
+}
+
+func (r *PurchaseRequestRepository) FindByRequestNo(requestNo string) (*models.PurchaseRequest, error) {
+	var request models.PurchaseRequest
+	err := r.DB.Preload("Applicant").Preload("Items").Where("request_no = ?", requestNo).First(&request).Error
+	if err != nil {
+		return nil, err
+	}
+	return &request, nil
+}
+
+func (r *PurchaseRequestRepository) Create(request *models.PurchaseRequest) error {
+	return r.DB.Create(request).Error
+}
+
+func (r *PurchaseRequestRepository) CreateWithItems(request *models.PurchaseRequest) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(request).Error; err != nil {
+			return err
+		}
+		for i := range request.Items {
+			request.Items[i].RequestID = request.RequestID
+		}
+		return tx.Create(&request.Items).Error
+	})
+}
+
+func (r *PurchaseRequestRepository) Update(request *models.PurchaseRequest) error {
+	return r.DB.Save(request).Error
+}
+
+func (r *PurchaseRequestRepository) UpdateWithItems(request *models.PurchaseRequest) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(request).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("request_id = ?", request.RequestID).Delete(&models.PurchaseRequestItem{}).Error; err != nil {
+			return err
+		}
+		for i := range request.Items {
+			request.Items[i].RequestID = request.RequestID
+		}
+		return tx.Create(&request.Items).Error
+	})
+}
+
+func (r *PurchaseRequestRepository) Delete(id uint) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("request_id = ?", id).Delete(&models.PurchaseRequestItem{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.PurchaseRequest{}, id).Error
+	})
+}
+
+func (r *PurchaseRequestRepository) UpdateStatus(id uint, status string) error {
+	return r.DB.Model(&models.PurchaseRequest{}).Where("request_id = ?", id).Update("request_status", status).Error
+}
+
+func (r *PurchaseRequestRepository) ListByStatus(status string) ([]models.PurchaseRequest, error) {
+	var requests []models.PurchaseRequest
+	err := r.DB.Preload("Applicant").Preload("Items").Where("request_status = ?", status).Find(&requests).Error
+	return requests, err
+}
+
+func (r *PurchaseRequestRepository) ListByDepartment(department string) ([]models.PurchaseRequest, error) {
+	var requests []models.PurchaseRequest
+	err := r.DB.Preload("Applicant").Preload("Items").Where("department = ?", department).Find(&requests).Error
+	return requests, err
+}

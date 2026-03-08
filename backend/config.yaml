@@ -7,7 +7,7 @@ database:
   port: 3306
   user: erp_user
   password: erp123456
-  dbname: erp_db
+  dbname: erp_new
 
 jwt:
   secret: your-secret-key-change-in-production

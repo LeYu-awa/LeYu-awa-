@@ -23,14 +23,14 @@ type LoginRequest struct {
 }
 
 func InitRoutes(r *gin.Engine) {
-	// ÂÖ®Â±ÄÂ∫îÁî®CORS‰∏≠Èó¥‰ª∂
+	// »´æ÷”¶”√CORS÷–º‰º˛
 	r.Use(middleware.Cors())
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
 	})
 
-	// ÊµãËØïË∑ØÁî±ÔºöÁõ¥Êé•Êü•ËØ¢Áî®Êà∑
+	// ≤‚ ‘¬∑”…£∫÷±Ω”≤È—Ø”√ªß
 	r.GET("/test-user/:name", func(c *gin.Context) {
 		name := c.Param("name")
 		var user models.User
@@ -55,7 +55,7 @@ func InitRoutes(r *gin.Engine) {
 		userGroup.POST("", controller.CreateUser)
 		userGroup.PUT("/:id", controller.UpdateUser)
 		userGroup.DELETE("/:id", controller.DeleteUser)
-		userGroup.POST("/set_password", controller.SetPassword) // Êñ∞Â¢û‰øÆÊîπÂØÜÁ†ÅÊé•Âè£
+		userGroup.POST("/set_password", controller.SetPassword) // –¬‘ˆ–ﬁ∏ƒ√‹¬ÎΩ”ø⁄
 	}
 
 	statisticGroup := r.Group("/api/statistic")
@@ -124,5 +124,59 @@ func InitRoutes(r *gin.Engine) {
 	{
 		dispatchGroup.GET("/reference", controller.GetDispatchReference)
 		dispatchGroup.POST("", controller.CreateDispatch)
+	}
+
+	purchaseRequestGroup := r.Group("/api/purchase_request")
+	purchaseRequestGroup.Use(middleware.JWTAuth())
+	{
+		purchaseRequestGroup.GET("", controller.ListPurchaseRequests)
+		purchaseRequestGroup.GET("/:id", controller.GetPurchaseRequestByID)
+		purchaseRequestGroup.POST("", controller.CreatePurchaseRequest)
+		purchaseRequestGroup.PUT("/:id", controller.UpdatePurchaseRequest)
+		purchaseRequestGroup.DELETE("/:id", controller.DeletePurchaseRequest)
+		purchaseRequestGroup.GET("/pending", controller.GetPendingRequests)
+		purchaseRequestGroup.POST("/:id/approve", controller.ApprovePurchaseRequest)
+		purchaseRequestGroup.POST("/:id/reject", controller.RejectPurchaseRequest)
+	}
+
+	productionOrderGroup := r.Group("/api/production_order")
+	productionOrderGroup.Use(middleware.JWTAuth())
+	{
+		productionOrderGroup.GET("", controller.ListProductionOrders)
+		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
+		productionOrderGroup.POST("", controller.CreateProductionOrder)
+		productionOrderGroup.PUT("/:id", controller.UpdateProductionOrder)
+		productionOrderGroup.DELETE("/:id", controller.DeleteProductionOrder)
+		productionOrderGroup.GET("/uncompleted", controller.GetUncompletedOrders)
+		productionOrderGroup.GET("/query", controller.QueryProductionOrders)
+		productionOrderGroup.POST("/:id/complete", controller.CompleteProductionOrder)
+		productionOrderGroup.PUT("/:id/completed_quantity", controller.UpdateCompletedQuantity)
+	}
+
+	productStockInGroup := r.Group("/api/product_stock_in")
+	productStockInGroup.Use(middleware.JWTAuth())
+	{
+		productStockInGroup.GET("", controller.ListProductStockIns)
+		productStockInGroup.GET("/:id", controller.GetProductStockInByID)
+		productStockInGroup.POST("", controller.CreateProductStockIn)
+		productStockInGroup.PUT("/:id", controller.UpdateProductStockIn)
+		productStockInGroup.DELETE("/:id", controller.DeleteProductStockIn)
+		productStockInGroup.GET("/query", controller.QueryProductStockIns)
+		productStockInGroup.GET("/summary", controller.GetProductStockInSummary)
+		productStockInGroup.GET("/production/:production_no", controller.GetStockInByProductionNo)
+	}
+
+	productStockOutGroup := r.Group("/api/product_stock_out")
+	productStockOutGroup.Use(middleware.JWTAuth())
+	{
+		productStockOutGroup.GET("", controller.ListProductStockOuts)
+		productStockOutGroup.GET("/:id", controller.GetProductStockOutByID)
+		productStockOutGroup.POST("", controller.CreateProductStockOut)
+		productStockOutGroup.POST("/:id/approve", controller.ApproveStockOut)
+		productStockOutGroup.POST("/:id/complete", controller.CompleteStockOut)
+		productStockOutGroup.POST("/return", controller.CreateProductStockReturn)
+		productStockOutGroup.GET("/query", controller.QueryProductStockOuts)
+		productStockOutGroup.GET("/available_stock", controller.GetAvailableStock)
+		productStockOutGroup.GET("/stock_out_id/:stock_out_id/returns", controller.GetStockOutReturns)
 	}
 }

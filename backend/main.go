@@ -60,6 +60,22 @@ func main() {
 	statisticRepo := repository.NewStatisticRepository(global.DB)
 	controller.InitStatisticService(statisticRepo)
 
+	purchaseRequestRepo := repository.NewPurchaseRequestRepository(global.DB)
+	purchaseRequestService := service.NewPurchaseRequestService(purchaseRequestRepo)
+	controller.InitPurchaseRequestService(purchaseRequestService)
+
+	productionOrderRepo := repository.NewProductionOrderRepository(global.DB)
+	productionOrderService := service.NewProductionOrderService(productionOrderRepo)
+	controller.InitProductionOrderService(productionOrderService)
+
+	productStockInRepo := repository.NewProductStockInRepository(global.DB)
+	productStockInService := service.NewProductStockInService(productStockInRepo)
+	controller.InitProductStockInService(productStockInService)
+
+	productStockOutRepo := repository.NewProductStockOutRepository(global.DB)
+	productStockOutService := service.NewProductStockOutService(productStockOutRepo, productStockInRepo)
+	controller.InitProductStockOutService(productStockOutService)
+
 	r := gin.Default()
 	routes.InitRoutes(r)
 

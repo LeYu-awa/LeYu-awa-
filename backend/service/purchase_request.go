@@ -1,0 +1,166 @@
+package service
+
+import (
+	"erp-new/backend/models"
+	"erp-new/backend/repository"
+	"fmt"
+	"time"
+)
+
+type PurchaseRequestService struct {
+	repo *repository.PurchaseRequestRepository
+}
+
+func NewPurchaseRequestService(repo *repository.PurchaseRequestRepository) *PurchaseRequestService {
+	return &PurchaseRequestService{repo: repo}
+}
+
+type CreatePurchaseRequestInput struct {
+	Department  string                        `json:"department" binding:"required"`
+	RequestDate time.Time                     `json:"request_date"`
+	Items       []CreatePurchaseRequestItemInput `json:"items" binding:"required,min=1"`
+	Remark      string                        `json:"remark"`
+	ApplicantID int                           `json:"applicant_id"`
+}
+
+type CreatePurchaseRequestItemInput struct {
+	MaterialName  string    `json:"material_name" binding:"required"`
+	Specification string    `json:"specification"`
+	Quantity      int       `json:"quantity" binding:"required,min=1"`
+	Unit          string    `json:"unit" binding:"required"`
+	DeliveryDate  time.Time `json:"delivery_date"`
+	Usage         string    `json:"usage"`
+}
+
+type UpdatePurchaseRequestInput struct {
+	Department  string                        `json:"department"`
+	RequestDate time.Time                     `json:"request_date"`
+	Items       []CreatePurchaseRequestItemInput `json:"items"`
+	Remark      string                        `json:"remark"`
+}
+
+func (s *PurchaseRequestService) GetAllRequests() ([]models.PurchaseRequest, error) {
+	return s.repo.FindAll()
+}
+
+func (s *PurchaseRequestService) GetRequestByID(id uint) (*models.PurchaseRequest, error) {
+	return s.repo.FindByID(id)
+}
+
+func (s *PurchaseRequestService) GetRequestByRequestNo(requestNo string) (*models.PurchaseRequest, error) {
+	return s.repo.FindByRequestNo(requestNo)
+}
+
+func (s *PurchaseRequestService) CreateRequest(input CreatePurchaseRequestInput) (*models.PurchaseRequest, error) {
+	requestNo := s.generateRequestNo()
+	
+	request := &models.PurchaseRequest{
+		RequestNo:     requestNo,
+		Department:    input.Department,
+		RequestDate:   input.RequestDate,
+		RequestStatus: "pending",
+		ApplicantID:   input.ApplicantID,
+		Remark:        input.Remark,
+		TotalItems:    len(input.Items),
+		Items:         make([]models.PurchaseRequestItem, len(input.Items)),
+	}
+	
+	for i, item := range input.Items {
+		request.Items[i] = models.PurchaseRequestItem{
+			MaterialName:  item.MaterialName,
+			Specification: item.Specification,
+			Quantity:      item.Quantity,
+			Unit:          item.Unit,
+			DeliveryDate:  item.DeliveryDate,
+			Usage:         item.Usage,
+		}
+	}
+	
+	err := s.repo.CreateWithItems(request)
+	if err != nil {
+		return nil, err
+	}
+	
+	return request, nil
+}
+
+func (s *PurchaseRequestService) UpdateRequest(id uint, input UpdatePurchaseRequestInput) (*models.PurchaseRequest, error) {
+	request, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	
+	if input.Department != "" {
+		request.Department = input.Department
+	}
+	if !input.RequestDate.IsZero() {
+		request.RequestDate = input.RequestDate
+	}
+	if input.Remark != "" {
+		request.Remark = input.Remark
+	}
+	if len(input.Items) > 0 {
+		request.Items = make([]models.PurchaseRequestItem, len(input.Items))
+		for i, item := range input.Items {
+			request.Items[i] = models.PurchaseRequestItem{
+				MaterialName:  item.MaterialName,
+				Specification: item.Specification,
+				Quantity:      item.Quantity,
+				Unit:          item.Unit,
+				DeliveryDate:  item.DeliveryDate,
+				Usage:         item.Usage,
+			}
+		}
+		request.TotalItems = len(input.Items)
+	}
+	
+	err = s.repo.UpdateWithItems(request)
+	if err != nil {
+		return nil, err
+	}
+	
+	return request, nil
+}
+
+func (s *PurchaseRequestService) DeleteRequest(id uint) error {
+	return s.repo.Delete(id)
+}
+
+func (s *PurchaseRequestService) ApproveRequest(id uint) error {
+	request, err := s.repo.FindByID(id)
+	if err != nil {
+		return err
+	}
+	
+	if request.RequestStatus != "pending" {
+		return fmt.Errorf("cannot approve request with status: %s", request.RequestStatus)
+	}
+	
+	return s.repo.UpdateStatus(id, "approved")
+}
+
+func (s *PurchaseRequestService) RejectRequest(id uint, reason string) error {
+	request, err := s.repo.FindByID(id)
+	if err != nil {
+		return err
+	}
+	
+	if request.RequestStatus != "pending" {
+		return fmt.Errorf("cannot reject request with status: %s", request.RequestStatus)
+	}
+	
+	return s.repo.UpdateStatus(id, "rejected")
+}
+
+func (s *PurchaseRequestService) GetRequestsByStatus(status string) ([]models.PurchaseRequest, error) {
+	return s.repo.ListByStatus(status)
+}
+
+func (s *PurchaseRequestService) GetRequestsByDepartment(department string) ([]models.PurchaseRequest, error) {
+	return s.repo.ListByDepartment(department)
+}
+
+func (s *PurchaseRequestService) generateRequestNo() string {
+	timestamp := time.Now().Format("20060102")
+	return fmt.Sprintf("PR%s%04d", timestamp, time.Now().UnixNano()%10000)
+}
