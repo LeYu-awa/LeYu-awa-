@@ -35,9 +35,34 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('../views/order/OrderQuery.vue')
       },
       {
+        path: 'sales/statement',
+        name: 'Statement',
+        component: () => import('../views/sales/Statement.vue')
+      },
+      {
         path: 'production/dispatch',
         name: 'ProductionDispatch',
         component: () => import('../views/production/ProductionDispatch.vue')
+      },
+      {
+        path: 'production/plan',
+        name: 'ProductionPlan',
+        component: () => import('../views/production/ProductionPlan.vue')
+      },
+      {
+        path: 'production/pending-shipment',
+        name: 'PendingShipment',
+        component: () => import('../views/production/PendingShipment.vue')
+      },
+      {
+        path: 'production/query',
+        name: 'ProductionQuery',
+        component: () => import('../views/production/ProductionQuery.vue')
+      },
+      {
+        path: 'production/process-flow-entry',
+        name: 'ProcessFlowEntry',
+        component: () => import('../views/production/ProcessFlowEntry.vue')
       },
       {
         path: 'inspection/entry',
@@ -55,6 +80,36 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('../views/stock/ProductStockOut.vue')
       },
       {
+        path: 'stock/query',
+        name: 'ProductQuery',
+        component: () => import('../views/stock/ProductQuery.vue')
+      },
+      {
+        path: 'material/stock',
+        name: 'MaterialStock',
+        component: () => import('../views/material/MaterialStock.vue')
+      },
+      {
+        path: 'material/in',
+        name: 'MaterialIn',
+        component: () => import('../views/material/MaterialIn.vue')
+      },
+      {
+        path: 'material/out',
+        name: 'MaterialOut',
+        component: () => import('../views/material/MaterialOut.vue')
+      },
+      {
+        path: 'material/alarm',
+        name: 'StockAlarm',
+        component: () => import('../views/material/StockAlarm.vue')
+      },
+      {
+        path: 'material/query',
+        name: 'MaterialQuery',
+        component: () => import('../views/material/MaterialQuery.vue')
+      },
+      {
         path: 'basic/customer',
         name: 'CustomerManagement',
         component: () => import('../views/basic/CustomerManagement.vue')
@@ -68,6 +123,16 @@ const routes: Array<RouteRecordRaw> = [
         path: 'basic/process',
         name: 'ProcessManagement',
         component: () => import('../views/basic/ProcessManagement.vue')
+      },
+      {
+        path: 'basic/contract-review',
+        name: 'ContractReview',
+        component: () => import('../views/basic/ContractReview.vue')
+      },
+      {
+        path: 'basic/contract-review-list',
+        name: 'ContractReviewList',
+        component: () => import('../views/basic/ContractReviewList.vue')
       },
       {
         path: 'query/comprehensive',

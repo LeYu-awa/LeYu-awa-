@@ -26,12 +26,23 @@
           <el-menu-item index="/order/entry">订单录入</el-menu-item>
           <el-menu-item index="/order/query">订单查询</el-menu-item>
         </el-sub-menu>
+        <el-sub-menu index="/sales">
+          <template #title>
+            <el-icon><Money /></el-icon>
+            <span>销售管理</span>
+          </template>
+          <el-menu-item index="/sales/statement">对账单</el-menu-item>
+        </el-sub-menu>
         <el-sub-menu index="/production">
           <template #title>
             <el-icon><Tools /></el-icon>
             <span>生产管理</span>
           </template>
           <el-menu-item index="/production/dispatch">生产派工</el-menu-item>
+          <el-menu-item index="/production/plan">生产排程计划</el-menu-item>
+          <el-menu-item index="/production/pending-shipment">待发货明细</el-menu-item>
+          <el-menu-item index="/production/query">查询</el-menu-item>
+          <el-menu-item index="/production/process-flow-entry">工艺流程录入</el-menu-item>
         </el-sub-menu>
         <el-sub-menu index="/inspection">
           <template #title>
@@ -47,6 +58,18 @@
           </template>
           <el-menu-item index="/stock/in">产品入库</el-menu-item>
           <el-menu-item index="/stock/out">产品出库</el-menu-item>
+          <el-menu-item index="/stock/query">产品查询</el-menu-item>
+        </el-sub-menu>
+        <el-sub-menu index="/material">
+          <template #title>
+            <el-icon><Files /></el-icon>
+            <span>材料管理</span>
+          </template>
+          <el-menu-item index="/material/stock">材料库存量</el-menu-item>
+          <el-menu-item index="/material/in">材料入库</el-menu-item>
+          <el-menu-item index="/material/out">材料领用</el-menu-item>
+          <el-menu-item index="/material/alarm">库存报警</el-menu-item>
+          <el-menu-item index="/material/query">主-辅材料查询</el-menu-item>
         </el-sub-menu>
         <el-sub-menu index="/basic">
           <template #title>
@@ -56,6 +79,7 @@
           <el-menu-item index="/basic/customer">客户管理</el-menu-item>
           <el-menu-item index="/basic/team">班组人员</el-menu-item>
           <el-menu-item index="/basic/process">工艺流程</el-menu-item>
+          <el-menu-item index="/basic/contract-review-list">合同评审</el-menu-item>
         </el-sub-menu>
         <el-menu-item index="/query/comprehensive">
           <el-icon><Search /></el-icon>
@@ -110,7 +134,9 @@ import {
   Search,
   ArrowDown,
   Expand,
-  Fold
+  Fold,
+  Files,
+  Money
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
@@ -246,6 +272,7 @@ const handleCommand = (command: string) => {
 .el-main {
   background-color: #f0f2f5;
   padding: 20px;
+  overflow-y: auto;
 }
 .el-dropdown-link {
   cursor: pointer;

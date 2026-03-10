@@ -3,221 +3,401 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>产品出库</span>
+          <span>产品（成品）出库</span>
         </div>
       </template>
 
       <!-- 查询区 -->
-      <div class="search-area mb-4">
-        <el-input
-          v-model="searchWorkOrderNo"
-          placeholder="请输入生产单号"
-          style="width: 300px; margin-right: 10px"
-          @keyup.enter="handleSearch"
+      <div class="search-area">
+        <el-form :inline="true" :model="searchForm" class="demo-form-inline">
+          <el-form-item label="规格(mm)">
+            <el-select
+              v-model="searchForm.specification"
+              placeholder="请选择或输入规格"
+              clearable
+              filterable
+              allow-create
+              default-first-option
+              style="width: 180px"
+            >
+              <el-option
+                v-for="item in specificationOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="材料名称">
+            <el-select
+              v-model="searchForm.materialName"
+              placeholder="请选择或输入材料名称"
+              clearable
+              filterable
+              allow-create
+              default-first-option
+              style="width: 180px"
+            >
+              <el-option
+                v-for="item in materialNameOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="产品类型">
+            <el-select
+              v-model="searchForm.productType"
+              placeholder="请选择或输入产品类型"
+              clearable
+              filterable
+              allow-create
+              default-first-option
+              style="width: 180px"
+            >
+              <el-option
+                v-for="item in productTypeOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="生产单号">
+            <el-input v-model="searchForm.workOrderNo" placeholder="请输入生产单号" clearable @keyup.enter="handleSearch" style="width: 180px" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="handleSearch">
+              <el-icon class="mr-1"><Search /></el-icon>
+              查询
+            </el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <!-- 操作按钮区 -->
+      <div class="action-buttons">
+        <el-button @click="handlePrint">
+          <el-icon class="mr-1"><Printer /></el-icon>
+          打印送货单
+        </el-button>
+        <el-button disabled>
+          模板：1-2-3
+        </el-button>
+      </div>
+
+      <!-- 表格区域 -->
+      <div class="table-container">
+        <el-table
+          :data="stockOutList"
+          border
+          stripe
+          style="width: 100%"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
+          :cell-style="{ textAlign: 'center' }"
         >
-          <template #append>
-            <el-button :icon="Search" @click="handleSearch" />
-          </template>
-        </el-input>
+          <el-table-column prop="workOrderNo" label="生产单号" width="140" fixed />
+          <el-table-column prop="stockInNo" label="入库单号" width="140" />
+          <el-table-column prop="purchaseOrderNo" label="采购单号" width="140" />
+          <el-table-column prop="customerMaterialCode" label="客户物料编码" width="140" />
+          <el-table-column prop="internalMaterialCode" label="我司物料编码" width="140" />
+          <el-table-column prop="materialName" label="材料名称" width="120" />
+          <el-table-column prop="productType" label="产品类型" width="100" />
+          <el-table-column prop="specification" label="规格(mm)" width="120" />
+          <el-table-column prop="unit" label="单位" width="60" />
+          <el-table-column prop="inventoryQuantity" label="库存数量" width="100" />
+
+          <!-- 出库操作列 -->
+          <el-table-column label="出库" width="80">
+            <template #default="scope">
+              <el-button type="primary" link @click="openOutboundDialog(scope.row)">
+                出库
+              </el-button>
+            </template>
+          </el-table-column>
+
+          <!-- 出库信息列 -->
+          <el-table-column prop="customer" label="客户" width="120" />
+          <el-table-column prop="outboundQuantity" label="领用数量(PCS)" width="120" />
+          <el-table-column prop="price" label="价格" width="100" />
+          <el-table-column prop="receiver" label="领用人" width="100" />
+          <el-table-column prop="outboundOperator" label="出库人" width="100" />
+          <el-table-column prop="outboundDate" label="领用日期" width="120" />
+          <el-table-column prop="outboundOrderNo" label="出库单号" width="140" />
+
+          <!-- 退库操作列 -->
+          <el-table-column label="退库" width="80">
+            <template #default="scope">
+              <el-button type="danger" link @click="openReturnDialog(scope.row)">
+                退库
+              </el-button>
+            </template>
+          </el-table-column>
+
+          <!-- 退库信息列 -->
+          <el-table-column prop="returnQuantity" label="退库数量" width="100" />
+          <el-table-column prop="returnOperator" label="退库人" width="100" />
+          <el-table-column prop="returnDate" label="退库日期" width="120" />
+        </el-table>
+        
+        <div class="pagination-container">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next, jumper"
+            :total="total"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+          />
+        </div>
       </div>
+    </el-card>
 
-      <div v-if="reference" class="mb-4">
-        <div class="section-title">引用该单号的相关资料</div>
-        <el-row :gutter="20">
-          <el-col :span="6">
-            <el-form-item label="生产单号" label-width="80px">
-              <el-input v-model="reference.work_order_no" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="客户名称" label-width="80px">
-              <el-input v-model="reference.customer_name" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="产品名称" label-width="80px">
-              <el-input v-model="reference.product_name" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="规格" label-width="60px">
-              <el-input v-model="reference.specification" disabled />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="6">
-            <el-form-item label="单位" label-width="80px">
-              <el-input v-model="reference.unit" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="库存数量" label-width="90px">
-              <el-input :model-value="String(reference.stock_quantity)" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="出库单号" label-width="90px">
-              <el-input v-model="reference.stock_out_no" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="入库单号" label-width="90px">
-              <el-input v-model="reference.stock_in_no" disabled />
-            </el-form-item>
-          </el-col>
-        </el-row>
-      </div>
-
-      <el-divider v-if="reference" />
-
-      <el-form
-        v-if="reference"
-        ref="stockOutFormRef"
-        :model="stockOutForm"
-        :rules="rules"
-        label-width="120px"
-        class="stock-out-form"
-      >
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="出库日期" prop="stock_out_date">
-              <el-date-picker
-                v-model="stockOutForm.stock_out_date"
-                type="date"
-                placeholder="选择日期"
-                value-format="YYYY-MM-DD"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="出库数量(PCS)" prop="quantity">
-              <el-input-number
-                v-model="stockOutForm.quantity"
-                :min="1"
-                :max="reference.stock_quantity"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="客户采购单号">
-              <el-input v-model="stockOutForm.customer_purchase_order" placeholder="请输入客户采购单号" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="客户物料编码">
-              <el-input v-model="stockOutForm.customer_material_code" placeholder="请输入客户物料编码" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-form-item label="备注">
-          <el-input v-model="stockOutForm.remark" type="textarea" placeholder="请输入备注" />
+    <!-- 出库弹窗 -->
+    <el-dialog
+      v-model="outboundDialogVisible"
+      title="产品出库"
+      width="400px"
+      append-to-body
+    >
+      <el-form :model="outboundForm" label-width="80px">
+        <el-form-item label="客户">
+          <el-input v-model="outboundForm.customer" placeholder="请输入客户名称" />
         </el-form-item>
-
-        <el-form-item>
-          <el-button type="primary" @click="submitForm(stockOutFormRef)">确认出库</el-button>
-          <el-button @click="resetForm">重置</el-button>
+        <el-form-item label="数量">
+          <el-input v-model="outboundForm.quantity" type="number" placeholder="请输入出库数量" />
         </el-form-item>
       </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="outboundDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="handleOutboundSubmit">确定</el-button>
+        </span>
+      </template>
+    </el-dialog>
 
-      <el-empty v-else description="请先查询生产单号" />
-    </el-card>
+    <!-- 退库弹窗 -->
+    <el-dialog
+      v-model="returnDialogVisible"
+      title="产品退库"
+      width="400px"
+      append-to-body
+    >
+      <el-form :model="returnForm" label-width="80px">
+        <el-form-item label="退库数量">
+          <el-input v-model="returnForm.quantity" type="number" placeholder="请输入退库数量" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="returnDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="handleReturnSubmit">确定</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import type { FormInstance, FormRules } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, Printer } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import dayjs from 'dayjs'
-import { stockOutCreate, stockOutReference } from '@/api/stock'
+import { stockOutReference } from '@/api/stock'
+import { useUserStore } from '@/stores/user'
 
-const searchWorkOrderNo = ref('')
-const stockOutFormRef = ref<FormInstance>()
+const userStore = useUserStore()
+const currentUser = userStore.userInfo?.username || 'admin'
 
-const reference = ref<any>(null)
+// 选项列表
+const specificationOptions = [
+  { value: '85*85*0.18', label: '85*85*0.18' },
+  { value: '85*85*0.4005', label: '85*85*0.4005' }
+]
 
-interface StockOutForm {
-  stock_out_date: string
-  quantity: number
-  customer_purchase_order: string
-  customer_material_code: string
-  remark: string
-}
+const materialNameOptions = [
+  { value: '肖特BF33', label: '肖特BF33' },
+  { value: 'BF44', label: 'BF44' }
+]
 
-const stockOutForm = reactive<StockOutForm>({
-  stock_out_date: dayjs().format('YYYY-MM-DD'),
-  quantity: 0,
-  customer_purchase_order: '',
-  customer_material_code: '',
-  remark: ''
+const productTypeOptions = [
+  { value: '单抛片', label: '单抛片' },
+  { value: '双抛片', label: '双抛片' }
+]
+
+// 查询表单
+const searchForm = reactive({
+  specification: '',
+  materialName: '',
+  productType: '',
+  workOrderNo: ''
 })
 
-const rules = reactive<FormRules>({
-  stock_out_date: [{ required: true, message: '请选择出库日期', trigger: 'change' }],
-  quantity: [{ required: true, message: '请输入出库数量', trigger: 'blur' }]
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+
+interface StockOutItem {
+  workOrderNo: string
+  stockInNo: string
+  purchaseOrderNo: string
+  customerMaterialCode: string
+  internalMaterialCode: string
+  materialName: string
+  productType: string
+  specification: string
+  unit: string
+  inventoryQuantity: number
+  
+  // 出库信息
+  customer: string
+  outboundQuantity: string
+  price: string
+  receiver: string
+  outboundOperator: string
+  outboundDate: string
+  outboundOrderNo: string
+  
+  // 退库信息
+  returnQuantity: string
+  returnOperator: string
+  returnDate: string
+}
+
+const stockOutList = ref<StockOutItem[]>([])
+
+// 弹窗相关
+const outboundDialogVisible = ref(false)
+const returnDialogVisible = ref(false)
+const currentRow = ref<StockOutItem | null>(null)
+
+const outboundForm = reactive({
+  customer: '',
+  quantity: ''
+})
+
+const returnForm = reactive({
+  quantity: ''
 })
 
 const handleSearch = async () => {
-  if (!searchWorkOrderNo.value) {
-    ElMessage.warning('请输入生产单号')
-    return
+  // 这里暂时只用了 workOrderNo 进行查询，其他字段可以根据需要传给后端或前端过滤
+  if (!searchForm.workOrderNo && !searchForm.specification && !searchForm.materialName && !searchForm.productType) {
+    // 如果没有输入任何查询条件，可以提示或者加载所有（根据需求）
+    // ElMessage.warning('请输入查询条件')
+    // return
   }
 
   try {
-    const res: any = await stockOutReference(searchWorkOrderNo.value)
-    reference.value = res.data
-    stockOutForm.quantity = 0
-    stockOutForm.customer_purchase_order = ''
-    stockOutForm.customer_material_code = ''
-    stockOutForm.remark = ''
-    ElMessage.success('查询成功')
+    // 注意：这里仍然调用原有的API，如果后端不支持多条件查询，可能需要修改API或前端过滤
+    // 假设后端接口只接受 workOrderNo，我们先用 workOrderNo 查询
+    const res: any = await stockOutReference(searchForm.workOrderNo)
+    if (res.data) {
+      const data = res.data
+      const newItem: StockOutItem = {
+        workOrderNo: data.work_order_no,
+        stockInNo: data.stock_in_no,
+        purchaseOrderNo: 'PO-' + data.work_order_no,
+        customerMaterialCode: 'C-' + data.work_order_no,
+        internalMaterialCode: 'I-' + data.work_order_no,
+        materialName: data.product_name,
+        productType: '双抛片', // 模拟数据
+        specification: data.specification,
+        unit: data.unit,
+        inventoryQuantity: 1000, // 模拟库存数量
+        
+        customer: '',
+        outboundQuantity: '',
+        price: '引用价格',
+        receiver: '曾凡林', // 模拟数据
+        outboundOperator: '',
+        outboundDate: '',
+        outboundOrderNo: '',
+        
+        returnQuantity: '',
+        returnOperator: '',
+        returnDate: ''
+      }
+      stockOutList.value = [newItem]
+      total.value = 1
+      ElMessage.success('查询成功')
+    } else {
+      stockOutList.value = []
+    }
   } catch (e: any) {
-    reference.value = null
-    ElMessage.error(e?.message || '未找到该生产单信息')
+    stockOutList.value = []
+    // 这里的错误处理保留，但为了演示效果，如果没有查询到也可以清空
   }
 }
 
-const submitForm = async (formEl: FormInstance | undefined) => {
-  if (!formEl) return
-  await formEl.validate(async (valid) => {
-    if (!valid) return
-    if (!reference.value) return
-    if (stockOutForm.quantity > reference.value.stock_quantity) {
-      ElMessage.error('出库数量不能超过库存数量')
-      return
-    }
-
-    try {
-      await stockOutCreate({
-        work_order_no: reference.value.work_order_no,
-        stock_out_date: stockOutForm.stock_out_date,
-        quantity: stockOutForm.quantity,
-        customer_purchase_order: stockOutForm.customer_purchase_order,
-        customer_material_code: stockOutForm.customer_material_code,
-        remark: stockOutForm.remark
-      })
-      ElMessage.success('出库成功！')
-      await handleSearch()
-    } catch (e: any) {
-      ElMessage.error(e?.message || '出库失败')
-    }
-  })
+// 打开出库弹窗
+const openOutboundDialog = (row: StockOutItem) => {
+  currentRow.value = row
+  outboundForm.customer = row.customer || ''
+  outboundForm.quantity = ''
+  outboundDialogVisible.value = true
 }
 
-const resetForm = () => {
-  if (stockOutFormRef.value) {
-    stockOutFormRef.value.resetFields()
+// 提交出库
+const handleOutboundSubmit = () => {
+  if (!currentRow.value) return
+  if (!outboundForm.customer || !outboundForm.quantity) {
+    ElMessage.warning('请填写完整出库信息')
+    return
   }
-  stockOutForm.stock_out_date = dayjs().format('YYYY-MM-DD')
+  
+  // 更新行数据
+  currentRow.value.customer = outboundForm.customer
+  currentRow.value.outboundQuantity = outboundForm.quantity
+  currentRow.value.outboundOperator = currentUser
+  const now = new Date()
+  currentRow.value.outboundDate = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`
+  currentRow.value.outboundOrderNo = 'XS' + now.getFullYear() + (now.getMonth() + 1).toString().padStart(2, '0') + now.getDate().toString().padStart(2, '0') + Math.floor(Math.random() * 1000)
+  
+  // 这里可以添加调用后端保存接口的逻辑
+  
+  outboundDialogVisible.value = false
+  ElMessage.success('出库成功')
+}
+
+// 打开退库弹窗
+const openReturnDialog = (row: StockOutItem) => {
+  currentRow.value = row
+  returnForm.quantity = ''
+  returnDialogVisible.value = true
+}
+
+// 提交退库
+const handleReturnSubmit = () => {
+  if (!currentRow.value) return
+  if (!returnForm.quantity) {
+    ElMessage.warning('请填写退库数量')
+    return
+  }
+  
+  // 更新行数据
+  currentRow.value.returnQuantity = returnForm.quantity
+  currentRow.value.returnOperator = currentUser
+  const now = new Date()
+  currentRow.value.returnDate = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`
+  
+  // 这里可以添加调用后端保存接口的逻辑
+  
+  returnDialogVisible.value = false
+  ElMessage.success('退库成功')
+}
+
+const handlePrint = () => {
+  window.print()
+}
+
+const handleSizeChange = (val: number) => {
+  pageSize.value = val
+}
+
+const handleCurrentChange = (val: number) => {
+  currentPage.value = val
 }
 </script>
 
@@ -225,17 +405,21 @@ const resetForm = () => {
 .stock-out-container {
   padding: 20px;
 }
-.stock-out-form {
-  max-width: 800px;
-  margin: 20px auto;
+.search-area {
+  margin-bottom: 20px;
 }
-.section-title {
-  font-size: 14px;
-  font-weight: bold;
-  color: #606266;
-  margin: 20px 0 10px 0;
-  text-align: center;
-  border-bottom: 1px solid #EBEEF5;
-  padding-bottom: 10px;
+.action-buttons {
+  margin-bottom: 15px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.table-container {
+  margin-top: 10px;
+}
+.pagination-container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

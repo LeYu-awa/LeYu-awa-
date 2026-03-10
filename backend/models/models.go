@@ -13,471 +13,471 @@ type BaseModel struct {
 }
 
 // ============================================
-// Ò»¡¢»ù´¡ÐÅÏ¢Àà£¨4¸ö£©
+// Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢ï¿½à£¨4ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// Customer ¿Í»§±í
+// Customer ï¿½Í»ï¿½ï¿½ï¿½
 type Customer struct {
 	BaseModel
-	CustomerID    int    `gorm:"primaryKey;autoIncrement;column:customer_id;comment:¿Í»§ID" json:"customer_id"`
-	CustomerName  string `gorm:"size:100;not null;column:customer_name;comment:¿Í»§Ãû³Æ" json:"customer_name"`
-	CustomerCode  string `gorm:"size:50;uniqueIndex;column:customer_code;comment:¿Í»§±àÂë" json:"customer_code"`
-	ContactPerson string `gorm:"size:50;column:contact_person;comment:ÁªÏµÈË" json:"contact_person"`
-	ContactPhone  string `gorm:"size:20;column:contact_phone;comment:ÁªÏµµç»°" json:"contact_phone"`
+	CustomerID    int    `gorm:"primaryKey;autoIncrement;column:customer_id;comment:ï¿½Í»ï¿½ID" json:"customer_id"`
+	CustomerName  string `gorm:"size:100;not null;column:customer_name;comment:ï¿½Í»ï¿½ï¿½ï¿½ï¿½ï¿½" json:"customer_name"`
+	CustomerCode  string `gorm:"size:50;uniqueIndex;column:customer_code;comment:ï¿½Í»ï¿½ï¿½ï¿½ï¿½ï¿½" json:"customer_code"`
+	ContactPerson string `gorm:"size:50;column:contact_person;comment:ï¿½ï¿½Ïµï¿½ï¿½" json:"contact_person"`
+	ContactPhone  string `gorm:"size:20;column:contact_phone;comment:ï¿½ï¿½Ïµï¿½ç»°" json:"contact_phone"`
 }
 
-// Product ²úÆ·±í
+// Product ï¿½ï¿½Æ·ï¿½ï¿½
 type Product struct {
 	BaseModel
-	ProductID        int      `gorm:"primaryKey;autoIncrement;column:product_id;comment:²úÆ·ID" json:"product_id"`
-	ProductName      string   `gorm:"size:100;not null;column:product_name;comment:²úÆ·Ãû³Æ" json:"product_name"`
-	ProductCode      string   `gorm:"size:50;uniqueIndex;column:product_code;comment:²úÆ·±àÂë" json:"product_code"`
-	Specification    string   `gorm:"size:100;column:specification;comment:¹æ¸ñ" json:"specification"`
-	ProductType      string   `gorm:"size:50;column:product_type;comment:²úÆ·ÀàÐÍ" json:"product_type"`
-	DefaultProcessID *int     `gorm:"column:default_process_id;comment:Ä¬ÈÏ¹¤ÒÕÁ÷³ÌID" json:"default_process_id"`
+	ProductID        int      `gorm:"primaryKey;autoIncrement;column:product_id;comment:ï¿½ï¿½Æ·ID" json:"product_id"`
+	ProductName      string   `gorm:"size:100;not null;column:product_name;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_name"`
+	ProductCode      string   `gorm:"size:50;uniqueIndex;column:product_code;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_code"`
+	Specification    string   `gorm:"size:100;column:specification;comment:ï¿½ï¿½ï¿½" json:"specification"`
+	ProductType      string   `gorm:"size:50;column:product_type;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_type"`
+	DefaultProcessID *int     `gorm:"column:default_process_id;comment:Ä¬ï¿½Ï¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ID" json:"default_process_id"`
 	DefaultProcess   *Process `gorm:"foreignKey:DefaultProcessID" json:"default_process,omitempty"`
 }
 
-// Team °à×é±í
+// Team ï¿½ï¿½ï¿½ï¿½ï¿½
 type Team struct {
 	BaseModel
-	TeamID       int       `gorm:"primaryKey;autoIncrement;column:team_id;comment:°à×éID" json:"team_id"`
-	TeamName     string    `gorm:"size:50;uniqueIndex;not null;column:team_name;comment:°à×éÃû³Æ" json:"team_name"`
-	TeamLeaderID *int      `gorm:"column:team_leader_id;comment:°à×é³¤ID" json:"team_leader_id"`
+	TeamID       int       `gorm:"primaryKey;autoIncrement;column:team_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"team_id"`
+	TeamName     string    `gorm:"size:50;uniqueIndex;not null;column:team_name;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"team_name"`
+	TeamLeaderID *int      `gorm:"column:team_leader_id;comment:ï¿½ï¿½ï¿½é³¤ID" json:"team_leader_id"`
 	TeamLeader   *Employee `gorm:"foreignKey:TeamLeaderID" json:"team_leader,omitempty"`
 }
 
-// Employee Ô±¹¤±í
+// Employee Ô±ï¿½ï¿½ï¿½ï¿½
 type Employee struct {
 	BaseModel
-	EmployeeID   int    `gorm:"primaryKey;autoIncrement;column:employee_id;comment:Ô±¹¤ID" json:"employee_id"`
-	EmployeeNo   string `gorm:"size:20;uniqueIndex;not null;column:employee_no;comment:¹¤ºÅ" json:"employee_no"`
-	EmployeeName string `gorm:"size:50;not null;column:employee_name;comment:Ô±¹¤ÐÕÃû" json:"employee_name"`
-	TeamID       *int   `gorm:"column:team_id;comment:°à×éID" json:"team_id"`
+	EmployeeID   int    `gorm:"primaryKey;autoIncrement;column:employee_id;comment:Ô±ï¿½ï¿½ID" json:"employee_id"`
+	EmployeeNo   string `gorm:"size:20;uniqueIndex;not null;column:employee_no;comment:ï¿½ï¿½ï¿½ï¿½" json:"employee_no"`
+	EmployeeName string `gorm:"size:50;not null;column:employee_name;comment:Ô±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"employee_name"`
+	TeamID       *int   `gorm:"column:team_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"team_id"`
 	Team         *Team  `gorm:"foreignKey:TeamID" json:"team,omitempty"`
 	Position     string `gorm:"size:50;column:position;comment:Ö°Î»" json:"position"`
 }
 
 // ============================================
-// ¶þ¡¢Éú²úÁ÷³ÌÀà£¨4¸ö£©
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à£¨4ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// Process ¹¤ÒÕÁ÷³Ì±í
+// Process ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì±ï¿½
 type Process struct {
 	BaseModel
-	ProcessID   int                `gorm:"primaryKey;autoIncrement;column:process_id;comment:¹¤ÒÕID" json:"process_id"`
-	ProcessCode string             `gorm:"size:50;uniqueIndex;column:process_code;comment:¹¤ÒÕ±àÂë" json:"process_code"`
-	ProcessName string             `gorm:"size:100;not null;column:process_name;comment:¹¤ÒÕÃû³Æ" json:"process_name"`
-	ProductType string             `gorm:"size:50;column:product_type;comment:ÊÊÓÃ²úÆ·ÀàÐÍ" json:"product_type"`
+	ProcessID   int                `gorm:"primaryKey;autoIncrement;column:process_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"process_id"`
+	ProcessCode string             `gorm:"size:50;uniqueIndex;column:process_code;comment:ï¿½ï¿½ï¿½Õ±ï¿½ï¿½ï¿½" json:"process_code"`
+	ProcessName string             `gorm:"size:100;not null;column:process_name;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"process_name"`
+	ProductType string             `gorm:"size:50;column:product_type;comment:ï¿½ï¿½ï¿½Ã²ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_type"`
 	Parameters  []ProcessParameter `gorm:"foreignKey:ProcessID" json:"parameters,omitempty"`
 }
 
-// ProcessParameter ¹¤ÒÕ²ÎÊý±í
+// ProcessParameter ï¿½ï¿½ï¿½Õ²ï¿½ï¿½ï¿½ï¿½ï¿½
 type ProcessParameter struct {
 	BaseModel
-	ParamID     int     `gorm:"primaryKey;autoIncrement;column:param_id;comment:²ÎÊýID" json:"param_id"`
-	ProcessID   int     `gorm:"not null;index;column:process_id;comment:¹¤ÒÕID" json:"process_id"`
-	ProcessStep string  `gorm:"size:50;not null;column:process_step;comment:¹¤Ðò²½Öè" json:"process_step"`
-	ParamName   string  `gorm:"size:100;not null;column:param_name;comment:²ÎÊýÃû³Æ" json:"param_name"`
-	ParamValue  string  `gorm:"size:100;not null;column:param_value;comment:²ÎÊýÖµ" json:"param_value"`
+	ParamID     int     `gorm:"primaryKey;autoIncrement;column:param_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"param_id"`
+	ProcessID   int     `gorm:"not null;index;column:process_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"process_id"`
+	ProcessStep string  `gorm:"size:50;not null;column:process_step;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"process_step"`
+	ParamName   string  `gorm:"size:100;not null;column:param_name;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"param_name"`
+	ParamValue  string  `gorm:"size:100;not null;column:param_value;comment:ï¿½ï¿½ï¿½ï¿½Öµ" json:"param_value"`
 	Process     Process `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
 }
 
-// WorkOrder Éú²ú¹¤µ¥±í
+// WorkOrder ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type WorkOrder struct {
 	BaseModel
-	WorkOrderID     int                 `gorm:"primaryKey;autoIncrement;column:work_order_id;comment:¹¤µ¥ID" json:"work_order_id"`
-	WorkOrderNo     string              `gorm:"size:50;uniqueIndex;column:work_order_no;comment:¹¤µ¥±àºÅ" json:"work_order_no"`
-	OrderItemID     int                 `gorm:"not null;index;column:order_item_id;comment:¶©µ¥ÏîID" json:"order_item_id"`
+	WorkOrderID     int                 `gorm:"primaryKey;autoIncrement;column:work_order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"work_order_id"`
+	WorkOrderNo     string              `gorm:"size:50;uniqueIndex;column:work_order_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"work_order_no"`
+	OrderItemID     int                 `gorm:"not null;index;column:order_item_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ID" json:"order_item_id"`
 	OrderItem       *OrderItem          `gorm:"foreignKey:OrderItemID" json:"order_item,omitempty"`
-	ProcessID       int                 `gorm:"not null;column:process_id;comment:¹¤ÒÕID" json:"process_id"`
+	ProcessID       int                 `gorm:"not null;column:process_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"process_id"`
 	Process         *Process            `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
-	TeamID          *int                `gorm:"column:team_id;comment:°à×éID" json:"team_id"`
+	TeamID          *int                `gorm:"column:team_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"team_id"`
 	Team            *Team               `gorm:"foreignKey:TeamID" json:"team,omitempty"`
-	PlannedQuantity int                 `gorm:"not null;column:planned_quantity;comment:¼Æ»®ÊýÁ¿" json:"planned_quantity"`
-	ActualQuantity  int                 `gorm:"not null;default:0;column:actual_quantity;comment:Êµ¼ÊÊýÁ¿" json:"actual_quantity"`
-	WorkStatus      string              `gorm:"size:20;not null;default:pending;column:work_status;comment:¹¤µ¥×´Ì¬" json:"work_status"`
+	PlannedQuantity int                 `gorm:"not null;column:planned_quantity;comment:ï¿½Æ»ï¿½ï¿½ï¿½ï¿½ï¿½" json:"planned_quantity"`
+	ActualQuantity  int                 `gorm:"not null;default:0;column:actual_quantity;comment:Êµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"actual_quantity"`
+	WorkStatus      string              `gorm:"size:20;not null;default:pending;column:work_status;comment:ï¿½ï¿½ï¿½ï¿½×´Ì¬" json:"work_status"`
 	Executions      []WorkOrderExec     `gorm:"foreignKey:WorkOrderID" json:"executions,omitempty"`
 	Inspections     []QualityInspection `gorm:"foreignKey:WorkOrderID" json:"inspections,omitempty"`
 	StockIns        []StockIn           `gorm:"foreignKey:WorkOrderID" json:"stock_ins,omitempty"`
 }
 
-// WorkOrderExec Éú²úÖ´ÐÐ¼ÇÂ¼±í
+// WorkOrderExec ï¿½ï¿½ï¿½ï¿½Ö´ï¿½Ð¼ï¿½Â¼ï¿½ï¿½
 type WorkOrderExec struct {
 	BaseModel
-	ExecID         int        `gorm:"primaryKey;autoIncrement;column:exec_id;comment:Ö´ÐÐID" json:"exec_id"`
-	WorkOrderID    int        `gorm:"not null;index;column:work_order_id;comment:¹¤µ¥ID" json:"work_order_id"`
+	ExecID         int        `gorm:"primaryKey;autoIncrement;column:exec_id;comment:Ö´ï¿½ï¿½ID" json:"exec_id"`
+	WorkOrderID    int        `gorm:"not null;index;column:work_order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"work_order_id"`
 	WorkOrder      *WorkOrder `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
-	EmployeeID     int        `gorm:"not null;column:employee_id;comment:Ô±¹¤ID" json:"employee_id"`
+	EmployeeID     int        `gorm:"not null;column:employee_id;comment:Ô±ï¿½ï¿½ID" json:"employee_id"`
 	Employee       *Employee  `gorm:"foreignKey:EmployeeID" json:"employee,omitempty"`
-	ExecDate       time.Time  `gorm:"not null;column:exec_date;comment:Ö´ÐÐÈÕÆÚ" json:"exec_date"`
-	ActualQuantity int        `gorm:"not null;column:actual_quantity;comment:Êµ¼ÊÊýÁ¿" json:"actual_quantity"`
+	ExecDate       time.Time  `gorm:"not null;column:exec_date;comment:Ö´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"exec_date"`
+	ActualQuantity int        `gorm:"not null;column:actual_quantity;comment:Êµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"actual_quantity"`
 }
 
-// Dispatch ÅÉ¹¤µ¥±í
+// Dispatch ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
 type Dispatch struct {
 	BaseModel
-	DispatchID   int        `gorm:"primaryKey;autoIncrement;column:dispatch_id;comment:ÅÉ¹¤ID" json:"dispatch_id"`
-	DispatchNo   string     `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:ÅÉ¹¤µ¥ºÅ" json:"dispatch_no"`
-	WorkOrderID  int        `gorm:"not null;index;column:work_order_id;comment:¹¤µ¥ID" json:"work_order_id"`
+	DispatchID   int        `gorm:"primaryKey;autoIncrement;column:dispatch_id;comment:ï¿½É¹ï¿½ID" json:"dispatch_id"`
+	DispatchNo   string     `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"dispatch_no"`
+	WorkOrderID  int        `gorm:"not null;index;column:work_order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"work_order_id"`
 	WorkOrder    *WorkOrder `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
-	TeamID       int        `gorm:"not null;index;column:team_id;comment:°à×éID" json:"team_id"`
+	TeamID       int        `gorm:"not null;index;column:team_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"team_id"`
 	Team         *Team      `gorm:"foreignKey:TeamID" json:"team,omitempty"`
-	OperatorID   int        `gorm:"not null;index;column:operator_id;comment:²Ù×÷ÈËÔ±ID" json:"operator_id"`
+	OperatorID   int        `gorm:"not null;index;column:operator_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô±ID" json:"operator_id"`
 	Operator     *Employee  `gorm:"foreignKey:OperatorID" json:"operator,omitempty"`
-	DispatchDate time.Time  `gorm:"not null;column:dispatch_date;comment:ÅÉ¹¤ÈÕÆÚ" json:"dispatch_date"`
-	Quantity     int        `gorm:"not null;column:quantity;comment:ÅÉ¹¤ÊýÁ¿" json:"quantity"`
-	Remark       string     `gorm:"size:255;column:remark;comment:±¸×¢" json:"remark"`
+	DispatchDate time.Time  `gorm:"not null;column:dispatch_date;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"dispatch_date"`
+	Quantity     int        `gorm:"not null;column:quantity;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	Remark       string     `gorm:"size:255;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
 }
 
 // ============================================
-// Èý¡¢ÖÊÁ¿¹ÜÀíÀà£¨4¸ö£©
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à£¨4ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// QualityStandard ÖÊÁ¿±ê×¼±í
+// QualityStandard ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¼ï¿½ï¿½
 type QualityStandard struct {
 	BaseModel
-	StandardID          int      `gorm:"primaryKey;autoIncrement;column:standard_id;comment:±ê×¼ID" json:"standard_id"`
-	ProductID           int      `gorm:"not null;index;column:product_id;comment:²úÆ·ID" json:"product_id"`
+	StandardID          int      `gorm:"primaryKey;autoIncrement;column:standard_id;comment:ï¿½ï¿½×¼ID" json:"standard_id"`
+	ProductID           int      `gorm:"not null;index;column:product_id;comment:ï¿½ï¿½Æ·ID" json:"product_id"`
 	Product             *Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	InspectionItem      string   `gorm:"size:100;not null;column:inspection_item;comment:¼ìÑéÏîÄ¿" json:"inspection_item"`
-	StandardRequirement string   `gorm:"size:255;not null;column:standard_requirement;comment:±ê×¼ÒªÇó" json:"standard_requirement"`
+	InspectionItem      string   `gorm:"size:100;not null;column:inspection_item;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿" json:"inspection_item"`
+	StandardRequirement string   `gorm:"size:255;not null;column:standard_requirement;comment:ï¿½ï¿½×¼Òªï¿½ï¿½" json:"standard_requirement"`
 }
 
-// QualityInspection ÖÊÁ¿¼ìÑé±í
+// QualityInspection ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type QualityInspection struct {
 	BaseModel
-	InspectionID       int                 `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:¼ìÑéID" json:"inspection_id"`
-	WorkOrderID        int                 `gorm:"not null;index;column:work_order_id;comment:¹¤µ¥ID" json:"work_order_id"`
+	InspectionID       int                 `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"inspection_id"`
+	WorkOrderID        int                 `gorm:"not null;index;column:work_order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"work_order_id"`
 	WorkOrder          *WorkOrder          `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
-	InspectorID        int                 `gorm:"not null;column:inspector_id;comment:¼ìÑéÔ±ID" json:"inspector_id"`
+	InspectorID        int                 `gorm:"not null;column:inspector_id;comment:ï¿½ï¿½ï¿½ï¿½Ô±ID" json:"inspector_id"`
 	Inspector          *Employee           `gorm:"foreignKey:InspectorID" json:"inspector,omitempty"`
-	SampleQuantity     int                 `gorm:"not null;column:sample_quantity;comment:³éÑùÊýÁ¿" json:"sample_quantity"`
-	QualifiedQuantity  int                 `gorm:"not null;column:qualified_quantity;comment:ºÏ¸ñÊýÁ¿" json:"qualified_quantity"`
-	InspectionResult   string              `gorm:"size:20;not null;column:inspection_result;comment:¼ìÑé½á¹û" json:"inspection_result"`
-	InspectionDate     time.Time           `gorm:"autoCreateTime;column:inspection_date;comment:¼ìÑéÈÕÆÚ" json:"inspection_date"`
+	SampleQuantity     int                 `gorm:"not null;column:sample_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"sample_quantity"`
+	QualifiedQuantity  int                 `gorm:"not null;column:qualified_quantity;comment:ï¿½Ï¸ï¿½ï¿½ï¿½ï¿½ï¿½" json:"qualified_quantity"`
+	InspectionResult   string              `gorm:"size:20;not null;column:inspection_result;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"inspection_result"`
+	InspectionDate     time.Time           `gorm:"autoCreateTime;column:inspection_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"inspection_date"`
 	Results            []QualityResult     `gorm:"foreignKey:InspectionID" json:"results,omitempty"`
 	UnqualifiedHandles []UnqualifiedHandle `gorm:"foreignKey:InspectionID" json:"unqualified_handles,omitempty"`
 }
 
-// QualityResult ÖÊÁ¿½á¹û±í
+// QualityResult ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type QualityResult struct {
 	BaseModel
-	ResultID       int                `gorm:"primaryKey;autoIncrement;column:result_id;comment:½á¹ûID" json:"result_id"`
-	InspectionID   int                `gorm:"not null;index;column:inspection_id;comment:¼ìÑéID" json:"inspection_id"`
+	ResultID       int                `gorm:"primaryKey;autoIncrement;column:result_id;comment:ï¿½ï¿½ï¿½ID" json:"result_id"`
+	InspectionID   int                `gorm:"not null;index;column:inspection_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"inspection_id"`
 	Inspection     *QualityInspection `gorm:"foreignKey:InspectionID" json:"inspection,omitempty"`
-	InspectionItem string             `gorm:"size:100;not null;column:inspection_item;comment:¼ìÑéÏîÄ¿" json:"inspection_item"`
-	ActualResult   string             `gorm:"size:255;not null;column:actual_result;comment:Êµ¼Ê½á¹û" json:"actual_result"`
-	IsQualified    int                `gorm:"tinyint(1);not null;default:1;column:is_qualified;comment:ÊÇ·ñºÏ¸ñ" json:"is_qualified"`
+	InspectionItem string             `gorm:"size:100;not null;column:inspection_item;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿" json:"inspection_item"`
+	ActualResult   string             `gorm:"size:255;not null;column:actual_result;comment:Êµï¿½Ê½ï¿½ï¿½" json:"actual_result"`
+	IsQualified    int                `gorm:"tinyint(1);not null;default:1;column:is_qualified;comment:ï¿½Ç·ï¿½Ï¸ï¿½" json:"is_qualified"`
 }
 
-// UnqualifiedHandle ²»ºÏ¸ñ´¦Àí±í
+// UnqualifiedHandle ï¿½ï¿½ï¿½Ï¸ï¿½ï¿½ï¿½ï¿½ï¿½
 type UnqualifiedHandle struct {
 	BaseModel
-	HandleID       int                `gorm:"primaryKey;autoIncrement;column:handle_id;comment:´¦ÀíID" json:"handle_id"`
-	InspectionID   int                `gorm:"not null;index;column:inspection_id;comment:¼ìÑéID" json:"inspection_id"`
+	HandleID       int                `gorm:"primaryKey;autoIncrement;column:handle_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"handle_id"`
+	InspectionID   int                `gorm:"not null;index;column:inspection_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"inspection_id"`
 	Inspection     *QualityInspection `gorm:"foreignKey:InspectionID" json:"inspection,omitempty"`
-	HandleType     string             `gorm:"size:20;not null;column:handle_type;comment:´¦ÀíÀàÐÍ" json:"handle_type"`
-	HandleQuantity int                `gorm:"not null;column:handle_quantity;comment:´¦ÀíÊýÁ¿" json:"handle_quantity"`
-	HandlerID      int                `gorm:"not null;column:handler_id;comment:´¦ÀíÈËID" json:"handler_id"`
+	HandleType     string             `gorm:"size:20;not null;column:handle_type;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"handle_type"`
+	HandleQuantity int                `gorm:"not null;column:handle_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"handle_quantity"`
+	HandlerID      int                `gorm:"not null;column:handler_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ID" json:"handler_id"`
 	Handler        *Employee          `gorm:"foreignKey:HandlerID" json:"handler,omitempty"`
-	HandleDate     time.Time          `gorm:"autoCreateTime;column:handle_date;comment:´¦ÀíÈÕÆÚ" json:"handle_date"`
+	HandleDate     time.Time          `gorm:"autoCreateTime;column:handle_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"handle_date"`
 }
 
 // ============================================
-// ËÄ¡¢¿â´æÓë¶©µ¥Àà£¨5¸ö£©
+// ï¿½Ä¡ï¿½ï¿½ï¿½ï¿½ï¿½ë¶©ï¿½ï¿½ï¿½à£¨5ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// Order ¶©µ¥±í
+// Order ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type Order struct {
 	BaseModel
-	OrderID      int         `gorm:"primaryKey;autoIncrement;column:order_id;comment:¶©µ¥ID" json:"order_id"`
-	OrderNo      string      `gorm:"size:50;uniqueIndex;column:order_no;comment:¶©µ¥±àºÅ" json:"order_no"`
-	CustomerID   int         `gorm:"not null;index;column:customer_id;comment:¿Í»§ID" json:"customer_id"`
+	OrderID      int         `gorm:"primaryKey;autoIncrement;column:order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"order_id"`
+	OrderNo      string      `gorm:"size:50;uniqueIndex;column:order_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"order_no"`
+	CustomerID   int         `gorm:"not null;index;column:customer_id;comment:ï¿½Í»ï¿½ID" json:"customer_id"`
 	Customer     *Customer   `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
-	OrderDate    time.Time   `gorm:"not null;column:order_date;comment:¶©µ¥ÈÕÆÚ" json:"order_date"`
-	DeliveryDate time.Time   `gorm:"not null;column:delivery_date;comment:½»»õÈÕÆÚ" json:"delivery_date"`
-	OrderStatus  string      `gorm:"size:20;not null;default:pending;column:order_status;comment:¶©µ¥×´Ì¬" json:"order_status"`
+	OrderDate    time.Time   `gorm:"not null;column:order_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"order_date"`
+	DeliveryDate time.Time   `gorm:"not null;column:delivery_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"delivery_date"`
+	OrderStatus  string      `gorm:"size:20;not null;default:pending;column:order_status;comment:ï¿½ï¿½ï¿½ï¿½×´Ì¬" json:"order_status"`
 	Items        []OrderItem `gorm:"foreignKey:OrderID" json:"items,omitempty"`
 }
 
-// OrderItem ¶©µ¥Ã÷Ï¸±í
+// OrderItem ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¸ï¿½ï¿½
 type OrderItem struct {
 	BaseModel
-	ItemID            int         `gorm:"primaryKey;autoIncrement;column:item_id;comment:Ã÷Ï¸ID" json:"item_id"`
-	OrderID           int         `gorm:"not null;index;column:order_id;comment:¶©µ¥ID" json:"order_id"`
+	ItemID            int         `gorm:"primaryKey;autoIncrement;column:item_id;comment:ï¿½ï¿½Ï¸ID" json:"item_id"`
+	OrderID           int         `gorm:"not null;index;column:order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"order_id"`
 	Order             *Order      `gorm:"foreignKey:OrderID" json:"order,omitempty"`
-	ProductID         int         `gorm:"not null;index;column:product_id;comment:²úÆ·ID" json:"product_id"`
+	ProductID         int         `gorm:"not null;index;column:product_id;comment:ï¿½ï¿½Æ·ID" json:"product_id"`
 	Product           *Product    `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	Quantity          int         `gorm:"not null;column:quantity;comment:ÊýÁ¿" json:"quantity"`
-	DeliveredQuantity int         `gorm:"not null;default:0;column:delivered_quantity;comment:ÒÑ½»¸¶ÊýÁ¿" json:"delivered_quantity"`
-	UnitPrice         float64     `gorm:"type:decimal(18,2);not null;column:unit_price;comment:µ¥¼Û" json:"unit_price"`
+	Quantity          int         `gorm:"not null;column:quantity;comment:ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	DeliveredQuantity int         `gorm:"not null;default:0;column:delivered_quantity;comment:ï¿½Ñ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"delivered_quantity"`
+	UnitPrice         float64     `gorm:"type:decimal(18,2);not null;column:unit_price;comment:ï¿½ï¿½ï¿½ï¿½" json:"unit_price"`
 	WorkOrders        []WorkOrder `gorm:"foreignKey:OrderItemID" json:"work_orders,omitempty"`
 	StockOuts         []StockOut  `gorm:"foreignKey:OrderItemID" json:"stock_outs,omitempty"`
 }
 
-// Inventory ¿â´æ±í
+// Inventory ï¿½ï¿½ï¿½ï¿½
 type Inventory struct {
 	BaseModel
-	InventoryID       int      `gorm:"primaryKey;autoIncrement;column:inventory_id;comment:¿â´æID" json:"inventory_id"`
-	ProductID         int      `gorm:"uniqueIndex;not null;column:product_id;comment:²úÆ·ID" json:"product_id"`
+	InventoryID       int      `gorm:"primaryKey;autoIncrement;column:inventory_id;comment:ï¿½ï¿½ï¿½ID" json:"inventory_id"`
+	ProductID         int      `gorm:"uniqueIndex;not null;column:product_id;comment:ï¿½ï¿½Æ·ID" json:"product_id"`
 	Product           *Product `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	CurrentQuantity   int      `gorm:"not null;default:0;column:current_quantity;comment:µ±Ç°¿â´æ" json:"current_quantity"`
-	LockedQuantity    int      `gorm:"not null;default:0;column:locked_quantity;comment:Ëø¶¨ÊýÁ¿" json:"locked_quantity"`
-	AvailableQuantity int      `gorm:"not null;default:0;column:available_quantity;comment:¿ÉÓÃÊýÁ¿" json:"available_quantity"`
+	CurrentQuantity   int      `gorm:"not null;default:0;column:current_quantity;comment:ï¿½ï¿½Ç°ï¿½ï¿½ï¿½" json:"current_quantity"`
+	LockedQuantity    int      `gorm:"not null;default:0;column:locked_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"locked_quantity"`
+	AvailableQuantity int      `gorm:"not null;default:0;column:available_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"available_quantity"`
 }
 
-// StockIn Èë¿â±í
+// StockIn ï¿½ï¿½ï¿½ï¿½
 type StockIn struct {
 	BaseModel
-	StockInID   int        `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:Èë¿âID" json:"stock_in_id"`
-	StockInNo   string     `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:Èë¿âµ¥ºÅ" json:"stock_in_no"`
-	WorkOrderID int        `gorm:"not null;column:work_order_id;comment:¹¤µ¥ID" json:"work_order_id"`
+	StockInID   int        `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:ï¿½ï¿½ï¿½ID" json:"stock_in_id"`
+	StockInNo   string     `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:ï¿½ï¿½âµ¥ï¿½ï¿½" json:"stock_in_no"`
+	WorkOrderID int        `gorm:"not null;column:work_order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"work_order_id"`
 	WorkOrder   *WorkOrder `gorm:"foreignKey:WorkOrderID" json:"work_order,omitempty"`
-	ProductID   int        `gorm:"not null;index;column:product_id;comment:²úÆ·ID" json:"product_id"`
+	ProductID   int        `gorm:"not null;index;column:product_id;comment:ï¿½ï¿½Æ·ID" json:"product_id"`
 	Product     *Product   `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	Quantity    int        `gorm:"not null;column:quantity;comment:ÊýÁ¿" json:"quantity"`
-	StockInDate time.Time  `gorm:"not null;column:stock_in_date;comment:Èë¿âÈÕÆÚ" json:"stock_in_date"`
+	Quantity    int        `gorm:"not null;column:quantity;comment:ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	StockInDate time.Time  `gorm:"not null;column:stock_in_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"stock_in_date"`
 }
 
-// StockOut ³ö¿â±í
+// StockOut ï¿½ï¿½ï¿½ï¿½ï¿½
 type StockOut struct {
 	BaseModel
-	StockOutID            int        `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:³ö¿âID" json:"stock_out_id"`
-	StockOutNo            string     `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:³ö¿âµ¥ºÅ" json:"stock_out_no"`
-	WorkOrderID           *int       `gorm:"index;column:work_order_id;comment:¹¤µ¥ID" json:"work_order_id"`
-	WorkOrderNo           string     `gorm:"size:50;index;column:work_order_no;comment:Éú²úµ¥ºÅ" json:"work_order_no"`
-	OrderItemID           int        `gorm:"not null;column:order_item_id;comment:¶©µ¥ÏîID" json:"order_item_id"`
+	StockOutID            int        `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"stock_out_id"`
+	StockOutNo            string     `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:ï¿½ï¿½ï¿½âµ¥ï¿½ï¿½" json:"stock_out_no"`
+	WorkOrderID           *int       `gorm:"index;column:work_order_id;comment:ï¿½ï¿½ï¿½ï¿½ID" json:"work_order_id"`
+	WorkOrderNo           string     `gorm:"size:50;index;column:work_order_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"work_order_no"`
+	OrderItemID           int        `gorm:"not null;column:order_item_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ID" json:"order_item_id"`
 	OrderItem             *OrderItem `gorm:"foreignKey:OrderItemID" json:"order_item,omitempty"`
-	ProductID             int        `gorm:"not null;index;column:product_id;comment:²úÆ·ID" json:"product_id"`
+	ProductID             int        `gorm:"not null;index;column:product_id;comment:ï¿½ï¿½Æ·ID" json:"product_id"`
 	Product               *Product   `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	CustomerPurchaseOrder string     `gorm:"size:100;column:customer_purchase_order;comment:¿Í»§²É¹ºµ¥ºÅ" json:"customer_purchase_order"`
-	CustomerMaterialCode  string     `gorm:"size:100;column:customer_material_code;comment:¿Í»§ÎïÁÏ±àÂë" json:"customer_material_code"`
-	Unit                  string     `gorm:"size:20;column:unit;comment:µ¥Î»" json:"unit"`
-	Quantity              int        `gorm:"not null;column:quantity;comment:ÊýÁ¿" json:"quantity"`
-	Remark                string     `gorm:"size:255;column:remark;comment:±¸×¢" json:"remark"`
-	StockOutDate          time.Time  `gorm:"not null;column:stock_out_date;comment:³ö¿âÈÕÆÚ" json:"stock_out_date"`
+	CustomerPurchaseOrder string     `gorm:"size:100;column:customer_purchase_order;comment:ï¿½Í»ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"customer_purchase_order"`
+	CustomerMaterialCode  string     `gorm:"size:100;column:customer_material_code;comment:ï¿½Í»ï¿½ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½" json:"customer_material_code"`
+	Unit                  string     `gorm:"size:20;column:unit;comment:ï¿½ï¿½Î»" json:"unit"`
+	Quantity              int        `gorm:"not null;column:quantity;comment:ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	Remark                string     `gorm:"size:255;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
+	StockOutDate          time.Time  `gorm:"not null;column:stock_out_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"stock_out_date"`
 }
 
 // ============================================
-// Îå¡¢È¨ÏÞ¿ØÖÆÀà£¨4¸ö£©
+// ï¿½å¡¢È¨ï¿½Þ¿ï¿½ï¿½ï¿½ï¿½à£¨4ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// Role ½ÇÉ«±í
+// Role ï¿½ï¿½É«ï¿½ï¿½
 type Role struct {
 	BaseModel
-	RoleID      int          `gorm:"primaryKey;autoIncrement;column:role_id;comment:½ÇÉ«ID" json:"role_id"`
-	RoleName    string       `gorm:"size:50;uniqueIndex;not null;column:role_name;comment:½ÇÉ«Ãû³Æ" json:"role_name"`
-	Description string       `gorm:"size:255;column:description;comment:ÃèÊö" json:"description"`
+	RoleID      int          `gorm:"primaryKey;autoIncrement;column:role_id;comment:ï¿½ï¿½É«ID" json:"role_id"`
+	RoleName    string       `gorm:"size:50;uniqueIndex;not null;column:role_name;comment:ï¿½ï¿½É«ï¿½ï¿½ï¿½ï¿½" json:"role_name"`
+	Description string       `gorm:"size:255;column:description;comment:ï¿½ï¿½ï¿½ï¿½" json:"description"`
 	Permissions []Permission `gorm:"many2many:role_permissions;" json:"permissions,omitempty"`
 	UserRoles   []UserRole   `gorm:"foreignKey:RoleID" json:"user_roles,omitempty"`
 }
 
-// Permission È¨ÏÞ±í
+// Permission È¨ï¿½Þ±ï¿½
 type Permission struct {
 	BaseModel
-	PermissionID   int    `gorm:"primaryKey;autoIncrement;column:permission_id;comment:È¨ÏÞID" json:"permission_id"`
-	PermissionName string `gorm:"size:100;not null;column:permission_name;comment:È¨ÏÞÃû³Æ" json:"permission_name"`
-	PermissionCode string `gorm:"size:100;uniqueIndex;column:permission_code;comment:È¨ÏÞ±àÂë" json:"permission_code"`
-	Description    string `gorm:"size:255;column:description;comment:ÃèÊö" json:"description"`
+	PermissionID   int    `gorm:"primaryKey;autoIncrement;column:permission_id;comment:È¨ï¿½ï¿½ID" json:"permission_id"`
+	PermissionName string `gorm:"size:100;not null;column:permission_name;comment:È¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"permission_name"`
+	PermissionCode string `gorm:"size:100;uniqueIndex;column:permission_code;comment:È¨ï¿½Þ±ï¿½ï¿½ï¿½" json:"permission_code"`
+	Description    string `gorm:"size:255;column:description;comment:ï¿½ï¿½ï¿½ï¿½" json:"description"`
 	Roles          []Role `gorm:"many2many:role_permissions;" json:"roles,omitempty"`
 }
 
-// RolePermission ½ÇÉ«È¨ÏÞ¹ØÁª±í
+// RolePermission ï¿½ï¿½É«È¨ï¿½Þ¹ï¿½ï¿½ï¿½ï¿½ï¿½
 type RolePermission struct {
 	BaseModel
 	ID           int         `gorm:"primaryKey;autoIncrement;column:id;comment:ID" json:"id"`
-	RoleID       int         `gorm:"not null;index;column:role_id;comment:½ÇÉ«ID" json:"role_id"`
+	RoleID       int         `gorm:"not null;index;column:role_id;comment:ï¿½ï¿½É«ID" json:"role_id"`
 	Role         *Role       `gorm:"foreignKey:RoleID" json:"role,omitempty"`
-	PermissionID int         `gorm:"not null;index;column:permission_id;comment:È¨ÏÞID" json:"permission_id"`
+	PermissionID int         `gorm:"not null;index;column:permission_id;comment:È¨ï¿½ï¿½ID" json:"permission_id"`
 	Permission   *Permission `gorm:"foreignKey:PermissionID" json:"permission,omitempty"`
 }
 
-// UserRole ÓÃ»§½ÇÉ«¹ØÁª±í
+// UserRole ï¿½Ã»ï¿½ï¿½ï¿½É«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type UserRole struct {
 	BaseModel
 	ID         int       `gorm:"primaryKey;autoIncrement;column:id;comment:ID" json:"id"`
-	EmployeeID int       `gorm:"not null;index;column:employee_id;comment:Ô±¹¤ID" json:"employee_id"`
+	EmployeeID int       `gorm:"not null;index;column:employee_id;comment:Ô±ï¿½ï¿½ID" json:"employee_id"`
 	Employee   *Employee `gorm:"foreignKey:EmployeeID" json:"employee,omitempty"`
-	RoleID     int       `gorm:"not null;index;column:role_id;comment:½ÇÉ«ID" json:"role_id"`
+	RoleID     int       `gorm:"not null;index;column:role_id;comment:ï¿½ï¿½É«ID" json:"role_id"`
 	Role       *Role     `gorm:"foreignKey:RoleID" json:"role,omitempty"`
 }
 
 // ============================================
-// ÓÃ»§Ä£ÐÍ£¨ÓÃÓÚµÇÂ¼ÈÏÖ¤£©
+// ï¿½Ã»ï¿½Ä£ï¿½Í£ï¿½ï¿½ï¿½ï¿½Úµï¿½Â¼ï¿½ï¿½Ö¤ï¿½ï¿½
 // ============================================
 
-// User ÓÃ»§±í
+// User ï¿½Ã»ï¿½ï¿½ï¿½
 type User struct {
 	BaseModel
-	ID       uint   `gorm:"primaryKey;autoIncrement;column:id;comment:ÓÃ»§ ID" json:"id"`
-	Username string `gorm:"unique;size:50;not null;column:username;comment:ÓÃ»§Ãû" json:"username"`
-	Password string `gorm:"size:255;not null;column:password;comment:ÃÜÂë" json:"-"`
-	Email    string `gorm:"size:100;column:email;comment:ÓÊÏä" json:"email"`
-	Phone    string `gorm:"size:20;column:phone;comment:ÊÖ»úºÅ" json:"phone"`
-	RoleID   uint   `gorm:"not null;default:1;column:role_id;comment:½ÇÉ« ID" json:"role_id"`
+	ID       uint   `gorm:"primaryKey;autoIncrement;column:id;comment:ï¿½Ã»ï¿½ ID" json:"id"`
+	Username string `gorm:"unique;size:50;not null;column:username;comment:ï¿½Ã»ï¿½ï¿½ï¿½" json:"username"`
+	Password string `gorm:"size:255;not null;column:password;comment:ï¿½ï¿½ï¿½ï¿½" json:"-"`
+	Email    string `gorm:"size:100;column:email;comment:ï¿½ï¿½ï¿½ï¿½" json:"email"`
+	Phone    string `gorm:"size:20;column:phone;comment:ï¿½Ö»ï¿½ï¿½ï¿½" json:"phone"`
+	RoleID   uint   `gorm:"not null;default:1;column:role_id;comment:ï¿½ï¿½É« ID" json:"role_id"`
 	Role     Role   `gorm:"foreignKey:RoleID" json:"role,omitempty"`
 	Status   int    `gorm:"default:1;column:status;comment:×´Ì¬" json:"status"`
 }
 
 // ============================================
-// Áù¡¢²É¹º¹ÜÀíÀà£¨2 ¸ö£©
+// ï¿½ï¿½ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à£¨2 ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// PurchaseRequest ²É¹ºÉêÇë±í
+// PurchaseRequest ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type PurchaseRequest struct {
 	BaseModel
-	RequestID      int                 `gorm:"primaryKey;autoIncrement;column:request_id;comment:²É¹ºÉêÇë ID" json:"request_id"`
-	RequestNo      string              `gorm:"size:50;uniqueIndex;column:request_no;comment:ÉêÇëµ¥ºÅ" json:"request_no"`
-	Department     string              `gorm:"size:100;not null;column:department;comment:ÉêÇë²¿ÃÅ" json:"department"`
-	RequestDate    time.Time           `gorm:"not null;column:request_date;comment:ÉêÇëÈÕÆÚ" json:"request_date"`
-	TotalItems     int                 `gorm:"not null;default:0;column:total_items;comment:×ÜÏîÊý" json:"total_items"`
-	RequestStatus  string              `gorm:"size:20;not null;default:pending;column:request_status;comment:ÉêÇë×´Ì¬" json:"request_status"`
-	ApplicantID    int                 `gorm:"column:applicant_id;comment:ÉêÇëÈË ID" json:"applicant_id"`
+	RequestID      int                 `gorm:"primaryKey;autoIncrement;column:request_id;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"request_id"`
+	RequestNo      string              `gorm:"size:50;uniqueIndex;column:request_no;comment:ï¿½ï¿½ï¿½ëµ¥ï¿½ï¿½" json:"request_no"`
+	Department     string              `gorm:"size:100;not null;column:department;comment:ï¿½ï¿½ï¿½ë²¿ï¿½ï¿½" json:"department"`
+	RequestDate    time.Time           `gorm:"not null;column:request_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"request_date"`
+	TotalItems     int                 `gorm:"not null;default:0;column:total_items;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"total_items"`
+	RequestStatus  string              `gorm:"size:20;not null;default:pending;column:request_status;comment:ï¿½ï¿½ï¿½ï¿½×´Ì¬" json:"request_status"`
+	ApplicantID    int                 `gorm:"column:applicant_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"applicant_id"`
 	Applicant      *Employee           `gorm:"foreignKey:ApplicantID" json:"applicant,omitempty"`
 	Items          []PurchaseRequestItem `gorm:"foreignKey:RequestID" json:"items,omitempty"`
-	Remark         string              `gorm:"size:500;column:remark;comment:±¸×¢" json:"remark"`
+	Remark         string              `gorm:"size:500;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
 }
 
-// PurchaseRequestItem ²É¹ºÉêÇëÃ÷Ï¸±í
+// PurchaseRequestItem ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¸ï¿½ï¿½
 type PurchaseRequestItem struct {
 	BaseModel
-	ItemID        int     `gorm:"primaryKey;autoIncrement;column:item_id;comment:Ã÷Ï¸ ID" json:"item_id"`
-	RequestID     int     `gorm:"not null;index;column:request_id;comment:ÉêÇë ID" json:"request_id"`
+	ItemID        int     `gorm:"primaryKey;autoIncrement;column:item_id;comment:ï¿½ï¿½Ï¸ ID" json:"item_id"`
+	RequestID     int     `gorm:"not null;index;column:request_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"request_id"`
 	Request       *PurchaseRequest `gorm:"foreignKey:RequestID" json:"request,omitempty"`
-	MaterialName  string  `gorm:"size:200;not null;column:material_name;comment:²ÄÁÏÃû³Æ" json:"material_name"`
-	Specification string  `gorm:"size:200;column:specification;comment:¹æ¸ñÐÍºÅ" json:"specification"`
-	Quantity      int     `gorm:"not null;column:quantity;comment:ÊýÁ¿" json:"quantity"`
-	Unit          string  `gorm:"size:20;not null;column:unit;comment:µ¥Î»" json:"unit"`
-	DeliveryDate  time.Time `gorm:"column:delivery_date;comment:½»»õÈÕÆÚ" json:"delivery_date"`
-	Usage         string  `gorm:"size:500;column:usage;comment:ÓÃÍ¾" json:"usage"`
+	MaterialName  string  `gorm:"size:200;not null;column:material_name;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"material_name"`
+	Specification string  `gorm:"size:200;column:specification;comment:ï¿½ï¿½ï¿½ï¿½Íºï¿½" json:"specification"`
+	Quantity      int     `gorm:"not null;column:quantity;comment:ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	Unit          string  `gorm:"size:20;not null;column:unit;comment:ï¿½ï¿½Î»" json:"unit"`
+	DeliveryDate  time.Time `gorm:"column:delivery_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"delivery_date"`
+	Usage         string  `gorm:"size:500;column:usage;comment:ï¿½ï¿½Í¾" json:"usage"`
 }
 
 // ============================================
-// Æß¡¢Éú²ú¶©µ¥¹ÜÀíÀà£¨3 ¸ö£©
+// ï¿½ß¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à£¨3 ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// ProductionOrder Éú²ú¶©µ¥±í
+// ProductionOrder ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 type ProductionOrder struct {
 	BaseModel
-	OrderID          int                 `gorm:"primaryKey;autoIncrement;column:order_id;comment:¶©µ¥ ID" json:"order_id"`
-	OrderNo          string              `gorm:"size:50;uniqueIndex;column:order_no;comment:¶©µ¥ºÅ" json:"order_no"`
-	ProductionNo     string              `gorm:"size:50;uniqueIndex;column:production_no;comment:Éú²úµ¥ºÅ" json:"production_no"`
-	CustomerID       int                 `gorm:"not null;index;column:customer_id;comment:¿Í»§ ID" json:"customer_id"`
+	OrderID          int                 `gorm:"primaryKey;autoIncrement;column:order_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"order_id"`
+	OrderNo          string              `gorm:"size:50;uniqueIndex;column:order_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"order_no"`
+	ProductionNo     string              `gorm:"size:50;uniqueIndex;column:production_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"production_no"`
+	CustomerID       int                 `gorm:"not null;index;column:customer_id;comment:ï¿½Í»ï¿½ ID" json:"customer_id"`
 	Customer         *Customer           `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
-	ProductID        int                 `gorm:"not null;index;column:product_id;comment:²úÆ· ID" json:"product_id"`
+	ProductID        int                 `gorm:"not null;index;column:product_id;comment:ï¿½ï¿½Æ· ID" json:"product_id"`
 	Product          *Product            `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	ProductName      string              `gorm:"size:100;not null;column:product_name;comment:²úÆ·Ãû³Æ" json:"product_name"`
-	Specification    string              `gorm:"size:100;column:specification;comment:¹æ¸ñ" json:"specification"`
-	Quantity         int                 `gorm:"not null;column:quantity;comment:ÊýÁ¿" json:"quantity"`
-	DeliveryDate     time.Time           `gorm:"not null;column:delivery_date;comment:½»»õÈÕÆÚ" json:"delivery_date"`
+	ProductName      string              `gorm:"size:100;not null;column:product_name;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_name"`
+	Specification    string              `gorm:"size:100;column:specification;comment:ï¿½ï¿½ï¿½" json:"specification"`
+	Quantity         int                 `gorm:"not null;column:quantity;comment:ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	DeliveryDate     time.Time           `gorm:"not null;column:delivery_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"delivery_date"`
 	BatchDates       []ProductionBatch   `gorm:"foreignKey:OrderID" json:"batch_dates,omitempty"`
-	ProductType      string              `gorm:"size:20;not null;column:product_type;comment:²úÆ·ÀàÐÍ" json:"product_type"`
-	ProcessID        int                 `gorm:"column:process_id;comment:¹¤ÒÕÁ÷³Ì ID" json:"process_id"`
+	ProductType      string              `gorm:"size:20;not null;column:product_type;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_type"`
+	ProcessID        int                 `gorm:"column:process_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"process_id"`
 	Process          *Process            `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
-	OrderStatus      string              `gorm:"size:20;not null;default:pending;column:order_status;comment:¶©µ¥×´Ì¬" json:"order_status"`
-	CompletedQuantity int                `gorm:"not null;default:0;column:completed_quantity;comment:ÒÑÍê³ÉÊýÁ¿" json:"completed_quantity"`
-	Remark           string              `gorm:"size:500;column:remark;comment:±¸×¢" json:"remark"`
+	OrderStatus      string              `gorm:"size:20;not null;default:pending;column:order_status;comment:ï¿½ï¿½ï¿½ï¿½×´Ì¬" json:"order_status"`
+	CompletedQuantity int                `gorm:"not null;default:0;column:completed_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"completed_quantity"`
+	Remark           string              `gorm:"size:500;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
 }
 
-// ProductionBatch Éú²úÅú´Î±í
+// ProductionBatch ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î±ï¿½
 type ProductionBatch struct {
 	BaseModel
-	BatchID   int              `gorm:"primaryKey;autoIncrement;column:batch_id;comment:Åú´Î ID" json:"batch_id"`
-	OrderID   int              `gorm:"not null;index;column:order_id;comment:¶©µ¥ ID" json:"order_id"`
+	BatchID   int              `gorm:"primaryKey;autoIncrement;column:batch_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"batch_id"`
+	OrderID   int              `gorm:"not null;index;column:order_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"order_id"`
 	Order     *ProductionOrder `gorm:"foreignKey:OrderID" json:"order,omitempty"`
-	BatchNo   int              `gorm:"not null;column:batch_no;comment:Åú´ÎÐòºÅ" json:"batch_no"`
-	BatchDate time.Time        `gorm:"column:batch_date;comment:Åú´ÎÈÕÆÚ" json:"batch_date"`
-	Quantity  int              `gorm:"not null;column:quantity;comment:Åú´ÎÊýÁ¿" json:"quantity"`
+	BatchNo   int              `gorm:"not null;column:batch_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"batch_no"`
+	BatchDate time.Time        `gorm:"column:batch_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"batch_date"`
+	Quantity  int              `gorm:"not null;column:quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
 }
 
-// ProductionDispatch Éú²úÅÉ¹¤±í
+// ProductionDispatch ï¿½ï¿½ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½
 type ProductionDispatch struct {
 	BaseModel
-	DispatchID     int              `gorm:"primaryKey;autoIncrement;column:dispatch_id;comment:ÅÉ¹¤ ID" json:"dispatch_id"`
-	DispatchNo     string           `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:ÅÉ¹¤µ¥ºÅ" json:"dispatch_no"`
-	OrderID        int              `gorm:"not null;index;column:order_id;comment:¶©µ¥ ID" json:"order_id"`
+	DispatchID     int              `gorm:"primaryKey;autoIncrement;column:dispatch_id;comment:ï¿½É¹ï¿½ ID" json:"dispatch_id"`
+	DispatchNo     string           `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"dispatch_no"`
+	OrderID        int              `gorm:"not null;index;column:order_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"order_id"`
 	Order          *ProductionOrder `gorm:"foreignKey:OrderID" json:"order,omitempty"`
-	TeamID         int              `gorm:"not null;index;column:team_id;comment:°à×é ID" json:"team_id"`
+	TeamID         int              `gorm:"not null;index;column:team_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"team_id"`
 	Team           *Team            `gorm:"foreignKey:TeamID" json:"team,omitempty"`
-	OperatorID     int              `gorm:"not null;index;column:operator_id;comment:²Ù×÷ÈËÔ± ID" json:"operator_id"`
+	OperatorID     int              `gorm:"not null;index;column:operator_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô± ID" json:"operator_id"`
 	Operator       *Employee        `gorm:"foreignKey:OperatorID" json:"operator,omitempty"`
-	DispatchDate   time.Time        `gorm:"not null;column:dispatch_date;comment:ÅÉ¹¤ÈÕÆÚ" json:"dispatch_date"`
-	Quantity       int              `gorm:"not null;column:quantity;comment:ÅÉ¹¤ÊýÁ¿" json:"quantity"`
-	DispatchStatus string           `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:ÅÉ¹¤×´Ì¬" json:"dispatch_status"`
-	Remark         string           `gorm:"size:255;column:remark;comment:±¸×¢" json:"remark"`
+	DispatchDate   time.Time        `gorm:"not null;column:dispatch_date;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"dispatch_date"`
+	Quantity       int              `gorm:"not null;column:quantity;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"quantity"`
+	DispatchStatus string           `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:ï¿½É¹ï¿½×´Ì¬" json:"dispatch_status"`
+	Remark         string           `gorm:"size:255;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
 }
 
 // ============================================
-// °Ë¡¢²úÆ·Èë¿â¹ÜÀí£¨1 ¸ö£©
+// ï¿½Ë¡ï¿½ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1 ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// ProductStockIn ²úÆ·Èë¿â±í
+// ProductStockIn ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½
 type ProductStockIn struct {
 	BaseModel
-	StockInID         int       `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:Èë¿â ID" json:"stock_in_id"`
-	StockInDate       time.Time `gorm:"not null;column:stock_in_date;comment:Èë¿âÈÕÆÚ" json:"stock_in_date"`
-	StockInNo         string    `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:Èë¿âµ¥ºÅ" json:"stock_in_no"`
-	ProductionNo      string    `gorm:"size:50;index;column:production_no;comment:Éú²úµ¥ºÅ" json:"production_no"`
-	PurchaseOrderNo   string    `gorm:"size:50;index;column:purchase_order_no;comment:²É¹ºµ¥ºÅ" json:"purchase_order_no"`
-	CustomerCode      string    `gorm:"size:50;index;column:customer_code;comment:¿Í»§±àÂë" json:"customer_code"`
-	MaterialName      string    `gorm:"size:200;not null;column:material_name;comment:²ÄÁÏÃû³Æ" json:"material_name"`
-	ProductType       string    `gorm:"size:20;column:product_type;comment:²úÆ·ÀàÐÍ" json:"product_type"`
-	Specification     string    `gorm:"size:100;column:specification;comment:¹æ¸ñ" json:"specification"`
-	Unit              string    `gorm:"size:20;not null;column:unit;comment:µ¥Î»" json:"unit"`
-	StockInQuantity   int       `gorm:"not null;column:stock_in_quantity;comment:Èë¿âÊýÁ¿" json:"stock_in_quantity"`
-	TotalQuantity     int       `gorm:"not null;default:0;column:total_quantity;comment:×ÜÊýÁ¿/ÒÑÈë¿âÊýÁ¿" json:"total_quantity"`
-	WarehouseLocation string    `gorm:"size:50;column:warehouse_location;comment:²Ö¿âÎ»ÖÃ" json:"warehouse_location"`
-	Remark            string    `gorm:"size:500;column:remark;comment:ËµÃ÷" json:"remark"`
-	OperatorID        int       `gorm:"column:operator_id;comment:Èë¿âÈË ID" json:"operator_id"`
+	StockInID         int       `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:ï¿½ï¿½ï¿½ ID" json:"stock_in_id"`
+	StockInDate       time.Time `gorm:"not null;column:stock_in_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"stock_in_date"`
+	StockInNo         string    `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:ï¿½ï¿½âµ¥ï¿½ï¿½" json:"stock_in_no"`
+	ProductionNo      string    `gorm:"size:50;index;column:production_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"production_no"`
+	PurchaseOrderNo   string    `gorm:"size:50;index;column:purchase_order_no;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"purchase_order_no"`
+	CustomerCode      string    `gorm:"size:50;index;column:customer_code;comment:ï¿½Í»ï¿½ï¿½ï¿½ï¿½ï¿½" json:"customer_code"`
+	MaterialName      string    `gorm:"size:200;not null;column:material_name;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"material_name"`
+	ProductType       string    `gorm:"size:20;column:product_type;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_type"`
+	Specification     string    `gorm:"size:100;column:specification;comment:ï¿½ï¿½ï¿½" json:"specification"`
+	Unit              string    `gorm:"size:20;not null;column:unit;comment:ï¿½ï¿½Î»" json:"unit"`
+	StockInQuantity   int       `gorm:"not null;column:stock_in_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"stock_in_quantity"`
+	TotalQuantity     int       `gorm:"not null;default:0;column:total_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"total_quantity"`
+	WarehouseLocation string    `gorm:"size:50;column:warehouse_location;comment:ï¿½Ö¿ï¿½Î»ï¿½ï¿½" json:"warehouse_location"`
+	Remark            string    `gorm:"size:500;column:remark;comment:Ëµï¿½ï¿½" json:"remark"`
+	OperatorID        int       `gorm:"column:operator_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"operator_id"`
 	Operator          *Employee `gorm:"foreignKey:OperatorID" json:"operator,omitempty"`
 }
 
 // ============================================
-// ¾Å¡¢²úÆ·³ö¿â¹ÜÀí£¨2 ¸ö£©
+// ï¿½Å¡ï¿½ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2 ï¿½ï¿½ï¿½ï¿½
 // ============================================
 
-// ProductStockOut ²úÆ·³ö¿â±í
+// ProductStockOut ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½
 type ProductStockOut struct {
 	BaseModel
-	StockOutID        int         `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:³ö¿â ID" json:"stock_out_id"`
-	StockOutNo        string      `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:³ö»õµ¥ºÅ" json:"stock_out_no"`
-	StockInID         int         `gorm:"not null;index;column:stock_in_id;comment:Èë¿â ID" json:"stock_in_id"`
+	StockOutID        int         `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"stock_out_id"`
+	StockOutNo        string      `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"stock_out_no"`
+	StockInID         int         `gorm:"not null;index;column:stock_in_id;comment:ï¿½ï¿½ï¿½ ID" json:"stock_in_id"`
 	StockIn           *ProductStockIn `gorm:"foreignKey:StockInID" json:"stock_in,omitempty"`
-	ProductionNo      string      `gorm:"size:50;index;column:production_no;comment:Éú²úµ¥ºÅ" json:"production_no"`
-	StockInNo         string      `gorm:"size:50;column:stock_in_no;comment:Èë¿âµ¥ºÅ" json:"stock_in_no"`
-	PurchaseOrderNo   string      `gorm:"size:50;column:purchase_order_no;comment:²É¹ºµ¥ºÅ" json:"purchase_order_no"`
-	CustomerCode      string      `gorm:"size:50;column:customer_code;comment:¿Í»§ÎïÁÏ±àÂë" json:"customer_code"`
-	MaterialCode      string      `gorm:"size:50;column:material_code;comment:ÎÒË¾ÎïÁÏ±àÂë" json:"material_code"`
-	MaterialName      string      `gorm:"size:200;not null;column:material_name;comment:²ÄÁÏÃû³Æ" json:"material_name"`
-	ProductType       string      `gorm:"size:20;column:product_type;comment:²úÆ·ÀàÐÍ" json:"product_type"`
-	Specification     string      `gorm:"size:100;column:specification;comment:¹æ¸ñ" json:"specification"`
-	Unit              string      `gorm:"size:20;column:unit;comment:µ¥Î»" json:"unit"`
-	StockQuantity     int         `gorm:"not null;default:0;column:stock_quantity;comment:¿â´æÊýÁ¿" json:"stock_quantity"`
-	OutQuantity       int         `gorm:"not null;column:out_quantity;comment:³ö¿âÊýÁ¿" json:"out_quantity"`
-	Customer          string      `gorm:"size:100;column:customer;comment:¿Í»§" json:"customer"`
-	Price             float64     `gorm:"type:decimal(18,2);column:price;comment:¼Û¸ñ" json:"price"`
-	RecipientID       int         `gorm:"column:recipient_id;comment:ÁìÓÃÈË ID" json:"recipient_id"`
+	ProductionNo      string      `gorm:"size:50;index;column:production_no;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"production_no"`
+	StockInNo         string      `gorm:"size:50;column:stock_in_no;comment:ï¿½ï¿½âµ¥ï¿½ï¿½" json:"stock_in_no"`
+	PurchaseOrderNo   string      `gorm:"size:50;column:purchase_order_no;comment:ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½" json:"purchase_order_no"`
+	CustomerCode      string      `gorm:"size:50;column:customer_code;comment:ï¿½Í»ï¿½ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½" json:"customer_code"`
+	MaterialCode      string      `gorm:"size:50;column:material_code;comment:ï¿½ï¿½Ë¾ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½" json:"material_code"`
+	MaterialName      string      `gorm:"size:200;not null;column:material_name;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"material_name"`
+	ProductType       string      `gorm:"size:20;column:product_type;comment:ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½" json:"product_type"`
+	Specification     string      `gorm:"size:100;column:specification;comment:ï¿½ï¿½ï¿½" json:"specification"`
+	Unit              string      `gorm:"size:20;column:unit;comment:ï¿½ï¿½Î»" json:"unit"`
+	StockQuantity     int         `gorm:"not null;default:0;column:stock_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"stock_quantity"`
+	OutQuantity       int         `gorm:"not null;column:out_quantity;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"out_quantity"`
+	Customer          string      `gorm:"size:100;column:customer;comment:ï¿½Í»ï¿½" json:"customer"`
+	Price             float64     `gorm:"type:decimal(18,2);column:price;comment:ï¿½Û¸ï¿½" json:"price"`
+	RecipientID       int         `gorm:"column:recipient_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"recipient_id"`
 	Recipient         *Employee   `gorm:"foreignKey:RecipientID" json:"recipient,omitempty"`
-	OutPersonID       int         `gorm:"column:out_person_id;comment:³ö¿âÈË ID" json:"out_person_id"`
+	OutPersonID       int         `gorm:"column:out_person_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"out_person_id"`
 	OutPerson         *Employee   `gorm:"foreignKey:OutPersonID" json:"out_person,omitempty"`
-	OutDate           time.Time   `gorm:"not null;column:out_date;comment:ÁìÓÃÈÕÆÚ" json:"out_date"`
-	OutStatus         string      `gorm:"size:20;not null;default:pending;column:out_status;comment:³ö¿â×´Ì¬" json:"out_status"`
-	ApproverID        int         `gorm:"column:approver_id;comment:ÉóÅúÈË ID" json:"approver_id"`
+	OutDate           time.Time   `gorm:"not null;column:out_date;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" json:"out_date"`
+	OutStatus         string      `gorm:"size:20;not null;default:pending;column:out_status;comment:ï¿½ï¿½ï¿½ï¿½×´Ì¬" json:"out_status"`
+	ApproverID        int         `gorm:"column:approver_id;comment:ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID" json:"approver_id"`
 	Approver          *Employee   `gorm:"foreignKey:ApproverID" json:"approver,omitempty"`
-	ApproveTime       time.Time   `gorm:"column:approve_time;comment:ÉóÅúÊ±¼ä" json:"approve_time"`
-	Remark            string      `gorm:"size:500;column:remark;comment:±¸×¢" json:"remark"`
+	ApproveTime       time.Time   `gorm:"column:approve_time;comment:ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½" json:"approve_time"`
+	Remark            string      `gorm:"size:500;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
 }
 
-// ProductStockReturn ²úÆ·ÍË¿â±í
+// ProductStockReturn ï¿½ï¿½Æ·ï¿½Ë¿ï¿½ï¿½
 type ProductStockReturn struct {
 	BaseModel
-	ReturnID        int              `gorm:"primaryKey;autoIncrement;column:return_id;comment:ÍË¿â ID" json:"return_id"`
-	StockOutID      int              `gorm:"not null;index;column:stock_out_id;comment:³ö¿â ID" json:"stock_out_id"`
+	ReturnID        int              `gorm:"primaryKey;autoIncrement;column:return_id;comment:ï¿½Ë¿ï¿½ ID" json:"return_id"`
+	StockOutID      int              `gorm:"not null;index;column:stock_out_id;comment:ï¿½ï¿½ï¿½ï¿½ ID" json:"stock_out_id"`
 	StockOut        *ProductStockOut `gorm:"foreignKey:StockOutID" json:"stock_out,omitempty"`
-	ReturnQuantity  int              `gorm:"not null;column:return_quantity;comment:ÍË¿âÊýÁ¿" json:"return_quantity"`
-	ReturnPersonID  int              `gorm:"column:return_person_id;comment:ÍË¿âÈË ID" json:"return_person_id"`
+	ReturnQuantity  int              `gorm:"not null;column:return_quantity;comment:ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½" json:"return_quantity"`
+	ReturnPersonID  int              `gorm:"column:return_person_id;comment:ï¿½Ë¿ï¿½ï¿½ï¿½ ID" json:"return_person_id"`
 	ReturnPerson    *Employee        `gorm:"foreignKey:ReturnPersonID" json:"return_person,omitempty"`
-	ReturnDate      time.Time        `gorm:"not null;column:return_date;comment:ÍË¿âÈÕÆÚ" json:"return_date"`
-	Remark          string           `gorm:"size:500;column:remark;comment:±¸×¢" json:"remark"`
+	ReturnDate      time.Time        `gorm:"not null;column:return_date;comment:ï¿½Ë¿ï¿½ï¿½ï¿½ï¿½ï¿½" json:"return_date"`
+	Remark          string           `gorm:"size:500;column:remark;comment:ï¿½ï¿½×¢" json:"remark"`
 }
