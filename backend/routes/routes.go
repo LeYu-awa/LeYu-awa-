@@ -23,14 +23,14 @@ type LoginRequest struct {
 }
 
 func InitRoutes(r *gin.Engine) {
-	// È«¾ÖÓ¦ÓÃCORSÖĞ¼ä¼ş
+	// å…¨å±€åº”ç”¨CORSä¸­é—´ä»¶
 	r.Use(middleware.Cors())
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
 	})
 
-	// ²âÊÔÂ·ÓÉ£ºÖ±½Ó²éÑ¯ÓÃ»§
+	// æµ‹è¯•è·¯ç”±ï¼šç›´æ¥æŸ¥è¯¢ç”¨æˆ·
 	r.GET("/test-user/:name", func(c *gin.Context) {
 		name := c.Param("name")
 		var user models.User
@@ -55,7 +55,7 @@ func InitRoutes(r *gin.Engine) {
 		userGroup.POST("", controller.CreateUser)
 		userGroup.PUT("/:id", controller.UpdateUser)
 		userGroup.DELETE("/:id", controller.DeleteUser)
-		userGroup.POST("/set_password", controller.SetPassword) // ĞÂÔöĞŞ¸ÄÃÜÂë½Ó¿Ú
+		userGroup.POST("/set_password", controller.SetPassword) // å¢åŠ ä¿®æ”¹å¯†ç æ¥å£
 	}
 
 	statisticGroup := r.Group("/api/statistic")

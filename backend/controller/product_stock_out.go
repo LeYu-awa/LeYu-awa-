@@ -48,9 +48,9 @@ type CreateProductStockReturnInput struct {
 	Remark         string `json:"remark"`
 }
 
-// ListProductStockOuts »ñÈ¡²úÆ·³ö¿âÁĞ±í
-// @Summary »ñÈ¡²úÆ·³ö¿âÁĞ±í
-// @Description »ñÈ¡ËùÓĞ²úÆ·³ö¿â¼ÇÂ¼
+// ListProductStockOuts è·å–äº§å“å‡ºåº“åˆ—è¡¨
+// @Summary è·å–äº§å“å‡ºåº“åˆ—è¡¨
+// @Description è·å–æ‰€æœ‰äº§å“å‡ºåº“è®°å½•
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
@@ -66,14 +66,14 @@ func ListProductStockOuts(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": stockOuts})
 }
 
-// GetProductStockOutByID ¸ù¾İ ID »ñÈ¡²úÆ·³ö¿â¼ÇÂ¼
-// @Summary ¸ù¾İ ID »ñÈ¡²úÆ·³ö¿â¼ÇÂ¼
-// @Description ¸ù¾İ ID »ñÈ¡²úÆ·³ö¿âÏêÇé
+// GetProductStockOutByID æ ¹æ® ID è·å–äº§å“å‡ºåº“è®°å½•
+// @Summary æ ¹æ® ID è·å–äº§å“å‡ºåº“è®°å½•
+// @Description æ ¹æ® ID è·å–äº§å“å‡ºåº“è¯¦æƒ…
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "³ö¿â ID"
+// @Param id path int true "è®°å½• ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/{id} [get]
 func GetProductStockOutByID(c *gin.Context) {
@@ -91,14 +91,14 @@ func GetProductStockOutByID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": stockOut})
 }
 
-// CreateProductStockOut ´´½¨²úÆ·³ö¿â¼ÇÂ¼
-// @Summary ´´½¨²úÆ·³ö¿â¼ÇÂ¼
-// @Description ´´½¨ĞÂµÄ²úÆ·³ö¿â¼ÇÂ¼
+// CreateProductStockOut åˆ›å»ºäº§å“å‡ºåº“è®°å½•
+// @Summary åˆ›å»ºäº§å“å‡ºåº“è®°å½•
+// @Description åˆ›å»ºæ–°çš„äº§å“å‡ºåº“è®°å½•
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param request body CreateProductStockOutInput true "²úÆ·³ö¿âĞÅÏ¢"
+// @Param request body CreateProductStockOutInput true "ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out [post]
 func CreateProductStockOut(c *gin.Context) {
@@ -137,15 +137,15 @@ func CreateProductStockOut(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Product stock out created", "data": stockOut})
 }
 
-// ApproveStockOut ÉóÅú³ö¿âµ¥
-// @Summary ÉóÅú³ö¿âµ¥
-// @Description ¹ÜÀíÔ±ÉóÅú³ö¿âµ¥
+// ApproveStockOut ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½âµ¥
+// @Summary ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½âµ¥
+// @Description ï¿½ï¿½ï¿½ï¿½Ô±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½âµ¥
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "³ö¿â ID"
-// @Param request body ApproveStockOutInput true "ÉóÅúĞÅÏ¢"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ ID"
+// @Param request body ApproveStockOutInput true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/:id/approve [post]
 func ApproveStockOut(c *gin.Context) {
@@ -175,14 +175,14 @@ func ApproveStockOut(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Stock out approved", "data": stockOut})
 }
 
-// CompleteStockOut Íê³É³ö¿â
-// @Summary Íê³É³ö¿â
-// @Description È·ÈÏ³ö¿âÍê³É
+// CompleteStockOut ï¿½ï¿½É³ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½É³ï¿½ï¿½ï¿½
+// @Description È·ï¿½Ï³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "³ö¿â ID"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/:id/complete [post]
 func CompleteStockOut(c *gin.Context) {
@@ -200,14 +200,14 @@ func CompleteStockOut(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Stock out completed", "data": stockOut})
 }
 
-// CreateProductStockReturn ´´½¨²úÆ·ÍË¿â¼ÇÂ¼
-// @Summary ´´½¨²úÆ·ÍË¿â¼ÇÂ¼
-// @Description ´´½¨ĞÂµÄ²úÆ·ÍË¿â¼ÇÂ¼
+// CreateProductStockReturn ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ·ï¿½Ë¿ï¿½ï¿½Â¼
+// @Summary ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ·ï¿½Ë¿ï¿½ï¿½Â¼
+// @Description ï¿½ï¿½ï¿½ï¿½ï¿½ÂµÄ²ï¿½Æ·ï¿½Ë¿ï¿½ï¿½Â¼
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param request body CreateProductStockReturnInput true "²úÆ·ÍË¿âĞÅÏ¢"
+// @Param request body CreateProductStockReturnInput true "ï¿½ï¿½Æ·ï¿½Ë¿ï¿½ï¿½ï¿½Ï¢"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/return [post]
 func CreateProductStockReturn(c *gin.Context) {
@@ -233,17 +233,17 @@ func CreateProductStockReturn(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Product stock return created", "data": stockReturn})
 }
 
-// QueryProductStockOuts ²éÑ¯²úÆ·³ö¿â¼ÇÂ¼
-// @Summary ²éÑ¯²úÆ·³ö¿â¼ÇÂ¼
-// @Description ¸ù¾İÌõ¼ş²éÑ¯²úÆ·³ö¿â¼ÇÂ¼
+// QueryProductStockOuts ï¿½ï¿½Ñ¯ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½Â¼
+// @Summary ï¿½ï¿½Ñ¯ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½Â¼
+// @Description ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¯ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½ï¿½Â¼
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param specification query string false "¹æ¸ñ"
-// @Param material_name query string false "²ÄÁÏÃû³Æ"
-// @Param product_type query string false "²úÆ·ÀàĞÍ"
-// @Param production_no query string false "Éú²úµ¥ºÅ"
+// @Param specification query string false "ï¿½ï¿½ï¿½"
+// @Param material_name query string false "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"
+// @Param product_type query string false "ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½"
+// @Param production_no query string false "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/query [get]
 func QueryProductStockOuts(c *gin.Context) {
@@ -262,16 +262,16 @@ func QueryProductStockOuts(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": stockOuts})
 }
 
-// GetAvailableStock »ñÈ¡¿ÉÓÃ¿â´æ
-// @Summary »ñÈ¡¿ÉÓÃ¿â´æ
-// @Description ¸ù¾İ¹æ¸ñ¡¢²ÄÁÏÃû³Æ¡¢²úÆ·ÀàĞÍ»ñÈ¡¿ÉÓÃ¿â´æ
+// GetAvailableStock ï¿½ï¿½È¡ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½
+// @Summary ï¿½ï¿½È¡ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½İ¹ï¿½ñ¡¢²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¡ï¿½ï¿½ï¿½Æ·ï¿½ï¿½ï¿½Í»ï¿½È¡ï¿½ï¿½ï¿½Ã¿ï¿½ï¿½
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param specification query string false "¹æ¸ñ"
-// @Param material_name query string false "²ÄÁÏÃû³Æ"
-// @Param product_type query string false "²úÆ·ÀàĞÍ"
+// @Param specification query string false "ï¿½ï¿½ï¿½"
+// @Param material_name query string false "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"
+// @Param product_type query string false "ï¿½ï¿½Æ·ï¿½ï¿½ï¿½ï¿½"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/available_stock [get]
 func GetAvailableStock(c *gin.Context) {
@@ -287,14 +287,14 @@ func GetAvailableStock(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": stockIns})
 }
 
-// GetStockOutReturns »ñÈ¡³ö¿âÍË¿â¼ÇÂ¼
-// @Summary »ñÈ¡³ö¿âÍË¿â¼ÇÂ¼
-// @Description ¸ù¾İ³ö¿â ID »ñÈ¡ÍË¿â¼ÇÂ¼
+// GetStockOutReturns ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½Â¼
+// @Summary ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½Ë¿ï¿½ï¿½Â¼
+// @Description ï¿½ï¿½ï¿½İ³ï¿½ï¿½ï¿½ ID ï¿½ï¿½È¡ï¿½Ë¿ï¿½ï¿½Â¼
 // @Tags product_stock_out
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param stock_out_id path int true "³ö¿â ID"
+// @Param stock_out_id path int true "ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/product_stock_out/stock_out_id/:stock_out_id/returns [get]
 func GetStockOutReturns(c *gin.Context) {

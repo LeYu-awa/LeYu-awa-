@@ -15,6 +15,10 @@ func JWTAuth() gin.HandlerFunc {
 			return
 		}
 
+		if len(token) > 7 && token[:7] == "Bearer " {
+			token = token[7:]
+		}
+
 		claims, err := core.ParseToken(token)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "Invalid token"})

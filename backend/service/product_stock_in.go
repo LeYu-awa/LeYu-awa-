@@ -168,7 +168,7 @@ func (s *ProductStockInService) QueryStockIns(query StockInQuery) ([]models.Prod
 		return nil, err
 	}
 	
-	// 过滤查询条件
+	// 杩囨护鏌ヨ缁撴灉
 	filtered := make([]models.ProductStockIn, 0)
 	for _, stockIn := range stockIns {
 		if query.ProductionNo != "" && stockIn.ProductionNo != query.ProductionNo {

@@ -1,14 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-// 临时使用 axios 替代，需安装或创建 @/utils/request
-import axios from 'axios'
-
-const request = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '',
-  timeout: 10000
-})
-
-export default request
+import { login as loginApi } from '@/api/user'
 
 interface UserInfo {
   id: number
@@ -22,20 +14,18 @@ export const useUserStore = defineStore('user', () => {
   const userInfo = ref<UserInfo | null>(JSON.parse(localStorage.getItem('userInfo') || 'null'))
 
   const login = async (loginData: { username: string; password: string }) => {
-    const res = await request({
-      url: '/api/login',
-      method: 'post',
-      data: loginData
-    })
+    // 调用真实接口
+    const res: any = await loginApi(loginData)
     
-    if (res.data.code === 200) {
+    // 根据 API 文档，res 已经是 response.data (因为拦截器返回了 response.data)
+    if (res.code === 200) {
       token.value = res.data.token
       userInfo.value = res.data.user
       localStorage.setItem('token', res.data.token)
       localStorage.setItem('userInfo', JSON.stringify(res.data.user))
       return res.data
     }
-    throw new Error(res.data.message || '登录失败')
+    throw new Error(res.message || '登录失败')
   }
 
   const logout = () => {

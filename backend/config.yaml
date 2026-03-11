@@ -3,11 +3,11 @@ server:
   port: 8080
 
 database:
-  host: localhost
+  host: 127.0.0.1
   port: 3306
   user: erp_user
   password: erp123456
-  dbname: erp_new
+  dbname: erp_db
 
 jwt:
   secret: your-secret-key-change-in-production

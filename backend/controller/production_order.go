@@ -50,9 +50,9 @@ type UpdateProductionOrderInput struct {
 	Remark        string                     `json:"remark"`
 }
 
-// ListProductionOrders »ñÈ¡Éú²ú¶©µ¥ÁÐ±í
-// @Summary »ñÈ¡Éú²ú¶©µ¥ÁÐ±í
-// @Description »ñÈ¡ËùÓÐÉú²ú¶©µ¥ÁÐ±í
+// ListProductionOrders ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½
+// @Summary ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½
+// @Description ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
@@ -68,14 +68,14 @@ func ListProductionOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
 }
 
-// GetProductionOrderByID ¸ù¾Ý ID »ñÈ¡Éú²ú¶©µ¥
-// @Summary ¸ù¾Ý ID »ñÈ¡Éú²ú¶©µ¥
-// @Description ¸ù¾Ý ID »ñÈ¡Éú²ú¶©µ¥ÏêÇé
+// GetProductionOrderByID ï¿½ï¿½ï¿½ï¿½ ID ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½ï¿½ ID ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½ ID ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "Éú²ú¶©µ¥ ID"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order/{id} [get]
 func GetProductionOrderByID(c *gin.Context) {
@@ -93,14 +93,14 @@ func GetProductionOrderByID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": order})
 }
 
-// CreateProductionOrder ´´½¨Éú²ú¶©µ¥
-// @Summary ´´½¨Éú²ú¶©µ¥
-// @Description ´´½¨ÐÂµÄÉú²ú¶©µ¥
+// CreateProductionOrder ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½ï¿½Âµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param request body CreateProductionOrderInput true "Éú²ú¶©µ¥ÐÅÏ¢"
+// @Param request body CreateProductionOrderInput true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order [post]
 func CreateProductionOrder(c *gin.Context) {
@@ -151,15 +151,15 @@ func CreateProductionOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order created", "data": order})
 }
 
-// UpdateProductionOrder ¸üÐÂÉú²ú¶©µ¥
-// @Summary ¸üÐÂÉú²ú¶©µ¥
-// @Description ¸üÐÂÖ¸¶¨Éú²ú¶©µ¥ÐÅÏ¢
+// UpdateProductionOrder ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "Éú²ú¶©µ¥ ID"
-// @Param request body UpdateProductionOrderInput true "Éú²ú¶©µ¥ÐÅÏ¢"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
+// @Param request body UpdateProductionOrderInput true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order/{id} [put]
 func UpdateProductionOrder(c *gin.Context) {
@@ -217,14 +217,14 @@ func UpdateProductionOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order updated", "data": order})
 }
 
-// DeleteProductionOrder É¾³ýÉú²ú¶©µ¥
-// @Summary É¾³ýÉú²ú¶©µ¥
-// @Description É¾³ýÖ¸¶¨Éú²ú¶©µ¥
+// DeleteProductionOrder É¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary É¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description É¾ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "Éú²ú¶©µ¥ ID"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order/{id} [delete]
 func DeleteProductionOrder(c *gin.Context) {
@@ -242,9 +242,9 @@ func DeleteProductionOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order deleted"})
 }
 
-// GetUncompletedOrders »ñÈ¡Î´Íê³É¶©µ¥
-// @Summary »ñÈ¡Î´Íê³É¶©µ¥ÁÐ±í
-// @Description »ñÈ¡ËùÓÐÎ´Íê³ÉµÄÉú²ú¶©µ¥ÁÐ±í
+// GetUncompletedOrders ï¿½ï¿½È¡Î´ï¿½ï¿½É¶ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½È¡Î´ï¿½ï¿½É¶ï¿½ï¿½ï¿½ï¿½Ð±ï¿½
+// @Description ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½Éµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
@@ -260,17 +260,17 @@ func GetUncompletedOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
 }
 
-// QueryProductionOrders ²éÑ¯Éú²ú¶©µ¥
-// @Summary ²éÑ¯Éú²ú¶©µ¥
-// @Description ¸ù¾ÝÌõ¼þ²éÑ¯Éú²ú¶©µ¥
+// QueryProductionOrders ï¿½ï¿½Ñ¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½Ñ¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param start_date query string false "¿ªÊ¼ÈÕÆÚ"
-// @Param end_date query string false "½áÊøÈÕÆÚ"
-// @Param customer_name query string false "¿Í»§Ãû³Æ"
-// @Param production_no query string false "Éú²úµ¥ºÅ"
+// @Param start_date query string false "ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½"
+// @Param end_date query string false "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"
+// @Param customer_name query string false "ï¿½Í»ï¿½ï¿½ï¿½ï¿½ï¿½"
+// @Param production_no query string false "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order/query [get]
 func QueryProductionOrders(c *gin.Context) {
@@ -289,14 +289,14 @@ func QueryProductionOrders(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
 }
 
-// CompleteProductionOrder Íê³ÉÉú²ú¶©µ¥
-// @Summary Íê³ÉÉú²ú¶©µ¥
-// @Description ½«Ö¸¶¨Éú²ú¶©µ¥±ê¼ÇÎªÍê³É
+// CompleteProductionOrder ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "Éú²ú¶©µ¥ ID"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order/{id}/complete [post]
 func CompleteProductionOrder(c *gin.Context) {
@@ -314,15 +314,15 @@ func CompleteProductionOrder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order completed"})
 }
 
-// UpdateCompletedQuantity ¸üÐÂÒÑÍê³ÉÊýÁ¿
-// @Summary ¸üÐÂÒÑÍê³ÉÊýÁ¿
-// @Description ¸üÐÂÉú²ú¶©µ¥µÄÒÑÍê³ÉÊýÁ¿
+// UpdateCompletedQuantity ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags production_order
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "Éú²ú¶©µ¥ ID"
-// @Param request body object true "ÒÑÍê³ÉÊýÁ¿"
+// @Param id path int true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
+// @Param request body object true "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order/{id}/completed_quantity [put]
 func UpdateCompletedQuantity(c *gin.Context) {

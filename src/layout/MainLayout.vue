@@ -95,11 +95,11 @@
               <component :is="isCollapse ? Expand : Fold" />
             </el-icon>
           </div>
-          <div class="header-title">铜陵智芯半导体
-          </div>
-          <el-dropdown @command="handleCommand" v-if="userInfo">
+          <div class="header-title">铜陵智芯半导体</div>
+          <el-dropdown @command="handleCommand" class="user-dropdown">
             <span class="el-dropdown-link user-info">
-              {{ userInfo.username }}
+              <el-avatar :size="32" :icon="UserFilled" class="user-avatar" />
+              <span class="username">{{ userInfo?.username || '用户' }}</span>
               <el-icon class="el-icon--right">
                 <arrow-down />
               </el-icon>
@@ -136,7 +136,8 @@ import {
   Expand,
   Fold,
   Files,
-  Money
+  Money,
+  UserFilled
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
@@ -278,8 +279,23 @@ const handleCommand = (command: string) => {
   cursor: pointer;
   display: flex;
   align-items: center;
+  padding: 0 10px;
+  height: 100%;
+  transition: all 0.3s;
+}
+.el-dropdown-link:hover {
+  background-color: #f5f7fa;
 }
 .el-dropdown-link:focus, .el-dropdown-link:focus-visible {
   outline: none;
+}
+.user-avatar {
+  background-color: #50799e;
+  margin-right: 8px;
+}
+.username {
+  font-size: 14px;
+  color: #606266;
+  margin-right: 4px;
 }
 </style>

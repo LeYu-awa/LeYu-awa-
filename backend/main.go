@@ -31,7 +31,8 @@ func main() {
 
 	db := core.InitDB(&cfg.Database)
 	_ = db
-	core.AutoMigrate()
+	// AutoMigrate is called inside InitDB now
+
 
 	userRepo := repository.NewUserRepository(global.DB)
 	userService := service.NewUserService(userRepo)

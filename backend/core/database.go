@@ -8,6 +8,7 @@ import (
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func InitDB(cfg *config.Database) *gorm.DB {
@@ -16,21 +17,34 @@ func InitDB(cfg *config.Database) *gorm.DB {
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
+		DisableForeignKeyConstraintWhenMigrating: true, 
 	})
 	if err != nil {
 		panic(fmt.Sprintf("failed to connect database: %v", err))
 	}
 
 	global.DB = db
+	AutoMigrate()
 	return db
 }
 
 func AutoMigrate() {
-	global.DB.AutoMigrate(
+	if global.DB == nil {
+		panic("database not initialized")
+	}
+
+	// 简单的创建表逻辑，依赖 DisableForeignKeyConstraintWhenMigrating: true 解决依赖问题
+	// 为了彻底避免 Error 1215，我们临时关闭外键检查
+	global.DB.Exec("SET FOREIGN_KEY_CHECKS = 0")
+	err := global.DB.Set("gorm:table_options", "ENGINE=InnoDB").AutoMigrate(
+		&models.Role{},
+		&models.Permission{},
+		&models.RolePermission{},
+		&models.Employee{},
+		&models.User{},
 		&models.Customer{},
 		&models.Product{},
 		&models.Team{},
-		&models.Employee{},
 		&models.Process{},
 		&models.ProcessParameter{},
 		&models.WorkOrder{},
@@ -45,11 +59,6 @@ func AutoMigrate() {
 		&models.Inventory{},
 		&models.StockIn{},
 		&models.StockOut{},
-		&models.Role{},
-		&models.Permission{},
-		&models.RolePermission{},
-		&models.UserRole{},
-		&models.User{},
 		&models.PurchaseRequest{},
 		&models.PurchaseRequestItem{},
 		&models.ProductionOrder{},
@@ -58,7 +67,15 @@ func AutoMigrate() {
 		&models.ProductStockIn{},
 		&models.ProductStockOut{},
 		&models.ProductStockReturn{},
+		&models.UserRole{},
 	)
+	
+	global.DB.Exec("SET FOREIGN_KEY_CHECKS = 1")
+
+	if err != nil {
+		panic(fmt.Sprintf("failed to migrate tables: %v", err))
+	}
+
 	InitDefaultData()
 }
 
@@ -81,5 +98,15 @@ func InitDefaultData() {
 		global.DB.Create(&perms)
 
 		global.DB.Model(&roles[0]).Association("Permissions").Append(&perms)
+
+		// Create default admin user
+		hash, _ := bcrypt.GenerateFromPassword([]byte("123456"), bcrypt.DefaultCost)
+		adminUser := models.User{
+			Username: "admin",
+			Password: string(hash),
+			RoleID:   uint(roles[0].RoleID),
+			Status:   1,
+		}
+		global.DB.Create(&adminUser)
 	}
 }

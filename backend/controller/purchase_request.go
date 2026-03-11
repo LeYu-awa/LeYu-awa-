@@ -38,9 +38,9 @@ type UpdatePurchaseRequestInput struct {
 	Remark      string                             `json:"remark"`
 }
 
-// ListPurchaseRequests »ñÈ¡²É¹ºÉêÇëÁĞ±í
-// @Summary »ñÈ¡²É¹ºÉêÇëÁĞ±í
-// @Description »ñÈ¡ËùÓĞ²É¹ºÉêÇëÁĞ±í
+// ListPurchaseRequests è·å–é‡‡è´­ç”³è¯·åˆ—è¡¨
+// @Summary è·å–é‡‡è´­ç”³è¯·åˆ—è¡¨
+// @Description è·å–æ‰€æœ‰é‡‡è´­ç”³è¯·åˆ—è¡¨
 // @Tags purchase_request
 // @Accept json
 // @Produce json
@@ -56,14 +56,14 @@ func ListPurchaseRequests(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": requests})
 }
 
-// GetPurchaseRequestByID ¸ù¾İ ID »ñÈ¡²É¹ºÉêÇë
-// @Summary ¸ù¾İ ID »ñÈ¡²É¹ºÉêÇë
-// @Description ¸ù¾İ ID »ñÈ¡²É¹ºÉêÇëÏêÇé
+// GetPurchaseRequestByID æ ¹æ® ID è·å–é‡‡è´­ç”³è¯·
+// @Summary æ ¹æ® ID è·å–é‡‡è´­ç”³è¯·
+// @Description æ ¹æ® ID è·å–é‡‡è´­ç”³è¯·è¯¦æƒ…
 // @Tags purchase_request
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "²É¹ºÉêÇë ID"
+// @Param id path int true "é‡‡è´­ç”³è¯· ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request/{id} [get]
 func GetPurchaseRequestByID(c *gin.Context) {
@@ -81,14 +81,14 @@ func GetPurchaseRequestByID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": request})
 }
 
-// CreatePurchaseRequest ´´½¨²É¹ºÉêÇë
-// @Summary ´´½¨²É¹ºÉêÇë
-// @Description ´´½¨ĞÂµÄ²É¹ºÉêÇë
+// CreatePurchaseRequest åˆ›å»ºé‡‡è´­ç”³è¯·
+// @Summary åˆ›å»ºé‡‡è´­ç”³è¯·
+// @Description åˆ›å»ºæ–°çš„é‡‡è´­ç”³è¯·
 // @Tags purchase_request
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param request body CreatePurchaseRequestInput true "²É¹ºÉêÇëĞÅÏ¢"
+// @Param request body CreatePurchaseRequestInput true "é‡‡è´­ç”³è¯·ä¿¡æ¯"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request [post]
 func CreatePurchaseRequest(c *gin.Context) {
@@ -134,15 +134,15 @@ func CreatePurchaseRequest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Purchase request created", "data": request})
 }
 
-// UpdatePurchaseRequest ¸üĞÂ²É¹ºÉêÇë
-// @Summary ¸üĞÂ²É¹ºÉêÇë
-// @Description ¸üĞÂÖ¸¶¨²É¹ºÉêÇëĞÅÏ¢
+// UpdatePurchaseRequest ï¿½ï¿½ï¿½Â²É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½Â²É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢
 // @Tags purchase_request
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "²É¹ºÉêÇë ID"
-// @Param request body UpdatePurchaseRequestInput true "²É¹ºÉêÇëĞÅÏ¢"
+// @Param id path int true "ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
+// @Param request body UpdatePurchaseRequestInput true "ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request/{id} [put]
 func UpdatePurchaseRequest(c *gin.Context) {
@@ -195,14 +195,14 @@ func UpdatePurchaseRequest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Purchase request updated", "data": request})
 }
 
-// DeletePurchaseRequest É¾³ı²É¹ºÉêÇë
-// @Summary É¾³ı²É¹ºÉêÇë
-// @Description É¾³ıÖ¸¶¨²É¹ºÉêÇë
+// DeletePurchaseRequest É¾ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary É¾ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description É¾ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags purchase_request
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "²É¹ºÉêÇë ID"
+// @Param id path int true "ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request/{id} [delete]
 func DeletePurchaseRequest(c *gin.Context) {
@@ -220,14 +220,14 @@ func DeletePurchaseRequest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Purchase request deleted"})
 }
 
-// ApprovePurchaseRequest ÉóÅúÍ¨¹ı²É¹ºÉêÇë
-// @Summary ÉóÅúÍ¨¹ı²É¹ºÉêÇë
-// @Description ÉóÅúÍ¨¹ıÖ¸¶¨²É¹ºÉêÇë
+// ApprovePurchaseRequest ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags purchase_request
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "²É¹ºÉêÇë ID"
+// @Param id path int true "ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request/{id}/approve [post]
 func ApprovePurchaseRequest(c *gin.Context) {
@@ -245,14 +245,14 @@ func ApprovePurchaseRequest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Purchase request approved"})
 }
 
-// RejectPurchaseRequest ¾Ü¾ø²É¹ºÉêÇë
-// @Summary ¾Ü¾ø²É¹ºÉêÇë
-// @Description ¾Ü¾øÖ¸¶¨²É¹ºÉêÇë
+// RejectPurchaseRequest ï¿½Ü¾ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½Ü¾ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½Ü¾ï¿½Ö¸ï¿½ï¿½ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½
 // @Tags purchase_request
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Param id path int true "²É¹ºÉêÇë ID"
+// @Param id path int true "ï¿½É¹ï¿½ï¿½ï¿½ï¿½ï¿½ ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request/{id}/reject [post]
 func RejectPurchaseRequest(c *gin.Context) {
@@ -270,9 +270,9 @@ func RejectPurchaseRequest(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Purchase request rejected"})
 }
 
-// GetPendingRequests »ñÈ¡´ıÉóÅúµÄ²É¹ºÉêÇë
-// @Summary »ñÈ¡´ıÉóÅúµÄ²É¹ºÉêÇë
-// @Description »ñÈ¡ËùÓĞ´ıÉóÅúµÄ²É¹ºÉêÇëÁĞ±í
+// GetPendingRequests ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä²É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Summary ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä²É¹ï¿½ï¿½ï¿½ï¿½ï¿½
+// @Description ï¿½ï¿½È¡ï¿½ï¿½ï¿½Ğ´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä²É¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ±ï¿½
 // @Tags purchase_request
 // @Accept json
 // @Produce json
