@@ -28,6 +28,7 @@ components.d.ts
 
 # Build outputs
 backend/erp
+.runtime/
 
 # Other projects
 django/

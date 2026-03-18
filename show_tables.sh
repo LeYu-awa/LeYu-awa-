@@ -1,1 +1,0 @@
-mysql -u erp_user -perp123456 -D erp_db -e "SHOW TABLES;"

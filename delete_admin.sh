@@ -1,1 +1,0 @@
-mysql -u root -proot123456 -D erp_db -e "DELETE FROM users WHERE username='admin';"

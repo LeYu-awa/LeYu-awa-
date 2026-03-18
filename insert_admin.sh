@@ -1,1 +1,0 @@
-mysql -u root -proot123456 -D erp_db -e "INSERT INTO users (username, password, role_id, status, created_at, updated_at) VALUES ('admin', '\$2a\$10\$ghkziMKaibihHJMWg.OV8ed7rsaW9XRmFvHO7snHsVxYhExj16ciG', 1, 1, NOW(), NOW());"

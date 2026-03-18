@@ -3,7 +3,6 @@ package controller
 import (
 	"erp-new/backend/core"
 	"erp-new/backend/service"
-	"fmt"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
 	"net/http"
@@ -123,9 +122,69 @@ func UpdateUser(c *gin.Context) {
 // @Success 200 {object} map[string]interface{}
 // @Router /user/set_password [post]
 func SetPassword(c *gin.Context) {
-	// TODO: 实现修改密码逻辑，需校验旧密码
-	// 前端请求结构: {username, old_password, new_password, confirm}
-	// 这里仅做 Mock 响应
+	var input struct {
+		Username    string `json:"username"`
+		OldPassword string `json:"old_password" binding:"required"`
+		NewPassword string `json:"new_password" binding:"required"`
+		Confirm     string `json:"confirm" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if input.NewPassword != input.Confirm {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "两次输入的新密码不一致"})
+		return
+	}
+
+	uidValue, ok := c.Get("user_id")
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "用户未登录"})
+		return
+	}
+
+	var userID uint
+	switch v := uidValue.(type) {
+	case uint:
+		userID = v
+	case int:
+		if v < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "无效用户ID"})
+			return
+		}
+		userID = uint(v)
+	case int64:
+		if v < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "无效用户ID"})
+			return
+		}
+		userID = uint(v)
+	case float64:
+		if v < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "无效用户ID"})
+			return
+		}
+		userID = uint(v)
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "无效用户ID"})
+		return
+	}
+
+	err := userService.ChangePassword(service.ChangePasswordInput{
+		UserID:      userID,
+		OldPassword: input.OldPassword,
+		NewPassword: input.NewPassword,
+	})
+	if err != nil {
+		if err.Error() == "old password is incorrect" {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "旧密码错误"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "密码修改成功"})
 }
 
@@ -160,20 +219,8 @@ func Login(c *gin.Context) {
 		Password: input.Password,
 	})
 	if err != nil {
-		fmt.Printf("UserService.Login failed: %v\n", err)
 		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "用户名或密码错误"})
 		return
-	}
-
-	// 直接比较明文密码（测试用）
-	if user.Password != input.Password {
-		// 尝试 bcrypt 验证
-		fmt.Printf("Login check: user=%s, input=%s, db_hash=%s\n", input.Username, input.Password, user.Password)
-		if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(input.Password)); err != nil {
-			fmt.Printf("Bcrypt verify failed: %v\n", err)
-			c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "用户名或密码错误"})
-			return
-		}
 	}
 
 	token, _ := core.GenerateToken(user.ID, user.Username, user.RoleID)

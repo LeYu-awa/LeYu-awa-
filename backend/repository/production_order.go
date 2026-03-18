@@ -123,3 +123,7 @@ func (r *ProductionOrderRepository) UpdateCompletedQuantity(id uint, quantity in
 func (r *ProductionOrderRepository) UpdateStatus(id uint, status string) error {
 	return r.DB.Model(&models.ProductionOrder{}).Where("order_id = ?", id).Update("order_status", status).Error
 }
+
+func (r *ProductionOrderRepository) UpdateByProductionNo(productionNo string, updates map[string]interface{}) error {
+	return r.DB.Model(&models.ProductionOrder{}).Where("production_no = ?", productionNo).Updates(updates).Error
+}

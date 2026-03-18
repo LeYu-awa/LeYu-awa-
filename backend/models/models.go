@@ -327,30 +327,30 @@ type User struct {
 // PurchaseRequest 采购申请表
 type PurchaseRequest struct {
 	BaseModel
-	RequestID      int                 `gorm:"primaryKey;autoIncrement;column:request_id;comment:采购申请ID" json:"request_id"`
-	RequestNo      string              `gorm:"size:50;uniqueIndex;column:request_no;comment:申请单号" json:"request_no"`
-	Department     string              `gorm:"size:100;not null;column:department;comment:申请部门" json:"department"`
-	RequestDate    time.Time           `gorm:"not null;column:request_date;comment:申请日期" json:"request_date"`
-	TotalItems     int                 `gorm:"not null;default:0;column:total_items;comment:总项数" json:"total_items"`
-	RequestStatus  string              `gorm:"size:20;not null;default:pending;column:request_status;comment:申请状态" json:"request_status"`
-	ApplicantID    int                 `gorm:"column:applicant_id;comment:申请人ID" json:"applicant_id"`
-	Applicant      *Employee           `gorm:"foreignKey:ApplicantID" json:"applicant,omitempty"`
-	Items          []PurchaseRequestItem `gorm:"foreignKey:RequestID" json:"items,omitempty"`
-	Remark         string              `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	RequestID     int                   `gorm:"primaryKey;autoIncrement;column:request_id;comment:采购申请ID" json:"request_id"`
+	RequestNo     string                `gorm:"size:50;uniqueIndex;column:request_no;comment:申请单号" json:"request_no"`
+	Department    string                `gorm:"size:100;not null;column:department;comment:申请部门" json:"department"`
+	RequestDate   time.Time             `gorm:"not null;column:request_date;comment:申请日期" json:"request_date"`
+	TotalItems    int                   `gorm:"not null;default:0;column:total_items;comment:总项数" json:"total_items"`
+	RequestStatus string                `gorm:"size:20;not null;default:pending;column:request_status;comment:申请状态" json:"request_status"`
+	ApplicantID   int                   `gorm:"column:applicant_id;comment:申请人ID" json:"applicant_id"`
+	Applicant     *Employee             `gorm:"foreignKey:ApplicantID" json:"applicant,omitempty"`
+	Items         []PurchaseRequestItem `gorm:"foreignKey:RequestID" json:"items,omitempty"`
+	Remark        string                `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }
 
 // PurchaseRequestItem 采购申请明细表
 type PurchaseRequestItem struct {
 	BaseModel
-	ItemID        int     `gorm:"primaryKey;autoIncrement;column:item_id;comment:明细ID" json:"item_id"`
-	RequestID     int     `gorm:"not null;index;column:request_id;comment:申请ID" json:"request_id"`
+	ItemID        int              `gorm:"primaryKey;autoIncrement;column:item_id;comment:明细ID" json:"item_id"`
+	RequestID     int              `gorm:"not null;index;column:request_id;comment:申请ID" json:"request_id"`
 	Request       *PurchaseRequest `gorm:"foreignKey:RequestID" json:"request,omitempty"`
-	MaterialName  string  `gorm:"size:200;not null;column:material_name;comment:物料名称" json:"material_name"`
-	Specification string  `gorm:"size:200;column:specification;comment:规格型号" json:"specification"`
-	Quantity      int     `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
-	Unit          string  `gorm:"size:20;not null;column:unit;comment:单位" json:"unit"`
-	DeliveryDate  time.Time `gorm:"column:delivery_date;comment:交付日期" json:"delivery_date"`
-	Usage         string  `gorm:"size:500;column:usage;comment:用途" json:"usage"`
+	MaterialName  string           `gorm:"size:200;not null;column:material_name;comment:物料名称" json:"material_name"`
+	Specification string           `gorm:"size:200;column:specification;comment:规格型号" json:"specification"`
+	Quantity      int              `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
+	Unit          string           `gorm:"size:20;not null;column:unit;comment:单位" json:"unit"`
+	DeliveryDate  time.Time        `gorm:"column:delivery_date;comment:交付日期" json:"delivery_date"`
+	Usage         string           `gorm:"size:500;column:usage;comment:用途" json:"usage"`
 }
 
 // ============================================
@@ -360,24 +360,24 @@ type PurchaseRequestItem struct {
 // ProductionOrder 生产订单表
 type ProductionOrder struct {
 	BaseModel
-	OrderID          int                 `gorm:"primaryKey;autoIncrement;column:order_id;comment:订单ID" json:"order_id"`
-	OrderNo          string              `gorm:"size:50;uniqueIndex;column:order_no;comment:订单号" json:"order_no"`
-	ProductionNo     string              `gorm:"size:50;uniqueIndex;column:production_no;comment:生产单号" json:"production_no"`
-	CustomerID       int                 `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
-	Customer         *Customer           `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
-	ProductID        int                 `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
-	Product          *Product            `gorm:"foreignKey:ProductID" json:"product,omitempty"`
-	ProductName      string              `gorm:"size:100;not null;column:product_name;comment:产品名称" json:"product_name"`
-	Specification    string              `gorm:"size:100;column:specification;comment:规格" json:"specification"`
-	Quantity         int                 `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
-	DeliveryDate     time.Time           `gorm:"not null;column:delivery_date;comment:交付日期" json:"delivery_date"`
-	BatchDates       []ProductionBatch   `gorm:"foreignKey:OrderID" json:"batch_dates,omitempty"`
-	ProductType      string              `gorm:"size:20;not null;column:product_type;comment:产品类型" json:"product_type"`
-	ProcessID        int                 `gorm:"column:process_id;comment:生产工艺ID" json:"process_id"`
-	Process          *Process            `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
-	OrderStatus      string              `gorm:"size:20;not null;default:pending;column:order_status;comment:订单状态" json:"order_status"`
-	CompletedQuantity int                `gorm:"not null;default:0;column:completed_quantity;comment:已完成数量" json:"completed_quantity"`
-	Remark           string              `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	OrderID           int               `gorm:"primaryKey;autoIncrement;column:order_id;comment:订单ID" json:"order_id"`
+	OrderNo           string            `gorm:"size:50;uniqueIndex;column:order_no;comment:订单号" json:"order_no"`
+	ProductionNo      string            `gorm:"size:50;uniqueIndex;column:production_no;comment:生产单号" json:"production_no"`
+	CustomerID        int               `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
+	Customer          *Customer         `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
+	ProductID         int               `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
+	Product           *Product          `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	ProductName       string            `gorm:"size:100;not null;column:product_name;comment:产品名称" json:"product_name"`
+	Specification     string            `gorm:"size:100;column:specification;comment:规格" json:"specification"`
+	Quantity          int               `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
+	DeliveryDate      time.Time         `gorm:"not null;column:delivery_date;comment:交付日期" json:"delivery_date"`
+	BatchDates        []ProductionBatch `gorm:"foreignKey:OrderID" json:"batch_dates,omitempty"`
+	ProductType       string            `gorm:"size:20;not null;column:product_type;comment:产品类型" json:"product_type"`
+	ProcessID         int               `gorm:"column:process_id;comment:生产工艺ID" json:"process_id"`
+	Process           *Process          `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
+	OrderStatus       string            `gorm:"size:20;not null;default:pending;column:order_status;comment:订单状态" json:"order_status"`
+	CompletedQuantity int               `gorm:"not null;default:0;column:completed_quantity;comment:已完成数量" json:"completed_quantity"`
+	Remark            string            `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }
 
 // ProductionBatch 生产批次表
@@ -440,44 +440,166 @@ type ProductStockIn struct {
 // ProductStockOut 产品出库表
 type ProductStockOut struct {
 	BaseModel
-	StockOutID        int         `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
-	StockOutNo        string      `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:出库单号" json:"stock_out_no"`
-	StockInID         int         `gorm:"not null;index;column:stock_in_id;comment:入库ID" json:"stock_in_id"`
-	StockIn           *ProductStockIn `gorm:"foreignKey:StockInID" json:"stock_in,omitempty"`
-	ProductionNo      string      `gorm:"size:50;index;column:production_no;comment:生产单号" json:"production_no"`
-	StockInNo         string      `gorm:"size:50;column:stock_in_no;comment:入库单号" json:"stock_in_no"`
-	PurchaseOrderNo   string      `gorm:"size:50;column:purchase_order_no;comment:采购单号" json:"purchase_order_no"`
-	CustomerCode      string      `gorm:"size:50;column:customer_code;comment:客户物料编码" json:"customer_code"`
-	MaterialCode      string      `gorm:"size:50;column:material_code;comment:公司物料编码" json:"material_code"`
-	MaterialName      string      `gorm:"size:200;not null;column:material_name;comment:物料名称" json:"material_name"`
-	ProductType       string      `gorm:"size:20;column:product_type;comment:产品类型" json:"product_type"`
-	Specification     string      `gorm:"size:100;column:specification;comment:规格" json:"specification"`
-	Unit              string      `gorm:"size:20;column:unit;comment:单位" json:"unit"`
-	StockQuantity     int         `gorm:"not null;default:0;column:stock_quantity;comment:库存数量" json:"stock_quantity"`
-	OutQuantity       int         `gorm:"not null;column:out_quantity;comment:出库数量" json:"out_quantity"`
-	Customer          string      `gorm:"size:100;column:customer;comment:客户" json:"customer"`
-	Price             float64     `gorm:"type:decimal(18,2);column:price;comment:价格" json:"price"`
-	RecipientID       int         `gorm:"column:recipient_id;comment:接收人ID" json:"recipient_id"`
-	Recipient         *Employee   `gorm:"foreignKey:RecipientID" json:"recipient,omitempty"`
-	OutPersonID       int         `gorm:"column:out_person_id;comment:出库人ID" json:"out_person_id"`
-	OutPerson         *Employee   `gorm:"foreignKey:OutPersonID" json:"out_person,omitempty"`
-	OutDate           time.Time   `gorm:"not null;column:out_date;comment:出库日期" json:"out_date"`
-	OutStatus         string      `gorm:"size:20;not null;default:pending;column:out_status;comment:出库状态" json:"out_status"`
-	ApproverID        int         `gorm:"column:approver_id;comment:审批人ID" json:"approver_id"`
-	Approver          *Employee   `gorm:"foreignKey:ApproverID" json:"approver,omitempty"`
-	ApproveTime       time.Time   `gorm:"column:approve_time;comment:审批时间" json:"approve_time"`
-	Remark            string      `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	StockOutID      int             `gorm:"primaryKey;autoIncrement;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
+	StockOutNo      string          `gorm:"size:50;uniqueIndex;column:stock_out_no;comment:出库单号" json:"stock_out_no"`
+	StockInID       int             `gorm:"not null;index;column:stock_in_id;comment:入库ID" json:"stock_in_id"`
+	StockIn         *ProductStockIn `gorm:"foreignKey:StockInID" json:"stock_in,omitempty"`
+	ProductionNo    string          `gorm:"size:50;index;column:production_no;comment:生产单号" json:"production_no"`
+	StockInNo       string          `gorm:"size:50;column:stock_in_no;comment:入库单号" json:"stock_in_no"`
+	PurchaseOrderNo string          `gorm:"size:50;column:purchase_order_no;comment:采购单号" json:"purchase_order_no"`
+	CustomerCode    string          `gorm:"size:50;column:customer_code;comment:客户物料编码" json:"customer_code"`
+	MaterialCode    string          `gorm:"size:50;column:material_code;comment:公司物料编码" json:"material_code"`
+	MaterialName    string          `gorm:"size:200;not null;column:material_name;comment:物料名称" json:"material_name"`
+	ProductType     string          `gorm:"size:20;column:product_type;comment:产品类型" json:"product_type"`
+	Specification   string          `gorm:"size:100;column:specification;comment:规格" json:"specification"`
+	Unit            string          `gorm:"size:20;column:unit;comment:单位" json:"unit"`
+	StockQuantity   int             `gorm:"not null;default:0;column:stock_quantity;comment:库存数量" json:"stock_quantity"`
+	OutQuantity     int             `gorm:"not null;column:out_quantity;comment:出库数量" json:"out_quantity"`
+	Customer        string          `gorm:"size:100;column:customer;comment:客户" json:"customer"`
+	Price           float64         `gorm:"type:decimal(18,2);column:price;comment:价格" json:"price"`
+	RecipientID     int             `gorm:"column:recipient_id;comment:接收人ID" json:"recipient_id"`
+	Recipient       *Employee       `gorm:"foreignKey:RecipientID" json:"recipient,omitempty"`
+	OutPersonID     int             `gorm:"column:out_person_id;comment:出库人ID" json:"out_person_id"`
+	OutPerson       *Employee       `gorm:"foreignKey:OutPersonID" json:"out_person,omitempty"`
+	OutDate         time.Time       `gorm:"not null;column:out_date;comment:出库日期" json:"out_date"`
+	OutStatus       string          `gorm:"size:20;not null;default:pending;column:out_status;comment:出库状态" json:"out_status"`
+	ApproverID      int             `gorm:"column:approver_id;comment:审批人ID" json:"approver_id"`
+	Approver        *Employee       `gorm:"foreignKey:ApproverID" json:"approver,omitempty"`
+	ApproveTime     time.Time       `gorm:"column:approve_time;comment:审批时间" json:"approve_time"`
+	Remark          string          `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }
 
 // ProductStockReturn 产品退库表
 type ProductStockReturn struct {
 	BaseModel
-	ReturnID        int              `gorm:"primaryKey;autoIncrement;column:return_id;comment:退库ID" json:"return_id"`
-	StockOutID      int              `gorm:"not null;index;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
-	StockOut        *ProductStockOut `gorm:"foreignKey:StockOutID" json:"stock_out,omitempty"`
-	ReturnQuantity  int              `gorm:"not null;column:return_quantity;comment:退库数量" json:"return_quantity"`
-	ReturnPersonID  int              `gorm:"column:return_person_id;comment:退库人ID" json:"return_person_id"`
-	ReturnPerson    *Employee        `gorm:"foreignKey:ReturnPersonID" json:"return_person,omitempty"`
-	ReturnDate      time.Time        `gorm:"not null;column:return_date;comment:退库日期" json:"return_date"`
-	Remark          string           `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	ReturnID       int              `gorm:"primaryKey;autoIncrement;column:return_id;comment:退库ID" json:"return_id"`
+	StockOutID     int              `gorm:"not null;index;column:stock_out_id;comment:出库ID" json:"stock_out_id"`
+	StockOut       *ProductStockOut `gorm:"foreignKey:StockOutID" json:"stock_out,omitempty"`
+	ReturnQuantity int              `gorm:"not null;column:return_quantity;comment:退库数量" json:"return_quantity"`
+	ReturnPersonID int              `gorm:"column:return_person_id;comment:退库人ID" json:"return_person_id"`
+	ReturnPerson   *Employee        `gorm:"foreignKey:ReturnPersonID" json:"return_person,omitempty"`
+	ReturnDate     time.Time        `gorm:"not null;column:return_date;comment:退库日期" json:"return_date"`
+	Remark         string           `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+}
+
+// ============================================
+// 十一、合同评审类（1 个表）
+// ============================================
+
+// ContractReview 合同评审表
+type ContractReview struct {
+	BaseModel
+	ReviewID              int        `gorm:"primaryKey;autoIncrement;column:review_id;comment:评审ID" json:"review_id"`
+	PurchaseOrderNo       string     `gorm:"size:100;index;column:purchase_order_no;comment:客户采购单号" json:"purchase_order_no"`
+	CustomerName          string     `gorm:"size:100;index;column:customer_name;comment:客户名称/代码" json:"customer_name"`
+	Remark                string     `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	ProcessCode           string     `gorm:"size:100;column:process_code;comment:工艺编码" json:"process_code"`
+	Quantity              int        `gorm:"column:quantity;comment:数量" json:"quantity"`
+	CustomerMaterialNo    string     `gorm:"size:100;column:customer_material_no;comment:客户物料号" json:"customer_material_no"`
+	ProductName           string     `gorm:"size:100;column:product_name;comment:产品名称" json:"product_name"`
+	ProductSpec           string     `gorm:"size:255;column:product_spec;comment:产品规格" json:"product_spec"`
+	ProductDesc           string     `gorm:"type:text;column:product_desc;comment:详细描述" json:"product_desc"`
+	ProductionConfirmUser string     `gorm:"size:100;column:production_confirm_user;comment:生产确认人" json:"production_confirm_user"`
+	ReceiveDate           *time.Time `gorm:"column:receive_date;comment:接单时间" json:"receive_date"`
+	SignBackDate          *time.Time `gorm:"column:sign_back_date;comment:回签时间" json:"sign_back_date"`
+	StockStatus           string     `gorm:"size:20;column:stock_status;comment:库存状态" json:"stock_status"`
+	RepurchaseDate        *time.Time `gorm:"column:repurchase_date;comment:重新采购时间" json:"repurchase_date"`
+	TechRequirement       string     `gorm:"type:text;column:tech_requirement;comment:工艺要求" json:"tech_requirement"`
+	TechConfirmUser       string     `gorm:"size:100;column:tech_confirm_user;comment:技术确认人" json:"tech_confirm_user"`
+	TechConfirmDate       *time.Time `gorm:"column:tech_confirm_date;comment:技术确认日期" json:"tech_confirm_date"`
+	QualityConfirmUser    string     `gorm:"size:100;column:quality_confirm_user;comment:品质确认人" json:"quality_confirm_user"`
+	QualityConfirmDate    *time.Time `gorm:"column:quality_confirm_date;comment:品质确认日期" json:"quality_confirm_date"`
+	IsApproved            bool       `gorm:"not null;default:false;column:is_approved;comment:总经理是否通过" json:"is_approved"`
+	IsIssued              bool       `gorm:"not null;default:false;column:is_issued;comment:是否下达" json:"is_issued"`
+	ProductionOrderNo     string     `gorm:"size:100;column:production_order_no;comment:生产单号" json:"production_order_no"`
+	QualityRequirement    string     `gorm:"type:text;column:quality_requirement;comment:品质要求" json:"quality_requirement"`
+	OrderQuantity         int        `gorm:"column:order_quantity;comment:订单数量" json:"order_quantity"`
+	Price                 float64    `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
+	DeliveryDate          *time.Time `gorm:"column:delivery_date;comment:交期" json:"delivery_date"`
+}
+
+// ============================================
+// 十二、检验录入类（1 个表）
+// ============================================
+
+// InspectionEntry 检验录入表
+type InspectionEntry struct {
+	BaseModel
+	InspectionID     int       `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:检验ID" json:"inspection_id"`
+	DispatchNo       string    `gorm:"size:100;index;column:dispatch_no;comment:派工单号" json:"dispatch_no"`
+	OrderNo          string    `gorm:"size:100;column:order_no;comment:生产单号" json:"order_no"`
+	ProductName      string    `gorm:"size:100;column:product_name;comment:产品名称" json:"product_name"`
+	Specification    string    `gorm:"size:100;column:specification;comment:规格型号" json:"specification"`
+	DispatchQuantity int       `gorm:"column:dispatch_quantity;comment:派工数量" json:"dispatch_quantity"`
+	TeamName         string    `gorm:"size:100;column:team_name;comment:班组名称" json:"team_name"`
+	OperatorName     string    `gorm:"size:100;column:operator_name;comment:操作人" json:"operator_name"`
+	Result           string    `gorm:"size:30;column:result;comment:检验结果" json:"result"`
+	QualifiedQty     int       `gorm:"column:qualified_qty;comment:合格数量" json:"qualified_qty"`
+	UnqualifiedQty   int       `gorm:"column:unqualified_qty;comment:不合格数量" json:"unqualified_qty"`
+	Remark           string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	InspectionDate   time.Time `gorm:"not null;column:inspection_date;comment:检验日期" json:"inspection_date"`
+}
+
+// ============================================
+// 十三、材料管理类（1 个表）
+// ============================================
+
+// MaterialRecord 材料记录表（覆盖入库/领用/库存/查询/报警字段）
+type MaterialRecord struct {
+	BaseModel
+	RecordID         int        `gorm:"primaryKey;autoIncrement;column:record_id;comment:记录ID" json:"record_id"`
+	RecordDate       *time.Time `gorm:"column:record_date;comment:记录日期" json:"record_date"`
+	InboundDate      *time.Time `gorm:"column:inbound_date;comment:入库日期" json:"inbound_date"`
+	InboundNo        string     `gorm:"size:100;index;column:inbound_no;comment:入库单号" json:"inbound_no"`
+	RefOrderNo       string     `gorm:"size:100;column:ref_order_no;comment:引用单号" json:"ref_order_no"`
+	MaterialCode     string     `gorm:"size:120;index;column:material_code;comment:物料编码" json:"material_code"`
+	SupplierCode     string     `gorm:"size:80;column:supplier_code;comment:供应商编码" json:"supplier_code"`
+	Manufacturer     string     `gorm:"size:120;index;column:manufacturer;comment:厂家" json:"manufacturer"`
+	MaterialName     string     `gorm:"size:120;index;column:material_name;comment:材料名称" json:"material_name"`
+	MaterialCategory string     `gorm:"size:60;column:material_category;comment:主辅材料分类" json:"material_category"`
+	MaterialType     string     `gorm:"size:60;column:material_type;comment:材料类型" json:"material_type"`
+	MaterialType1    string     `gorm:"size:60;column:material_type1;comment:材料类型1" json:"material_type1"`
+	MaterialType2    string     `gorm:"size:120;column:material_type2;comment:材料类型2" json:"material_type2"`
+	ProductType      string     `gorm:"size:80;column:product_type;comment:产品类型" json:"product_type"`
+	ProductName      string     `gorm:"size:120;column:product_name;comment:产品名称" json:"product_name"`
+	Specification    string     `gorm:"size:120;column:specification;comment:规格" json:"specification"`
+	Unit             string     `gorm:"size:30;column:unit;comment:单位" json:"unit"`
+	Location         string     `gorm:"size:80;column:location;comment:仓库位置" json:"location"`
+	SourceType       string     `gorm:"size:40;column:source_type;comment:自制外购外协" json:"source_type"`
+	InboundQty       int        `gorm:"column:inbound_qty;comment:入库数量" json:"inbound_qty"`
+	ReceivedQty      int        `gorm:"column:received_qty;comment:来料数量" json:"received_qty"`
+	StockQty         int        `gorm:"column:stock_qty;comment:库存数量" json:"stock_qty"`
+	MinStock         int        `gorm:"column:min_stock;comment:最低库存" json:"min_stock"`
+	OutboundQty      int        `gorm:"column:outbound_qty;comment:领用数量" json:"outbound_qty"`
+	ReturnQty        int        `gorm:"column:return_qty;comment:退库数量" json:"return_qty"`
+	OrderedQty       int        `gorm:"column:ordered_qty;comment:已订购数量" json:"ordered_qty"`
+	Price            float64    `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
+	Description      string     `gorm:"size:500;column:description;comment:说明" json:"description"`
+	Remark           string     `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	Operator         string     `gorm:"size:120;column:operator;comment:操作人" json:"operator"`
+	Receiver         string     `gorm:"size:120;column:receiver;comment:领用人" json:"receiver"`
+	OutboundPerson   string     `gorm:"size:120;column:outbound_person;comment:领用人(查询页)" json:"outbound_person"`
+	ReturnOperator   string     `gorm:"size:120;column:return_operator;comment:退库人" json:"return_operator"`
+	OutboundDate     *time.Time `gorm:"column:outbound_date;comment:领用日期" json:"outbound_date"`
+	ReturnDate       *time.Time `gorm:"column:return_date;comment:退库日期" json:"return_date"`
+}
+
+// ============================================
+// 十四、销售对账类（1 个表）
+// ============================================
+
+// SalesStatementItem 销售对账明细表
+type SalesStatementItem struct {
+	BaseModel
+	StatementID     int       `gorm:"primaryKey;autoIncrement;column:statement_id;comment:明细ID" json:"statement_id"`
+	CustomerName    string    `gorm:"size:120;index;column:customer_name;comment:客户名称" json:"customer_name"`
+	DeliveryNo      string    `gorm:"size:120;index;column:delivery_no;comment:送货单号" json:"delivery_no"`
+	DeliveryDate    time.Time `gorm:"not null;index;column:delivery_date;comment:送货日期" json:"delivery_date"`
+	PurchaseOrderNo string    `gorm:"size:120;index;column:purchase_order_no;comment:采购单号" json:"purchase_order_no"`
+	ProductName     string    `gorm:"size:120;column:product_name;comment:产品名称" json:"product_name"`
+	Specification   string    `gorm:"size:120;column:specification;comment:规格" json:"specification"`
+	Unit            string    `gorm:"size:30;column:unit;comment:单位" json:"unit"`
+	Quantity        int       `gorm:"column:quantity;comment:数量" json:"quantity"`
+	Price           float64   `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
+	Amount          float64   `gorm:"type:decimal(18,2);column:amount;comment:金额" json:"amount"`
 }

@@ -27,7 +27,7 @@ func HomeOverview(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": data})
+	c.JSON(http.StatusOK, data)
 }
 
 // @Summary 销售趋势
@@ -48,7 +48,7 @@ func SalesTrend(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": data})
+	c.JSON(http.StatusOK, data)
 }
 
 // @Summary 销售Top10
@@ -69,5 +69,5 @@ func SalesTopTen(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": data})
+	c.JSON(http.StatusOK, data)
 }

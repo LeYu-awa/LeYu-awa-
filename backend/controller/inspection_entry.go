@@ -1,0 +1,73 @@
+package controller
+
+import (
+	"erp-new/backend/repository"
+	"erp-new/backend/service"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+var inspectionEntryService *service.InspectionEntryService
+
+func InitInspectionEntryService(repo *repository.InspectionEntryRepository) {
+	inspectionEntryService = service.NewInspectionEntryService(repo)
+}
+
+func GetInspectionDispatch(c *gin.Context) {
+	dispatchNo := c.Param("dispatchNo")
+	item, err := inspectionEntryService.GetDispatchInfo(dispatchNo)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": item})
+}
+
+func ListInspectionEntries(c *gin.Context) {
+	dispatchNo := c.Query("dispatchNo")
+	list, err := inspectionEntryService.List(dispatchNo)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+}
+
+func CreateInspectionEntry(c *gin.Context) {
+	var input service.InspectionEntryInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	item, err := inspectionEntryService.Create(input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Inspection created", "data": item})
+}
+
+func UpdateInspectionEntry(c *gin.Context) {
+	id := c.Param("id")
+	var input service.InspectionEntryInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	item, err := inspectionEntryService.Update(id, input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Inspection updated", "data": item})
+}
+
+func DeleteInspectionEntry(c *gin.Context) {
+	id := c.Param("id")
+	if err := inspectionEntryService.Delete(id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Inspection deleted"})
+}

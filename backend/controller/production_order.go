@@ -15,18 +15,18 @@ func InitProductionOrderService(svc *service.ProductionOrderService) {
 }
 
 type CreateProductionOrderInput struct {
-	OrderNo       string                     `json:"order_no" binding:"required"`
-	ProductionNo  string                     `json:"production_no" binding:"required"`
-	CustomerID    int                        `json:"customer_id" binding:"required"`
-	ProductID     int                        `json:"product_id" binding:"required"`
-	ProductName   string                     `json:"product_name" binding:"required"`
-	Specification string                     `json:"specification"`
-	Quantity      int                        `json:"quantity" binding:"required,min=1"`
-	DeliveryDate  string                     `json:"delivery_date" binding:"required"`
+	OrderNo       string                       `json:"order_no" binding:"required"`
+	ProductionNo  string                       `json:"production_no" binding:"required"`
+	CustomerID    int                          `json:"customer_id" binding:"required"`
+	ProductID     int                          `json:"product_id" binding:"required"`
+	ProductName   string                       `json:"product_name" binding:"required"`
+	Specification string                       `json:"specification"`
+	Quantity      int                          `json:"quantity" binding:"required,min=1"`
+	DeliveryDate  string                       `json:"delivery_date" binding:"required"`
 	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                     `json:"product_type" binding:"required"`
-	ProcessID     int                        `json:"process_id"`
-	Remark        string                     `json:"remark"`
+	ProductType   string                       `json:"product_type" binding:"required"`
+	ProcessID     int                          `json:"process_id"`
+	Remark        string                       `json:"remark"`
 }
 
 type CreateProductionBatchInput struct {
@@ -36,18 +36,18 @@ type CreateProductionBatchInput struct {
 }
 
 type UpdateProductionOrderInput struct {
-	OrderNo       string                     `json:"order_no"`
-	ProductionNo  string                     `json:"production_no"`
-	CustomerID    int                        `json:"customer_id"`
-	ProductID     int                        `json:"product_id"`
-	ProductName   string                     `json:"product_name"`
-	Specification string                     `json:"specification"`
-	Quantity      int                        `json:"quantity"`
-	DeliveryDate  string                     `json:"delivery_date"`
+	OrderNo       string                       `json:"order_no"`
+	ProductionNo  string                       `json:"production_no"`
+	CustomerID    int                          `json:"customer_id"`
+	ProductID     int                          `json:"product_id"`
+	ProductName   string                       `json:"product_name"`
+	Specification string                       `json:"specification"`
+	Quantity      int                          `json:"quantity"`
+	DeliveryDate  string                       `json:"delivery_date"`
 	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                     `json:"product_type"`
-	ProcessID     int                        `json:"process_id"`
-	Remark        string                     `json:"remark"`
+	ProductType   string                       `json:"product_type"`
+	ProcessID     int                          `json:"process_id"`
+	Remark        string                       `json:"remark"`
 }
 
 // ListProductionOrders ��ȡ���������б�
@@ -84,7 +84,7 @@ func GetProductionOrderByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	order, err := productionOrderService.GetOrderByID(uint(id))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "Order not found"})
@@ -109,13 +109,13 @@ func CreateProductionOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	deliveryDate, err := utils.ParseTime(input.DeliveryDate)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid delivery date format"})
 		return
 	}
-	
+
 	serviceInput := service.CreateProductionOrderInput{
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
@@ -130,11 +130,11 @@ func CreateProductionOrder(c *gin.Context) {
 		Remark:        input.Remark,
 		BatchDates:    make([]service.CreateProductionBatchInput, len(input.BatchDates)),
 	}
-	
+
 	for i, batch := range input.BatchDates {
 		serviceInput.BatchDates[i] = service.CreateProductionBatchInput{
-			BatchNo:   batch.BatchNo,
-			Quantity:  batch.Quantity,
+			BatchNo:  batch.BatchNo,
+			Quantity: batch.Quantity,
 		}
 		if batch.BatchDate != "" {
 			if t, err := utils.ParseTime(batch.BatchDate); err == nil {
@@ -142,7 +142,7 @@ func CreateProductionOrder(c *gin.Context) {
 			}
 		}
 	}
-	
+
 	order, err := productionOrderService.CreateOrder(serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -168,13 +168,13 @@ func UpdateProductionOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	var input UpdateProductionOrderInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.UpdateProductionOrderInput{
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
@@ -187,19 +187,19 @@ func UpdateProductionOrder(c *gin.Context) {
 		ProcessID:     input.ProcessID,
 		Remark:        input.Remark,
 	}
-	
+
 	if input.DeliveryDate != "" {
 		if t, err := utils.ParseTime(input.DeliveryDate); err == nil {
 			serviceInput.DeliveryDate = t
 		}
 	}
-	
+
 	if len(input.BatchDates) > 0 {
 		serviceInput.BatchDates = make([]service.CreateProductionBatchInput, len(input.BatchDates))
 		for i, batch := range input.BatchDates {
 			serviceInput.BatchDates[i] = service.CreateProductionBatchInput{
-				BatchNo:   batch.BatchNo,
-				Quantity:  batch.Quantity,
+				BatchNo:  batch.BatchNo,
+				Quantity: batch.Quantity,
 			}
 			if batch.BatchDate != "" {
 				if t, err := utils.ParseTime(batch.BatchDate); err == nil {
@@ -208,7 +208,7 @@ func UpdateProductionOrder(c *gin.Context) {
 			}
 		}
 	}
-	
+
 	order, err := productionOrderService.UpdateOrder(uint(id), serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -233,7 +233,7 @@ func DeleteProductionOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	err = productionOrderService.DeleteOrder(uint(id))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -280,7 +280,7 @@ func QueryProductionOrders(c *gin.Context) {
 		CustomerName: c.Query("customer_name"),
 		ProductionNo: c.Query("production_no"),
 	}
-	
+
 	orders, err := productionOrderService.QueryOrders(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -305,7 +305,7 @@ func CompleteProductionOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	err = productionOrderService.CompleteOrder(uint(id))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -331,7 +331,7 @@ func UpdateCompletedQuantity(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	var input struct {
 		Quantity int `json:"quantity" binding:"required,min=1"`
 	}
@@ -339,11 +339,58 @@ func UpdateCompletedQuantity(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	err = productionOrderService.UpdateCompletedQuantity(uint(id), input.Quantity)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Completed quantity updated"})
+}
+
+func PendingShipment(c *gin.Context) {
+	date := c.Query("date")
+	result, err := productionOrderService.GetPendingShipment(date)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
+}
+
+func MarkShipment(c *gin.Context) {
+	var input struct {
+		ProductionOrderNo string `json:"productionOrderNo" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if err := productionOrderService.MarkShipped(input.ProductionOrderNo); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Shipment marked"})
+}
+
+func ProductionDashboardQuery(c *gin.Context) {
+	query := service.ProductionDashboardQuery{
+		SalesStartDate:  c.Query("salesStartDate"),
+		SalesEndDate:    c.Query("salesEndDate"),
+		PurchaseOrderNo: c.Query("purchaseOrderNo"),
+		ProductSpec:     c.Query("productSpec"),
+		PendingQty:      c.Query("pendingQty"),
+		ProdStartDate:   c.Query("prodStartDate"),
+		ProdEndDate:     c.Query("prodEndDate"),
+		Process:         c.Query("process"),
+		ProcessTypes:    c.Query("processTypes"),
+	}
+
+	result, err := productionOrderService.GetDashboard(query)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
 }

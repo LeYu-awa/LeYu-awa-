@@ -1,0 +1,39 @@
+import request from '@/utils/request'
+
+export interface InspectionPayload {
+  dispatchNo: string
+  orderNo: string
+  productName: string
+  specification: string
+  dispatchQuantity: number
+  teamName: string
+  operatorName: string
+  result: string
+  qualifiedQty: number
+  unqualifiedQty: number
+  remark: string
+  inspectionDate?: string
+}
+
+export function inspectionDispatch(dispatchNo: string) {
+  return request({
+    url: `/api/inspection/dispatch/${dispatchNo}`,
+    method: 'get'
+  })
+}
+
+export function inspectionCreate(data: InspectionPayload) {
+  return request({
+    url: '/api/inspection',
+    method: 'post',
+    data
+  })
+}
+
+export function inspectionList(params?: { dispatchNo?: string }) {
+  return request({
+    url: '/api/inspection',
+    method: 'get',
+    params
+  })
+}

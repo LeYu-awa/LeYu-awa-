@@ -4,30 +4,33 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 )
 
 type ProductionOrderService struct {
-	repo *repository.ProductionOrderRepository
+	repo           *repository.ProductionOrderRepository
+	inspectionRepo *repository.InspectionEntryRepository
 }
 
-func NewProductionOrderService(repo *repository.ProductionOrderRepository) *ProductionOrderService {
-	return &ProductionOrderService{repo: repo}
+func NewProductionOrderService(repo *repository.ProductionOrderRepository, inspectionRepo *repository.InspectionEntryRepository) *ProductionOrderService {
+	return &ProductionOrderService{repo: repo, inspectionRepo: inspectionRepo}
 }
 
 type CreateProductionOrderInput struct {
-	OrderNo       string                     `json:"order_no" binding:"required"`
-	ProductionNo  string                     `json:"production_no" binding:"required"`
-	CustomerID    int                        `json:"customer_id" binding:"required"`
-	ProductID     int                        `json:"product_id" binding:"required"`
-	ProductName   string                     `json:"product_name" binding:"required"`
-	Specification string                     `json:"specification"`
-	Quantity      int                        `json:"quantity" binding:"required,min=1"`
-	DeliveryDate  time.Time                  `json:"delivery_date" binding:"required"`
+	OrderNo       string                       `json:"order_no" binding:"required"`
+	ProductionNo  string                       `json:"production_no" binding:"required"`
+	CustomerID    int                          `json:"customer_id" binding:"required"`
+	ProductID     int                          `json:"product_id" binding:"required"`
+	ProductName   string                       `json:"product_name" binding:"required"`
+	Specification string                       `json:"specification"`
+	Quantity      int                          `json:"quantity" binding:"required,min=1"`
+	DeliveryDate  time.Time                    `json:"delivery_date" binding:"required"`
 	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                     `json:"product_type" binding:"required"`
-	ProcessID     int                        `json:"process_id"`
-	Remark        string                     `json:"remark"`
+	ProductType   string                       `json:"product_type" binding:"required"`
+	ProcessID     int                          `json:"process_id"`
+	Remark        string                       `json:"remark"`
 }
 
 type CreateProductionBatchInput struct {
@@ -37,18 +40,18 @@ type CreateProductionBatchInput struct {
 }
 
 type UpdateProductionOrderInput struct {
-	OrderNo       string                     `json:"order_no"`
-	ProductionNo  string                     `json:"production_no"`
-	CustomerID    int                        `json:"customer_id"`
-	ProductID     int                        `json:"product_id"`
-	ProductName   string                     `json:"product_name"`
-	Specification string                     `json:"specification"`
-	Quantity      int                        `json:"quantity"`
-	DeliveryDate  time.Time                  `json:"delivery_date"`
+	OrderNo       string                       `json:"order_no"`
+	ProductionNo  string                       `json:"production_no"`
+	CustomerID    int                          `json:"customer_id"`
+	ProductID     int                          `json:"product_id"`
+	ProductName   string                       `json:"product_name"`
+	Specification string                       `json:"specification"`
+	Quantity      int                          `json:"quantity"`
+	DeliveryDate  time.Time                    `json:"delivery_date"`
 	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                     `json:"product_type"`
-	ProcessID     int                        `json:"process_id"`
-	Remark        string                     `json:"remark"`
+	ProductType   string                       `json:"product_type"`
+	ProcessID     int                          `json:"process_id"`
+	Remark        string                       `json:"remark"`
 }
 
 type OrderQuery struct {
@@ -56,6 +59,64 @@ type OrderQuery struct {
 	EndDate      string `form:"end_date"`
 	CustomerName string `form:"customer_name"`
 	ProductionNo string `form:"production_no"`
+}
+
+type PendingShipmentItem struct {
+	DeliveryDate      string `json:"deliveryDate"`
+	CustomerName      string `json:"customerName"`
+	ProductionOrderNo string `json:"productionOrderNo"`
+	ContractNo        string `json:"contractNo"`
+	ProductName       string `json:"productName"`
+	ProductSpec       string `json:"productSpec"`
+	Quantity          int    `json:"quantity"`
+}
+
+type PendingShipmentResult struct {
+	OverdueList []PendingShipmentItem `json:"overdueList"`
+	TodayList   []PendingShipmentItem `json:"todayList"`
+}
+
+type ProductionDashboardQuery struct {
+	SalesStartDate  string `form:"salesStartDate"`
+	SalesEndDate    string `form:"salesEndDate"`
+	PurchaseOrderNo string `form:"purchaseOrderNo"`
+	ProductSpec     string `form:"productSpec"`
+	PendingQty      string `form:"pendingQty"`
+	ProdStartDate   string `form:"prodStartDate"`
+	ProdEndDate     string `form:"prodEndDate"`
+	Process         string `form:"process"`
+	ProcessTypes    string `form:"processTypes"`
+}
+
+type SalesOrderQueryItem struct {
+	CustomerName       string  `json:"customerName"`
+	ProductionOrderNo  string  `json:"productionOrderNo"`
+	PurchaseOrderNo    string  `json:"purchaseOrderNo"`
+	CustomerMaterialNo string  `json:"customerMaterialNo"`
+	ProductName        string  `json:"productName"`
+	ProductSpec        string  `json:"productSpec"`
+	OrderQuantity      int     `json:"orderQuantity"`
+	Price              float64 `json:"price"`
+	DeliveredQty       int     `json:"deliveredQty"`
+	PendingQty         int     `json:"pendingQty"`
+}
+
+type ProductionQueryItem struct {
+	Date              string `json:"date"`
+	ProductionOrderNo string `json:"productionOrderNo"`
+	PurchaseOrderNo   string `json:"purchaseOrderNo"`
+	ProductInfo       string `json:"productInfo"`
+	Process           string `json:"process"`
+	InputQty          int    `json:"inputQty"`
+	QualifiedQty      int    `json:"qualifiedQty"`
+	PassRate          string `json:"passRate"`
+	Defects           string `json:"defects"`
+	Inspector         string `json:"inspector"`
+}
+
+type ProductionDashboardResult struct {
+	SalesData []SalesOrderQueryItem `json:"salesData"`
+	ProdData  []ProductionQueryItem `json:"prodData"`
 }
 
 func (s *ProductionOrderService) GetAllOrders() ([]models.ProductionOrder, error) {
@@ -72,22 +133,22 @@ func (s *ProductionOrderService) GetOrderByOrderNo(orderNo string) (*models.Prod
 
 func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (*models.ProductionOrder, error) {
 	order := &models.ProductionOrder{
-		OrderNo:         input.OrderNo,
-		ProductionNo:    input.ProductionNo,
-		CustomerID:      input.CustomerID,
-		ProductID:       input.ProductID,
-		ProductName:     input.ProductName,
-		Specification:   input.Specification,
-		Quantity:        input.Quantity,
-		DeliveryDate:    input.DeliveryDate,
-		ProductType:     input.ProductType,
-		ProcessID:       input.ProcessID,
-		OrderStatus:     "pending",
+		OrderNo:           input.OrderNo,
+		ProductionNo:      input.ProductionNo,
+		CustomerID:        input.CustomerID,
+		ProductID:         input.ProductID,
+		ProductName:       input.ProductName,
+		Specification:     input.Specification,
+		Quantity:          input.Quantity,
+		DeliveryDate:      input.DeliveryDate,
+		ProductType:       input.ProductType,
+		ProcessID:         input.ProcessID,
+		OrderStatus:       "pending",
 		CompletedQuantity: 0,
-		Remark:          input.Remark,
-		BatchDates:      make([]models.ProductionBatch, len(input.BatchDates)),
+		Remark:            input.Remark,
+		BatchDates:        make([]models.ProductionBatch, len(input.BatchDates)),
 	}
-	
+
 	for i, batch := range input.BatchDates {
 		order.BatchDates[i] = models.ProductionBatch{
 			BatchNo:   batch.BatchNo,
@@ -95,12 +156,12 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 			Quantity:  batch.Quantity,
 		}
 	}
-	
+
 	err := s.repo.CreateWithBatches(order)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return order, nil
 }
 
@@ -109,7 +170,7 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if input.OrderNo != "" {
 		order.OrderNo = input.OrderNo
 	}
@@ -143,7 +204,7 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if input.Remark != "" {
 		order.Remark = input.Remark
 	}
-	
+
 	if len(input.BatchDates) > 0 {
 		order.BatchDates = make([]models.ProductionBatch, len(input.BatchDates))
 		for i, batch := range input.BatchDates {
@@ -154,12 +215,12 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 			}
 		}
 	}
-	
+
 	err = s.repo.Update(order)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return order, nil
 }
 
@@ -174,7 +235,7 @@ func (s *ProductionOrderService) GetUncompletedOrders() ([]models.ProductionOrde
 func (s *ProductionOrderService) QueryOrders(query OrderQuery) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
 	var err error
-	
+
 	if query.StartDate != "" && query.EndDate != "" {
 		startDate, _ := time.Parse("2006-01-02", query.StartDate)
 		endDate, _ := time.Parse("2006-01-02", query.EndDate)
@@ -185,11 +246,11 @@ func (s *ProductionOrderService) QueryOrders(query OrderQuery) ([]models.Product
 	} else {
 		orders, err = s.repo.FindAll()
 	}
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if query.CustomerName != "" {
 		filtered := make([]models.ProductionOrder, 0)
 		for _, order := range orders {
@@ -199,7 +260,7 @@ func (s *ProductionOrderService) QueryOrders(query OrderQuery) ([]models.Product
 		}
 		orders = filtered
 	}
-	
+
 	return orders, nil
 }
 
@@ -208,11 +269,11 @@ func (s *ProductionOrderService) CompleteOrder(id uint) error {
 	if err != nil {
 		return err
 	}
-	
+
 	if order.OrderStatus == "completed" {
 		return fmt.Errorf("order already completed")
 	}
-	
+
 	return s.repo.UpdateStatus(id, "completed")
 }
 
@@ -221,19 +282,252 @@ func (s *ProductionOrderService) UpdateCompletedQuantity(id uint, quantity int) 
 	if err != nil {
 		return err
 	}
-	
+
 	if quantity > order.Quantity {
 		return fmt.Errorf("completed quantity cannot exceed order quantity")
 	}
-	
+
 	err = s.repo.UpdateCompletedQuantity(id, quantity)
 	if err != nil {
 		return err
 	}
-	
+
 	if quantity == order.Quantity {
 		return s.repo.UpdateStatus(id, "completed")
 	}
-	
+
 	return nil
+}
+
+func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingShipmentResult, error) {
+	orders, err := s.repo.FindAll()
+	if err != nil {
+		return nil, err
+	}
+
+	baseDate := time.Now()
+	if strings.TrimSpace(dateText) != "" {
+		if parsed, parseErr := time.Parse("2006-01-02", strings.TrimSpace(dateText)); parseErr == nil {
+			baseDate = parsed
+		}
+	}
+
+	result := &PendingShipmentResult{
+		OverdueList: make([]PendingShipmentItem, 0),
+		TodayList:   make([]PendingShipmentItem, 0),
+	}
+
+	for _, order := range orders {
+		item := PendingShipmentItem{
+			DeliveryDate:      order.DeliveryDate.Format("2006-01-02"),
+			CustomerName:      safeCustomerName(order.Customer),
+			ProductionOrderNo: order.ProductionNo,
+			ContractNo:        order.OrderNo,
+			ProductName:       order.ProductName,
+			ProductSpec:       order.Specification,
+			Quantity:          order.Quantity,
+		}
+
+		if isSameDay(order.DeliveryDate, baseDate) {
+			result.TodayList = append(result.TodayList, item)
+		}
+
+		if order.DeliveryDate.Before(startOfDay(baseDate)) && order.OrderStatus != "shipped" {
+			result.OverdueList = append(result.OverdueList, item)
+		}
+	}
+
+	return result, nil
+}
+
+func (s *ProductionOrderService) MarkShipped(productionNo string) error {
+	productionNo = strings.TrimSpace(productionNo)
+	if productionNo == "" {
+		return fmt.Errorf("productionOrderNo is required")
+	}
+
+	order, err := s.repo.FindByProductionNo(productionNo)
+	if err != nil {
+		return err
+	}
+
+	updates := map[string]interface{}{
+		"order_status":       "shipped",
+		"completed_quantity": order.Quantity,
+	}
+	return s.repo.UpdateByProductionNo(productionNo, updates)
+}
+
+func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*ProductionDashboardResult, error) {
+	orders, err := s.repo.FindAll()
+	if err != nil {
+		return nil, err
+	}
+
+	minPending, _ := strconv.Atoi(strings.TrimSpace(query.PendingQty))
+	salesStart := parseDateOrZero(query.SalesStartDate)
+	salesEnd := parseDateOrZero(query.SalesEndDate)
+	prodStart := parseDateOrZero(query.ProdStartDate)
+	prodEnd := parseDateOrZero(query.ProdEndDate)
+
+	result := &ProductionDashboardResult{
+		SalesData: make([]SalesOrderQueryItem, 0),
+		ProdData:  make([]ProductionQueryItem, 0),
+	}
+
+	orderByNo := make(map[string]models.ProductionOrder)
+	for _, order := range orders {
+		orderByNo[order.OrderNo] = order
+		orderByNo[order.ProductionNo] = order
+
+		if !withinDateRange(order.DeliveryDate, salesStart, salesEnd) {
+			continue
+		}
+		if strings.TrimSpace(query.PurchaseOrderNo) != "" && !strings.Contains(order.OrderNo, strings.TrimSpace(query.PurchaseOrderNo)) {
+			continue
+		}
+		if strings.TrimSpace(query.ProductSpec) != "" && !strings.Contains(order.Specification, strings.TrimSpace(query.ProductSpec)) {
+			continue
+		}
+
+		pendingQty := order.Quantity - order.CompletedQuantity
+		if pendingQty < 0 {
+			pendingQty = 0
+		}
+		if minPending > 0 && pendingQty < minPending {
+			continue
+		}
+
+		result.SalesData = append(result.SalesData, SalesOrderQueryItem{
+			CustomerName:       safeCustomerName(order.Customer),
+			ProductionOrderNo:  order.ProductionNo,
+			PurchaseOrderNo:    order.OrderNo,
+			CustomerMaterialNo: "",
+			ProductName:        order.ProductName,
+			ProductSpec:        order.Specification,
+			OrderQuantity:      order.Quantity,
+			Price:              0,
+			DeliveredQty:       order.CompletedQuantity,
+			PendingQty:         pendingQty,
+		})
+	}
+
+	if s.inspectionRepo != nil {
+		inspections, insErr := s.inspectionRepo.FindAll("")
+		if insErr != nil {
+			return nil, insErr
+		}
+		acceptedProcess := buildProcessFilter(query.Process, query.ProcessTypes)
+
+		for _, inspection := range inspections {
+			if !withinDateRange(inspection.InspectionDate, prodStart, prodEnd) {
+				continue
+			}
+
+			processName := strings.TrimSpace(inspection.TeamName)
+			if processName == "" {
+				processName = "检验"
+			}
+
+			if len(acceptedProcess) > 0 {
+				if _, ok := acceptedProcess[processName]; !ok {
+					continue
+				}
+			}
+
+			order := orderByNo[inspection.OrderNo]
+			if strings.TrimSpace(query.PurchaseOrderNo) != "" && !strings.Contains(order.OrderNo, strings.TrimSpace(query.PurchaseOrderNo)) {
+				continue
+			}
+			if strings.TrimSpace(query.ProductSpec) != "" && !strings.Contains(inspection.Specification, strings.TrimSpace(query.ProductSpec)) {
+				continue
+			}
+
+			passRate := "0.0%"
+			if inspection.DispatchQuantity > 0 {
+				rate := float64(inspection.QualifiedQty) / float64(inspection.DispatchQuantity) * 100
+				passRate = fmt.Sprintf("%.1f%%", rate)
+			}
+
+			defects := ""
+			if inspection.UnqualifiedQty > 0 {
+				defects = inspection.Remark
+			}
+
+			result.ProdData = append(result.ProdData, ProductionQueryItem{
+				Date:              inspection.InspectionDate.Format("2006-01-02"),
+				ProductionOrderNo: order.ProductionNo,
+				PurchaseOrderNo:   order.OrderNo,
+				ProductInfo:       strings.TrimSpace(inspection.ProductName + " " + inspection.Specification),
+				Process:           processName,
+				InputQty:          inspection.DispatchQuantity,
+				QualifiedQty:      inspection.QualifiedQty,
+				PassRate:          passRate,
+				Defects:           defects,
+				Inspector:         inspection.OperatorName,
+			})
+		}
+	}
+
+	return result, nil
+}
+
+func safeCustomerName(c *models.Customer) string {
+	if c == nil {
+		return ""
+	}
+	return c.CustomerName
+}
+
+func parseDateOrZero(value string) time.Time {
+	v := strings.TrimSpace(value)
+	if v == "" {
+		return time.Time{}
+	}
+	if t, err := time.Parse("2006-01-02", v); err == nil {
+		return t
+	}
+	return time.Time{}
+}
+
+func withinDateRange(date, start, end time.Time) bool {
+	if !start.IsZero() && date.Before(startOfDay(start)) {
+		return false
+	}
+	if !end.IsZero() && date.After(endOfDay(end)) {
+		return false
+	}
+	return true
+}
+
+func startOfDay(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+}
+
+func endOfDay(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 23, 59, 59, 0, t.Location())
+}
+
+func isSameDay(a, b time.Time) bool {
+	return a.Year() == b.Year() && a.Month() == b.Month() && a.Day() == b.Day()
+}
+
+func buildProcessFilter(process, processTypes string) map[string]struct{} {
+	filter := make(map[string]struct{})
+	p := strings.TrimSpace(process)
+	if p != "" && p != "全部" {
+		filter[p] = struct{}{}
+	}
+	if strings.TrimSpace(processTypes) != "" {
+		for _, item := range strings.Split(processTypes, ",") {
+			v := strings.TrimSpace(item)
+			if v != "" {
+				filter[v] = struct{}{}
+			}
+		}
+	}
+	if len(filter) == 0 {
+		return nil
+	}
+	return filter
 }

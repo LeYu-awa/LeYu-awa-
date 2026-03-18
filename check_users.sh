@@ -1,1 +1,0 @@
-mysql -u root -proot123456 -D erp_db -e "SELECT * FROM users;"

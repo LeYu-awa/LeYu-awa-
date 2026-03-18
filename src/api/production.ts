@@ -36,3 +36,36 @@ export function teamMembers(teamId: number) {
   })
 }
 
+export function pendingShipment(date?: string) {
+  return request({
+    url: '/api/production/pending_shipment',
+    method: 'get',
+    params: { date }
+  })
+}
+
+export function markShipment(data: { productionOrderNo: string }) {
+  return request({
+    url: '/api/production/pending_shipment/ship',
+    method: 'post',
+    data
+  })
+}
+
+export function productionDashboardQuery(params: {
+  salesStartDate?: string
+  salesEndDate?: string
+  purchaseOrderNo?: string
+  productSpec?: string
+  pendingQty?: string
+  prodStartDate?: string
+  prodEndDate?: string
+  process?: string
+  processTypes?: string
+}) {
+  return request({
+    url: '/api/production/query/dashboard',
+    method: 'get',
+    params
+  })
+}

@@ -153,6 +153,14 @@ func InitRoutes(r *gin.Engine) {
 		productionOrderGroup.PUT("/:id/completed_quantity", controller.UpdateCompletedQuantity)
 	}
 
+	productionGroup := r.Group("/api/production")
+	productionGroup.Use(middleware.JWTAuth())
+	{
+		productionGroup.GET("/pending_shipment", controller.PendingShipment)
+		productionGroup.POST("/pending_shipment/ship", controller.MarkShipment)
+		productionGroup.GET("/query/dashboard", controller.ProductionDashboardQuery)
+	}
+
 	productStockInGroup := r.Group("/api/product_stock_in")
 	productStockInGroup.Use(middleware.JWTAuth())
 	{
@@ -178,5 +186,67 @@ func InitRoutes(r *gin.Engine) {
 		productStockOutGroup.GET("/query", controller.QueryProductStockOuts)
 		productStockOutGroup.GET("/available_stock", controller.GetAvailableStock)
 		productStockOutGroup.GET("/stock_out_id/:stock_out_id/returns", controller.GetStockOutReturns)
+	}
+
+	contractReviewGroup := r.Group("/api/contract_review")
+	contractReviewGroup.Use(middleware.JWTAuth())
+	{
+		contractReviewGroup.GET("", controller.ListContractReview)
+		contractReviewGroup.GET("/:id", controller.GetContractReviewByID)
+		contractReviewGroup.POST("", controller.CreateContractReview)
+		contractReviewGroup.PUT("/:id", controller.UpdateContractReview)
+		contractReviewGroup.DELETE("/:id", controller.DeleteContractReview)
+		contractReviewGroup.PATCH("/:id/issue", controller.UpdateContractReviewIssue)
+	}
+
+	inspectionGroup := r.Group("/api/inspection")
+	inspectionGroup.Use(middleware.JWTAuth())
+	{
+		inspectionGroup.GET("", controller.ListInspectionEntries)
+		inspectionGroup.GET("/dispatch/:dispatchNo", controller.GetInspectionDispatch)
+		inspectionGroup.POST("", controller.CreateInspectionEntry)
+		inspectionGroup.PUT("/:id", controller.UpdateInspectionEntry)
+		inspectionGroup.DELETE("/:id", controller.DeleteInspectionEntry)
+	}
+
+	materialInGroup := r.Group("/api/material/in")
+	materialInGroup.Use(middleware.JWTAuth())
+	{
+		materialInGroup.GET("", controller.ListMaterialIn)
+		materialInGroup.POST("", controller.CreateMaterialIn)
+		materialInGroup.PUT("/:id", controller.UpdateMaterialIn)
+		materialInGroup.DELETE("/:id", controller.DeleteMaterialIn)
+	}
+
+	materialOutGroup := r.Group("/api/material/out")
+	materialOutGroup.Use(middleware.JWTAuth())
+	{
+		materialOutGroup.GET("", controller.ListMaterialOut)
+		materialOutGroup.POST("/use", controller.MaterialUse)
+		materialOutGroup.POST("/return", controller.MaterialReturn)
+	}
+
+	materialStockGroup := r.Group("/api/material/stock")
+	materialStockGroup.Use(middleware.JWTAuth())
+	{
+		materialStockGroup.GET("", controller.ListMaterialStock)
+	}
+
+	materialQueryGroup := r.Group("/api/material/query")
+	materialQueryGroup.Use(middleware.JWTAuth())
+	{
+		materialQueryGroup.GET("", controller.ListMaterialQuery)
+	}
+
+	materialAlarmGroup := r.Group("/api/material/alarm")
+	materialAlarmGroup.Use(middleware.JWTAuth())
+	{
+		materialAlarmGroup.GET("", controller.ListMaterialAlarm)
+	}
+
+	salesStatementGroup := r.Group("/api/sales/statement")
+	salesStatementGroup.Use(middleware.JWTAuth())
+	{
+		salesStatementGroup.GET("", controller.ListSalesStatement)
 	}
 }

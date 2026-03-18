@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -35,6 +36,12 @@ type UpdateUserInput struct {
 type LoginInput struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
+}
+
+type ChangePasswordInput struct {
+	UserID      uint
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required"`
 }
 
 func (s *UserService) GetAllUsers() ([]models.User, error) {
@@ -120,5 +127,41 @@ func (s *UserService) Login(input LoginInput) (*models.User, error) {
 		return nil, errors.New("user disabled")
 	}
 
+	if !verifyPassword(input.Password, user.Password) {
+		return nil, errors.New("invalid credentials")
+	}
+
 	return user, nil
+}
+
+func (s *UserService) ChangePassword(input ChangePasswordInput) error {
+	user, err := s.repo.FindByID(input.UserID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("user not found")
+		}
+		return err
+	}
+
+	if !verifyPassword(input.OldPassword, user.Password) {
+		return errors.New("old password is incorrect")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(input.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	user.Password = string(hash)
+	return s.repo.Update(user)
+}
+
+func verifyPassword(plainText string, stored string) bool {
+	if plainText == "" || stored == "" {
+		return false
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(stored), []byte(plainText)); err == nil {
+		return true
+	}
+	return plainText == stored
 }

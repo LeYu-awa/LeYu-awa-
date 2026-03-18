@@ -33,7 +33,6 @@ func main() {
 	_ = db
 	// AutoMigrate is called inside InitDB now
 
-
 	userRepo := repository.NewUserRepository(global.DB)
 	userService := service.NewUserService(userRepo)
 	controller.InitUserService(userService)
@@ -66,7 +65,8 @@ func main() {
 	controller.InitPurchaseRequestService(purchaseRequestService)
 
 	productionOrderRepo := repository.NewProductionOrderRepository(global.DB)
-	productionOrderService := service.NewProductionOrderService(productionOrderRepo)
+	inspectionEntryRepo := repository.NewInspectionEntryRepository(global.DB)
+	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo)
 	controller.InitProductionOrderService(productionOrderService)
 
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)
@@ -76,6 +76,17 @@ func main() {
 	productStockOutRepo := repository.NewProductStockOutRepository(global.DB)
 	productStockOutService := service.NewProductStockOutService(productStockOutRepo, productStockInRepo)
 	controller.InitProductStockOutService(productStockOutService)
+
+	contractReviewRepo := repository.NewContractReviewRepository(global.DB)
+	controller.InitContractReviewService(contractReviewRepo)
+
+	controller.InitInspectionEntryService(inspectionEntryRepo)
+
+	materialRecordRepo := repository.NewMaterialRecordRepository(global.DB)
+	controller.InitMaterialRecordService(materialRecordRepo)
+
+	salesStatementRepo := repository.NewSalesStatementRepository(global.DB)
+	controller.InitSalesStatementService(salesStatementRepo)
 
 	r := gin.Default()
 	routes.InitRoutes(r)
