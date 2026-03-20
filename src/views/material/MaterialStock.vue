@@ -57,127 +57,44 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { materialStockList } from '@/api/material'
+import { ElMessage } from 'element-plus'
 
-const tableData = ref([
-  { 
-    manufacturer: "上海高施", 
-    supplierCode: "G01", 
-    materialCode: "G01.BF33.280.254", 
-    materialType1: "原材料", 
-    productName: "块料", 
-    materialType2: "高硼硅BF33", 
-    spec: "280*280*25.4mm", 
-    unit: "块", 
-    minStock: 10, 
-    price: 180, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "常州协佳", 
-    supplierCode: "X02", 
-    materialCode: "X02.BF33.085.025", 
-    materialType1: "原材料", 
-    productName: "切割片", 
-    materialType2: "高硼硅BF33", 
-    spec: "85*85*0.25mm", 
-    unit: "片", 
-    minStock: 1200, 
-    price: 1.3, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "常州协佳", 
-    supplierCode: "X02", 
-    materialCode: "X03.BF33.085.018", 
-    materialType1: "原材料", 
-    productName: "研磨片", 
-    materialType2: "高硼硅BF33", 
-    spec: "85*85*0.18mm", 
-    unit: "片", 
-    minStock: 1200, 
-    price: null, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "东海巨辉", 
-    supplierCode: "J01", 
-    materialCode: "J01.JGS2.085.200", 
-    materialType1: "原材料", 
-    productName: "块料", 
-    materialType2: "石英JGS2", 
-    spec: "85*85*2.0mm", 
-    unit: "片", 
-    minStock: 1000, 
-    price: null, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "常州嘉蓝", 
-    supplierCode: "L20", 
-    materialCode: "L20.4000.35", 
-    materialType1: "主辅材料", 
-    productName: "磨料", 
-    materialType2: "绿碳化硅", 
-    spec: "GC4000", 
-    unit: "kg", 
-    minStock: 40, 
-    price: null, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "常州嘉蓝", 
-    supplierCode: "L20", 
-    materialCode: "L20.3000.50", 
-    materialType1: "主辅材料", 
-    productName: "磨料", 
-    materialType2: "绿碳化硅", 
-    spec: "GC3000", 
-    unit: "kg", 
-    minStock: 40, 
-    price: null, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "常州嘉蓝", 
-    supplierCode: "L20", 
-    materialCode: "L20.2500.60", 
-    materialType1: "主辅材料", 
-    productName: "磨料", 
-    materialType2: "绿碳化硅", 
-    spec: "GC2500", 
-    unit: "kg", 
-    minStock: 40, 
-    price: null, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "山东麦丰", 
-    supplierCode: "M30", 
-    materialCode: "M30.15000", 
-    materialType1: "主辅材料", 
-    productName: "磨料", 
-    materialType2: "氧化铈抛光粉", 
-    spec: "D50:1.0", 
-    unit: "kg", 
-    minStock: 40, 
-    price: null, 
-    remark: "" 
-  },
-  { 
-    manufacturer: "山东麦丰", 
-    supplierCode: "M30", 
-    materialCode: "M30.20000", 
-    materialType1: "主辅材料", 
-    productName: "磨料", 
-    materialType2: "氧化铈抛光液", 
-    spec: "D50:0.5", 
-    unit: "kg", 
-    minStock: 40, 
-    price: null, 
-    remark: "" 
+const tableData = ref<any[]>([])
+const loading = ref(false)
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await materialStockList()
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        manufacturer: item.manufacturer || '',
+        supplierCode: item.supplier_code || '',
+        materialCode: item.material_code || '',
+        materialType1: item.material_type1 || '',
+        productName: item.product_name || '',
+        materialType2: item.material_type2 || '',
+        spec: item.spec || '',
+        unit: item.unit || '',
+        minStock: item.min_stock || 0,
+        price: item.price || null,
+        remark: item.remark || ''
+      }))
+    } else {
+      ElMessage.error(res.message || '获取库存量失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取库存量报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 </script>
 
 <style scoped>

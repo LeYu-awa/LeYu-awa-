@@ -83,6 +83,8 @@ import { ref, reactive } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { productionOrderCreate } from '@/api/production'
+import dayjs from 'dayjs'
 
 interface OrderForm {
   orderNo: string
@@ -105,6 +107,8 @@ const orderForm = reactive<OrderForm>({
   batchDates: ['']
 })
 
+const loading = ref(false)
+
 const rules = reactive<FormRules>({
   orderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
   customerName: [{ required: true, message: '请输入客户名称', trigger: 'blur' }],
@@ -125,11 +129,40 @@ const removeBatchDate = (index: number) => {
 
 const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
-  await formEl.validate((valid, fields) => {
+  await formEl.validate(async (valid, fields) => {
     if (valid) {
-      console.log('submit!', orderForm)
-      ElMessage.success('订单提交成功！')
-      resetForm(formEl)
+      loading.value = true
+      try {
+        const payload = {
+          order_no: orderForm.orderNo,
+          production_no: `PROD-${Date.now()}`,
+          customer_id: 1, // 这里前端原表单没有选择客户ID，给个默认值以通过接口校验
+          product_id: 1,  // 同上
+          product_name: orderForm.productName,
+          specification: orderForm.specification,
+          quantity: 100, // 默认数量
+          delivery_date: orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
+          product_type: orderForm.productType,
+          process_id: 1, // 模拟
+          batch_dates: orderForm.batchDates.filter(d => d).map((d, idx) => ({
+            batch_no: idx + 1,
+            batch_date: dayjs(d).format('YYYY-MM-DD'),
+            quantity: 100
+          }))
+        }
+        
+        const res = await productionOrderCreate(payload)
+        if (res.code === 200) {
+          ElMessage.success('订单提交成功！')
+          resetForm(formEl)
+        } else {
+          ElMessage.error(res.message || '提交失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '提交报错')
+      } finally {
+        loading.value = false
+      }
     } else {
       console.log('error submit!', fields)
     }

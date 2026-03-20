@@ -201,44 +201,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import { Search, Printer } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted } from 'vue'
+import { Search, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { stockOutReference } from '@/api/stock'
-import { useUserStore } from '@/stores/user'
+import { stockOutReference, productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
 
-const userStore = useUserStore()
-const currentUser = userStore.userInfo?.username || 'admin'
+// 获取当前用户（模拟）
+const currentUser = 'admin'
 
-// 选项列表
-const specificationOptions = [
-  { value: '85*85*0.18', label: '85*85*0.18' },
-  { value: '85*85*0.4005', label: '85*85*0.4005' }
-]
-
-const materialNameOptions = [
-  { value: '肖特BF33', label: '肖特BF33' },
-  { value: 'BF44', label: 'BF44' }
-]
-
-const productTypeOptions = [
-  { value: '单抛片', label: '单抛片' },
-  { value: '双抛片', label: '双抛片' }
-]
-
-// 查询表单
 const searchForm = reactive({
+  workOrderNo: '',
   specification: '',
   materialName: '',
-  productType: '',
-  workOrderNo: ''
+  productType: ''
 })
 
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
+const loading = ref(false)
 
 interface StockOutItem {
+  id?: number
+  stock_in_id?: number
   workOrderNo: string
   stockInNo: string
   purchaseOrderNo: string
@@ -281,54 +266,50 @@ const returnForm = reactive({
   quantity: ''
 })
 
-const handleSearch = async () => {
-  // 这里暂时只用了 workOrderNo 进行查询，其他字段可以根据需要传给后端或前端过滤
-  if (!searchForm.workOrderNo && !searchForm.specification && !searchForm.materialName && !searchForm.productType) {
-    // 如果没有输入任何查询条件，可以提示或者加载所有（根据需求）
-    // ElMessage.warning('请输入查询条件')
-    // return
-  }
-
+const fetchList = async () => {
+  loading.value = true
   try {
-    // 注意：这里仍然调用原有的API，如果后端不支持多条件查询，可能需要修改API或前端过滤
-    // 假设后端接口只接受 workOrderNo，我们先用 workOrderNo 查询
-    const res: any = await stockOutReference(searchForm.workOrderNo)
-    if (res.data) {
-      const data = res.data
-      const newItem: StockOutItem = {
-        workOrderNo: data.work_order_no,
-        stockInNo: data.stock_in_no,
-        purchaseOrderNo: 'PO-' + data.work_order_no,
-        customerMaterialCode: 'C-' + data.work_order_no,
-        internalMaterialCode: 'I-' + data.work_order_no,
-        materialName: data.product_name,
-        productType: '双抛片', // 模拟数据
-        specification: data.specification,
-        unit: data.unit,
-        inventoryQuantity: 1000, // 模拟库存数量
-        
-        customer: '',
-        outboundQuantity: '',
-        price: '引用价格',
-        receiver: '曾凡林', // 模拟数据
-        outboundOperator: '',
-        outboundDate: '',
-        outboundOrderNo: '',
-        
+    const res = await productStockOutList()
+    if (res.code === 200) {
+      stockOutList.value = (res.data || []).map((item: any) => ({
+        id: item.id,
+        workOrderNo: item.production_no || '',
+        stockInNo: item.stock_in_no || '',
+        purchaseOrderNo: item.purchase_order_no || '',
+        customerMaterialCode: item.customer_code || '',
+        internalMaterialCode: item.material_code || '',
+        materialName: item.material_name,
+        productType: item.product_type || '',
+        specification: item.specification || '',
+        unit: item.unit || 'PCS',
+        inventoryQuantity: item.stock_quantity || 0,
+        customer: item.customer || '',
+        outboundQuantity: item.out_quantity ? String(item.out_quantity) : '',
+        price: item.price ? String(item.price) : '',
+        receiver: item.recipient_id ? String(item.recipient_id) : '',
+        outboundOperator: item.out_person_id ? String(item.out_person_id) : '',
+        outboundDate: item.out_date || '',
+        outboundOrderNo: item.out_no || '', // 后端可能生成的单号
         returnQuantity: '',
         returnOperator: '',
         returnDate: ''
-      }
-      stockOutList.value = [newItem]
-      total.value = 1
-      ElMessage.success('查询成功')
-    } else {
-      stockOutList.value = []
+      }))
+      total.value = stockOutList.value.length
     }
-  } catch (e: any) {
-    stockOutList.value = []
-    // 这里的错误处理保留，但为了演示效果，如果没有查询到也可以清空
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
   }
+}
+
+onMounted(() => {
+  fetchList()
+})
+
+const handleSearch = async () => {
+  // 可以根据 searchForm 过滤
+  fetchList()
 }
 
 // 打开出库弹窗
@@ -340,25 +321,33 @@ const openOutboundDialog = (row: StockOutItem) => {
 }
 
 // 提交出库
-const handleOutboundSubmit = () => {
+const handleOutboundSubmit = async () => {
   if (!currentRow.value) return
   if (!outboundForm.customer || !outboundForm.quantity) {
     ElMessage.warning('请填写完整出库信息')
     return
   }
   
-  // 更新行数据
-  currentRow.value.customer = outboundForm.customer
-  currentRow.value.outboundQuantity = outboundForm.quantity
-  currentRow.value.outboundOperator = currentUser
-  const now = new Date()
-  currentRow.value.outboundDate = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`
-  currentRow.value.outboundOrderNo = 'XS' + now.getFullYear() + (now.getMonth() + 1).toString().padStart(2, '0') + now.getDate().toString().padStart(2, '0') + Math.floor(Math.random() * 1000)
-  
-  // 这里可以添加调用后端保存接口的逻辑
-  
-  outboundDialogVisible.value = false
-  ElMessage.success('出库成功')
+  try {
+    const payload = {
+      stock_in_id: currentRow.value.stock_in_id || 1, // 模拟
+      production_no: currentRow.value.workOrderNo,
+      stock_in_no: currentRow.value.stockInNo,
+      material_name: currentRow.value.materialName,
+      out_quantity: Number(outboundForm.quantity),
+      customer: outboundForm.customer
+    }
+    const res = await productStockOutCreate(payload)
+    if (res.code === 200) {
+      ElMessage.success('出库成功')
+      outboundDialogVisible.value = false
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '出库失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '出库报错')
+  }
 }
 
 // 打开退库弹窗
@@ -369,23 +358,29 @@ const openReturnDialog = (row: StockOutItem) => {
 }
 
 // 提交退库
-const handleReturnSubmit = () => {
+const handleReturnSubmit = async () => {
   if (!currentRow.value) return
   if (!returnForm.quantity) {
     ElMessage.warning('请填写退库数量')
     return
   }
   
-  // 更新行数据
-  currentRow.value.returnQuantity = returnForm.quantity
-  currentRow.value.returnOperator = currentUser
-  const now = new Date()
-  currentRow.value.returnDate = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`
-  
-  // 这里可以添加调用后端保存接口的逻辑
-  
-  returnDialogVisible.value = false
-  ElMessage.success('退库成功')
+  try {
+    const payload = {
+      stock_out_id: currentRow.value.id,
+      return_quantity: Number(returnForm.quantity)
+    }
+    const res = await productStockReturnCreate(payload)
+    if (res.code === 200) {
+      ElMessage.success('退库成功')
+      returnDialogVisible.value = false
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '退库失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '退库报错')
+  }
 }
 
 const handlePrint = () => {

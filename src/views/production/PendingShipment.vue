@@ -81,57 +81,72 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { pendingShipment, markShipment } from '@/api/production'
+import dayjs from 'dayjs'
 
 const router = useRouter()
-const currentDate = new Date().toLocaleDateString()
+const currentDate = dayjs().format('YYYY/MM/DD')
 
-// 延期未交货数据
-const overdueList = ref([
-  {
-    deliveryDate: '2025-01-31',
-    customerName: 'POOR00048769',
-    productionOrderNo: 'PN25010001',
-    contractNo: 'CON2025001',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17',
-    quantity: 2000
-  },
-  {
-    deliveryDate: '2025-02-15',
-    customerName: 'POOR00048770',
-    productionOrderNo: 'PN25020002',
-    contractNo: 'CON2025002',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17',
-    quantity: 1000
-  }
-])
+const overdueList = ref<any[]>([])
+const todayList = ref<any[]>([])
+const loading = ref(false)
 
-// 今日交货数据
-const todayList = ref([
-  {
-    deliveryDate: currentDate, // 动态显示今天
-    customerName: '上海高施',
-    productionOrderNo: 'PN26030001',
-    contractNo: 'CON2026001',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17'
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await pendingShipment()
+    if (res.code === 200) {
+      const allData = (res.data || []).map((item: any) => ({
+        deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
+        customerName: item.customer?.customer_name || '未知客户',
+        productionOrderNo: item.production_no || '',
+        contractNo: item.contract_no || '',
+        productName: item.product_name || '',
+        productSpec: item.specification || '',
+        quantity: item.quantity || 0,
+        rawDate: item.delivery_date ? dayjs(item.delivery_date).startOf('day') : null
+      }))
+
+      const today = dayjs().startOf('day')
+
+      overdueList.value = allData.filter((d: any) => d.rawDate && d.rawDate.isBefore(today))
+      todayList.value = allData.filter((d: any) => d.rawDate && d.rawDate.isSame(today))
+    } else {
+      ElMessage.error(res.message || '获取待发货数据失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取待发货数据报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const handleOrderClick = (row: any) => {
-  // 跳转到生产排程计划页面查看详情
   router.push({
     path: '/production/plan',
     query: { orderNo: row.productionOrderNo }
   })
 }
 
-const handleShip = (row: any) => {
-  ElMessage.success(`订单 ${row.productionOrderNo} 已标记为发货`)
+const handleShip = async (row: any) => {
+  try {
+    const res = await markShipment({ productionOrderNo: row.productionOrderNo })
+    if (res.code === 200) {
+      ElMessage.success(`订单 ${row.productionOrderNo} 已标记为发货`)
+      fetchList() // 刷新列表
+    } else {
+      ElMessage.error(res.message || '发货标记失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '发货操作报错')
+  }
 }
 </script>
 

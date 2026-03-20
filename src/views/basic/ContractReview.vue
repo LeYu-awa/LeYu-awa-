@@ -192,30 +192,31 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { Check } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { contractReviewCreate, type ContractReviewPayload } from '@/api/contractReview'
 
-const form = reactive({
+const loading = ref(false)
+
+const form = reactive<ContractReviewPayload>({
   purchaseOrderNo: '',
   customerName: '',
   remark: '',
   processCode: '',
-  quantity: 10000,
+  quantity: 0,
   
   // 客户要求
-  customerMaterialNo: '01.01.025.121',
-  productName: 'BF33单抛片',
-  productSpec: '85*85*0.17',
-  productDesc: `85*85*0.4005±0.008mm单面磨砂（粗糙度0.1~0.2um）
-外形公差±0.3mm
-平行度小于等于5um`,
+  customerMaterialNo: '',
+  productName: '',
+  productSpec: '',
+  productDesc: '',
   
   // 生产管理部
   productionConfirmUser: '',
   receiveDate: '',
   signBackDate: '',
-  stockStatus: '有库存',
+  stockStatus: '',
   repurchaseDate: '',
   
   // 技术部
@@ -228,16 +229,39 @@ const form = reactive({
   qualityConfirmDate: '',
   
   // 总经理
-  isApproved: false
+  isApproved: false,
+  isIssued: false,
+  productionOrderNo: '',
+  qualityRequirement: '',
+  orderQuantity: 0,
+  price: 0,
+  deliveryDate: ''
 })
 
 const handleSelectProcess = () => {
   ElMessage.info('功能开发中：打开工艺编码选择弹窗')
 }
 
-const handleSave = () => {
-  console.log('保存表单:', form)
-  ElMessage.success('保存成功')
+const handleSave = async () => {
+  if (!form.purchaseOrderNo || !form.customerName) {
+    ElMessage.warning('请填写客户采购单号和客户名称')
+    return
+  }
+  
+  loading.value = true
+  try {
+    const res = await contractReviewCreate(form)
+    if (res.code === 200) {
+      ElMessage.success('合同评审保存成功')
+      // 可选：清空表单或者跳转
+    } else {
+      ElMessage.error(res.message || '保存失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '保存报错')
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 

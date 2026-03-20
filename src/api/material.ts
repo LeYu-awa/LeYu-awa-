@@ -37,9 +37,9 @@ export interface MaterialRecordPayload {
   returnDate?: string
 }
 
-export function materialInList(params?: { materialCode?: string; manufacturer?: string }) {
+export function materialInList(params?: any) {
   return request({
-    url: '/api/material/in',
+    url: '/api/material_in/query',
     method: 'get',
     params
   })
@@ -68,9 +68,9 @@ export function materialInDelete(id: number) {
   })
 }
 
-export function materialOutList(params?: { materialName?: string; materialType?: string; spec?: string }) {
+export function materialOutList(params?: any) {
   return request({
-    url: '/api/material/out',
+    url: '/api/material_out/query',
     method: 'get',
     params
   })

@@ -74,9 +74,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from 'vue'
+import { ref, reactive, watch, computed, onMounted } from 'vue'
 import { Search, Printer } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { productionOrderList } from '@/api/production'
+import dayjs from 'dayjs'
 
 const queryForm = reactive({
   orderNo: '',
@@ -87,9 +89,10 @@ const queryForm = reactive({
 
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(50)
+const total = ref(0)
 const showColumnSetting = ref(false)
 const refreshTable = ref(true)
+const loading = ref(false)
 
 // 所有可用列定义
 const allColumns = [
@@ -118,28 +121,54 @@ const columns = computed(() => {
   }))
 })
 
-// 模拟数据
-const tableData = ref(Array.from({ length: 10 }).map((_, i) => ({
-  orderNo: `PO20231001${String(i + 1).padStart(3, '0')}`,
-  customerName: `客户 ${String.fromCharCode(65 + i)}`,
-  productName: '晶圆 X',
-  specification: '4英寸',
-  productType: '双抛片',
-  processName: '标准流程',
-  quantity: 1000 + i * 100,
-  dispatchedQty: 500 + i * 50,
-  stockedQty: 200 + i * 20,
-  orderDate: '2023-10-01',
-  deliveryDate: '2023-10-20',
-  status: i % 2 === 0 ? '生产中' : '已完成'
-})))
+// 数据
+const tableData = ref<any[]>([])
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await productionOrderList({
+      orderNo: queryForm.orderNo,
+      customerName: queryForm.customerName,
+      productName: queryForm.productName,
+      status: queryForm.status
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        orderNo: item.production_no || item.order_no || '',
+        customerName: item.customer?.customer_name || '未知客户',
+        productName: item.product_name || '',
+        specification: item.specification || '',
+        productType: item.product_type || '',
+        processName: item.process?.process_name || '暂无工艺',
+        quantity: item.quantity || 0,
+        dispatchedQty: item.dispatched_quantity || 0,
+        stockedQty: item.completed_quantity || 0,
+        orderDate: item.CreatedAt ? dayjs(item.CreatedAt).format('YYYY-MM-DD') : '',
+        deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
+        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const getStatusType = (status: string) => {
   return status === '已完成' ? 'success' : 'primary'
 }
 
 const handleQuery = () => {
-  ElMessage.success('查询已执行')
+  fetchList()
 }
 
 const resetQuery = () => {
@@ -147,6 +176,7 @@ const resetQuery = () => {
   queryForm.customerName = ''
   queryForm.productName = ''
   queryForm.status = ''
+  fetchList()
 }
 
 const printTable = () => {

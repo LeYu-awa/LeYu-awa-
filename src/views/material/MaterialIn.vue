@@ -88,220 +88,63 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import { materialInList } from '@/api/material'
+import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 
-const searchQuery = ref('')
+const searchKeyword = ref('')
+const tableData = ref<any[]>([])
+const loading = ref(false)
 
-const tableData = ref([
-  {
-    codeSelection: '',
-    materialCategory: '原材料',
-    spec: '280*280*25.4mm',
-    unit: '块',
-    inboundQty: 10,
-    receivedQty: 12,
-    price: 180,
-    refOrderNo: 'RKZ2060306001',
-    location: 'A-017',
-    returnQty: 2,
-    returnDate: '2026-03-06',
-    description: '破损',
-    sourceType: '自制',
-    date: '2026/3/6',
-    operator: '曾凡林',
-    manufacturer: '上海高施',
-    supplierCode: 'G01',
-    materialCode: 'X02.BF33.280.254',
-    materialType1: '原材料',
-    productName: '切割片',
-    materialType2: '高硼硅BF33'
-  },
-  {
-    codeSelection: '',
-    materialCategory: '原材料',
-    spec: '85*85*0.18mm',
-    unit: '片',
-    inboundQty: 1200,
-    receivedQty: 1200,
-    price: '',
-    refOrderNo: 'RKZ2060306002',
-    location: 'A-018',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '自制',
-    date: '2026/3/6',
-    operator: '曾凡林',
-    manufacturer: '常州协佳',
-    supplierCode: 'X02',
-    materialCode: 'X03.BF33.085.018',
-    materialType1: '原材料',
-    productName: '研磨片',
-    materialType2: '高硼硅BF33'
-  },
-  {
-    codeSelection: '',
-    materialCategory: '原材料',
-    spec: '85*85*0.18mm',
-    unit: '片',
-    inboundQty: 1200,
-    receivedQty: 1200,
-    price: '',
-    refOrderNo: 'RKZ2060306003',
-    location: 'A-019',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '自制',
-    date: '2026/3/6',
-    operator: '曾凡林',
-    manufacturer: '常州协佳',
-    supplierCode: 'X02',
-    materialCode: 'X03.BF33.085.018',
-    materialType1: '原材料',
-    productName: '研磨片',
-    materialType2: '高硼硅BF33'
-  },
-  {
-    codeSelection: '',
-    materialCategory: '原材料',
-    spec: '85*85*2.0mm',
-    unit: '片',
-    inboundQty: 2500,
-    receivedQty: 3000,
-    price: '',
-    refOrderNo: 'RKZ2060306004',
-    location: 'A-020',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '自制',
-    date: '2026/3/6',
-    operator: '曾凡林',
-    manufacturer: '东海巨辉',
-    supplierCode: 'J01',
-    materialCode: 'J05.S2.085.200',
-    materialType1: '原材料',
-    productName: '石英JGS2',
-    materialType2: ''
-  },
-  {
-    codeSelection: '',
-    materialCategory: '主辅材料',
-    spec: '',
-    unit: '',
-    inboundQty: '',
-    receivedQty: '',
-    price: '',
-    refOrderNo: '',
-    location: '',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '',
-    date: '',
-    operator: '曾凡林',
-    manufacturer: '常州嘉蓝',
-    supplierCode: 'L20',
-    materialCode: '20.11.4000',
-    materialType1: '主辅材料',
-    productName: '',
-    materialType2: ''
-  },
-  {
-    codeSelection: '',
-    materialCategory: '主辅材料',
-    spec: '',
-    unit: '',
-    inboundQty: '',
-    receivedQty: '',
-    price: '',
-    refOrderNo: '',
-    location: '',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '',
-    date: '',
-    operator: '曾凡林',
-    manufacturer: '常州嘉蓝',
-    supplierCode: 'L20.',
-    materialCode: '20.11.3000',
-    materialType1: '主辅材料',
-    productName: '',
-    materialType2: ''
-  },
-  {
-    codeSelection: '',
-    materialCategory: '主辅材料',
-    spec: '',
-    unit: '',
-    inboundQty: '',
-    receivedQty: '',
-    price: '',
-    refOrderNo: '',
-    location: '',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '',
-    date: '',
-    operator: '曾凡林',
-    manufacturer: '常州喜蓝',
-    supplierCode: 'L20',
-    materialCode: '20.11.2500',
-    materialType1: '主辅材料',
-    productName: '',
-    materialType2: ''
-  },
-  {
-    codeSelection: '',
-    materialCategory: '主辅材料',
-    spec: '',
-    unit: '',
-    inboundQty: '',
-    receivedQty: '',
-    price: '',
-    refOrderNo: '',
-    location: '',
-    returnQty: '',
-    returnDate: '',
-    description: '',
-    sourceType: '',
-    date: '',
-    operator: '曾凡林',
-    manufacturer: '山东麦丰',
-    supplierCode: 'M30',
-    materialCode: '30.12.1000',
-    materialType1: '主辅材料',
-    productName: '',
-    materialType2: ''
-  },
-  {
-    codeSelection: '',
-    materialCategory: '主辅材料',
-    spec: '',
-    unit: '',
-    inboundQty: '',
-    receivedQty: '',
-    price: '',
-    refOrderNo: '',
-    location: '',
-    returnQty: '',
-    returnDate: '',
-    description: '消耗品',
-    sourceType: '',
-    date: '',
-    operator: '曾凡林',
-    manufacturer: '山东小麦丰',
-    supplierCode: 'M30',
-    materialCode: '40.13.0500',
-    materialType1: '主辅材料',
-    productName: '',
-    materialType2: ''
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await materialInList({
+      materialCode: searchKeyword.value
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        codeSelection: '',
+        materialCategory: item.materialCategory || item.material_category || '',
+        spec: item.spec || '',
+        unit: item.unit || '',
+        inboundQty: item.inboundQty || item.inbound_qty || '',
+        receivedQty: item.receivedQty || item.received_qty || '',
+        price: item.price || '',
+        refOrderNo: item.refOrderNo || item.ref_order_no || '',
+        location: item.location || '',
+        returnQty: item.returnQty || item.return_qty || '',
+        returnDate: item.returnDate || item.return_date || '',
+        description: item.description || '',
+        sourceType: item.sourceType || item.source_type || '',
+        date: item.date ? dayjs(item.date).format('YYYY/MM/DD') : '',
+        operator: item.operator || '',
+        manufacturer: item.manufacturer || '',
+        supplierCode: item.supplierCode || item.supplier_code || '',
+        materialCode: item.materialCode || item.material_code || '',
+        materialType1: item.materialType1 || item.material_type1 || '',
+        productName: item.productName || item.product_name || '',
+        materialType2: item.materialType2 || item.material_type2 || ''
+      }))
+    } else {
+      ElMessage.error(res.message || '获取列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
+
+const handleSearch = () => {
+  fetchList()
+}
 </script>
 
 <style scoped>

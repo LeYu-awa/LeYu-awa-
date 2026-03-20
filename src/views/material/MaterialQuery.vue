@@ -127,14 +127,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { Search, Printer, Download, InfoFilled } from '@element-plus/icons-vue'
+import { materialQueryList } from '@/api/material'
 import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 
 // 查询表单数据
 const queryForm = reactive({
-  startDate: '2026/03/01',
-  endDate: '2026/03/31',
+  startDate: dayjs().startOf('month').format('YYYY/MM/DD'),
+  endDate: dayjs().endOf('month').format('YYYY/MM/DD'),
   manufacturer: '',
   materialCode: '',
   materialName: '',
@@ -143,72 +145,53 @@ const queryForm = reactive({
 })
 
 // 表格数据
-const tableData = ref([
-  {
-    date: '2026/3/6',
-    materialCode: '01.33.280.254',
-    inboundNo: 'RKZ20260306001',
-    manufacturer: '上海高施',
-    materialType: '原材料',
-    materialName: '高硼硅BF33',
-    productType: '块料',
-    spec: '280*280*25.4mm',
-    unit: '块',
-    inboundQty: 10,
-    outboundQty: 2,
-    outboundPerson: '曾凡林',
-    stockQty: 2
-  },
-  {
-    date: '2026/3/6',
-    materialCode: '02.33.085.025',
-    inboundNo: 'RKX20260306002',
-    manufacturer: '上海高施',
-    materialType: '原材料',
-    materialName: '高硼硅BF33',
-    productType: '切割片',
-    spec: '85*85*0.25mm',
-    unit: '片',
-    inboundQty: 5000,
-    outboundQty: 500,
-    outboundPerson: '曾凡林',
-    stockQty: 4500
-  },
-  {
-    date: '2026/3/6',
-    materialCode: '03.33.085.018',
-    inboundNo: 'RKG20260306003',
-    manufacturer: '上海高施',
-    materialType: '原材料',
-    materialName: '高硼硅BF33',
-    productType: '研磨片',
-    spec: '85*85*0.18mm',
-    unit: '片',
-    inboundQty: 1500,
-    outboundQty: 500,
-    outboundPerson: '曾凡林',
-    stockQty: 1000
-  },
-  {
-    date: '2026/3/6',
-    materialCode: '01.02.085.200',
-    inboundNo: 'RKQ20260306004',
-    manufacturer: '上海高施',
-    materialType: '原材料',
-    materialName: '石英JGS2',
-    productType: '块料',
-    spec: '85*85*2.0mm',
-    unit: '片',
-    inboundQty: 1550,
-    outboundQty: 550,
-    outboundPerson: '曾凡林',
-    stockQty: 1000
+const tableData = ref<any[]>([])
+const loading = ref(false)
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await materialQueryList({
+      manufacturer: queryForm.manufacturer,
+      materialCode: queryForm.materialCode,
+      materialName: queryForm.materialName,
+      spec: queryForm.spec,
+      queryItem: queryForm.queryItem,
+      startDate: queryForm.startDate,
+      endDate: queryForm.endDate
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        date: item.date ? dayjs(item.date).format('YYYY/MM/DD') : '',
+        materialCode: item.materialCode || item.material_code || '',
+        inboundNo: item.inboundNo || item.inbound_no || '',
+        manufacturer: item.manufacturer || '',
+        materialType: item.materialType || item.material_type || '',
+        materialName: item.materialName || item.material_name || '',
+        productType: item.productType || item.product_type || '',
+        spec: item.spec || '',
+        unit: item.unit || '',
+        inboundQty: item.inboundQty || item.inbound_qty || '',
+        outboundQty: item.outboundQty || item.outbound_qty || '',
+        outboundPerson: item.outboundPerson || item.outbound_person || '',
+        stockQty: item.stockQty || item.stock_qty || ''
+      }))
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const handleSearch = () => {
-  ElMessage.success('查询成功')
-  // 实际项目中这里会调用后端接口
+  fetchList()
 }
 
 const handlePrintInbound = () => {

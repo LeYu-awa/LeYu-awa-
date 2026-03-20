@@ -276,9 +276,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { processList, processCreate, processUpdate, processDelete } from '@/api/process'
 
 // 查询表单
 const queryForm = reactive({
@@ -292,44 +293,72 @@ const queryForm = reactive({
 // 分页
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(10)
+const total = ref(0)
+const loading = ref(false)
 
 // 表格数据
-const tableData = ref([
-  {
-    processCode: 'GBFS85012',
-    materialCode: 'XTBF33SHGS025',
-    productType: 'BF33双抛光片',
-    customer: 'ZXKH',
-    customerMaterialNo: '01.01.121.255',
-    spec: '85*85*0.12',
-    supplier: 'SHGS',
-    incomingSize: '',
-    cutting: '',
-    cuttingTolerance: '',
-    shaping: '',
-    shapingTolerance: '',
-    rounding: '',
-    roundingTolerance: '',
-    carving: '',
-    carvingTolerance: '',
-    wireCuttingSpec: '',
-    grindingSpec: '85*85*0.25',
-    grindingThickness: '0.140',
-    grindingTolerance: '+0.005',
-    roughPolishingSpec: '85*85*0.12',
-    polishingThickness: '0.120',
-    roughPolishingTolerance: '±0.008',
-    finePolishingSpec: '',
-    finePolishingThickness: '',
-    finePolishingTolerance: ''
+const tableData = ref<any[]>([])
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await processList({
+      process_code: queryForm.processCode,
+      material_code: queryForm.materialCode,
+      product_type: queryForm.productType,
+      customer: queryForm.customer,
+      specification: queryForm.spec
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        id: item.process_id,
+        processCode: item.process_code || '',
+        materialCode: item.material_code || '',
+        productType: item.product_type || '',
+        customer: item.customer || '',
+        customerMaterialNo: item.customer_material_no || '',
+        spec: item.specification || '',
+        supplier: item.supplier || '',
+        incomingSize: item.incoming_size || '',
+        cutting: item.cutting || '',
+        cuttingTolerance: item.cutting_tolerance || '',
+        shaping: item.shaping || '',
+        shapingTolerance: item.shaping_tolerance || '',
+        rounding: item.rounding || '',
+        roundingTolerance: item.rounding_tolerance || '',
+        carving: item.engraving || '',
+        carvingTolerance: item.engraving_tolerance || '',
+        wireCuttingSpec: item.wire_cut_spec || '',
+        grindingSpec: item.grinding_spec || '',
+        grindingThickness: item.grinding_center_thickness || '',
+        grindingTolerance: item.grinding_tolerance || '',
+        roughPolishingSpec: item.rough_polish_spec || '',
+        polishingThickness: item.polishing_center_thickness || '',
+        roughPolishingTolerance: item.rough_polish_tolerance || '',
+        finePolishingSpec: item.fine_polish_spec || '',
+        finePolishingThickness: item.fine_polish_center_thickness || '',
+        finePolishingTolerance: item.fine_polish_tolerance || ''
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '获取列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 // 弹窗相关
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增工艺流程')
 const form = reactive({
+  id: null as number | null,
   processCode: '',
   materialCode: '',
   productType: '',
@@ -359,12 +388,14 @@ const form = reactive({
 })
 
 const handleSearch = () => {
-  ElMessage.success('查询成功')
+  currentPage.value = 1
+  fetchList()
 }
 
 const handleAdd = () => {
   dialogTitle.value = '新增工艺流程'
-  Object.keys(form).forEach(key => form[key as keyof typeof form] = '')
+  Object.keys(form).forEach(key => (form as any)[key] = '')
+  form.id = null
   dialogVisible.value = true
 }
 
@@ -379,14 +410,74 @@ const handleDelete = (row: any) => {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
-  }).then(() => {
-    ElMessage.success('删除成功')
+  }).then(async () => {
+    try {
+      const res = await processDelete(row.id)
+      if (res.code === 200) {
+        ElMessage.success('删除成功')
+        fetchList()
+      } else {
+        ElMessage.error(res.message || '删除失败')
+      }
+    } catch (error: any) {
+      ElMessage.error(error.message || '删除报错')
+    }
   })
 }
 
-const handleSave = () => {
-  ElMessage.success('保存成功')
-  dialogVisible.value = false
+const handleSave = async () => {
+  if (!form.processCode || !form.materialCode) {
+    ElMessage.warning('工艺编码和物料编码为必填项')
+    return
+  }
+  
+  const payload = {
+    process_code: form.processCode,
+    material_code: form.materialCode,
+    product_type: form.productType,
+    customer: form.customer,
+    customer_material_no: form.customerMaterialNo,
+    specification: form.spec,
+    supplier: form.supplier,
+    incoming_size: form.incomingSize,
+    cutting: form.cutting,
+    cutting_tolerance: form.cuttingTolerance,
+    shaping: form.shaping,
+    shaping_tolerance: form.shapingTolerance,
+    rounding: form.rounding,
+    rounding_tolerance: form.roundingTolerance,
+    engraving: form.carving,
+    engraving_tolerance: form.carvingTolerance,
+    wire_cut_spec: form.wireCuttingSpec,
+    grinding_spec: form.grindingSpec,
+    grinding_center_thickness: form.grindingThickness,
+    grinding_tolerance: form.grindingTolerance,
+    rough_polish_spec: form.roughPolishingSpec,
+    polishing_center_thickness: form.polishingThickness,
+    rough_polish_tolerance: form.roughPolishingTolerance,
+    fine_polish_spec: form.finePolishingSpec,
+    fine_polish_center_thickness: form.finePolishingThickness,
+    fine_polish_tolerance: form.finePolishingTolerance
+  }
+
+  try {
+    let res: any
+    if (form.id) {
+      res = await processUpdate(form.id, payload)
+    } else {
+      res = await processCreate(payload)
+    }
+    
+    if (res.code === 200) {
+      ElMessage.success('保存成功')
+      dialogVisible.value = false
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '保存失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '保存报错')
+  }
 }
 
 const handleExport = () => {
@@ -395,10 +486,12 @@ const handleExport = () => {
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  fetchList()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  fetchList()
 }
 </script>
 

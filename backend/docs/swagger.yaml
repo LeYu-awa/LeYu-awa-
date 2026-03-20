@@ -498,9 +498,9 @@ paths:
     delete:
       consumes:
       - application/json
-      description: 删除指定产品入库记录
+      description: ɾ��ָ����Ʒ����¼
       parameters:
-      - description: 入库 ID
+      - description: ��� ID
         in: path
         name: id
         required: true
@@ -515,7 +515,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 删除产品入库记录
+      summary: ɾ����Ʒ����¼
       tags:
       - product_stock_in
     get:
@@ -523,7 +523,7 @@ paths:
       - application/json
       description: 根据 ID 获取产品入库详情
       parameters:
-      - description: 入库 ID
+      - description: 记录 ID
         in: path
         name: id
         required: true
@@ -544,14 +544,14 @@ paths:
     put:
       consumes:
       - application/json
-      description: 更新指定产品入库记录
+      description: ����ָ����Ʒ����¼
       parameters:
-      - description: 入库 ID
+      - description: ��� ID
         in: path
         name: id
         required: true
         type: integer
-      - description: 产品入库信息
+      - description: ��Ʒ�����Ϣ
         in: body
         name: request
         required: true
@@ -567,16 +567,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 更新产品入库记录
+      summary: ���²�Ʒ����¼
       tags:
       - product_stock_in
   /api/product_stock_in/production/:production_no:
     get:
       consumes:
       - application/json
-      description: 根据生产单号查询入库记录
+      description: �����������Ų�ѯ����¼
       parameters:
-      - description: 生产单号
+      - description: ��������
         in: path
         name: production_no
         required: true
@@ -591,44 +591,44 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 根据生产单号获取入库记录
+      summary: �����������Ż�ȡ����¼
       tags:
       - product_stock_in
   /api/product_stock_in/query:
     get:
       consumes:
       - application/json
-      description: 根据条件查询产品入库记录
+      description: ����������ѯ��Ʒ����¼
       parameters:
-      - description: 生产单号
+      - description: ��������
         in: query
         name: production_no
         type: string
-      - description: 采购单号
+      - description: �ɹ�����
         in: query
         name: purchase_no
         type: string
-      - description: 客户编码
+      - description: �ͻ�����
         in: query
         name: customer_code
         type: string
-      - description: 材料名称
+      - description: ��������
         in: query
         name: material_name
         type: string
-      - description: 产品类型
+      - description: ��Ʒ����
         in: query
         name: product_type
         type: string
-      - description: 规格
+      - description: ���
         in: query
         name: specification
         type: string
-      - description: 开始日期
+      - description: ��ʼ����
         in: query
         name: start_date
         type: string
-      - description: 结束日期
+      - description: ��������
         in: query
         name: end_date
         type: string
@@ -642,14 +642,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 查询产品入库记录
+      summary: ��ѯ��Ʒ����¼
       tags:
       - product_stock_in
   /api/product_stock_in/summary:
     get:
       consumes:
       - application/json
-      description: 按材料名称、产品类型、规格汇总入库数量
+      description: ���������ơ���Ʒ���͡��������������
       produces:
       - application/json
       responses:
@@ -660,7 +660,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 获取入库汇总
+      summary: ��ȡ������
       tags:
       - product_stock_in
   /api/product_stock_out:
@@ -686,7 +686,7 @@ paths:
       - application/json
       description: 创建新的产品出库记录
       parameters:
-      - description: 产品出库信息
+      - description: ��Ʒ������Ϣ
         in: body
         name: request
         required: true
@@ -709,14 +709,14 @@ paths:
     post:
       consumes:
       - application/json
-      description: 管理员审批出库单
+      description: ����Ա�������ⵥ
       parameters:
-      - description: 出库 ID
+      - description: ���� ID
         in: path
         name: id
         required: true
         type: integer
-      - description: 审批信息
+      - description: ������Ϣ
         in: body
         name: request
         required: true
@@ -732,16 +732,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 审批出库单
+      summary: �������ⵥ
       tags:
       - product_stock_out
   /api/product_stock_out/:id/complete:
     post:
       consumes:
       - application/json
-      description: 确认出库完成
+      description: ȷ�ϳ������
       parameters:
-      - description: 出库 ID
+      - description: ���� ID
         in: path
         name: id
         required: true
@@ -756,7 +756,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 完成出库
+      summary: ��ɳ���
       tags:
       - product_stock_out
   /api/product_stock_out/{id}:
@@ -765,7 +765,7 @@ paths:
       - application/json
       description: 根据 ID 获取产品出库详情
       parameters:
-      - description: 出库 ID
+      - description: 记录 ID
         in: path
         name: id
         required: true
@@ -787,17 +787,17 @@ paths:
     get:
       consumes:
       - application/json
-      description: 根据规格、材料名称、产品类型获取可用库存
+      description: "���ݹ�\U000618B2������ơ���Ʒ���ͻ�ȡ���ÿ��"
       parameters:
-      - description: 规格
+      - description: ���
         in: query
         name: specification
         type: string
-      - description: 材料名称
+      - description: ��������
         in: query
         name: material_name
         type: string
-      - description: 产品类型
+      - description: ��Ʒ����
         in: query
         name: product_type
         type: string
@@ -811,28 +811,28 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 获取可用库存
+      summary: ��ȡ���ÿ��
       tags:
       - product_stock_out
   /api/product_stock_out/query:
     get:
       consumes:
       - application/json
-      description: 根据条件查询产品出库记录
+      description: ����������ѯ��Ʒ�����¼
       parameters:
-      - description: 规格
+      - description: ���
         in: query
         name: specification
         type: string
-      - description: 材料名称
+      - description: ��������
         in: query
         name: material_name
         type: string
-      - description: 产品类型
+      - description: ��Ʒ����
         in: query
         name: product_type
         type: string
-      - description: 生产单号
+      - description: ��������
         in: query
         name: production_no
         type: string
@@ -846,16 +846,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 查询产品出库记录
+      summary: ��ѯ��Ʒ�����¼
       tags:
       - product_stock_out
   /api/product_stock_out/return:
     post:
       consumes:
       - application/json
-      description: 创建新的产品退库记录
+      description: �����µĲ�Ʒ�˿��¼
       parameters:
-      - description: 产品退库信息
+      - description: ��Ʒ�˿���Ϣ
         in: body
         name: request
         required: true
@@ -871,16 +871,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 创建产品退库记录
+      summary: ������Ʒ�˿��¼
       tags:
       - product_stock_out
   /api/product_stock_out/stock_out_id/:stock_out_id/returns:
     get:
       consumes:
       - application/json
-      description: 根据出库 ID 获取退库记录
+      description: ���ݳ��� ID ��ȡ�˿��¼
       parameters:
-      - description: 出库 ID
+      - description: ���� ID
         in: path
         name: stock_out_id
         required: true
@@ -895,14 +895,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 获取出库退库记录
+      summary: ��ȡ�����˿��¼
       tags:
       - product_stock_out
   /api/production_order:
     get:
       consumes:
       - application/json
-      description: 获取所有生产订单列表
+      description: ��ȡ�������������б�
       produces:
       - application/json
       responses:
@@ -913,15 +913,15 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 获取生产订单列表
+      summary: ��ȡ���������б�
       tags:
       - production_order
     post:
       consumes:
       - application/json
-      description: 创建新的生产订单
+      description: �����µ���������
       parameters:
-      - description: 生产订单信息
+      - description: ����������Ϣ
         in: body
         name: request
         required: true
@@ -937,16 +937,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 创建生产订单
+      summary: ������������
       tags:
       - production_order
   /api/production_order/{id}:
     delete:
       consumes:
       - application/json
-      description: 删除指定生产订单
+      description: ɾ��ָ����������
       parameters:
-      - description: 生产订单 ID
+      - description: �������� ID
         in: path
         name: id
         required: true
@@ -961,15 +961,15 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 删除生产订单
+      summary: ɾ����������
       tags:
       - production_order
     get:
       consumes:
       - application/json
-      description: 根据 ID 获取生产订单详情
+      description: ���� ID ��ȡ������������
       parameters:
-      - description: 生产订单 ID
+      - description: �������� ID
         in: path
         name: id
         required: true
@@ -984,20 +984,20 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 根据 ID 获取生产订单
+      summary: ���� ID ��ȡ��������
       tags:
       - production_order
     put:
       consumes:
       - application/json
-      description: 更新指定生产订单信息
+      description: ����ָ������������Ϣ
       parameters:
-      - description: 生产订单 ID
+      - description: �������� ID
         in: path
         name: id
         required: true
         type: integer
-      - description: 生产订单信息
+      - description: ����������Ϣ
         in: body
         name: request
         required: true
@@ -1013,16 +1013,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 更新生产订单
+      summary: ������������
       tags:
       - production_order
   /api/production_order/{id}/complete:
     post:
       consumes:
       - application/json
-      description: 将指定生产订单标记为完成
+      description: ��ָ�������������Ϊ���
       parameters:
-      - description: 生产订单 ID
+      - description: �������� ID
         in: path
         name: id
         required: true
@@ -1037,21 +1037,21 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 完成生产订单
+      summary: �����������
       tags:
       - production_order
   /api/production_order/{id}/completed_quantity:
     put:
       consumes:
       - application/json
-      description: 更新生产订单的已完成数量
+      description: �����������������������
       parameters:
-      - description: 生产订单 ID
+      - description: �������� ID
         in: path
         name: id
         required: true
         type: integer
-      - description: 已完成数量
+      - description: ���������
         in: body
         name: request
         required: true
@@ -1067,28 +1067,28 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 更新已完成数量
+      summary: �������������
       tags:
       - production_order
   /api/production_order/query:
     get:
       consumes:
       - application/json
-      description: 根据条件查询生产订单
+      description: ����������ѯ��������
       parameters:
-      - description: 开始日期
+      - description: ��ʼ����
         in: query
         name: start_date
         type: string
-      - description: 结束日期
+      - description: ��������
         in: query
         name: end_date
         type: string
-      - description: 客户名称
+      - description: �ͻ�����
         in: query
         name: customer_name
         type: string
-      - description: 生产单号
+      - description: ��������
         in: query
         name: production_no
         type: string
@@ -1102,14 +1102,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 查询生产订单
+      summary: ��ѯ��������
       tags:
       - production_order
   /api/production_order/uncompleted:
     get:
       consumes:
       - application/json
-      description: 获取所有未完成的生产订单列表
+      description: ��ȡ����δ��ɵ����������б�
       produces:
       - application/json
       responses:
@@ -1120,7 +1120,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 获取未完成订单列表
+      summary: ��ȡδ��ɶ����б�
       tags:
       - production_order
   /api/purchase_request:
@@ -1169,9 +1169,9 @@ paths:
     delete:
       consumes:
       - application/json
-      description: 删除指定采购申请
+      description: ɾ��ָ���ɹ�����
       parameters:
-      - description: 采购申请 ID
+      - description: �ɹ����� ID
         in: path
         name: id
         required: true
@@ -1186,7 +1186,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 删除采购申请
+      summary: ɾ���ɹ�����
       tags:
       - purchase_request
     get:
@@ -1215,14 +1215,14 @@ paths:
     put:
       consumes:
       - application/json
-      description: 更新指定采购申请信息
+      description: ����ָ���ɹ�������Ϣ
       parameters:
-      - description: 采购申请 ID
+      - description: �ɹ����� ID
         in: path
         name: id
         required: true
         type: integer
-      - description: 采购申请信息
+      - description: �ɹ�������Ϣ
         in: body
         name: request
         required: true
@@ -1238,16 +1238,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 更新采购申请
+      summary: ���²ɹ�����
       tags:
       - purchase_request
   /api/purchase_request/{id}/approve:
     post:
       consumes:
       - application/json
-      description: 审批通过指定采购申请
+      description: ����ͨ��ָ���ɹ�����
       parameters:
-      - description: 采购申请 ID
+      - description: �ɹ����� ID
         in: path
         name: id
         required: true
@@ -1262,16 +1262,16 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 审批通过采购申请
+      summary: ����ͨ���ɹ�����
       tags:
       - purchase_request
   /api/purchase_request/{id}/reject:
     post:
       consumes:
       - application/json
-      description: 拒绝指定采购申请
+      description: �ܾ�ָ���ɹ�����
       parameters:
-      - description: 采购申请 ID
+      - description: �ɹ����� ID
         in: path
         name: id
         required: true
@@ -1286,14 +1286,14 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 拒绝采购申请
+      summary: �ܾ��ɹ�����
       tags:
       - purchase_request
   /api/purchase_request/pending:
     get:
       consumes:
       - application/json
-      description: 获取所有待审批的采购申请列表
+      description: ��ȡ���д������Ĳɹ������б�
       produces:
       - application/json
       responses:
@@ -1304,7 +1304,7 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: 获取待审批的采购申请
+      summary: ��ȡ�������Ĳɹ�����
       tags:
       - purchase_request
   /api/statistic/home/overview:

@@ -17,3 +17,11 @@ export function setPassword(data: any) {
     data
   })
 }
+
+export function getUserList(params?: any) {
+  return request({
+    url: '/api/user',
+    method: 'get',
+    params
+  })
+}

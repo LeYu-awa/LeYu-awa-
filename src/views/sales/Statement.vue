@@ -90,6 +90,8 @@ import { ref, reactive, onMounted } from 'vue'
 import { Printer, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { TableColumnCtx } from 'element-plus'
+import { getSalesStatement } from '@/api/sales'
+import dayjs from 'dayjs'
 
 // 查询表单
 const queryForm = reactive({
@@ -118,33 +120,55 @@ interface StatementItem {
 }
 
 const tableData = ref<StatementItem[]>([])
+const loading = ref(false)
 
-// 模拟数据
-const mockData: StatementItem[] = [
-  { deliveryNo: 'XS-202511016', deliveryDate: '2025-11-12', purchaseOrderNo: 'POORD004377', productName: 'BF33双抛片', spec: '85*85*0.40', unit: '片', quantity: 100, price: 13.0, amount: 1300.00 },
-  { deliveryNo: 'XS-202511027', deliveryDate: '2025-11-18', purchaseOrderNo: 'POORD004365', productName: 'BF33单抛光片', spec: '85*85*0.18', unit: '片', quantity: 100, price: 21.0, amount: 2100.00 },
-  { deliveryNo: 'XS-202511028', deliveryDate: '2025-11-19', purchaseOrderNo: 'POORD004365', productName: 'BF33单抛光片', spec: '85*85*0.18', unit: '片', quantity: 100, price: 21.0, amount: 2100.00 },
-  { deliveryNo: 'XS-202511028', deliveryDate: '2025-11-19', purchaseOrderNo: 'POORD004365', productName: 'BF33单抛光片', spec: '85*85*0.40', unit: '片', quantity: 100, price: 14.0, amount: 1400.00 }
-]
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await getSalesStatement({
+      customerName: queryForm.customerName,
+      startDate: statementInfo.startDate,
+      endDate: statementInfo.endDate
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        deliveryNo: item.delivery_no || '',
+        deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
+        purchaseOrderNo: item.purchase_order_no || '',
+        productName: item.product_name || '',
+        spec: item.spec || '',
+        unit: item.unit || '片',
+        quantity: item.quantity || 0,
+        price: item.price || 0,
+        amount: item.amount || 0
+      }))
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
+  }
+}
 
 // 格式化金额
 const formatCurrency = (value: number) => {
-  return '¥' + value.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')
+  if (!value) return '¥0.00'
+  return '¥' + Number(value).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,')
 }
 
 // 初始化
 onMounted(() => {
   const now = new Date()
-  // 默认设置为2025年11月以匹配模拟数据
-  const startDate = '2025-11-01'
-  const endDate = '2025-11-30'
+  const startDate = dayjs().startOf('month').format('YYYY-MM-DD')
+  const endDate = dayjs().endOf('month').format('YYYY-MM-DD')
   
   queryForm.dateRange = [startDate, endDate]
   statementInfo.startDate = startDate
   statementInfo.endDate = endDate
   
-  // 加载数据
-  tableData.value = [...mockData]
+  fetchList()
 })
 
 const handleCustomerChange = (val: string) => {
@@ -152,7 +176,7 @@ const handleCustomerChange = (val: string) => {
 }
 
 const handleDateChange = (val: string[]) => {
-  if (val) {
+  if (val && val.length === 2) {
     statementInfo.startDate = val[0]
     statementInfo.endDate = val[1]
   } else {
@@ -162,9 +186,7 @@ const handleDateChange = (val: string[]) => {
 }
 
 const handleSearch = () => {
-  ElMessage.success('查询成功')
-  // 实际逻辑：根据条件请求后端
-  tableData.value = [...mockData] // 重置模拟数据
+  fetchList()
 }
 
 const handleSummary = () => {

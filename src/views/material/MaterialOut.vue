@@ -96,8 +96,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import { materialOutList } from '@/api/material'
+import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 
 const searchForm = reactive({
   materialName: '',
@@ -105,174 +108,57 @@ const searchForm = reactive({
   spec: ''
 })
 
-const rawMaterialData = ref([
-  {
-    inboundDate: '2026/3/6',
-    inboundNo: 'RK22060306001',
-    materialCode: 'G01.BF33.280.254',
-    materialType: '原材料',
-    productType: '块料',
-    materialName: '高硼硅BF33',
-    spec: '280*280*25.4mm',
-    unit: '块',
-    stockQty: 8,
-    outboundQty: 6,
-    receiver: '曾凡林',
-    operator: '詹越',
-    outboundDate: '2026/3/6',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    inboundDate: '2026/3/6',
-    inboundNo: 'RK22060306002',
-    materialCode: 'G01.BF33.280.254',
-    materialType: '原材料',
-    productType: '块料',
-    materialName: '高硼硅BF34',
-    spec: '280*280*25.5mm',
-    unit: '块',
-    stockQty: 2,
-    outboundQty: 2,
-    receiver: '曾凡林',
-    operator: '詹越',
-    outboundDate: '2026/3/6',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    inboundDate: '2026/3/6',
-    inboundNo: 'RK22060306003',
-    materialCode: 'X02.BF33.085.025',
-    materialType: '原材料',
-    productType: '切割片',
-    materialName: '高硼硅BF33',
-    spec: '85*85*0.25mm',
-    unit: '片',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    inboundDate: '2026/3/6',
-    inboundNo: 'RK22060306004',
-    materialCode: 'X03.BF33.085.018',
-    materialType: '原材料',
-    productType: '研磨片',
-    materialName: '高硼硅BF33',
-    spec: '85*85*0.18mm',
-    unit: '片',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    inboundDate: '2026/3/6',
-    inboundNo: 'RK22060306005',
-    materialCode: 'J01.JGS2.085.200',
-    materialType: '原材料',
-    productType: '块料',
-    materialName: '石英JGS2',
-    spec: '85*85*2.0mm',
-    unit: '片',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  }
-])
+const rawMaterialData = ref<any[]>([])
+const auxMaterialData = ref<any[]>([])
+const loading = ref(false)
 
-const auxMaterialData = ref([
-  {
-    materialName: '20.11.4000',
-    materialType: '主辅材料',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    materialName: '20.11.3000',
-    materialType: '主辅材料',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    materialName: '20.11.2500',
-    materialType: '主辅材料',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    materialName: '30.12.1000',
-    materialType: '主辅材料',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
-  },
-  {
-    materialName: '40.13.0500',
-    materialType: '主辅材料',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    outboundQty: '',
-    receiver: '',
-    operator: '',
-    outboundDate: '',
-    returnQty: '',
-    returnOperator: '',
-    returnDate: ''
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await materialOutList({
+      materialName: searchForm.materialName,
+      materialType: searchForm.materialType,
+      spec: searchForm.spec
+    })
+    if (res.code === 200) {
+      const allData = (res.data || []).map((item: any) => ({
+        inboundDate: item.inboundDate || item.inbound_date ? dayjs(item.inboundDate || item.inbound_date).format('YYYY/MM/DD') : '',
+        inboundNo: item.inboundNo || item.inbound_no || '',
+        materialCode: item.materialCode || item.material_code || '',
+        materialType: item.materialType || item.material_type || '',
+        productType: item.productType || item.product_type || '',
+        materialName: item.materialName || item.material_name || '',
+        spec: item.spec || '',
+        unit: item.unit || '',
+        stockQty: item.stockQty || item.stock_qty || '',
+        outboundQty: item.outboundQty || item.outbound_qty || '',
+        receiver: item.receiver || '',
+        operator: item.operator || '',
+        outboundDate: item.outboundDate || item.outbound_date ? dayjs(item.outboundDate || item.outbound_date).format('YYYY/MM/DD') : '',
+        returnQty: item.returnQty || item.return_qty || '',
+        returnOperator: item.returnOperator || item.return_operator || '',
+        returnDate: item.returnDate || item.return_date ? dayjs(item.returnDate || item.return_date).format('YYYY/MM/DD') : ''
+      }))
+
+      // 根据材料类型拆分数据
+      rawMaterialData.value = allData.filter((d: any) => d.materialType === '原材料')
+      auxMaterialData.value = allData.filter((d: any) => d.materialType === '主辅材料')
+    } else {
+      ElMessage.error(res.message || '获取列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const handleSearch = () => {
-  console.log('Search with:', searchForm)
+  fetchList()
 }
 </script>
 

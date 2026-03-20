@@ -40,7 +40,7 @@
           <!-- 第二行 -->
           <el-row :gutter="20">
             <el-col :span="6">
-              <el-form-item label="按">
+              <el-form-item label="按类型">
                 <el-select v-model="queryForm.queryType" placeholder="查询类型" style="width: 100%">
                   <el-option label="按产品" value="product" />
                   <el-option label="按入库单" value="inbound" />
@@ -59,7 +59,7 @@
             </el-col>
             <el-col :span="6">
               <el-button type="success" plain @click="handleExport">
-                <el-icon><Download /></el-icon> EXCLS，导出
+                <el-icon><Download /></el-icon> 导出 EXCEL
               </el-button>
             </el-col>
           </el-row>
@@ -68,7 +68,7 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="按客户">
-                <el-select v-model="queryForm.customer" placeholder="请选择客户" style="width: 100%">
+                <el-select v-model="queryForm.customer" placeholder="请选择客户" style="width: 100%" clearable>
                   <el-option label="深圳鑫振华" value="深圳鑫振华" />
                   <el-option label="上海高施" value="上海高施" />
                 </el-select>
@@ -178,6 +178,8 @@
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { productAvailableStock } from '@/api/stock'
+import dayjs from 'dayjs'
 
 // 查询表单
 const queryForm = reactive({
@@ -201,99 +203,52 @@ const filterForm = reactive({
 // 分页
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(2)
+const total = ref(0)
+const loading = ref(false)
 
 // 表格数据
-const tableData = ref([
-  {
-    productionOrderNo: 'P0260306001',
-    inboundOrderNo: 'RKZ20260306001',
-    materialCode: 'G01.BF33.085.S018',
-    materialName: '肖特BF33',
-    productType: '85*85*0.18', // 注意：示例中产品类型列填的是规格，这里按示例
-    spec: '片', // 示例中规格列填的是单位
-    unit: '550', // 示例中单位列填的是库存数量
-    inboundQty: 50,
-    outboundQty: 500,
-    balanceQty: 0,
-    customer: '深圳鑫振华',
-    price: '引用价格',
-    receiver: '曾凡林',
-    outboundOperator: '詹越',
-    receiveDate: '2026/3/6',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
-  },
-  {
-    productionOrderNo: 'P0260306002',
-    inboundOrderNo: 'RKZ20260306002',
-    materialCode: 'G01.BF33.085.D040',
-    materialName: '肖特BF33',
-    productType: '85*85*0.4005',
-    spec: '片',
-    unit: '1200',
-    inboundQty: 1000,
-    outboundQty: 200,
-    balanceQty: 800,
-    customer: '曾凡林', // 示例数据这里的客户列填的是人名，可能列错位，暂按示例
-    price: '引用价格',
-    receiver: '詹越',
-    outboundOperator: '2026/3/6', // 示例错位
-    receiveDate: '退库',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
-  }
-])
+const tableData = ref<any[]>([])
 
-// 修正数据映射 (根据列名重新调整，使其更合理)
-const fixedTableData = ref([
-  {
-    productionOrderNo: 'P0260306001',
-    inboundOrderNo: 'RKZ20260306001',
-    materialCode: 'G01.BF33.085.S018',
-    materialName: '肖特BF33',
-    productType: '单抛片',
-    spec: '85*85*0.18',
-    unit: '片',
-    inboundQty: 550,
-    outboundQty: 50,
-    balanceQty: 500,
-    customer: '深圳鑫振华',
-    price: '引用价格',
-    receiver: '曾凡林',
-    outboundOperator: '詹越',
-    receiveDate: '2026/3/6',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
-  },
-  {
-    productionOrderNo: 'P0260306002',
-    inboundOrderNo: 'RKZ20260306002',
-    materialCode: 'G01.BF33.085.D040',
-    materialName: '肖特BF33',
-    productType: '双抛片',
-    spec: '85*85*0.4005',
-    unit: '片',
-    inboundQty: 1200,
-    outboundQty: 1000,
-    balanceQty: 200,
-    customer: '深圳鑫振华',
-    price: '引用价格',
-    receiver: '曾凡林',
-    outboundOperator: '詹越',
-    receiveDate: '2026/3/6',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await productAvailableStock({
+      product_type: filterForm.productType,
+      specification: filterForm.spec,
+      material_name: filterForm.materialName
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        productionOrderNo: item.production_no || '',
+        inboundOrderNo: item.stock_in_no || '',
+        materialCode: item.material_code || '',
+        materialName: item.material_name || '',
+        productType: item.product_type || '',
+        spec: item.specification || '',
+        unit: item.unit || 'PCS',
+        inboundQty: item.stock_in_quantity || 0,
+        outboundQty: item.out_quantity || 0, // 可能接口里没有直接的出库数量，视具体数据结构而定
+        balanceQty: item.stock_quantity || 0, // 当前可用库存
+        customer: item.customer_code || '',
+        price: '0.00', // 接口中可能没有
+        receiver: '',
+        outboundOperator: '',
+        receiveDate: item.stock_in_date ? dayjs(item.stock_in_date).format('YYYY/MM/DD') : '',
+        returnStatus: false,
+        returnQty: 0,
+        returnOperator: '',
+        returnDate: ''
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
   }
-])
+}
 
 onMounted(() => {
   // 初始化日期
@@ -304,12 +259,12 @@ onMounted(() => {
   queryForm.startDate = firstDay.toISOString()
   queryForm.endDate = lastDay.toISOString()
   
-  // 使用修正后的数据
-  tableData.value = fixedTableData.value
+  fetchList()
 })
 
 const handleSearch = () => {
-  ElMessage.success('查询成功')
+  currentPage.value = 1
+  fetchList()
 }
 
 const handleFilterType = (type: string) => {
@@ -338,13 +293,15 @@ const handleCurrentChange = (val: number) => {
   padding: 20px;
 }
 .query-area {
-  background-color: #f5f7fa;
-  padding: 15px;
-  border-radius: 4px;
   margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #ebeef5;
 }
 .filter-area {
   margin-bottom: 20px;
+  background-color: #f8f9fa;
+  padding: 15px;
+  border-radius: 4px;
 }
 .pagination-container {
   margin-top: 20px;
@@ -353,12 +310,24 @@ const handleCurrentChange = (val: number) => {
 }
 :deep(.el-form-item) {
   margin-bottom: 0;
-  margin-right: 10px;
+  width: 100%;
+}
+:deep(.el-form-item__content) {
+  width: 100%;
+}
+/* Ensure form labels have consistent width */
+:deep(.el-form-item__label) {
+  width: 80px;
+  justify-content: flex-end;
 }
 .el-row {
   margin-bottom: 15px;
+  align-items: center;
 }
 .el-row:last-child {
   margin-bottom: 0;
+}
+.demo-form-inline .el-button {
+  margin-left: 10px;
 }
 </style>

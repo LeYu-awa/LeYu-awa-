@@ -144,47 +144,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
+import { workOrderOptions, dispatchReference, dispatchCreate } from '@/api/production'
+import { ElMessage } from 'element-plus'
 
 const currentDate = ref(new Date().toLocaleDateString())
 
 // 生产任务明细数据
-const taskList = ref([
-  {
-    productionOrderNo: 'PN26030001',
-    customerName: '某客户',
-    contractNo: 'CON2025001',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17',
-    planQuantity: 2000
-  }
-])
+const taskList = ref<any[]>([])
 
 // 工序待派工明细数据
-const processList = ref([
-  // 研磨工序 1-9
-  { processName: '研磨工序1', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'wait' },
-  { processName: '研磨工序2', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'print' },
-  { processName: '研磨工序3', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'scan' },
-  { processName: '研磨工序4', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'report' },
-  { processName: '研磨工序5', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'wait' },
-  { processName: '研磨工序6', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'print' },
-  { processName: '研磨工序7', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'wait' },
-  { processName: '研磨工序8', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'print' },
-  { processName: '研磨工序9', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'wait' },
-  // 抛光工序 1-5
-  { processName: '抛光工序1', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'print' },
-  { processName: '抛光工序2', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'wait' },
-  { processName: '抛光工序3', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'print' },
-  { processName: '抛光工序4', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'wait' },
-  { processName: '抛光工序5', productionOrderNo: 'PN26030001', productName: 'BF33单抛片', productSpec: '85*85*0.17', morningShift: '待派工1', middleShift: '已派工', nightAction: 'print' }
-])
+const processList = ref<any[]>([])
 
 const processDetail = reactive({
-  operator: '2025年12月19日', // 暂时按要求填日期，实际应为人名
-  dispatchNo: '202512-0002',
-  thickness: '0.165',
-  tolerance: '±0.005'
+  operator: '', 
+  dispatchNo: '',
+  thickness: '',
+  tolerance: ''
 })
 
 const deviceInfo = reactive({
@@ -193,6 +169,38 @@ const deviceInfo = reactive({
   qualified: '',
   unqualified: '',
   defective: ''
+})
+
+onMounted(async () => {
+  try {
+    const optsRes = await workOrderOptions()
+    if (optsRes.code === 200 && optsRes.data) {
+      taskList.value = optsRes.data.map((item: any) => ({
+        workOrderId: item.work_order_id,
+        productionOrderNo: item.work_order_no, // 模拟映射
+        customerName: '待关联客户',
+        contractNo: '待关联合同',
+        productName: item.process_name,
+        productSpec: '待关联规格',
+        planQuantity: item.planned_quantity
+      }))
+
+      // 暂且用第一个数据填充下方的工序列表做展示
+      if (taskList.value.length > 0) {
+        processList.value = [
+          { processName: taskList.value[0].productName, productionOrderNo: taskList.value[0].productionOrderNo, productName: '待关联', productSpec: '待关联', morningShift: '待派工1', middleShift: '待派工', nightAction: 'wait' }
+        ]
+      }
+    }
+    
+    const refRes = await dispatchReference()
+    if (refRes.code === 200 && refRes.data) {
+      processDetail.dispatchNo = refRes.data.dispatch_no
+      currentDate.value = refRes.data.default_date
+    }
+  } catch (error) {
+    console.error(error)
+  }
 })
 
 </script>

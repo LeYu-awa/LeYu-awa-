@@ -166,6 +166,9 @@ import { ElMessage } from 'element-plus'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import { useRouter } from 'vue-router'
+import { productionOrderList } from '@/api/production'
+import { productStockInCreate, productStockInList } from '@/api/stock'
+import { getUserList } from '@/api/user'
 
 const router = useRouter()
 const stockInFormRef = ref<FormInstance>()
@@ -198,7 +201,8 @@ const currentOrder = reactive({
   specification: '',
   unit: '',
   totalQty: 0,
-  stockedQty: 0
+  stockedQty: 0,
+  productType: ''
 })
 
 const remainingQty = computed(() => {
@@ -209,22 +213,50 @@ const totalStockedQty = computed(() => {
   return (currentOrder.stockedQty || 0) + (stockInForm.quantity || 0)
 })
 
-const userList = [
-  { label: '管理员', value: 'admin' },
-  { label: '张三', value: 'zhangsan' },
-  { label: '李四', value: 'lisi' }
-]
+const userList = ref<any[]>([])
+const recentRecords = ref<any[]>([])
+const orderList = ref<any[]>([])
 
-const recentRecords = ref([
-  { stockInNo: 'RK20250306001', productName: '晶圆 A', quantity: 100, operator: '张三', stockDate: '2025-03-06' },
-  { stockInNo: 'RK20250305002', productName: '晶圆 B', quantity: 50, operator: '李四', stockDate: '2025-03-05' },
-  { stockInNo: 'RK20250305001', productName: '晶圆 A', quantity: 200, operator: '张三', stockDate: '2025-03-05' },
-  { stockInNo: 'RK20250304003', productName: '晶圆 C', quantity: 150, operator: '王五', stockDate: '2025-03-04' },
-  { stockInNo: 'RK20250304002', productName: '晶圆 A', quantity: 80, operator: '张三', stockDate: '2025-03-04' },
-  { stockInNo: 'RK20250304001', productName: '晶圆 B', quantity: 120, operator: '李四', stockDate: '2025-03-04' },
-  { stockInNo: 'RK20250303002', productName: '晶圆 C', quantity: 200, operator: '王五', stockDate: '2025-03-03' },
-  { stockInNo: 'RK20250303001', productName: '晶圆 A', quantity: 90, operator: '张三', stockDate: '2025-03-03' }
-])
+const fetchInitialData = async () => {
+  try {
+    // 1. 获取操作员列表
+    const userRes = await getUserList()
+    if (userRes.code === 200) {
+      userList.value = (userRes.data || []).map((u: any) => ({
+        label: u.username,
+        value: u.id
+      }))
+    }
+    // 2. 获取生产单列表
+    const orderRes = await productionOrderList()
+    if (orderRes.code === 200) {
+      orderList.value = (orderRes.data || []).map((o: any) => ({
+        orderNo: o.production_no, // 后端生成的生产单号
+        customerName: o.customer?.customer_name || '',
+        productName: o.product_name,
+        specification: o.specification,
+        productType: o.product_type,
+        unit: 'PCS', // 默认
+        totalQty: o.quantity,
+        stockedQty: o.completed_quantity || 0,
+        rawOrder: o // 保存原始数据备用
+      }))
+    }
+    // 3. 获取近期入库记录
+    const recordsRes = await productStockInList()
+    if (recordsRes.code === 200) {
+      recentRecords.value = (recordsRes.data || []).map((r: any) => ({
+        stockInNo: `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.id).padStart(3, '0')}`,
+        productName: r.material_name,
+        quantity: r.stock_in_quantity,
+        operator: r.operator_id, // TODO: 转换ID为名字
+        stockDate: dayjs(r.stock_in_date).format('YYYY-MM-DD')
+      }))
+    }
+  } catch (error) {
+    console.error('Fetch data error', error)
+  }
+}
 
 const disabledFutureDate = (time: Date) => {
   return time.getTime() > Date.now()
@@ -233,36 +265,6 @@ const disabledFutureDate = (time: Date) => {
 const handleBatchImport = () => {
   ElMessage.info('正在开发批量导入功能...')
 }
-
-const orderList = [
-  {
-    orderNo: 'PO20231001001',
-    customerName: '华为技术有限公司',
-    productName: '晶圆 A',
-    specification: '12英寸',
-    unit: 'PCS',
-    totalQty: 1000,
-    stockedQty: 200
-  },
-  {
-    orderNo: 'PO20231001002',
-    customerName: '小米通讯技术有限公司',
-    productName: '晶圆 B',
-    specification: '8英寸',
-    unit: 'PCS',
-    totalQty: 500,
-    stockedQty: 450
-  },
-  {
-    orderNo: 'PO20231001003',
-    customerName: 'OPPO广东移动通信有限公司',
-    productName: '晶圆 C',
-    specification: '12英寸',
-    unit: 'PCS',
-    totalQty: 2000,
-    stockedQty: 0
-  }
-]
 
 const rules = reactive<FormRules>({
   category: [{ required: true, message: '请选择入库类别', trigger: 'change' }],
@@ -295,10 +297,11 @@ const generateStockInNo = () => {
 
 onMounted(() => {
   generateStockInNo()
+  fetchInitialData()
 })
 
 const handleOrderChange = (val: string) => {
-  const order = orderList.find(o => o.orderNo === val)
+  const order = orderList.value.find(o => o.orderNo === val)
   if (order) {
     currentOrder.customerName = order.customerName
     currentOrder.productName = order.productName
@@ -306,36 +309,46 @@ const handleOrderChange = (val: string) => {
     currentOrder.unit = order.unit
     currentOrder.totalQty = order.totalQty
     currentOrder.stockedQty = order.stockedQty
+    currentOrder.productType = order.productType
     stockInForm.quantity = 0
   }
 }
 
 const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
-  await formEl.validate((valid, fields) => {
+  await formEl.validate(async (valid, fields) => {
     if (valid) {
-      console.log('submit!', stockInForm)
-      ElMessage.success('入库成功！')
-      
-      // 添加到预览记录
-      recentRecords.value.unshift({
-        stockInNo: stockInForm.stockInNo,
-        productName: currentOrder.productName,
-        quantity: stockInForm.quantity,
-        operator: userList.find(u => u.value === stockInForm.operator)?.label || stockInForm.operator,
-        stockDate: stockInForm.stockDate
-      })
-      if (recentRecords.value.length > 10) {
-        recentRecords.value.pop()
-      }
+      try {
+        const payload = {
+          stock_in_date: stockInForm.stockDate,
+          production_no: stockInForm.orderNo,
+          customer_code: currentOrder.customerName, // 这里用名字代替code，视后端要求而定
+          material_name: currentOrder.productName,
+          product_type: currentOrder.productType,
+          specification: currentOrder.specification,
+          unit: currentOrder.unit,
+          stock_in_quantity: stockInForm.quantity,
+          total_quantity: currentOrder.totalQty,
+          warehouse_location: stockInForm.warehouse,
+          remark: stockInForm.remark,
+          operator_id: Number(stockInForm.operator)
+        }
 
-      const order = orderList.find(o => o.orderNo === stockInForm.orderNo)
-      if (order) {
-        order.stockedQty += stockInForm.quantity
-        handleOrderChange(stockInForm.orderNo)
+        const res = await productStockInCreate(payload)
+        if (res.code === 200) {
+          ElMessage.success('入库成功！')
+          
+          // 刷新数据
+          await fetchInitialData()
+          
+          stockInForm.quantity = 0
+          generateStockInNo()
+        } else {
+          ElMessage.error(res.message || '入库失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '入库报错')
       }
-      stockInForm.quantity = 0
-      generateStockInNo()
     } else {
       console.log('error submit!', fields)
     }

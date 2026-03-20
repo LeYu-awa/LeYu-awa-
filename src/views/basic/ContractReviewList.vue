@@ -95,10 +95,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { contractReviewList, contractReviewIssue } from '@/api/contractReview'
 
 const router = useRouter()
 
@@ -112,56 +113,41 @@ const searchForm = reactive({
 // 分页相关
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(3)
+const total = ref(0)
+const loading = ref(false)
 
 // 表格数据
-const tableData = ref([
-  {
-    customerName: 'POOR00048769',
-    purchaseOrderNo: 'POOR00048769',
-    processCode: '01.01.025.121',
-    customerMaterialNo: 'BF33单抛片',
-    productName: '85*85*0.17',
-    productSpec: '85*85*0.4005±0.008mm单面磨砂 (粗糙度0.1-0.2um) 外形公差 ±0.3mm平行度小于等于5um',
-    qualityRequirement: '2000', // 注意：根据表格数据，这里似乎错位了，品质要求显示为2000？根据描述调整为对应字段
-    orderQuantity: 2000,
-    price: '¥18',
-    deliveryDate: '2025/1/31',
-    isIssued: true,
-    productionOrderNo: ''
-  },
-  {
-    customerName: 'POOR00048770',
-    purchaseOrderNo: 'POOR00048770',
-    processCode: '',
-    customerMaterialNo: '',
-    productName: '',
-    productSpec: '',
-    qualityRequirement: '',
-    orderQuantity: null,
-    price: '',
-    deliveryDate: '',
-    isIssued: false,
-    productionOrderNo: ''
-  },
-  {
-    customerName: 'POOR00048771',
-    purchaseOrderNo: 'POOR00048771',
-    processCode: '',
-    customerMaterialNo: '',
-    productName: '',
-    productSpec: '',
-    qualityRequirement: '',
-    orderQuantity: null,
-    price: '',
-    deliveryDate: '',
-    isIssued: false,
-    productionOrderNo: ''
+const tableData = ref([])
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await contractReviewList({
+      purchaseOrderNo: searchForm.purchaseOrderNo || undefined,
+      customerName: searchForm.customerName || undefined,
+      isIssued: searchForm.isIssued || undefined,
+      // 如果后端支持分页可以带上 page/size
+    })
+    if (res.code === 200) {
+      tableData.value = res.data || []
+      total.value = res.total || (res.data ? res.data.length : 0)
+    } else {
+      ElMessage.error(res.message || '获取列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const handleSearch = () => {
-  ElMessage.success('查询成功')
+  currentPage.value = 1
+  fetchList()
 }
 
 const handleAdd = () => {
@@ -169,30 +155,45 @@ const handleAdd = () => {
 }
 
 const handleEdit = (row: any) => {
-  // 实际项目中可以带上ID参数
   router.push({
     path: '/basic/contract-review',
-    query: { id: row.purchaseOrderNo }
+    query: { id: row.id } // 假设后端主键是 id
   })
 }
 
 const handleView = (row: any) => {
   router.push({
     path: '/basic/contract-review',
-    query: { id: row.purchaseOrderNo, mode: 'view' }
+    query: { id: row.id, mode: 'view' }
   })
 }
 
-const handleStatusChange = (row: any) => {
-  ElMessage.success(`状态已更新为：${row.isIssued ? '是' : '否'}`)
+const handleStatusChange = async (row: any) => {
+  try {
+    const res = await contractReviewIssue(row.id, {
+      isIssued: row.isIssued,
+      productionOrderNo: row.productionOrderNo
+    })
+    if (res.code === 200) {
+      ElMessage.success(`状态已更新为：${row.isIssued ? '是' : '否'}`)
+    } else {
+      row.isIssued = !row.isIssued // 恢复
+      ElMessage.error(res.message || '状态更新失败')
+    }
+  } catch (error: any) {
+    row.isIssued = !row.isIssued // 恢复
+    ElMessage.error(error.message || '状态更新报错')
+  }
 }
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  fetchList()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  fetchList()
 }
 </script>
 

@@ -78,9 +78,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { Search, Download, Printer } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { productionOrderList } from '@/api/production'
+import dayjs from 'dayjs'
 
 const queryForm = reactive({
   orderNo: '',
@@ -90,44 +92,45 @@ const queryForm = reactive({
 
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(20)
+const total = ref(0)
+const loading = ref(false)
 
-// 模拟表格数据
-const tableData = ref([
-  {
-    orderNo: 'PO20231001001',
-    customerName: '某某科技公司',
-    productName: '晶圆 A',
-    specification: '4英寸',
-    productType: 'double_polished',
-    processName: '标准流程 A',
-    quantity: 1000,
-    orderDate: '2023-10-01',
-    status: '生产中'
-  },
-  {
-    orderNo: 'PO20231001002',
-    customerName: '某某电子厂',
-    productName: '晶圆 B',
-    specification: '6英寸',
-    productType: 'single_polished',
-    processName: '定制流程 B',
-    quantity: 500,
-    orderDate: '2023-10-02',
-    status: '已完成'
-  },
-  {
-    orderNo: 'PO20231001003',
-    customerName: '测试客户',
-    productName: '晶圆 C',
-    specification: '8英寸',
-    productType: 'rough',
-    processName: '简单流程',
-    quantity: 2000,
-    orderDate: '2023-10-05',
-    status: '待排产'
+// 表格数据
+const tableData = ref<any[]>([])
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await productionOrderList({
+      orderNo: queryForm.orderNo,
+      customerName: queryForm.customerName
+      // dateRange 如果后端支持的话可以加上
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        ...item,
+        orderNo: item.order_no,
+        productName: item.product_name,
+        productType: item.product_type,
+        customerName: item.customer?.customer_name || '未知客户',
+        processName: item.process?.process_name || '暂无工艺',
+        orderDate: dayjs(item.CreatedAt).format('YYYY-MM-DD'),
+        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const getProductTypeName = (type: string) => {
   const map: Record<string, string> = {
@@ -146,23 +149,23 @@ const getStatusType = (status: string) => {
 }
 
 const handleQuery = () => {
-  console.log('query', queryForm)
-  ElMessage.success('查询已执行')
-  // 实际项目中这里会调用 API
+  currentPage.value = 1
+  fetchList()
 }
 
 const resetQuery = () => {
   queryForm.orderNo = ''
   queryForm.customerName = ''
   queryForm.dateRange = []
+  handleQuery()
 }
 
 const handleSizeChange = (val: number) => {
-  console.log(`${val} items per page`)
+  pageSize.value = val
 }
 
 const handleCurrentChange = (val: number) => {
-  console.log(`current page: ${val}`)
+  currentPage.value = val
 }
 
 const exportExcel = () => {
@@ -174,7 +177,7 @@ const exportExcel = () => {
   
   tableData.value.forEach(row => {
     const rowData = keys.map(key => {
-      let val = row[key as keyof typeof row]
+      let val = row[key]
       if (key === 'productType') val = getProductTypeName(val as string)
       return val
     })

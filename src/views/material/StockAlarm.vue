@@ -53,127 +53,45 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { materialAlarmList } from '@/api/material'
+import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 
-const tableData = ref([
-  {
-    date: '2026/3/6',
-    materialCode: 'G01.BF33.280.254',
-    materialType: '原材料',
-    productType: '块料',
-    materialName: '高硼硅BF33',
-    spec: '280*280*25.4mm',
-    unit: '块',
-    stockQty: 2,
-    minStock: 2,
-    alarm: '紧急采购',
-    orderedQty: 2
-  },
-  {
-    date: '2026/3/6',
-    materialCode: 'X02.BF33.085.025',
-    materialType: '原材料',
-    productType: '切割片',
-    materialName: '高硼硅BF33',
-    spec: '85*85*0.25mm',
-    unit: '片',
-    stockQty: 1000,
-    minStock: 1200,
-    alarm: '低仓库',
-    orderedQty: ''
-  },
-  {
-    date: '2026/3/6',
-    materialCode: 'X03.BF33.085.018',
-    materialType: '原材料',
-    productType: '研磨片',
-    materialName: '高硼硅BF33',
-    spec: '85*85*0.18mm',
-    unit: '片',
-    stockQty: 1000,
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
-  },
-  {
-    date: '2026/3/6',
-    materialCode: 'J01.JGS2.085.200',
-    materialType: '原材料',
-    productType: '块料',
-    materialName: '石英JGS2',
-    spec: '85*85*2.0mm',
-    unit: '片',
-    stockQty: 1000,
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
-  },
-  {
-    date: '',
-    materialCode: '20.11.4000',
-    materialType: '主辅材料',
-    productType: '',
-    materialName: '',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
-  },
-  {
-    date: '',
-    materialCode: '20.11.3000',
-    materialType: '主辅材料',
-    productType: '',
-    materialName: '',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
-  },
-  {
-    date: '',
-    materialCode: '20.11.2500',
-    materialType: '主辅材料',
-    productType: '',
-    materialName: '',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
-  },
-  {
-    date: '',
-    materialCode: '30.12.1000',
-    materialType: '主辅材料',
-    productType: '',
-    materialName: '',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
-  },
-  {
-    date: '',
-    materialCode: '40.13.0500',
-    materialType: '主辅材料',
-    productType: '',
-    materialName: '',
-    spec: '',
-    unit: '',
-    stockQty: '',
-    minStock: '',
-    alarm: '',
-    orderedQty: ''
+const tableData = ref<any[]>([])
+const loading = ref(false)
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await materialAlarmList()
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        date: item.date ? dayjs(item.date).format('YYYY/MM/DD') : dayjs().format('YYYY/MM/DD'),
+        materialCode: item.material_code || item.materialCode || '',
+        materialType: item.material_type || item.materialType || '',
+        productType: item.product_type || item.productType || '',
+        materialName: item.material_name || item.materialName || '',
+        spec: item.spec || '',
+        unit: item.unit || '',
+        stockQty: item.stock_qty || item.stockQty || 0,
+        minStock: item.min_stock || item.minStock || 0,
+        alarm: item.alarm || '',
+        orderedQty: item.ordered_qty || item.orderedQty || ''
+      }))
+    } else {
+      ElMessage.error(res.message || '获取报警列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取报警列表报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 // 只要有已订购数量，该行就显示灰色背景
 const tableRowClassName = ({ row }: { row: any }) => {
