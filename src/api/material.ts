@@ -39,7 +39,7 @@ export interface MaterialRecordPayload {
 
 export function materialInList(params?: any) {
   return request({
-    url: '/api/material_in/query',
+    url: '/api/material/in',
     method: 'get',
     params
   })
@@ -70,7 +70,7 @@ export function materialInDelete(id: number) {
 
 export function materialOutList(params?: any) {
   return request({
-    url: '/api/material_out/query',
+    url: '/api/material/out',
     method: 'get',
     params
   })

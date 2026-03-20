@@ -191,6 +191,8 @@
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { productionDashboardQuery } from '@/api/production'
+import dayjs from 'dayjs'
 
 // --- 销售订单查询相关 ---
 const salesQueryForm = reactive({
@@ -207,37 +209,37 @@ const salesPage = reactive({
   total: 0
 })
 
-const salesData = ref([
-  {
-    customerName: '上海高施',
-    productionOrderNo: 'PN26030001',
-    purchaseOrderNo: 'PO20260301',
-    customerMaterialNo: '01.01.025.121',
-    productName: 'BF33单批片',
-    productSpec: '85*85*0.17',
-    orderQuantity: 2000,
-    price: '¥18',
-    deliveredQty: 1500,
-    pendingQty: 500
-  },
-  {
-    customerName: '常州协佳',
-    productionOrderNo: 'PN26030002',
-    purchaseOrderNo: 'PO20260305',
-    customerMaterialNo: '02.01.025.122',
-    productName: 'BF33单批片',
-    productSpec: '85*85*0.25',
-    orderQuantity: 1000,
-    price: '¥20',
-    deliveredQty: 1000,
-    pendingQty: 0
-  }
-])
+const salesData = ref<any[]>([])
 
-const handleSalesSearch = () => {
-  ElMessage.success('销售订单查询成功')
-  // 模拟刷新数据
-  salesPage.total = salesData.value.length
+const handleSalesSearch = async () => {
+  try {
+    const res = await productionDashboardQuery({
+      salesStartDate: salesQueryForm.startDate,
+      salesEndDate: salesQueryForm.endDate,
+      purchaseOrderNo: salesQueryForm.purchaseOrderNo,
+      productSpec: salesQueryForm.productSpec,
+      pendingQty: salesQueryForm.pendingQty
+    })
+    if (res.code === 200) {
+      salesData.value = (res.data?.sales_orders || []).map((item: any) => ({
+        customerName: item.customer_name || '',
+        productionOrderNo: item.production_order_no || '',
+        purchaseOrderNo: item.purchase_order_no || '',
+        customerMaterialNo: item.customer_material_no || '',
+        productName: item.product_name || '',
+        productSpec: item.product_spec || '',
+        orderQuantity: item.order_quantity || 0,
+        price: item.price ? `¥${item.price}` : '',
+        deliveredQty: item.delivered_qty || 0,
+        pendingQty: item.pending_qty || 0
+      }))
+      salesPage.total = salesData.value.length
+    } else {
+      ElMessage.error(res.message || '查询销售订单失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询销售订单报错')
+  }
 }
 
 const handleExportSales = () => {
@@ -270,36 +272,38 @@ const prodPage = reactive({
   total: 0
 })
 
-const prodData = ref([
-  {
-    date: '2026-03-06',
-    productionOrderNo: 'PN26030001',
-    purchaseOrderNo: 'PO20260301',
-    productInfo: 'BF33单批片 85*85*0.17',
-    process: '研磨',
-    inputQty: 2000,
-    qualifiedQty: 1950,
-    passRate: '97.5%',
-    defects: '划痕',
-    inspector: '张三'
-  },
-  {
-    date: '2026-03-07',
-    productionOrderNo: 'PN26030001',
-    purchaseOrderNo: 'PO20260301',
-    productInfo: 'BF33单批片 85*85*0.17',
-    process: '抛光',
-    inputQty: 1950,
-    qualifiedQty: 1900,
-    passRate: '97.4%',
-    defects: '崩边',
-    inspector: '李四'
-  }
-])
+const prodData = ref<any[]>([])
 
-const handleProdSearch = () => {
-  ElMessage.success('生产查询成功')
-  prodPage.total = prodData.value.length
+const handleProdSearch = async () => {
+  try {
+    const res = await productionDashboardQuery({
+      prodStartDate: prodQueryForm.startDate,
+      prodEndDate: prodQueryForm.endDate,
+      purchaseOrderNo: prodQueryForm.purchaseOrderNo,
+      productSpec: prodQueryForm.productSpec,
+      process: prodQueryForm.process === '全部' ? '' : prodQueryForm.process,
+      processTypes: prodQueryForm.processTypes.join(',')
+    })
+    if (res.code === 200) {
+      prodData.value = (res.data?.production_records || []).map((item: any) => ({
+        date: item.date ? dayjs(item.date).format('YYYY-MM-DD') : '',
+        productionOrderNo: item.production_order_no || '',
+        purchaseOrderNo: item.purchase_order_no || '',
+        productInfo: item.product_info || '',
+        process: item.process || '',
+        inputQty: item.input_qty || 0,
+        qualifiedQty: item.qualified_qty || 0,
+        passRate: item.pass_rate || '0%',
+        defects: item.defects || '',
+        inspector: item.inspector || ''
+      }))
+      prodPage.total = prodData.value.length
+    } else {
+      ElMessage.error(res.message || '查询生产记录失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询生产记录报错')
+  }
 }
 
 const handleExportProduction = () => {
@@ -322,7 +326,6 @@ onMounted(() => {
   const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   
-  // 格式化日期 YYYY-MM-DD (Date Picker会自动处理Date对象，这里为了逻辑统一)
   salesQueryForm.startDate = firstDay.toISOString()
   salesQueryForm.endDate = lastDay.toISOString()
   
