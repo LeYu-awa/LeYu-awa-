@@ -1,11 +1,7 @@
 <template>
   <div class="stock-out-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>产品（成品）出库</span>
-        </div>
-      </template>
+      <div class="page-title">产品（成品）出库</div>
 
       <!-- 查询区 -->
       <div class="search-area">

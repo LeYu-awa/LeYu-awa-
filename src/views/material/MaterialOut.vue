@@ -1,11 +1,7 @@
 <template>
   <div class="material-out-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>材料领用</span>
-        </div>
-      </template>
+      <div class="page-title">材料领用</div>
 
       <!-- 查询区域 -->
       <div class="search-area">

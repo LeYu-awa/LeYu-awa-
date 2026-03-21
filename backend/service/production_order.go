@@ -146,15 +146,15 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		OrderStatus:       "pending",
 		CompletedQuantity: 0,
 		Remark:            input.Remark,
-		BatchDates:        make([]models.ProductionBatch, len(input.BatchDates)),
+		BatchDates:        make([]models.ProductionBatch, 0, len(input.BatchDates)),
 	}
 
-	for i, batch := range input.BatchDates {
-		order.BatchDates[i] = models.ProductionBatch{
+	for _, batch := range input.BatchDates {
+		order.BatchDates = append(order.BatchDates, models.ProductionBatch{
 			BatchNo:   batch.BatchNo,
 			BatchDate: batch.BatchDate,
 			Quantity:  batch.Quantity,
-		}
+		})
 	}
 
 	err := s.repo.CreateWithBatches(order)

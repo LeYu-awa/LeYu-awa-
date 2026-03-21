@@ -1,12 +1,10 @@
 <template>
   <div class="inspection-entry-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>检验录入</span>
-          <el-button @click="router.back()">返回</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">检验录入</div>
+        <el-button @click="router.back()">返回</el-button>
+      </div>
 
       <div class="search-area mb-4">
         <el-input

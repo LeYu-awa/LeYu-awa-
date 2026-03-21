@@ -1,11 +1,7 @@
 <template>
   <div class="material-stock-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>材料库存量</span>
-        </div>
-      </template>
+      <div class="page-title">材料库存量</div>
       
       <!-- 表格区域 -->
       <el-table 

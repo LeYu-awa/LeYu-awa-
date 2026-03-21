@@ -1,11 +1,7 @@
 <template>
   <div class="material-in-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>材料入库</span>
-        </div>
-      </template>
+      <div class="page-title">材料入库</div>
       
       <!-- 搜索栏 -->
       <div class="search-area">

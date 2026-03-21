@@ -1,20 +1,15 @@
 <template>
   <div class="stock-alarm-container">
     <el-card>
-      <template #header>
-        <div class="card-header-wrapper">
-          <div class="main-title">铜陵智芯半导体有限公司</div>
-          <div class="sub-title">最低库存报警表</div>
-          <div class="header-tips">
-            <el-alert
-              title="说明：已订购后显示灰色（表示已处理）；物料入库后将不再显示在此表中。"
-              type="info"
-              show-icon
-              :closable="false"
-            />
-          </div>
-        </div>
-      </template>
+      <div class="page-title">最低库存报警表</div>
+      <div class="header-tips mb-20">
+        <el-alert
+          title="说明：已订购后显示灰色（表示已处理）；物料入库后将不再显示在此表中。"
+          type="info"
+          show-icon
+          :closable="false"
+        />
+      </div>
 
       <!-- 表格区域 -->
       <el-table 

@@ -1,12 +1,10 @@
 <template>
   <div class="process-management-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>工艺流程管理</span>
-          <el-button type="primary" @click="handleAdd">新增工艺</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">工艺流程管理</div>
+        <el-button type="primary" @click="handleAdd">新增工艺</el-button>
+      </div>
       <div class="filter-bar">
         <el-form :inline="true" :model="searchForm">
           <el-form-item label="产品名称">

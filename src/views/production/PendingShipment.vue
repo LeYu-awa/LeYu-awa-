@@ -2,14 +2,12 @@
   <div class="pending-shipment-container">
     <!-- 上半部分：待发货明细（延期未交货） -->
     <el-card class="mb-20">
-      <template #header>
-        <div class="card-header">
-          <div class="header-left">
-            <span class="title">待发货明细</span>
-            <el-tag type="danger" effect="plain" class="ml-10">显示延期未交货的产品</el-tag>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">
+          待发货明细
+          <el-tag type="danger" effect="plain" style="margin-left: 10px; font-weight: normal;">显示延期未交货的产品</el-tag>
         </div>
-      </template>
+      </div>
       
       <el-table 
         :data="overdueList" 
@@ -43,14 +41,12 @@
 
     <!-- 下半部分：今日交货明细 -->
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <div class="header-left">
-            <span class="title">今日交货明细</span>
-            <el-tag type="success" effect="plain" class="ml-10">{{ currentDate }}</el-tag>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">
+          今日交货明细
+          <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ currentDate }}</el-tag>
         </div>
-      </template>
+      </div>
 
       <el-table 
         :data="todayList" 
@@ -99,21 +95,29 @@ const fetchList = async () => {
   try {
     const res = await pendingShipment()
     if (res.code === 200) {
-      const allData = (res.data || []).map((item: any) => ({
-        deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
-        customerName: item.customer?.customer_name || '未知客户',
-        productionOrderNo: item.production_no || '',
-        contractNo: item.contract_no || '',
-        productName: item.product_name || '',
-        productSpec: item.specification || '',
-        quantity: item.quantity || 0,
-        rawDate: item.delivery_date ? dayjs(item.delivery_date).startOf('day') : null
+      // 后端返回的结构是 { code: 200, data: { overdueList: [...], todayList: [...] } }
+      // 直接取对应的数组即可，不需要用 map 去遍历整个 data
+      const data = res.data || {}
+      
+      overdueList.value = (data.overdueList || []).map((item: any) => ({
+        deliveryDate: item.deliveryDate || '',
+        customerName: item.customerName || '未知客户',
+        productionOrderNo: item.productionOrderNo || '',
+        contractNo: item.contractNo || '',
+        productName: item.productName || '',
+        productSpec: item.productSpec || '',
+        quantity: item.quantity || 0
       }))
 
-      const today = dayjs().startOf('day')
-
-      overdueList.value = allData.filter((d: any) => d.rawDate && d.rawDate.isBefore(today))
-      todayList.value = allData.filter((d: any) => d.rawDate && d.rawDate.isSame(today))
+      todayList.value = (data.todayList || []).map((item: any) => ({
+        deliveryDate: item.deliveryDate || '',
+        customerName: item.customerName || '未知客户',
+        productionOrderNo: item.productionOrderNo || '',
+        contractNo: item.contractNo || '',
+        productName: item.productName || '',
+        productSpec: item.productSpec || '',
+        quantity: item.quantity || 0
+      }))
     } else {
       ElMessage.error(res.message || '获取待发货数据失败')
     }

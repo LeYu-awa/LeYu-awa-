@@ -1,16 +1,14 @@
 <template>
   <div class="contract-review-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>合同评审表</span>
-          <div class="header-actions">
-            <el-button type="primary" @click="handleSave">
-              <el-icon><Check /></el-icon> 保存
-            </el-button>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">合同评审表</div>
+        <div class="header-actions">
+          <el-button type="primary" @click="handleSave">
+            <el-icon><Check /></el-icon> 保存
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <el-form :model="form" label-width="120px" class="review-form">
         <!-- 顶部信息栏 -->

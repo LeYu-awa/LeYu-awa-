@@ -1,16 +1,13 @@
 <template>
   <div class="production-dispatch-container">
     <el-card class="mb-20">
-      <template #header>
-        <div class="card-header">
-          <span>生产任务派工</span>
-          <span class="header-tip">今日待派 / {{ currentDate }}</span>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">生产任务派工</div>
+        <span class="header-tip">今日待派 / {{ currentDate }}</span>
+      </div>
 
       <!-- 区块一：生产任务明细 -->
       <div class="section-container mb-20">
-        <div class="section-title">生产任务明细</div>
         <el-table 
           :data="taskList" 
           border 
@@ -34,7 +31,6 @@
 
       <!-- 区块二：生产工序待派工明细 -->
       <div class="section-container mb-20">
-        <div class="section-title">生产工序待派工明细</div>
         <el-table 
           :data="processList" 
           border 
@@ -85,9 +81,7 @@
            <!-- 左侧卡片：研磨工序详情 -->
            <el-col :span="12">
              <el-card shadow="hover">
-               <template #header>
-                 <div class="card-title">研磨工序详情</div>
-               </template>
+               <div class="page-title">研磨工序详情</div>
                <el-form label-width="100px">
                  <el-form-item label="操作人">
                    <el-input v-model="processDetail.operator" readonly />
@@ -112,9 +106,7 @@
            <!-- 右侧卡片：加工设备信息 -->
            <el-col :span="12">
              <el-card shadow="hover">
-               <template #header>
-                 <div class="card-title">加工设备信息</div>
-               </template>
+               <div class="page-title">加工设备信息</div>
                <el-form label-width="100px">
                  <el-form-item label="加工设备">
                     <div class="flex-row">

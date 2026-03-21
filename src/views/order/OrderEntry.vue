@@ -1,120 +1,258 @@
 <template>
   <div class="order-entry-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>订单录入</span>
+      <div class="form-wrapper">
+        <div class="page-title">订单录入</div>
+        <el-form :model="orderForm" :rules="rules" ref="orderFormRef" label-width="120px" size="large" class="order-form">
+          <el-row :gutter="100">
+            <el-col :span="12">
+              <el-form-item label="生产单号" prop="orderNo">
+                <el-input v-model="orderForm.orderNo" placeholder="请输入生产单号" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="客户名称" prop="customerId">
+                <el-select 
+                  v-model="orderForm.customerId" 
+                  placeholder="请选择或输入客户名称" 
+                  style="width: 100%" 
+                  filterable 
+                  allow-create 
+                  default-first-option
+                >
+                  <el-option
+                    v-for="item in customerOptions"
+                    :key="item.id"
+                    :label="item.name"
+                    :value="item.id"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="100">
+            <el-col :span="12">
+              <el-form-item label="产品名称" prop="productName">
+                <el-input v-model="orderForm.productName" placeholder="请输入产品名称" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="规格型号" prop="specification">
+                <el-input v-model="orderForm.specification" placeholder="请输入规格型号" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="100">
+            <el-col :span="12">
+              <el-form-item label="产品类型" prop="productType">
+                <el-radio-group v-model="orderForm.productType">
+                  <el-radio label="double_polished">双抛片</el-radio>
+                  <el-radio label="single_polished">单抛片</el-radio>
+                  <el-radio label="rough">毛坯片</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="工艺流程" prop="processId">
+                <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%">
+                  <el-option label="标准流程 A" value="p001" />
+                  <el-option label="定制流程 B" value="p002" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="100">
+            <el-col :span="12">
+              <el-form-item label="产品数量" prop="quantity">
+                <el-input v-model.number="orderForm.quantity" type="number" placeholder="请输入数量" min="1" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <!-- 分批次日期 -->
+              <el-form-item label="分批交付日期" class="batch-date-group">
+                <div class="batch-list-wrapper">
+                  <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
+                    <el-date-picker
+                      v-model="orderForm.batchDates[index]"
+                      type="date"
+                      placeholder="选择日期"
+                      style="width: 100%"
+                    />
+                    <el-button 
+                      type="danger" 
+                      :icon="Delete" 
+                      circle 
+                      plain
+                      class="ml-2"
+                      @click="removeBatchDate(index)" 
+                      v-if="orderForm.batchDates.length > 1" 
+                    />
+                  </div>
+                </div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <!-- 将按钮组放在右侧列 -->
+              <el-form-item label=" ">
+                <div class="right-actions-wrapper">
+                  <el-button type="primary" plain @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3" class="action-btn">
+                    + 添加批次
+                  </el-button>
+                  <el-button type="primary" @click="submitForm(orderFormRef)" class="action-btn">提交订单</el-button>
+                  <el-button @click="resetForm(orderFormRef)" class="action-btn">重置表单</el-button>
+                </div>
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </el-form>
+      </div>
+    </el-card>
+
+    <!-- 订单数据展示区域 -->
+    <el-card style="margin-top: 20px;">
+      <div class="page-title-container">
+        <div class="page-title">生产查询表格</div>
+        <div>
+          <el-button type="primary" size="large" @click="showQueryDialog = true">
+            <el-icon><Search /></el-icon> 订单查询
+          </el-button>
+          <el-button type="success" plain size="large" @click="showColumnSetting = true">
+            <el-icon><Setting /></el-icon> 选择打印列
+          </el-button>
+          <el-button type="primary" plain size="large" @click="printTable">
+            <el-icon><Printer /></el-icon> 打印当前列
+          </el-button>
         </div>
-      </template>
-      <el-form :model="orderForm" :rules="rules" ref="orderFormRef" label-width="120px">
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="生产单号" prop="orderNo">
-              <el-input v-model="orderForm.orderNo" placeholder="请输入生产单号" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="客户名称" prop="customerName">
-              <el-input v-model="orderForm.customerName" placeholder="请输入客户名称" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="产品名称" prop="productName">
-              <el-input v-model="orderForm.productName" placeholder="请输入产品名称" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="规格型号" prop="specification">
-              <el-input v-model="orderForm.specification" placeholder="请输入规格型号" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="产品类型" prop="productType">
-              <el-radio-group v-model="orderForm.productType">
-                <el-radio label="double_polished">双抛片</el-radio>
-                <el-radio label="single_polished">单抛片</el-radio>
-                <el-radio label="rough">毛坯片</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="工艺流程" prop="processId">
-              <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%">
-                <el-option label="标准流程 A" value="p001" />
-                <el-option label="定制流程 B" value="p002" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
+      </div>
 
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <!-- 分批次日期 -->
-            <el-form-item label="分批交付日期">
-              <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
-                <el-date-picker
-                  v-model="orderForm.batchDates[index]"
-                  type="date"
-                  placeholder="选择日期"
-                  style="margin-right: 10px; flex: 1;"
-                />
-                <el-button type="danger" :icon="Delete" circle @click="removeBatchDate(index)" v-if="orderForm.batchDates.length > 1" />
-              </div>
-              <el-button type="primary" link @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3">+ 添加批次</el-button>
-            </el-form-item>
-          </el-col>
-        </el-row>
+      <!-- 结果表格 -->
+      <el-table :data="tableData" border style="width: 100%">
+        <template v-for="col in columns" :key="col.prop">
+          <el-table-column
+            v-if="col.visible"
+            :prop="col.prop"
+            :label="col.label"
+            :min-width="col.minWidth"
+            :sortable="col.sortable"
+          >
+            <template v-if="col.prop === 'productType'" #default="scope">
+              <el-tag>{{ getProductTypeName(scope.row.productType) }}</el-tag>
+            </template>
+            <template v-if="col.prop === 'status'" #default="scope">
+              <el-tag :type="getStatusType(scope.row.status)">{{ scope.row.status }}</el-tag>
+            </template>
+          </el-table-column>
+        </template>
+        <!-- 操作列 -->
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="scope">
+            <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id)">
+              <template #reference>
+                <el-button type="danger" size="small" :icon="Delete" plain>删除</el-button>
+              </template>
+            </el-popconfirm>
+          </template>
+        </el-table-column>
+      </el-table>
 
-        <el-form-item>
-          <el-button type="primary" @click="submitForm(orderFormRef)">提交订单</el-button>
-          <el-button @click="resetForm(orderFormRef)">重置</el-button>
+      <!-- 分页 -->
+      <div class="pagination-container">
+        <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="total"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
+      </div>
+    </el-card>
+
+    <!-- 列设置弹窗 -->
+    <el-dialog v-model="showColumnSetting" title="表格列设置" width="400px">
+      <el-checkbox-group v-model="visibleColumns">
+        <div v-for="col in allColumns" :key="col.prop" class="column-checkbox">
+          <el-checkbox :label="col.prop">{{ col.label }}</el-checkbox>
+        </div>
+      </el-checkbox-group>
+    </el-dialog>
+
+    <!-- 订单查询弹窗 -->
+    <el-dialog v-model="showQueryDialog" title="订单查询" width="600px">
+      <el-form :model="queryForm" label-width="100px" class="query-form-dialog">
+        <el-form-item label="生产单号">
+          <el-input v-model="queryForm.orderNo" placeholder="请输入生产单号" />
+        </el-form-item>
+        <el-form-item label="客户名称">
+          <el-input v-model="queryForm.customerName" placeholder="请输入客户名称" />
+        </el-form-item>
+        <el-form-item label="下单日期">
+          <el-date-picker
+            v-model="queryForm.dateRange"
+            type="daterange"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+          />
         </el-form-item>
       </el-form>
-    </el-card>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" :icon="Search" @click="handleQueryDialog">查询</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
-import { Delete } from '@element-plus/icons-vue'
+import { Delete, Search, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productionOrderCreate } from '@/api/production'
+import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
+import { getCustomerList } from '@/api/customer'
 import dayjs from 'dayjs'
+import printJS from 'print-js'
 
 interface OrderForm {
   orderNo: string
-  customerName: string
+  customerId: number | string | undefined // 允许是 string (用户自己输入的客户名)
   productName: string
   specification: string
   productType: string
   processId: string
+  quantity: number | undefined
   batchDates: string[]
 }
 
 const orderFormRef = ref<FormInstance>()
 const orderForm = reactive<OrderForm>({
   orderNo: '',
-  customerName: '',
+  customerId: undefined,
   productName: '',
   specification: '',
   productType: 'double_polished',
   processId: '',
+  quantity: undefined,
   batchDates: ['']
 })
 
 const loading = ref(false)
+const customerOptions = ref<any[]>([])
 
 const rules = reactive<FormRules>({
   orderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
-  customerName: [{ required: true, message: '请输入客户名称', trigger: 'blur' }],
+  customerId: [{ required: true, message: '请选择客户名称', trigger: 'change' }],
   productName: [{ required: true, message: '请输入产品名称', trigger: 'blur' }],
   productType: [{ required: true, message: '请选择产品类型', trigger: 'change' }],
-  processId: [{ required: true, message: '请选择工艺流程', trigger: 'change' }]
+  processId: [{ required: true, message: '请选择工艺流程', trigger: 'change' }],
+  quantity: [{ required: true, message: '请输入产品数量', trigger: 'blur' }]
 })
 
 const addBatchDate = () => {
@@ -136,18 +274,20 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const payload = {
           order_no: orderForm.orderNo,
           production_no: `PROD-${Date.now()}`,
-          customer_id: 1, // 这里前端原表单没有选择客户ID，给个默认值以通过接口校验
-          product_id: 1,  // 同上
+          // 如果用户是自己输入的客户名字(此时 customerId 是 string)，为了防止后端报错(后端需要 int)，我们传 1(默认/未知客户) 或看后端是否支持传名称新建。
+          // 暂时如果输入的是文本，传默认客户ID 1，如果选择的是已有的，传真实的ID。
+          customer_id: typeof orderForm.customerId === 'number' ? orderForm.customerId : 1, 
+          product_id: 1,  // 假设产品暂无独立表，或者先给默认值
           product_name: orderForm.productName,
           specification: orderForm.specification,
-          quantity: 100, // 默认数量
+          quantity: orderForm.quantity || 1, // 使用填写的数量
           delivery_date: orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
           product_type: orderForm.productType,
           process_id: 1, // 模拟
           batch_dates: orderForm.batchDates.filter(d => d).map((d, idx) => ({
             batch_no: idx + 1,
             batch_date: dayjs(d).format('YYYY-MM-DD'),
-            quantity: 100
+            quantity: Math.floor((orderForm.quantity || 1) / orderForm.batchDates.filter(d => d).length) || 1 // 确保数量至少为 1
           }))
         }
         
@@ -155,6 +295,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         if (res.code === 200) {
           ElMessage.success('订单提交成功！')
           resetForm(formEl)
+          fetchList() // 提交成功后自动刷新下方表格
         } else {
           ElMessage.error(res.message || '提交失败')
         }
@@ -173,13 +314,271 @@ const resetForm = (formEl: FormInstance | undefined) => {
   if (!formEl) return
   formEl.resetFields()
   orderForm.batchDates = ['']
+  orderForm.quantity = undefined
+  orderForm.customerId = undefined
+}
+
+// ---------------- 订单查询部分逻辑 ----------------
+
+const queryForm = reactive({
+  orderNo: '',
+  customerName: '',
+  dateRange: [] as string[]
+})
+
+// 打印配置
+const allColumns = [
+  { prop: 'orderNo', label: '生产单号', minWidth: '110', sortable: true },
+  { prop: 'customerName', label: '客户名称', minWidth: '90', sortable: true },
+  { prop: 'productName', label: '产品名称', minWidth: '110', sortable: false },
+  { prop: 'specification', label: '规格型号', minWidth: '105', sortable: false },
+  { prop: 'productType', label: '产品类型', minWidth: '75', sortable: false },
+  { prop: 'processName', label: '工艺流程', minWidth: '130', sortable: false },
+  { prop: 'quantity', label: '数量', minWidth: '100', sortable: false },
+  { prop: 'orderDate', label: '下单日期', minWidth: '120', sortable: true },
+  { prop: 'status', label: '状态', minWidth: '100', sortable: false }
+]
+const printColumns = ref(allColumns.map(c => c.prop))
+const visibleColumns = ref(allColumns.map(c => c.prop))
+
+const columns = computed(() => {
+  return allColumns.map(col => ({
+    ...col,
+    visible: visibleColumns.value.includes(col.prop)
+  }))
+})
+
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+const showColumnSetting = ref(false)
+const showQueryDialog = ref(false)
+
+// 表格数据
+const tableData = ref<any[]>([])
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await productionOrderList({
+      orderNo: queryForm.orderNo,
+      customerName: queryForm.customerName
+      // dateRange 如果后端支持的话可以加上
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        ...item,
+        orderNo: item.order_no,
+        productName: item.product_name,
+        productType: item.product_type,
+        customerName: item.customer?.customer_name || '未知客户',
+        processName: item.process?.process_name || '暂无工艺',
+        orderDate: dayjs(item.CreatedAt).format('YYYY-MM-DD'),
+        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
+  }
+}
+
+const fetchCustomerData = async () => {
+  try {
+    const res = await getCustomerList()
+    if (res.code === 200) {
+      customerOptions.value = (res.data || []).map((c: any) => ({
+        id: c.id,
+        name: c.customer_name || c.name // 兼容不同后端的字段名
+      }))
+    }
+  } catch (error) {
+    console.error('获取客户列表失败:', error)
+  }
+}
+
+onMounted(() => {
+  fetchList()
+  fetchCustomerData()
+})
+
+const getProductTypeName = (type: string) => {
+  const map: Record<string, string> = {
+    'double_polished': '双抛片',
+    'single_polished': '单抛片',
+    'rough': '毛坯片'
+  }
+  return map[type] || type
+}
+
+const getStatusType = (status: string) => {
+  if (status === '已完成') return 'success'
+  if (status === '生产中') return 'primary'
+  if (status === '待排产') return 'info'
+  return undefined
+}
+
+const handleQuery = () => {
+  currentPage.value = 1
+  fetchList()
+}
+
+const handleQueryDialog = () => {
+  handleQuery()
+  showQueryDialog.value = false
+}
+
+const resetQuery = () => {
+  queryForm.orderNo = ''
+  queryForm.customerName = ''
+  queryForm.dateRange = []
+  handleQuery()
+}
+
+const handleDelete = async (id: number) => {
+  if (!id) return
+  try {
+    const res = await productionOrderDelete(id)
+    if (res.code === 200) {
+      ElMessage.success('删除成功')
+      fetchList() // 重新加载列表
+    } else {
+      ElMessage.error(res.message || '删除失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '删除报错')
+  }
+}
+
+const handleSizeChange = (val: number) => {
+  pageSize.value = val
+}
+
+const handleCurrentChange = (val: number) => {
+  currentPage.value = val
+}
+
+const printTable = () => {
+  const properties = columns.value.filter(col => col.visible).map(col => ({
+    field: col.prop,
+    displayName: col.label
+  }))
+
+  if (properties.length === 0) {
+    ElMessage.warning('请至少选择一列打印')
+    return
+  }
+  
+  if (tableData.value.length === 0) {
+    ElMessage.warning('没有可打印的数据')
+    return
+  }
+
+  const printData = tableData.value.map(row => {
+    const newRow: any = { ...row }
+    newRow.productType = getProductTypeName(row.productType)
+    newRow.status = row.status === 'pending' ? '待排产' : (row.status === 'completed' ? '已完成' : '生产中')
+    return newRow
+  })
+
+  printJS({
+    printable: printData,
+    properties: properties,
+    type: 'json',
+    header: '<h2 style="text-align:center;">订单查询表</h2>',
+    gridHeaderStyle: 'border: 1px solid #ccc; padding: 8px; text-align: center; background-color: #f8f8f8;',
+    gridStyle: 'border: 1px solid #ccc; padding: 8px; text-align: center;'
+  })
 }
 </script>
 
 <style scoped>
+.order-entry-container {
+  /* 移除局部背景和padding，交由全局控制 */
+}
+
+.form-wrapper {
+  max-width: 1000px; /* 限制一下最大宽度防止全屏时输入框过长 */
+  margin-left: 0;
+  padding: 0px 0;
+}
+
+/* 移除 OrderEntry.vue 里原本对标题额外的处理，完全交给全局样式 */
+
+
+
+.batch-date-group {
+  margin-bottom: 0; /* 让添加批次按钮和下方操作区的间距更紧凑 */
+}
+
+.batch-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
 .batch-date-item {
   display: flex;
   align-items: center;
+  margin-bottom: 10px;
+  width: 100%;
+}
+
+.right-actions-wrapper {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end; /* 将按钮靠右对齐 */
+  gap: 20px;
+  align-items: center;
+  width: 100%;
+}
+
+.action-btn {
+  /* 去掉 flex: 1，恢复固定宽度，让按钮大小保持一致 */
+  width: 120px;
+  height: 40px;
+  font-size: 14px;
+}
+
+.mt-2 {
+  margin-top: 10px;
+}
+
+.ml-2 {
+  margin-left: 10px;
+}
+
+/* ================= 订单查询部分样式 ================= */
+
+.form-actions-inline {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+}
+
+/* 表格头部和内容字体加大加粗 */
+:deep(.el-table th.el-table__cell) {
+  font-size: 16px;
+  font-weight: bold;
+  color: #333;
+}
+:deep(.el-table td.el-table__cell) {
+  font-size: 15px;
+}
+
+.pagination-container {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+}
+.column-checkbox {
   margin-bottom: 10px;
 }
 </style>

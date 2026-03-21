@@ -30,11 +30,6 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('../views/order/OrderEntry.vue')
       },
       {
-        path: 'order/query',
-        name: 'OrderQuery',
-        component: () => import('../views/order/OrderQuery.vue')
-      },
-      {
         path: 'sales/statement',
         name: 'Statement',
         component: () => import('../views/sales/Statement.vue')

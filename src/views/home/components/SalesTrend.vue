@@ -1,19 +1,16 @@
 <template>
   <div>
     <el-card style="height: calc(50vh - 40px);">
-      <template #header>
-        <div class="card-header">
-          <span>销售走势</span>
-          <div class="header-controls">
-            <el-radio-group v-model="rangeLabel" size="small" @change="handleRangeChange">
-              <el-radio-button label="7天">7天</el-radio-button>
-              <el-radio-button label="15天">15天</el-radio-button>
-              <el-radio-button label="30天">30天</el-radio-button>
-            </el-radio-group>
-            <!-- Date Picker could be added here if needed, but sticking to simpler controls for now to match style -->
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">销售走势</div>
+        <div class="header-controls">
+          <el-radio-group v-model="rangeLabel" size="small" @change="handleRangeChange">
+            <el-radio-button label="7天">7天</el-radio-button>
+            <el-radio-button label="15天">15天</el-radio-button>
+            <el-radio-button label="30天">30天</el-radio-button>
+          </el-radio-group>
         </div>
-      </template>
+      </div>
       <div id="salesTrend" style="height: 100%; min-height: 300px;"></div>
     </el-card>
   </div>

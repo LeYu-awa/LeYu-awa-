@@ -1,12 +1,17 @@
 <template>
   <div class="comprehensive-query-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>综合查询</span>
-          <el-button @click="showColumnSetting = true">表格设置</el-button>
+      <div class="page-title-container">
+        <div class="page-title">综合查询</div>
+        <div>
+          <el-button type="success" plain @click="showColumnSetting = true">
+            <el-icon><Setting /></el-icon> 选择打印列
+          </el-button>
+          <el-button type="primary" plain @click="printTable">
+            <el-icon><Printer /></el-icon> 打印当前列
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <!-- 多维度查询表单 -->
       <el-form :inline="true" :model="queryForm" class="demo-form-inline">
@@ -75,10 +80,11 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch, computed, onMounted } from 'vue'
-import { Search, Printer } from '@element-plus/icons-vue'
+import { Search, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productionOrderList } from '@/api/production'
 import dayjs from 'dayjs'
+import printJS from 'print-js'
 
 const queryForm = reactive({
   orderNo: '',
@@ -180,7 +186,40 @@ const resetQuery = () => {
 }
 
 const printTable = () => {
-  window.print()
+  // 获取当前表格中可见的列
+  const properties = columns.value.filter(col => col.visible).map(col => ({
+    field: col.prop,
+    displayName: col.label
+  }))
+
+  if (properties.length === 0) {
+    ElMessage.warning('请至少选择一列进行打印')
+    return
+  }
+
+  // 构造要打印的数据
+  const printData = tableData.value.map(row => {
+    const newRow: any = {}
+    properties.forEach(prop => {
+      newRow[prop.field] = row[prop.field]
+    })
+    return newRow
+  })
+
+  // 使用 print-js 打印 JSON 数据
+  printJS({
+    printable: printData,
+    properties: properties,
+    type: 'json',
+    header: '<h2 style="text-align:center;">生产订单综合查询表</h2>',
+    style: `
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+      th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+      th { background-color: #f5f7fa; color: #333; font-weight: bold; }
+    `,
+    gridHeaderStyle: 'font-weight: bold; border: 1px solid #ddd; text-align: center;',
+    gridStyle: 'border: 1px solid #ddd; text-align: center;'
+  })
 }
 
 // 监听列变化，强制刷新表格以解决某些渲染问题

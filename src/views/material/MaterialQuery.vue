@@ -1,11 +1,7 @@
 <template>
   <div class="material-query-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>主-辅材料查询</span>
-        </div>
-      </template>
+      <div class="page-title">主-辅材料查询</div>
 
       <!-- 顶部查询条件区 -->
       <div class="query-area">

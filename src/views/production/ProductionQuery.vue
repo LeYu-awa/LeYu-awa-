@@ -3,14 +3,12 @@
     
     <!-- 上半部分：销售订单查询模块 -->
     <el-card class="mb-30">
-      <template #header>
-        <div class="card-header">
-          <span>销售订单查询</span>
-          <el-button type="success" plain size="small" @click="handleExportSales">
-            <el-icon><Download /></el-icon> 导出Excel
-          </el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">销售订单查询</div>
+        <el-button type="success" plain size="small" @click="handleExportSales">
+          <el-icon><Download /></el-icon> 导出Excel
+        </el-button>
+      </div>
 
       <!-- 查询条件区 -->
       <div class="query-area">
@@ -32,10 +30,10 @@
             />
           </el-form-item>
           <el-form-item label="采购单号">
-            <el-input v-model="salesQueryForm.purchaseOrderNo" placeholder="请输入" clearable />
+            <el-input v-model="salesQueryForm.purchaseOrderNo" placeholder="请输入" clearable style="width: 150px" />
           </el-form-item>
           <el-form-item label="产品规格">
-            <el-input v-model="salesQueryForm.productSpec" placeholder="请输入" clearable />
+            <el-input v-model="salesQueryForm.productSpec" placeholder="请输入" clearable style="width: 150px" />
           </el-form-item>
           <el-form-item label="待交数量 ≥">
             <el-input v-model="salesQueryForm.pendingQty" type="number" placeholder="请输入" clearable style="width: 100px" />
@@ -88,14 +86,12 @@
 
     <!-- 下半部分：生产查询模块 -->
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>生产查询</span>
-          <el-button type="success" plain size="small" @click="handleExportProduction">
-            <el-icon><Download /></el-icon> 导出Excel
-          </el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">生产查询</div>
+        <el-button type="success" plain size="small" @click="handleExportProduction">
+          <el-icon><Download /></el-icon> 导出Excel
+        </el-button>
+      </div>
 
       <!-- 查询条件区 -->
       <div class="query-area">
@@ -117,10 +113,10 @@
             />
           </el-form-item>
           <el-form-item label="采购单号">
-            <el-input v-model="prodQueryForm.purchaseOrderNo" placeholder="请输入" clearable />
+            <el-input v-model="prodQueryForm.purchaseOrderNo" placeholder="请输入" clearable style="width: 150px" />
           </el-form-item>
           <el-form-item label="产品规格">
-            <el-input v-model="prodQueryForm.productSpec" placeholder="请输入" clearable />
+            <el-input v-model="prodQueryForm.productSpec" placeholder="请输入" clearable style="width: 150px" />
           </el-form-item>
           <el-form-item label="工序">
             <el-select v-model="prodQueryForm.process" placeholder="请选择" style="width: 100px">
@@ -374,7 +370,18 @@ onMounted(() => {
   color: #E6A23C;
 }
 :deep(.el-form-item) {
-  margin-bottom: 0;
+  margin-bottom: 15px;
   margin-right: 15px;
+}
+/* 解决多选框和选择框导致高度不一致的问题 */
+:deep(.el-form-item__content) {
+  display: flex;
+  align-items: center;
+}
+/* 给表单增加 flex wrap 属性使其自然换行 */
+.demo-form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 </style>

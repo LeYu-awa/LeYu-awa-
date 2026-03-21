@@ -1,12 +1,10 @@
 <template>
   <div class="customer-management-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>客户信息管理</span>
-          <el-button type="primary" @click="handleAdd">新增客户</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">客户信息管理</div>
+        <el-button type="primary" @click="handleAdd">新增客户</el-button>
+      </div>
 
       <!-- 搜索栏 -->
       <div class="search-bar">

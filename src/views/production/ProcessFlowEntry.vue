@@ -1,22 +1,23 @@
 <template>
   <div class="process-flow-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <div class="header-left">
-            <span class="title">生产工艺流程录入</span>
-            <el-tag type="info" class="ml-10">建立生产工艺流程录入端，方便后续调用</el-tag>
-          </div>
-          <div class="header-actions">
-            <el-button type="success" plain @click="handleExport">
-              <el-icon><Download /></el-icon> 导出
-            </el-button>
-            <el-button type="primary" @click="handleAdd">
-              <el-icon><Plus /></el-icon> 新增工艺流程
-            </el-button>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">
+          生产工艺流程录入
+          <el-tag type="info" class="ml-10" style="font-weight: normal; margin-left: 10px;">建立生产工艺流程录入端，方便后续调用</el-tag>
         </div>
-      </template>
+        <div class="header-actions">
+          <el-button type="success" plain @click="showColumnSetting = true">
+            <el-icon><Setting /></el-icon> 选择打印列
+          </el-button>
+          <el-button type="primary" plain @click="printTable">
+            <el-icon><Printer /></el-icon> 打印当前列
+          </el-button>
+          <el-button type="primary" @click="handleAdd">
+            <el-icon><Plus /></el-icon> 新增工艺流程
+          </el-button>
+        </div>
+      </div>
 
       <!-- 查询条件区 -->
       <div class="query-area">
@@ -53,32 +54,15 @@
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
       >
-        <el-table-column prop="processCode" label="工艺编号" width="120" fixed />
-        <el-table-column prop="materialCode" label="我司物料编码" width="150" />
-        <el-table-column prop="productType" label="产品类型" width="150" />
-        <el-table-column prop="customer" label="客户" width="100" />
-        <el-table-column prop="customerMaterialNo" label="客户物料号" width="150" />
-        <el-table-column prop="spec" label="规格" width="150" />
-        <el-table-column prop="supplier" label="供应商" width="100" />
-        <el-table-column prop="incomingSize" label="来料尺寸" width="100" />
-        <el-table-column prop="cutting" label="开料" width="100" />
-        <el-table-column prop="cuttingTolerance" label="开料公差" width="100" />
-        <el-table-column prop="shaping" label="整形" width="100" />
-        <el-table-column prop="shapingTolerance" label="整形公差" width="100" />
-        <el-table-column prop="rounding" label="滚圆" width="100" />
-        <el-table-column prop="roundingTolerance" label="滚圆公差" width="100" />
-        <el-table-column prop="carving" label="精雕" width="100" />
-        <el-table-column prop="carvingTolerance" label="精雕公差" width="100" />
-        <el-table-column prop="wireCuttingSpec" label="线切割(投入)规格" width="150" />
-        <el-table-column prop="grindingSpec" label="研磨规格" width="120" />
-        <el-table-column prop="grindingThickness" label="研磨中心厚度" width="120" />
-        <el-table-column prop="grindingTolerance" label="研磨公差" width="100" />
-        <el-table-column prop="roughPolishingSpec" label="粗抛规格" width="120" />
-        <el-table-column prop="polishingThickness" label="抛光中心厚度" width="120" />
-        <el-table-column prop="roughPolishingTolerance" label="粗抛公差" width="100" />
-        <el-table-column prop="finePolishingSpec" label="精抛规格" width="120" />
-        <el-table-column prop="finePolishingThickness" label="精抛中心厚度" width="120" />
-        <el-table-column prop="finePolishingTolerance" label="精抛公差" width="100" />
+        <template v-for="col in columns" :key="col.prop">
+          <el-table-column
+            v-if="col.visible"
+            :prop="col.prop"
+            :label="col.label"
+            :width="col.width"
+            :fixed="col.fixed"
+          />
+        </template>
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="scope">
             <el-button type="primary" link size="small" @click="handleEdit(scope.row)">编辑</el-button>
@@ -100,6 +84,17 @@
         />
       </div>
     </el-card>
+
+    <!-- 列设置弹窗 -->
+    <el-dialog v-model="showColumnSetting" title="表格列设置" width="600px">
+      <el-checkbox-group v-model="visibleColumns">
+        <el-row :gutter="20">
+          <el-col :span="8" v-for="col in allColumns" :key="col.prop" class="column-checkbox">
+            <el-checkbox :label="col.prop">{{ col.label }}</el-checkbox>
+          </el-col>
+        </el-row>
+      </el-checkbox-group>
+    </el-dialog>
 
     <!-- 新增/编辑弹窗 -->
     <el-dialog
@@ -276,10 +271,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { Plus, Search, Download } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { Plus, Search, Setting, Printer } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { processList, processCreate, processUpdate, processDelete } from '@/api/process'
+import printJS from 'print-js'
 
 // 查询表单
 const queryForm = reactive({
@@ -296,8 +292,49 @@ const pageSize = ref(10)
 const total = ref(0)
 const loading = ref(false)
 
+const showColumnSetting = ref(false)
+
 // 表格数据
 const tableData = ref<any[]>([])
+
+// 所有列定义
+const allColumns = [
+  { prop: 'processCode', label: '工艺编号', width: '120', fixed: 'left' },
+  { prop: 'materialCode', label: '我司物料编码', width: '150' },
+  { prop: 'productType', label: '产品类型', width: '150' },
+  { prop: 'customer', label: '客户', width: '100' },
+  { prop: 'customerMaterialNo', label: '客户物料号', width: '150' },
+  { prop: 'spec', label: '规格', width: '150' },
+  { prop: 'supplier', label: '供应商', width: '100' },
+  { prop: 'incomingSize', label: '来料尺寸', width: '100' },
+  { prop: 'cutting', label: '开料', width: '100' },
+  { prop: 'cuttingTolerance', label: '开料公差', width: '100' },
+  { prop: 'shaping', label: '整形', width: '100' },
+  { prop: 'shapingTolerance', label: '整形公差', width: '100' },
+  { prop: 'rounding', label: '滚圆', width: '100' },
+  { prop: 'roundingTolerance', label: '滚圆公差', width: '100' },
+  { prop: 'carving', label: '精雕', width: '100' },
+  { prop: 'carvingTolerance', label: '精雕公差', width: '100' },
+  { prop: 'wireCuttingSpec', label: '线切割(投入)规格', width: '150' },
+  { prop: 'grindingSpec', label: '研磨规格', width: '120' },
+  { prop: 'grindingThickness', label: '研磨中心厚度', width: '120' },
+  { prop: 'grindingTolerance', label: '研磨公差', width: '100' },
+  { prop: 'roughPolishingSpec', label: '粗抛规格', width: '120' },
+  { prop: 'polishingThickness', label: '抛光中心厚度', width: '120' },
+  { prop: 'roughPolishingTolerance', label: '粗抛公差', width: '100' },
+  { prop: 'finePolishingSpec', label: '精抛规格', width: '120' },
+  { prop: 'finePolishingThickness', label: '精抛中心厚度', width: '120' },
+  { prop: 'finePolishingTolerance', label: '精抛公差', width: '100' }
+]
+
+const visibleColumns = ref(allColumns.map(c => c.prop))
+
+const columns = computed(() => {
+  return allColumns.map(col => ({
+    ...col,
+    visible: visibleColumns.value.includes(col.prop)
+  }))
+})
 
 const fetchList = async () => {
   loading.value = true
@@ -480,8 +517,30 @@ const handleSave = async () => {
   }
 }
 
-const handleExport = () => {
-  ElMessage.success('正在导出Excel...')
+const printTable = () => {
+  const properties = columns.value.filter(col => col.visible).map(col => ({
+    field: col.prop,
+    displayName: col.label
+  }))
+
+  if (properties.length === 0) {
+    ElMessage.warning('请至少选择一列进行打印')
+    return
+  }
+
+  if (tableData.value.length === 0) {
+    ElMessage.warning('没有可打印的数据')
+    return
+  }
+
+  printJS({
+    printable: tableData.value,
+    properties: properties,
+    type: 'json',
+    header: '<h2 style="text-align:center;">生产工艺流程表</h2>',
+    gridHeaderStyle: 'border: 1px solid #ccc; padding: 8px; text-align: center; background-color: #f8f8f8;',
+    gridStyle: 'border: 1px solid #ccc; padding: 8px; text-align: center;'
+  })
 }
 
 const handleSizeChange = (val: number) => {
@@ -497,32 +556,24 @@ const handleCurrentChange = (val: number) => {
 
 <style scoped>
 .process-flow-container {
-  padding: 20px;
-}
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.header-left {
-  display: flex;
-  align-items: center;
-}
-.title {
-  font-size: 16px;
-  font-weight: bold;
-  color: #303133;
-}
-.ml-10 {
-  margin-left: 10px;
+  /* 移除局部 padding/margin，交由全局控制 */
 }
 .query-area {
+  background-color: #f8f9fa;
+  padding: 20px;
+  border-radius: 4px;
   margin-bottom: 20px;
 }
 .pagination-container {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+.ml-10 {
+  margin-left: 10px;
+}
+.column-checkbox {
+  margin-bottom: 10px;
 }
 :deep(.dialog-form .el-form-item) {
   margin-bottom: 18px;

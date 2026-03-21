@@ -1,16 +1,14 @@
 <template>
   <div class="contract-review-list-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>合同评审列表</span>
-          <div class="header-actions">
-            <el-button type="primary" @click="handleAdd">
-              <el-icon><Plus /></el-icon> 新增合同评审
-            </el-button>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">合同评审列表</div>
+        <div class="header-actions">
+          <el-button type="primary" @click="handleAdd">
+            <el-icon><Plus /></el-icon> 新增合同评审
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <!-- 搜索区 -->
       <div class="search-area">

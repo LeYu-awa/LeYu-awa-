@@ -33,7 +33,8 @@ service.interceptors.response.use(
   },
   (error: any) => {
     console.log('err' + error)
-    ElMessage.error(error.message || '请求失败')
+    const backendMsg = error.response?.data?.message
+    ElMessage.error(backendMsg || error.message || '请求失败')
     return Promise.reject(error)
   }
 )

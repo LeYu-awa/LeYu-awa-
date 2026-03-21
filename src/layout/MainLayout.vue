@@ -1,11 +1,12 @@
 <template>
-  <el-container class="layout-container">
-    <el-aside :width="isCollapse ? '64px' : '256px'" class="aside-container">
-      <div class="logo">
-        <img :src="logo" alt="logo" />
-        <span v-show="!isCollapse">铜陵智芯半导体</span>
-      </div>
-      <el-menu
+  <el-container class="layout-container" @mousemove="handleMouseMove" @mouseup="handleMouseUp">
+    <div class="aside-wrapper" :style="{ width: isCollapse ? '64px' : asideWidth + 'px', flexShrink: 0 }">
+      <el-aside width="100%" class="aside-container">
+        <div class="logo">
+          <img :src="logo" alt="logo" />
+          <span v-show="!isCollapse">铜陵智芯半导体</span>
+        </div>
+        <el-menu
         :default-active="activeMenu"
         class="el-menu-vertical"
         :collapse="isCollapse"
@@ -18,13 +19,12 @@
           <el-icon><HomeFilled /></el-icon>
           <span>系统首页</span>
         </el-menu-item>
-        <el-sub-menu index="/order">
+        <el-sub-menu index="2">
           <template #title>
-            <el-icon><List /></el-icon>
+            <el-icon><Tickets /></el-icon>
             <span>订单管理</span>
           </template>
           <el-menu-item index="/order/entry">订单录入</el-menu-item>
-          <el-menu-item index="/order/query">订单查询</el-menu-item>
         </el-sub-menu>
         <el-sub-menu index="/sales">
           <template #title>
@@ -86,7 +86,13 @@
           <span>综合查询</span>
         </el-menu-item>
       </el-menu>
-    </el-aside>
+      </el-aside>
+      <div 
+        v-if="!isCollapse" 
+        class="resizer" 
+        @mousedown="handleMouseDown"
+      ></div>
+    </div>
     <el-container>
       <el-header>
         <div class="header-content">
@@ -149,9 +155,37 @@ const { userInfo } = storeToRefs(userStore)
 
 const activeMenu = computed(() => route.path)
 const isCollapse = ref(false)
+const asideWidth = ref(256)
+const isResizing = ref(false)
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
+}
+
+// 拖拽相关逻辑
+const handleMouseDown = (e: MouseEvent) => {
+  isResizing.value = true
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none' // 防止拖拽时选中文本
+}
+
+const handleMouseMove = (e: MouseEvent) => {
+  if (!isResizing.value) return
+  
+  let newWidth = e.clientX
+  // 限制最小和最大宽度，将最小宽度从 200 改为 150，允许向左拉伸更多
+  if (newWidth < 150) newWidth = 150
+  if (newWidth > 500) newWidth = 500
+  
+  asideWidth.value = newWidth
+}
+
+const handleMouseUp = () => {
+  if (isResizing.value) {
+    isResizing.value = false
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+  }
 }
 
 const handleCommand = (command: string) => {
@@ -168,19 +202,53 @@ const handleCommand = (command: string) => {
 .layout-container {
   height: 100vh;
 }
+
+.aside-wrapper {
+  position: relative;
+  height: 100%;
+  display: flex;
+  transition: width 0.3s;
+}
+
 .aside-container {
   background-color: #fff;
   box-shadow: 1px 0px 10px rgba(119, 119, 119, 0.27);
   z-index: 10;
   display: flex;
   flex-direction: column;
-  overflow: auto;
-  transition: width 0.3s;
+  overflow-x: hidden;
+  overflow-y: auto;
+  height: 100%;
+}
+
+.resizer {
+  position: absolute;
+  top: 0;
+  right: -3px; /* 稍微往外一点，方便鼠标抓取 */
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 20;
+  background-color: transparent;
+}
+
+.resizer:hover,
+.resizer:active {
+  background-color: #e4e7ed; /* 浅灰色 */
+}
+
+/* 隐藏侧边栏的滚动条但保留滚动功能 */
+.aside-container::-webkit-scrollbar {
+  display: none; /* Chrome Safari */
+}
+.aside-container {
+  -ms-overflow-style: none; /* IE 10+ */
+  scrollbar-width: none; /* Firefox */
 }
 
 .logo {
   height: 64px;
-  padding: 16px;
+  padding: 0 16px; /* 去掉上下 padding，避免撑破 64px */
   display: flex;
   align-items: center;
   border-bottom: 1px solid rgba(102, 102, 102, 0.13);
@@ -188,6 +256,7 @@ const handleCommand = (command: string) => {
   font-weight: bold;
   overflow: hidden;
   white-space: nowrap;
+  box-sizing: border-box; /* 确保 height: 64px 包含 border 和 padding */
 }
 
 .logo img {
@@ -235,7 +304,8 @@ const handleCommand = (command: string) => {
 
 .el-header {
   background-color: #fff;
-  border-bottom: 1px solid #dcdfe6;
+  border-bottom: 1px solid rgba(102, 102, 102, 0.13); /* 统一颜色 */
+  height: 64px; /* 统一高度，和 logo 的 64px 对应 */
   display: flex;
   align-items: center;
   padding: 0 20px;
@@ -271,9 +341,16 @@ const handleCommand = (command: string) => {
   text-align: center;
 }
 .el-main {
-  background-color: #f0f2f5;
-  padding: 20px;
+  background-color: #fff; /* 强制背景为纯白 */
+  padding: 0;
+  margin: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.el-main > div {
+  flex: 1;
 }
 .el-dropdown-link {
   cursor: pointer;

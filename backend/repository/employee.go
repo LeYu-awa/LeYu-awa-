@@ -53,7 +53,7 @@ func (r *EmployeeRepository) Delete(id uint) error {
 
 func (r *EmployeeRepository) NextEmployeeNo() (string, error) {
 	var employee models.Employee
-	err := r.DB.Order("employee_id desc").First(&employee).Error
+	err := r.DB.Unscoped().Order("employee_id desc").First(&employee).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return "E001", nil

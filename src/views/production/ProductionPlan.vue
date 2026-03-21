@@ -1,20 +1,17 @@
 <template>
   <div class="production-plan-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>生产排程计划</span>
-          <div class="header-actions">
-            <el-button type="primary" @click="handleSave">
-              <el-icon><Check /></el-icon> 保存排程
-            </el-button>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">生产排程计划</div>
+        <div class="header-actions">
+          <el-button type="primary" @click="handleSave">
+            <el-icon><Check /></el-icon> 保存排程
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <!-- 上半部分：生产订单信息 -->
       <div class="section-container">
-        <div class="section-title">生产订单信息</div>
         <el-alert
           title="根据客户工艺编码自动引入相关信息，若没有需手动填入"
           type="info"
@@ -123,14 +120,11 @@
 
       <!-- 下半部分：生产排程计划表格 -->
       <div class="section-container">
-        <div class="section-title">
-          <span>生产排程计划</span>
-          <div class="plan-actions">
-            <el-select v-model="currentOrderNo" placeholder="切换生产订单" style="width: 200px" @change="handleOrderChange">
-              <el-option label="PN26030001" value="PN26030001" />
-              <el-option label="PN26030002" value="PN26030002" />
-            </el-select>
-          </div>
+        <div class="plan-actions" style="margin-bottom: 15px; display: flex; justify-content: flex-end;">
+          <el-select v-model="currentOrderNo" placeholder="切换生产订单" style="width: 200px" @change="handleOrderChange">
+            <el-option label="PN26030001" value="PN26030001" />
+            <el-option label="PN26030002" value="PN26030002" />
+          </el-select>
         </div>
 
         <el-table
@@ -535,8 +529,7 @@ const handleSave = () => {
 }
 .input-with-button {
   display: flex;
-  gap: 10px;
-}
+  }
 .machine-cell {
   display: flex;
   justify-content: space-between;

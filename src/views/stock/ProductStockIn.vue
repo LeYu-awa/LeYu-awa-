@@ -1,11 +1,9 @@
 <template>
   <div class="stock-in-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>产品入库</span>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">产品入库</div>
+      </div>
 
       <el-form
         ref="stockInFormRef"
@@ -25,9 +23,9 @@
           </el-col>
         </el-row>
 
-        <el-row :gutter="20">
+        <el-row :gutter="30">
           <el-col :span="6">
-            <el-form-item label="生产单号" prop="orderNo" label-width="80px">
+            <el-form-item label="生产单号" prop="orderNo">
               <el-select
                 v-model="stockInForm.orderNo"
                 placeholder="请选择"
@@ -45,30 +43,30 @@
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="客户名称" label-width="80px">
+            <el-form-item label="客户名称">
               <el-input v-model="currentOrder.customerName" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="产品名称" label-width="80px">
+            <el-form-item label="产品名称">
               <el-input v-model="currentOrder.productName" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="规格型号" label-width="80px">
+            <el-form-item label="规格型号">
               <el-input v-model="currentOrder.specification" disabled />
             </el-form-item>
           </el-col>
         </el-row>
 
-        <el-row :gutter="20">
+        <el-row :gutter="30">
           <el-col :span="6">
-            <el-form-item label="单位" label-width="80px">
+            <el-form-item label="单位">
               <el-input v-model="currentOrder.unit" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="入库数量" prop="quantity" label-width="90px">
+            <el-form-item label="入库数量" prop="quantity">
               <el-input-number
                 v-model="stockInForm.quantity"
                 :min="0"
@@ -78,15 +76,15 @@
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="已入库数量" label-width="100px">
+            <el-form-item label="已入库数量">
               <el-input v-model="currentOrder.stockedQty" disabled />
               <div v-if="stockInForm.quantity > 0" class="qty-hint">
-                累计已入库数量: {{ totalStockedQty }}
+                累计已入库: {{ totalStockedQty }}
               </div>
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="入库单号" label-width="80px">
+            <el-form-item label="入库单号">
               <template #label>
                 <span>入库单号</span>
                 <el-tooltip content="格式：RK + 年月日 + 3 位序号（如 RK20250306001）" placement="top">
@@ -100,8 +98,8 @@
 
         <el-divider />
 
-        <el-row :gutter="20">
-          <el-col :span="12">
+        <el-row :gutter="30">
+          <el-col :span="8">
             <el-form-item label="入库日期" prop="stockDate">
               <el-date-picker
                 v-model="stockInForm.stockDate"
@@ -113,7 +111,7 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="8">
             <el-form-item label="仓库" prop="warehouse">
               <el-select v-model="stockInForm.warehouse" placeholder="请选择仓库" style="width: 100%">
                 <el-option label="成品仓 A" value="wh001" />
@@ -121,22 +119,27 @@
               </el-select>
             </el-form-item>
           </el-col>
+          <el-col :span="8">
+            <el-form-item label="操作员" prop="operator">
+              <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
+                <el-option
+                  v-for="item in userList"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
         </el-row>
 
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="stockInForm.remark" type="textarea" placeholder="请输入备注" />
-        </el-form-item>
-
-        <el-form-item label="操作员" prop="operator">
-          <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
-            <el-option
-              v-for="item in userList"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </el-select>
-        </el-form-item>
+        <el-row :gutter="30">
+          <el-col :span="24">
+            <el-form-item label="备注" prop="remark">
+              <el-input v-model="stockInForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+            </el-form-item>
+          </el-col>
+        </el-row>
 
         <el-form-item class="form-buttons">
           <el-button @click="handleCancel">取消</el-button>
@@ -231,7 +234,7 @@ const fetchInitialData = async () => {
     const orderRes = await productionOrderList()
     if (orderRes.code === 200) {
       orderList.value = (orderRes.data || []).map((o: any) => ({
-        orderNo: o.production_no, // 后端生成的生产单号
+        orderNo: o.production_no,
         customerName: o.customer?.customer_name || '',
         productName: o.product_name,
         specification: o.specification,
@@ -362,22 +365,33 @@ const handleCancel = () => {
 
 <style scoped>
 .stock-in-container {
-  padding: 0px;
+  padding: 20px;
 }
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  font-weight: bold;
 }
 .stock-in-form {
   max-width: 1200px;
   margin: 0 auto;
+  padding: 20px 0;
+}
+/* 统一 label 样式，防止换行和不对齐 */
+:deep(.el-form-item__label) {
+  font-weight: 500;
+  color: #606266;
+  white-space: nowrap;
 }
 .qty-hint {
   font-size: 12px;
   color: #909399;
   line-height: 1.5;
   margin-top: 4px;
+  position: absolute;
+  bottom: -20px;
+  left: 0;
 }
 .info-icon {
   margin-left: 4px;
@@ -387,19 +401,19 @@ const handleCancel = () => {
   vertical-align: middle;
 }
 .form-buttons {
-  margin-top: 30px;
+  margin-top: 40px;
   display: flex;
   justify-content: flex-end;
 }
 .records-preview {
-  margin-top: 60px;
-  width: 80%;
-  margin-left: auto;
-  margin-right: auto;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px dashed #ebeef5;
 }
 .records-preview h3 {
-  margin-bottom: 15px;
+  margin-bottom: 20px;
   font-size: 16px;
-  color: #606266;
+  color: #303133;
+  font-weight: bold;
 }
 </style>

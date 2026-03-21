@@ -3,11 +3,7 @@
     <el-row :gutter="8">
       <el-col :span="8">
         <el-card shadow="hover" class="stat-card">
-          <template #header>
-            <div class="card-header">
-              <span>今日销售额</span>
-            </div>
-          </template>
+          <div class="page-title">今日销售额</div>
           <div class="stat-value">
             {{ item.sales_amount || 0 }}
           </div>
@@ -15,11 +11,7 @@
       </el-col>
       <el-col :span="8">
         <el-card shadow="hover" class="stat-card">
-          <template #header>
-            <div class="card-header">
-              <span>今日销售笔数</span>
-            </div>
-          </template>
+          <div class="page-title">今日销售笔数</div>
           <div class="stat-value">
             {{ item.sales_count || 0 }}
           </div>
@@ -27,11 +19,7 @@
       </el-col>
       <el-col :span="8">
         <el-card shadow="hover" class="stat-card">
-          <template #header>
-            <div class="card-header">
-              <span>今日采购笔数</span>
-            </div>
-          </template>
+          <div class="page-title">今日采购笔数</div>
           <div class="stat-value">
             {{ item.purchase_count || 0 }}
           </div>
@@ -40,11 +28,7 @@
 
       <el-col :span="24" style="margin-top: 8px;">
         <el-card shadow="hover" class="todo-card">
-          <template #header>
-            <div class="card-header">
-              <span>待办事项</span>
-            </div>
-          </template>
+          <div class="page-title">待办事项</div>
           <div class="todo-grid">
             <div class="todo-item" @click="navigateTo('/stock/product_stock_in')">
               <el-statistic title="待入库" :value="item.stock_in_task_count || 0" />

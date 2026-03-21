@@ -52,15 +52,9 @@ func (r *ProductionOrderRepository) Create(order *models.ProductionOrder) error 
 }
 
 func (r *ProductionOrderRepository) CreateWithBatches(order *models.ProductionOrder) error {
-	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(order).Error; err != nil {
-			return err
-		}
-		for i := range order.BatchDates {
-			order.BatchDates[i].OrderID = order.OrderID
-		}
-		return tx.Create(&order.BatchDates).Error
-	})
+	// GORM 在 Create order 的时候会自动级联保存 order.BatchDates
+	// 所以如果切片为空或者长度为0，GORM会自动跳过，如果有数据，GORM会自动把新生成的 order.OrderID 赋给 BatchDates 并插入
+	return r.DB.Create(order).Error
 }
 
 func (r *ProductionOrderRepository) Update(order *models.ProductionOrder) error {
