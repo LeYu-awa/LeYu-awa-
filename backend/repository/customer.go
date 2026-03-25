@@ -16,7 +16,7 @@ func NewCustomerRepository(db *gorm.DB) *CustomerRepository {
 
 func (r *CustomerRepository) FindAll() ([]models.Customer, error) {
 	var customers []models.Customer
-	err := r.DB.Find(&customers).Error
+	err := r.DB.Order("customer_id DESC").Find(&customers).Error
 	return customers, err
 }
 
@@ -40,6 +40,33 @@ func (r *CustomerRepository) FindByCode(code string) (*models.Customer, error) {
 
 func (r *CustomerRepository) Create(customer *models.Customer) error {
 	return r.DB.Create(customer).Error
+}
+
+func (r *CustomerRepository) ExistsByCode(code string, excludeID int) (bool, error) {
+	var count int64
+	query := r.DB.Model(&models.Customer{}).Where("customer_code = ?", code)
+	if excludeID > 0 {
+		query = query.Where("customer_id <> ?", excludeID)
+	}
+	err := query.Count(&count).Error
+	return count > 0, err
+}
+
+func (r *CustomerRepository) ListAllCodes() ([]string, error) {
+	var rows []struct {
+		CustomerCode string `gorm:"column:customer_code"`
+	}
+	err := r.DB.Model(&models.Customer{}).Select("customer_code").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	codes := make([]string, 0, len(rows))
+	for i := range rows {
+		if rows[i].CustomerCode != "" {
+			codes = append(codes, rows[i].CustomerCode)
+		}
+	}
+	return codes, nil
 }
 
 func (r *CustomerRepository) Update(customer *models.Customer) error {
