@@ -148,8 +148,36 @@ const handleLogin = async () => {
 .login-container {
   height: 100vh;
   width: 100%;
-  background: url('https://pic2.zhimg.com/v2-8a3f4e5b9c1d2e3f4a5b6c7d8e9f0a1.jpg') center/cover no-repeat;
   position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(64, 128, 191, 0.32) 0, rgba(64, 128, 191, 0) 24%),
+    radial-gradient(circle at 82% 14%, rgba(37, 99, 235, 0.25) 0, rgba(37, 99, 235, 0) 26%),
+    linear-gradient(135deg, #0f172a 0%, #173a63 40%, #e9f1fb 40%, #f8fbff 100%);
+}
+
+.login-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 42%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.04) 0,
+      rgba(255, 255, 255, 0.04) 12px,
+      transparent 12px,
+      transparent 26px
+    );
+  pointer-events: none;
+}
+
+.login-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.1) 34%, transparent 52%);
+  pointer-events: none;
 }
 
 .login-box {
@@ -162,6 +190,7 @@ const handleLogin = async () => {
   padding: 40px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   backdrop-filter: blur(10px);
+  z-index: 1;
 }
 
 .login-tabs {
@@ -280,5 +309,29 @@ const handleLogin = async () => {
   margin-top: 15px;
   font-size: 12px;
   color: #d1d5db;
+}
+
+@media (max-width: 768px) {
+  .login-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(circle at top, rgba(64, 128, 191, 0.3), transparent 42%),
+      linear-gradient(180deg, #102038 0%, #173a63 45%, #edf3fb 100%);
+  }
+
+  .login-container::after {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.2) 0%, transparent 40%);
+  }
+
+  .login-box {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(100%, 420px);
+    padding: 28px 24px;
+  }
 }
 </style>

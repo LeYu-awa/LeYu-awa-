@@ -119,17 +119,20 @@ const handleSubmit = async () => {
 .user-layout {
   min-height: 100vh;
   padding: 10vh 0;
-  background: url("https://pic2.ziyuan.wang/user/tanfuhua/2024/08/v2-e2d0fa9819c540732a4e7e980d5b48a9_r_26ba0cd0fea17.jpg");
-  background-size: 100% 100%;
   display: flex;
   justify-content: center;
   align-items: flex-start;
+  background:
+    radial-gradient(circle at top center, rgba(80, 121, 158, 0.24) 0, rgba(80, 121, 158, 0) 30%),
+    linear-gradient(180deg, #eef5fb 0%, #dfeaf7 42%, #f7fbff 100%);
 }
 
 .box-card {
   width: 480px;
   border-radius: 8px;
   padding-bottom: 32px;
+  border: 1px solid rgba(80, 121, 158, 0.12);
+  box-shadow: 0 20px 45px rgba(80, 121, 158, 0.14);
 }
 
 .header {
@@ -162,5 +165,16 @@ const handleSubmit = async () => {
 
 .submit-btn {
   width: 100%;
+}
+
+@media (max-width: 768px) {
+  .user-layout {
+    padding: 32px 16px;
+    align-items: center;
+  }
+
+  .box-card {
+    width: min(100%, 480px);
+  }
 }
 </style>
