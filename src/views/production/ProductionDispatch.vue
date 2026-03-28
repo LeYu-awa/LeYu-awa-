@@ -38,6 +38,7 @@
           height="400"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
+          @row-click="loadProcessParams"
         >
           <el-table-column prop="processName" label="工序" width="150" />
           <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
@@ -81,13 +82,13 @@
            <!-- 左侧卡片：研磨工序详情 -->
            <el-col :span="12">
              <el-card shadow="hover">
-               <div class="page-title">研磨工序详情</div>
+               <div class="page-title">工艺参数</div>
                <el-form label-width="100px">
                  <el-form-item label="操作人">
                    <el-input v-model="processDetail.operator" readonly />
                  </el-form-item>
                  <el-form-item label="派工单号">
-                   <el-input v-model="processDetail.dispatchNo" readonly />
+                   <el-input v-model="processDetail.dispatchNo" />
                  </el-form-item>
                  <el-form-item label="加工厚度">
                    <el-input v-model="processDetail.thickness" readonly>
@@ -103,15 +104,20 @@
              </el-card>
            </el-col>
            
-           <!-- 右侧卡片：加工设备信息 -->
+           <!-- 右侧卡片：检验录入 -->
            <el-col :span="12">
              <el-card shadow="hover">
-               <div class="page-title">加工设备信息</div>
+               <div class="page-title">检验录入</div>
                <el-form label-width="100px">
+                 <el-form-item label="派工单号">
+                   <div class="flex-row">
+                     <el-input v-model="deviceInfo.dispatchNo" placeholder="手工录入单号" />
+                     <el-button type="primary" plain class="ml-10">扫描派工单号</el-button>
+                   </div>
+                 </el-form-item>
                  <el-form-item label="加工设备">
                     <div class="flex-row">
                       <el-input v-model="deviceInfo.device" />
-                      <el-button type="primary" plain class="ml-10">扫描派工单号</el-button>
                     </div>
                  </el-form-item>
                  <el-form-item label="检验员">
@@ -123,6 +129,9 @@
                       <el-input v-model="deviceInfo.unqualified" placeholder="不合格数" />
                       <el-input v-model="deviceInfo.defective" placeholder="不良品" />
                    </div>
+                 </el-form-item>
+                 <el-form-item label="备注">
+                   <el-input v-model="deviceInfo.remark" type="textarea" />
                  </el-form-item>
                </el-form>
              </el-card>
@@ -139,6 +148,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { workOrderOptions, dispatchReference, dispatchCreate } from '@/api/production'
 import { ElMessage } from 'element-plus'
+import { processList as fetchProcessList } from '@/api/process'
 
 const currentDate = ref(new Date().toLocaleDateString())
 
@@ -156,11 +166,13 @@ const processDetail = reactive({
 })
 
 const deviceInfo = reactive({
+  dispatchNo: '',
   device: '',
   inspector: '',
   qualified: '',
   unqualified: '',
-  defective: ''
+  defective: '',
+  remark: ''
 })
 
 onMounted(async () => {
@@ -190,10 +202,36 @@ onMounted(async () => {
       processDetail.dispatchNo = refRes.data.dispatch_no
       currentDate.value = refRes.data.default_date
     }
+    if (processList.value.length > 0) {
+      await loadProcessParams(processList.value[0])
+    }
   } catch (error) {
     console.error(error)
   }
 })
+
+const loadProcessParams = async (row: any) => {
+  try {
+    const res = await fetchProcessList({
+      name: row.productName,
+      product_type: ''
+    })
+    if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+      const p = res.data[0]
+      processDetail.operator = ''
+      processDetail.thickness = p.grinding_center_thickness || p.fine_polish_center_thickness || ''
+      processDetail.tolerance = p.grinding_tolerance || p.fine_polish_tolerance || ''
+    } else {
+      processDetail.operator = ''
+      processDetail.thickness = ''
+      processDetail.tolerance = ''
+    }
+  } catch {
+    processDetail.operator = ''
+    processDetail.thickness = ''
+    processDetail.tolerance = ''
+  }
+}
 
 </script>
 

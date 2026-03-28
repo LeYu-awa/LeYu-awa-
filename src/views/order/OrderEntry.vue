@@ -64,6 +64,21 @@
 
           <el-row :gutter="100">
             <el-col :span="12">
+              <el-form-item label="单价">
+                <el-input v-model.number="orderForm.unitPrice" type="number" placeholder="自动引用客户价格，可手动修改" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="报价文件">
+                <el-upload :auto-upload="false" :show-file-list="false" accept=".csv,.json" :on-change="handlePriceFile">
+                  <el-button>选择报价文件</el-button>
+                </el-upload>
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="100">
+            <el-col :span="12">
               <el-form-item label="产品数量" prop="quantity">
                 <el-input v-model.number="orderForm.quantity" type="number" placeholder="请输入数量" min="1" />
               </el-form-item>
@@ -142,6 +157,11 @@
             <template v-if="col.prop === 'status'" #default="scope">
               <el-tag :type="getStatusType(scope.row.status)">{{ scope.row.status }}</el-tag>
             </template>
+            <template v-if="col.prop === 'batchInfo'" #default="scope">
+              <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                <el-tag v-for="t in scope.row.batchTags" :key="t" type="info" size="small" effect="plain">{{ t }}</el-tag>
+              </div>
+            </template>
           </el-table-column>
         </template>
         <!-- 操作列 -->
@@ -211,7 +231,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { Delete, Search, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -227,6 +247,7 @@ interface OrderForm {
   specification: string
   productType: string
   processId: string
+  unitPrice?: number | undefined
   quantity: number | undefined
   batchDates: string[]
 }
@@ -239,12 +260,14 @@ const orderForm = reactive<OrderForm>({
   specification: '',
   productType: 'double_polished',
   processId: '',
+  unitPrice: undefined,
   quantity: undefined,
   batchDates: ['']
 })
 
 const loading = ref(false)
 const customerOptions = ref<any[]>([])
+const priceDict = ref<Record<string, number>>({})
 
 const rules = reactive<FormRules>({
   orderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
@@ -335,6 +358,7 @@ const allColumns = [
   { prop: 'productType', label: '产品类型', minWidth: '75', sortable: false },
   { prop: 'processName', label: '工艺流程', minWidth: '130', sortable: false },
   { prop: 'quantity', label: '数量', minWidth: '100', sortable: false },
+  { prop: 'batchInfo', label: '分批交付', minWidth: '200', sortable: false },
   { prop: 'orderDate', label: '下单日期', minWidth: '120', sortable: true },
   { prop: 'status', label: '状态', minWidth: '100', sortable: false }
 ]
@@ -374,6 +398,24 @@ const fetchList = async () => {
         customerName: item.customer?.customer_name || '未知客户',
         processName: item.process?.process_name || '暂无工艺',
         orderDate: dayjs(item.CreatedAt).format('YYYY-MM-DD'),
+        batchInfo: (() => {
+          const batches = (item.batch_dates || item.BatchDates || []).map((b: any) => {
+            const dt = b.batch_date || b.BatchDate
+            const qty = b.quantity || b.Quantity
+            const dateStr = dt ? dayjs(dt).format('YYYY-MM-DD') : ''
+            return qty ? `${dateStr}(${qty})` : dateStr
+          })
+          return batches.join('、')
+        })(),
+        batchTags: (() => {
+          const batches = (item.batch_dates || item.BatchDates || []).map((b: any) => {
+            const dt = b.batch_date || b.BatchDate
+            const qty = b.quantity || b.Quantity
+            const dateStr = dt ? dayjs(dt).format('YYYY-MM-DD') : ''
+            return qty ? `${dateStr}(${qty})` : dateStr
+          })
+          return batches
+        })(),
         status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
       }))
       total.value = tableData.value.length
@@ -404,6 +446,70 @@ const fetchCustomerData = async () => {
 onMounted(() => {
   fetchList()
   fetchCustomerData()
+})
+
+const getCustomerName = () => {
+  if (typeof orderForm.customerId === 'number') {
+    const it = customerOptions.value.find((i: any) => i.id === orderForm.customerId)
+    return it ? it.name : ''
+  }
+  if (typeof orderForm.customerId === 'string') return orderForm.customerId
+  return ''
+}
+
+const dictKey = () => {
+  const c = getCustomerName().toLowerCase().trim()
+  const p = (orderForm.productName || '').toLowerCase().trim()
+  const s = (orderForm.specification || '').toLowerCase().trim()
+  return `${c}|${p}|${s}`
+}
+
+const updatePrice = () => {
+  const key = dictKey()
+  if (key && priceDict.value[key] != null) {
+    orderForm.unitPrice = Number(priceDict.value[key])
+  }
+}
+
+const handlePriceFile = (file: any) => {
+  const f = file.raw as File
+  const reader = new FileReader()
+  reader.onload = () => {
+    try {
+      const text = String(reader.result || '')
+      if (f.name.endsWith('.json')) {
+        const obj = JSON.parse(text)
+        priceDict.value = obj || {}
+      } else {
+        const lines = text.split(/\r?\n/).filter(l => l.trim())
+        const header = lines[0].split(',').map(h => h.trim().toLowerCase())
+        const idxC = header.indexOf('customer')
+        const idxP = header.indexOf('product_name')
+        const idxS = header.indexOf('specification')
+        const idxPrice = header.indexOf('price')
+        const dict: Record<string, number> = {}
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(',')
+          const c = (cols[idxC] || '').toLowerCase().trim()
+          const p = (cols[idxP] || '').toLowerCase().trim()
+          const s = (cols[idxS] || '').toLowerCase().trim()
+          const key = `${c}|${p}|${s}`
+          const price = Number(cols[idxPrice] || 0)
+          if (key) dict[key] = price
+        }
+        priceDict.value = dict
+      }
+      updatePrice()
+      ElMessage.success('报价文件已载入')
+    } catch (e: any) {
+      ElMessage.error('报价文件解析失败')
+    }
+  }
+  reader.readAsText(f)
+}
+
+watch(() => [orderForm.customerId, orderForm.productName, orderForm.specification], () => {
+  updatePrice()
 })
 
 const getProductTypeName = (type: string) => {
@@ -481,7 +587,7 @@ const printTable = () => {
   const printData = tableData.value.map(row => {
     const newRow: any = { ...row }
     newRow.productType = getProductTypeName(row.productType)
-    newRow.status = row.status === 'pending' ? '待排产' : (row.status === 'completed' ? '已完成' : '生产中')
+    newRow.status = row.status
     return newRow
   })
 

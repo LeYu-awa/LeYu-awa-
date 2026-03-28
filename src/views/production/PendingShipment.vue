@@ -5,7 +5,7 @@
       <div class="page-title-container">
         <div class="page-title">
           待发货明细
-          <el-tag type="danger" effect="plain" style="margin-left: 10px; font-weight: normal;">显示延期未交货的产品</el-tag>
+          <el-tag type="danger" effect="plain" style="margin-left: 10px; font-weight: normal;">显示未完成订单明细</el-tag>
         </div>
       </div>
       
@@ -45,6 +45,10 @@
         <div class="page-title">
           今日交货明细
           <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ currentDate }}</el-tag>
+        </div>
+        <div style="margin: 10px 0;">
+          <el-date-picker v-model="selectedDate" type="date" placeholder="选择交期" format="YYYY/MM/DD" value-format="YYYY-MM-DD" style="margin-right: 10px;" />
+          <el-button type="primary" @click="fetchList(selectedDate)">查询</el-button>
         </div>
       </div>
 
@@ -89,14 +93,13 @@ const currentDate = dayjs().format('YYYY/MM/DD')
 const overdueList = ref<any[]>([])
 const todayList = ref<any[]>([])
 const loading = ref(false)
+const selectedDate = ref<string | undefined>(dayjs().format('YYYY-MM-DD'))
 
-const fetchList = async () => {
+const fetchList = async (date?: string) => {
   loading.value = true
   try {
-    const res = await pendingShipment()
+    const res = await pendingShipment(date)
     if (res.code === 200) {
-      // 后端返回的结构是 { code: 200, data: { overdueList: [...], todayList: [...] } }
-      // 直接取对应的数组即可，不需要用 map 去遍历整个 data
       const data = res.data || {}
       
       overdueList.value = (data.overdueList || []).map((item: any) => ({
@@ -129,7 +132,7 @@ const fetchList = async () => {
 }
 
 onMounted(() => {
-  fetchList()
+  fetchList(selectedDate.value)
 })
 
 const handleOrderClick = (row: any) => {
