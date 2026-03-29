@@ -177,6 +177,14 @@ func (r *MaterialInventoryRepository) DeleteInbound(id uint) error {
 	return r.DB.Delete(&models.MaterialInbound{}, id).Error
 }
 
+func (r *MaterialInventoryRepository) CountOutboundsBySourceInboundID(inboundID uint) (int64, error) {
+	var count int64
+	err := r.DB.Model(&models.MaterialOutbound{}).
+		Where("source_inbound_id = ?", inboundID).
+		Count(&count).Error
+	return count, err
+}
+
 func (r *MaterialInventoryRepository) FindOutboundByID(id uint) (*models.MaterialOutbound, error) {
 	var outbound models.MaterialOutbound
 	err := r.DB.First(&outbound, id).Error

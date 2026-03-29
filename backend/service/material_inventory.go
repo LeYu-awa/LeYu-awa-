@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -207,6 +208,22 @@ type MaterialQueryVO struct {
 	StockQty       float64 `json:"stockQty"`
 }
 
+type materialQueryAggregate struct {
+	MaterialCode      string
+	LatestInboundDate *time.Time
+	LatestInboundNo   string
+	Manufacturer      string
+	MaterialType      string
+	MaterialName      string
+	ProductType       string
+	Spec              string
+	Unit              string
+	InboundQty        float64
+	OutboundQty       float64
+	OutboundPerson    string
+	LatestOutboundAt  time.Time
+}
+
 func (s *MaterialInventoryService) ListInbound(filters map[string]string) ([]MaterialInboundVO, error) {
 	inbounds, err := s.repo.ListInbounds(normalizeFilterMap(filters))
 	if err != nil {
@@ -258,6 +275,10 @@ func (s *MaterialInventoryService) UpdateInbound(idStr string, input MaterialInb
 		if err != nil {
 			return err
 		}
+		outboundRefCount, err := txRepo.CountOutboundsBySourceInboundID(existing.ID)
+		if err != nil {
+			return err
+		}
 		newMaterial, supplierID, err := s.resolveMaterialForInbound(txRepo, input)
 		if err != nil {
 			return err
@@ -269,6 +290,11 @@ func (s *MaterialInventoryService) UpdateInbound(idStr string, input MaterialInb
 		updatedModel, err := s.buildInboundModel(txRepo, input, existing, newMaterial, supplierID)
 		if err != nil {
 			return err
+		}
+		if outboundRefCount > 0 {
+			if err := validateInboundUpdateWithOutboundRefs(existing, updatedModel); err != nil {
+				return err
+			}
 		}
 		oldNet := inboundNetQty(existing)
 		newNet := inboundNetQty(updatedModel)
@@ -323,6 +349,13 @@ func (s *MaterialInventoryService) DeleteInbound(idStr string) error {
 		inbound, err := txRepo.FindInboundByIDForUpdate(uint(id))
 		if err != nil {
 			return err
+		}
+		outboundRefCount, err := txRepo.CountOutboundsBySourceInboundID(inbound.ID)
+		if err != nil {
+			return err
+		}
+		if outboundRefCount > 0 {
+			return errors.New("cannot delete inbound record with outbound history")
 		}
 		material, err := txRepo.FindMaterialByIDForUpdate(inbound.MaterialID)
 		if err != nil {
@@ -539,42 +572,51 @@ func (s *MaterialInventoryService) ListQuery(filters map[string]string) ([]Mater
 	if err != nil {
 		return nil, err
 	}
-	materialIDs := materialIDsFromInbounds(inbounds)
+	materialIDs := appendMissingMaterialIDs(materialIDsFromInbounds(inbounds), materialIDsFromOutbounds(outbounds))
 	materialStocks, err := s.materialStockMap(materialIDs)
 	if err != nil {
 		return nil, err
 	}
-	outboundSummary := make(map[uint]float64)
-	lastOutboundPerson := make(map[uint]string)
-	lastOutboundTime := make(map[uint]time.Time)
+	reportMap := make(map[uint]*materialQueryAggregate)
+	for _, inbound := range inbounds {
+		aggregate := ensureMaterialQueryAggregate(reportMap, inbound.MaterialID, &inbound)
+		aggregate.InboundQty += inbound.InboundQty
+		if inbound.InboundDate != nil && (aggregate.LatestInboundDate == nil || inbound.InboundDate.After(*aggregate.LatestInboundDate)) {
+			ts := *inbound.InboundDate
+			aggregate.LatestInboundDate = &ts
+			aggregate.LatestInboundNo = inbound.InboundNo
+			aggregate.Manufacturer = inbound.SupplierName
+		}
+	}
 	for _, outbound := range outbounds {
-		outboundSummary[outbound.MaterialID] += outbound.OutboundQty
+		aggregate := ensureMaterialQueryAggregate(reportMap, outbound.MaterialID, nil)
+		aggregate.OutboundQty += outbound.OutboundQty
 		if outbound.OutboundDate != nil {
-			last, ok := lastOutboundTime[outbound.MaterialID]
-			if !ok || outbound.OutboundDate.After(last) {
-				lastOutboundTime[outbound.MaterialID] = *outbound.OutboundDate
-				lastOutboundPerson[outbound.MaterialID] = firstNonEmpty(outbound.ReceiverName, outbound.OutboundBy)
+			if aggregate.LatestOutboundAt.IsZero() || outbound.OutboundDate.After(aggregate.LatestOutboundAt) {
+				aggregate.LatestOutboundAt = *outbound.OutboundDate
+				aggregate.OutboundPerson = firstNonEmpty(outbound.ReceiverName, outbound.OutboundBy)
 			}
 		}
 	}
-	report := make([]MaterialQueryVO, 0, len(inbounds))
-	for _, inbound := range inbounds {
+	report := make([]MaterialQueryVO, 0, len(reportMap))
+	for materialID, aggregate := range reportMap {
 		report = append(report, MaterialQueryVO{
-			Date:           formatMaterialDate(inbound.InboundDate),
-			MaterialCode:   inbound.MaterialCode,
-			InboundNo:      inbound.InboundNo,
-			Manufacturer:   inbound.SupplierName,
-			MaterialType:   materialCategoryLabel(inbound.MaterialCategory),
-			MaterialName:   inbound.MaterialName,
-			ProductType:    inbound.ProductType,
-			Spec:           inbound.Specification,
-			Unit:           inbound.Unit,
-			InboundQty:     inbound.InboundQty,
-			OutboundQty:    outboundSummary[inbound.MaterialID],
-			OutboundPerson: lastOutboundPerson[inbound.MaterialID],
-			StockQty:       materialStocks[inbound.MaterialID],
+			Date:           formatMaterialDate(aggregate.LatestInboundDate),
+			MaterialCode:   aggregate.MaterialCode,
+			InboundNo:      aggregate.LatestInboundNo,
+			Manufacturer:   aggregate.Manufacturer,
+			MaterialType:   aggregate.MaterialType,
+			MaterialName:   aggregate.MaterialName,
+			ProductType:    aggregate.ProductType,
+			Spec:           aggregate.Spec,
+			Unit:           aggregate.Unit,
+			InboundQty:     aggregate.InboundQty,
+			OutboundQty:    aggregate.OutboundQty,
+			OutboundPerson: aggregate.OutboundPerson,
+			StockQty:       materialStocks[materialID],
 		})
 	}
+	sortMaterialQueryReport(report)
 	return report, nil
 }
 
@@ -786,6 +828,9 @@ func (s *MaterialInventoryService) resolveMaterialForInbound(txRepo *repository.
 }
 
 func (s *MaterialInventoryService) resolveMaterialForOutbound(txRepo *repository.MaterialInventoryRepository, input MaterialUseInput) (*models.Material, *models.MaterialInbound, error) {
+	if input.SourceInboundID == 0 && input.RecordID > 0 {
+		input.SourceInboundID = uint(input.RecordID)
+	}
 	var sourceInbound *models.MaterialInbound
 	var material *models.Material
 	var err error
@@ -817,29 +862,6 @@ func (s *MaterialInventoryService) resolveMaterialForOutbound(txRepo *repository
 		if err == nil {
 			if inbound, inboundErr := txRepo.FindLatestInboundByMaterialID(material.ID); inboundErr == nil {
 				sourceInbound = inbound
-			}
-			return material, sourceInbound, nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil, err
-		}
-	}
-	if input.RecordID > 0 {
-		material, err = txRepo.FindMaterialByID(uint(input.RecordID))
-		if err == nil {
-			if inbound, inboundErr := txRepo.FindLatestInboundByMaterialID(material.ID); inboundErr == nil {
-				sourceInbound = inbound
-			}
-			return material, sourceInbound, nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil, err
-		}
-		sourceInbound, err = txRepo.FindInboundByID(uint(input.RecordID))
-		if err == nil {
-			material, err = txRepo.FindMaterialByID(sourceInbound.MaterialID)
-			if err != nil {
-				return nil, nil, err
 			}
 			return material, sourceInbound, nil
 		}
@@ -1055,6 +1077,69 @@ func materialIDsFromOutbounds(outbounds []models.MaterialOutbound) []uint {
 		out = append(out, outbound.MaterialID)
 	}
 	return out
+}
+
+func appendMissingMaterialIDs(base []uint, more []uint) []uint {
+	seen := make(map[uint]struct{}, len(base))
+	for _, id := range base {
+		seen[id] = struct{}{}
+	}
+	for _, id := range more {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		base = append(base, id)
+	}
+	return base
+}
+
+func ensureMaterialQueryAggregate(reportMap map[uint]*materialQueryAggregate, materialID uint, inbound *models.MaterialInbound) *materialQueryAggregate {
+	if aggregate, ok := reportMap[materialID]; ok {
+		return aggregate
+	}
+	aggregate := &materialQueryAggregate{}
+	if inbound != nil {
+		aggregate.MaterialCode = inbound.MaterialCode
+		aggregate.LatestInboundNo = inbound.InboundNo
+		aggregate.Manufacturer = inbound.SupplierName
+		aggregate.MaterialType = materialCategoryLabel(inbound.MaterialCategory)
+		aggregate.MaterialName = inbound.MaterialName
+		aggregate.ProductType = inbound.ProductType
+		aggregate.Spec = inbound.Specification
+		aggregate.Unit = inbound.Unit
+		if inbound.InboundDate != nil {
+			ts := *inbound.InboundDate
+			aggregate.LatestInboundDate = &ts
+		}
+	}
+	reportMap[materialID] = aggregate
+	return aggregate
+}
+
+func sortMaterialQueryReport(report []MaterialQueryVO) {
+	sort.Slice(report, func(i, j int) bool {
+		if report[i].Date == report[j].Date {
+			return report[i].MaterialCode < report[j].MaterialCode
+		}
+		return report[i].Date > report[j].Date
+	})
+}
+
+func validateInboundUpdateWithOutboundRefs(existing, updated *models.MaterialInbound) error {
+	if existing == nil || updated == nil {
+		return nil
+	}
+	if existing.MaterialID != updated.MaterialID {
+		return errors.New("cannot change material of inbound record with outbound history")
+	}
+	if existing.InboundQty != updated.InboundQty {
+		return errors.New("cannot change inboundQty of inbound record with outbound history")
+	}
+	if existing.ReturnQty != updated.ReturnQty {
+		return errors.New("cannot change returnQty of inbound record with outbound history")
+	}
+	return nil
 }
 
 func normalizeFilterMap(filters map[string]string) map[string]string {
