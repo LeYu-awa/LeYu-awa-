@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
@@ -668,7 +669,10 @@ func (s *MaterialInventoryService) buildInboundModel(txRepo *repository.Material
 		inboundNo = existing.InboundNo
 	}
 	if inboundNo == "" {
-		inboundNo = generateMaterialNo("RK")
+		inboundNo, err = s.generateInboundNo(txRepo, material.SupplierCode, inboundDate)
+		if err != nil {
+			return nil, err
+		}
 	}
 	lineNo := input.LineNo
 	if existing != nil && lineNo <= 0 {
@@ -1196,6 +1200,32 @@ func normalizeOutboundType(value string) string {
 	default:
 		return strings.TrimSpace(value)
 	}
+}
+
+func (s *MaterialInventoryService) generateInboundNo(txRepo *repository.MaterialInventoryRepository, supplierCode string, inboundDate *time.Time) (string, error) {
+	dateValue := time.Now()
+	if inboundDate != nil {
+		dateValue = *inboundDate
+	}
+	prefix := fmt.Sprintf("RK%s%s", extractSupplierCodeLetters(supplierCode), dateValue.Format("20060102"))
+	count, err := txRepo.CountInboundsByNoPrefix(prefix)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s%03d", prefix, count+1), nil
+}
+
+func extractSupplierCodeLetters(value string) string {
+	var builder strings.Builder
+	for _, r := range strings.TrimSpace(value) {
+		if unicode.IsLetter(r) && r <= unicode.MaxASCII {
+			builder.WriteRune(unicode.ToUpper(r))
+		}
+	}
+	if builder.Len() == 0 {
+		return "X"
+	}
+	return builder.String()
 }
 
 func materialCategoryLabel(value string) string {

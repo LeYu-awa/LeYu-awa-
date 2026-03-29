@@ -136,6 +136,14 @@ func (r *MaterialInventoryRepository) CountInboundLines(inboundNo string) (int64
 	return count, err
 }
 
+func (r *MaterialInventoryRepository) CountInboundsByNoPrefix(prefix string) (int64, error) {
+	var count int64
+	err := r.DB.Model(&models.MaterialInbound{}).
+		Where("inbound_no LIKE ?", prefix+"%").
+		Count(&count).Error
+	return count, err
+}
+
 func (r *MaterialInventoryRepository) ListInbounds(filters map[string]string) ([]models.MaterialInbound, error) {
 	var inbounds []models.MaterialInbound
 	tx := r.DB.Model(&models.MaterialInbound{}).Order("inbound_date desc, inbound_no desc, line_no asc")
