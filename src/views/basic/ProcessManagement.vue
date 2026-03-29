@@ -35,6 +35,8 @@
         </el-table-column>
         <el-table-column prop="specification" label="规格" width="120" />
         <el-table-column prop="supplier" label="供应商" width="120" />
+        <el-table-column prop="roughness" label="粗糙度" width="120" />
+        <el-table-column prop="glossiness" label="光洁度" width="120" />
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="scope">
             <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
@@ -85,6 +87,8 @@
               <el-col :span="8"><el-form-item label="精抛规格"><el-input v-model="processForm.fine_polish_spec" /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="精抛中心厚度"><el-input v-model="processForm.fine_polish_center_thickness" /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="精抛公差"><el-input v-model="processForm.fine_polish_tolerance" /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="粗糙度"><el-input v-model="processForm.roughness" /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="光洁度"><el-input v-model="processForm.glossiness" /></el-form-item></el-col>
             </el-row>
           </el-tab-pane>
         </el-tabs>
@@ -133,6 +137,8 @@ interface ProcessRecord {
   fine_polish_spec: string
   fine_polish_center_thickness: string
   fine_polish_tolerance: string
+  roughness: string
+  glossiness: string
   remark: string
 }
 
@@ -164,6 +170,8 @@ const createDefaultForm = (): ProcessRecord => ({
   fine_polish_spec: '',
   fine_polish_center_thickness: '',
   fine_polish_tolerance: '',
+  roughness: '',
+  glossiness: '',
   remark: ''
 })
 
