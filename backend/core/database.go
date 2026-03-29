@@ -41,7 +41,6 @@ func AutoMigrate() {
 	err := global.DB.Set("gorm:table_options", "ENGINE=InnoDB").AutoMigrate(
 		&models.Role{},
 		&models.Permission{},
-		&models.RolePermission{},
 		&models.Employee{},
 		&models.User{},
 		&models.Customer{},
@@ -71,7 +70,10 @@ func AutoMigrate() {
 		&models.ProductStockReturn{},
 		&models.ContractReview{},
 		&models.InspectionEntry{},
-		&models.MaterialRecord{},
+		&models.Supplier{},
+		&models.Material{},
+		&models.MaterialInbound{},
+		&models.MaterialOutbound{},
 		&models.SalesStatementItem{},
 		&models.UserRole{},
 	)

@@ -82,8 +82,9 @@ func main() {
 
 	controller.InitInspectionEntryService(inspectionEntryRepo)
 
-	materialRecordRepo := repository.NewMaterialRecordRepository(global.DB)
-	controller.InitMaterialRecordService(materialRecordRepo)
+	materialInventoryRepo := repository.NewMaterialInventoryRepository(global.DB)
+	materialInventoryService := service.NewMaterialInventoryService(materialInventoryRepo)
+	controller.InitMaterialInventoryService(materialInventoryService)
 
 	salesStatementRepo := repository.NewSalesStatementRepository(global.DB)
 	controller.InitSalesStatementService(salesStatementRepo)

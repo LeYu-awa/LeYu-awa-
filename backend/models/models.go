@@ -269,7 +269,7 @@ type Role struct {
 	RoleID      int          `gorm:"primaryKey;autoIncrement;column:role_id;comment:角色ID" json:"role_id"`
 	RoleName    string       `gorm:"size:50;uniqueIndex;not null;column:role_name;comment:角色名称" json:"role_name"`
 	Description string       `gorm:"size:255;column:description;comment:描述" json:"description"`
-	Permissions []Permission `gorm:"many2many:role_permissions;joinForeignKey:role_id;joinReferences:permission_id" json:"permissions,omitempty"`
+	Permissions []Permission `gorm:"many2many:role_permissions;joinForeignKey:role_role_id;joinReferences:permission_permission_id" json:"permissions,omitempty"`
 	UserRoles   []UserRole   `gorm:"foreignKey:RoleID" json:"user_roles,omitempty"`
 }
 
@@ -280,17 +280,17 @@ type Permission struct {
 	PermissionName string `gorm:"size:100;not null;column:permission_name;comment:权限名称" json:"permission_name"`
 	PermissionCode string `gorm:"size:100;uniqueIndex;column:permission_code;comment:权限编码" json:"permission_code"`
 	Description    string `gorm:"size:255;column:description;comment:描述" json:"description"`
-	Roles          []Role `gorm:"many2many:role_permissions;joinForeignKey:permission_id;joinReferences:role_id" json:"roles,omitempty"`
+	Roles          []Role `gorm:"many2many:role_permissions;joinForeignKey:permission_permission_id;joinReferences:role_role_id" json:"roles,omitempty"`
 }
 
 // RolePermission 角色权限关联表
 type RolePermission struct {
 	BaseModel
-	ID           int         `gorm:"primaryKey;autoIncrement;column:id;comment:ID" json:"id"`
-	RoleID       int         `gorm:"not null;index;column:role_id;comment:角色ID" json:"role_id"`
-	Role         *Role       `gorm:"foreignKey:RoleID" json:"role,omitempty"`
-	PermissionID int         `gorm:"not null;index;column:permission_id;comment:权限ID" json:"permission_id"`
-	Permission   *Permission `gorm:"foreignKey:PermissionID" json:"permission,omitempty"`
+	PermissionPermissionID int         `gorm:"primaryKey;column:permission_permission_id;comment:权限ID" json:"permission_permission_id"`
+	RoleID                 int         `gorm:"not null;index;column:role_id;comment:角色ID" json:"role_id"`
+	Role                   *Role       `gorm:"foreignKey:RoleID" json:"role,omitempty"`
+	PermissionID           int         `gorm:"not null;index;column:permission_id;comment:权限ID" json:"permission_id"`
+	Permission             *Permission `gorm:"foreignKey:PermissionID" json:"permission,omitempty"`
 }
 
 // UserRole 用户角色关联表

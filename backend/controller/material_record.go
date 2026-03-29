@@ -1,26 +1,25 @@
 package controller
 
 import (
-	"erp-new/backend/repository"
-	"erp-new/backend/service"
 	"net/http"
-	"strings"
+
+	"erp-new/backend/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-var materialRecordService *service.MaterialRecordService
+var materialInventoryService *service.MaterialInventoryService
 
-func InitMaterialRecordService(repo *repository.MaterialRecordRepository) {
-	materialRecordService = service.NewMaterialRecordService(repo)
+func InitMaterialInventoryService(svc *service.MaterialInventoryService) {
+	materialInventoryService = svc
 }
 
 func ListMaterialIn(c *gin.Context) {
 	filters := map[string]string{
 		"materialCode": c.Query("materialCode"),
-		"manufacturer": c.Query("manufacturer"),
+		"supplierName": c.Query("manufacturer"),
 	}
-	list, err := materialRecordService.List(filters)
+	list, err := materialInventoryService.ListInbound(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -29,12 +28,12 @@ func ListMaterialIn(c *gin.Context) {
 }
 
 func CreateMaterialIn(c *gin.Context) {
-	var input service.MaterialRecordInput
+	var input service.MaterialInboundInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	item, err := materialRecordService.Create(input)
+	item, err := materialInventoryService.CreateInbound(input)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -44,12 +43,12 @@ func CreateMaterialIn(c *gin.Context) {
 
 func UpdateMaterialIn(c *gin.Context) {
 	id := c.Param("id")
-	var input service.MaterialRecordInput
+	var input service.MaterialInboundInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	item, err := materialRecordService.Update(id, input)
+	item, err := materialInventoryService.UpdateInbound(id, input)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -59,7 +58,7 @@ func UpdateMaterialIn(c *gin.Context) {
 
 func DeleteMaterialIn(c *gin.Context) {
 	id := c.Param("id")
-	if err := materialRecordService.Delete(id); err != nil {
+	if err := materialInventoryService.DeleteInbound(id); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
@@ -72,7 +71,7 @@ func ListMaterialOut(c *gin.Context) {
 		"materialType": c.Query("materialType"),
 		"spec":         c.Query("spec"),
 	}
-	list, err := materialRecordService.List(filters)
+	list, err := materialInventoryService.ListOutbound(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -86,7 +85,7 @@ func MaterialUse(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	item, err := materialRecordService.Use(input)
+	item, err := materialInventoryService.UseMaterial(input)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -100,7 +99,7 @@ func MaterialReturn(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	item, err := materialRecordService.Return(input)
+	item, err := materialInventoryService.ReturnMaterial(input)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -109,7 +108,7 @@ func MaterialReturn(c *gin.Context) {
 }
 
 func ListMaterialStock(c *gin.Context) {
-	list, err := materialRecordService.List(map[string]string{})
+	list, err := materialInventoryService.ListStock()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -123,11 +122,11 @@ func ListMaterialQuery(c *gin.Context) {
 		"materialName": c.Query("materialName"),
 		"manufacturer": c.Query("manufacturer"),
 		"spec":         c.Query("spec"),
+		"queryItem":    c.Query("queryItem"),
+		"startDate":    c.Query("startDate"),
+		"endDate":      c.Query("endDate"),
 	}
-	if q := strings.TrimSpace(c.Query("queryItem")); q != "" && q != "所有" {
-		filters["materialType"] = q
-	}
-	list, err := materialRecordService.List(filters)
+	list, err := materialInventoryService.ListQuery(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -136,16 +135,10 @@ func ListMaterialQuery(c *gin.Context) {
 }
 
 func ListMaterialAlarm(c *gin.Context) {
-	list, err := materialRecordService.List(map[string]string{})
+	list, err := materialInventoryService.ListAlarm()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	alarm := make([]service.MaterialRecordVO, 0)
-	for _, item := range list {
-		if item.Alarm != "" || item.OrderedQty > 0 {
-			alarm = append(alarm, item)
-		}
-	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": alarm})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
 }
