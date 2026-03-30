@@ -328,11 +328,13 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 			Quantity:          order.Quantity,
 		}
 
+		// 今日交货明细：只看交货日期是选定日期的订单
 		if isSameDay(order.DeliveryDate, baseDate) {
 			result.TodayList = append(result.TodayList, item)
 		}
 
-		if order.DeliveryDate.Before(startOfDay(baseDate)) && order.OrderStatus != "shipped" {
+		// 待发货明细：显示所有未发货的订单（包括延期和未来的）
+		if order.OrderStatus != "shipped" {
 			result.OverdueList = append(result.OverdueList, item)
 		}
 	}

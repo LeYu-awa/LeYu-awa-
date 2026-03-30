@@ -106,6 +106,69 @@ func InitRoutes(r *gin.Engine) {
 		processGroup.DELETE("/:id", controller.DeleteProcess)
 	}
 
+	// 兼容工艺路线配置的路径
+	processStepsGroup := r.Group("/api/process")
+	processStepsGroup.Use(middleware.JWTAuth())
+	{
+		processStepsGroup.GET("/steps/:code", controller.ListProcessRouteByCode)
+		processStepsGroup.POST("/steps", controller.ReplaceProcessRoute)
+	}
+
+	processRouteGroup := r.Group("/api/process_route")
+	processRouteGroup.Use(middleware.JWTAuth())
+	{
+		processRouteGroup.GET("", controller.ListProcessRoute)
+		processRouteGroup.POST("", controller.ReplaceProcessRoute)
+	}
+
+	processCatalogGroup := r.Group("/api/process_catalog")
+	processCatalogGroup.Use(middleware.JWTAuth())
+	{
+		processCatalogGroup.GET("", controller.ListProcessCatalog)
+		processCatalogGroup.POST("", controller.CreateProcessCatalog)
+		processCatalogGroup.PUT("/:id", controller.UpdateProcessCatalog)
+		processCatalogGroup.DELETE("/:id", controller.DeleteProcessCatalog)
+	}
+
+	processTaskGroup := r.Group("/api/process_task")
+	processTaskGroup.Use(middleware.JWTAuth())
+	{
+		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
+		processTaskGroup.GET("", controller.ListProcessTasks)
+		processTaskGroup.PUT("/:id/dispatch", controller.DispatchProcessTask)
+	}
+
+	// 兼容任务与排程路径
+	tasksGroup := r.Group("/api/tasks")
+	tasksGroup.Use(middleware.JWTAuth())
+	{
+		tasksGroup.GET("/unscheduled", controller.ListUnscheduledTasks)
+		tasksGroup.GET("/awaiting-dispatch", controller.ListAwaitingDispatch)
+		tasksGroup.POST("/dispatch", controller.DispatchTasks)
+	}
+
+	processScheduleGroup := r.Group("/api/process_schedule")
+	processScheduleGroup.Use(middleware.JWTAuth())
+	{
+		processScheduleGroup.POST("/generate", controller.GenerateProcessSchedule)
+	}
+
+	processParamGroup := r.Group("/api/process_param")
+	processParamGroup.Use(middleware.JWTAuth())
+	{
+		processParamGroup.GET("/template", controller.ListProcessParamTemplates)
+		processParamGroup.POST("/template", controller.ReplaceProcessParamTemplates)
+		processParamGroup.GET("/values", controller.ListProcessParamValues)
+		processParamGroup.POST("/values", controller.SaveProcessParamValues)
+	}
+
+	scheduleGroup := r.Group("/api/schedule")
+	scheduleGroup.Use(middleware.JWTAuth())
+	{
+		scheduleGroup.POST("/save", controller.SaveSchedule)
+		scheduleGroup.POST("/generate-today", controller.GenerateToday)
+	}
+
 	stockGroup := r.Group("/api/stock")
 	stockGroup.Use(middleware.JWTAuth())
 	{
@@ -248,5 +311,14 @@ func InitRoutes(r *gin.Engine) {
 	salesStatementGroup.Use(middleware.JWTAuth())
 	{
 		salesStatementGroup.GET("", controller.ListSalesStatement)
+	}
+
+	customerPriceGroup := r.Group("/api/customer_price")
+	customerPriceGroup.Use(middleware.JWTAuth())
+	{
+		customerPriceGroup.GET("", controller.ListCustomerPrices)
+		customerPriceGroup.POST("", controller.CreateCustomerPrice)
+		customerPriceGroup.PUT("/:id", controller.UpdateCustomerPrice)
+		customerPriceGroup.DELETE("/:id", controller.DeleteCustomerPrice)
 	}
 }

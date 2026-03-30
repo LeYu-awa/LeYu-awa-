@@ -16,13 +16,13 @@ func NewProductionOrderRepository(db *gorm.DB) *ProductionOrderRepository {
 
 func (r *ProductionOrderRepository) FindAll() ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("Process").Preload("BatchDates").Find(&orders).Error
+	err := r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").Find(&orders).Error
 	return orders, err
 }
 
 func (r *ProductionOrderRepository) FindByID(id uint) (*models.ProductionOrder, error) {
 	var order models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("Process").Preload("BatchDates").First(&order, id).Error
+	err := r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").First(&order, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (r *ProductionOrderRepository) FindByID(id uint) (*models.ProductionOrder, 
 
 func (r *ProductionOrderRepository) FindByOrderNo(orderNo string) (*models.ProductionOrder, error) {
 	var order models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("Process").Preload("BatchDates").Where("order_no = ?", orderNo).First(&order).Error
+	err := r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").Where("order_no = ?", orderNo).First(&order).Error
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (r *ProductionOrderRepository) FindByOrderNo(orderNo string) (*models.Produ
 
 func (r *ProductionOrderRepository) FindByProductionNo(productionNo string) (*models.ProductionOrder, error) {
 	var order models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("Process").Preload("BatchDates").Where("production_no = ?", productionNo).First(&order).Error
+	err := r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").Where("production_no = ?", productionNo).First(&order).Error
 	if err != nil {
 		return nil, err
 	}

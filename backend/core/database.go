@@ -49,6 +49,8 @@ func AutoMigrate() {
 		&models.Team{},
 		&models.Process{},
 		&models.ProcessParameter{},
+		&models.ProcessRoute{},
+		&models.ProcessTask{},
 		&models.WorkOrder{},
 		&models.WorkOrderExec{},
 		&models.Dispatch{},
@@ -77,6 +79,9 @@ func AutoMigrate() {
 		&models.MaterialOutbound{},
 		&models.SalesStatementItem{},
 		&models.UserRole{},
+		&models.ProcessCatalog{},
+		&models.ProcessParamTemplate{},
+		&models.ProcessParamValue{},
 	)
 
 	global.DB.Exec("SET FOREIGN_KEY_CHECKS = 1")

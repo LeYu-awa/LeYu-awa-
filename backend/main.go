@@ -57,6 +57,19 @@ func main() {
 	dispatchRepo := repository.NewDispatchRepository(global.DB)
 	controller.InitDispatchService(dispatchRepo)
 
+	processRouteRepo := repository.NewProcessRouteRepository(global.DB)
+	controller.InitProcessRouteService(processRouteRepo)
+
+	processTaskRepo := repository.NewProcessTaskRepository(global.DB)
+	processParamRepo := repository.NewProcessParamRepository(global.DB)
+	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
+	controller.InitProcessScheduleService(processTaskRepo)
+
+	processCatalogRepo := repository.NewProcessCatalogRepository(global.DB)
+	controller.InitProcessCatalogService(processCatalogRepo)
+
+	controller.InitProcessParamService(processParamRepo)
+
 	statisticRepo := repository.NewStatisticRepository(global.DB)
 	controller.InitStatisticService(statisticRepo)
 
@@ -88,6 +101,9 @@ func main() {
 
 	salesStatementRepo := repository.NewSalesStatementRepository(global.DB)
 	controller.InitSalesStatementService(salesStatementRepo)
+
+	customerPriceRepo := repository.NewCustomerPriceRepository(global.DB)
+	controller.InitCustomerPriceService(customerPriceRepo)
 
 	r := gin.Default()
 	routes.InitRoutes(r)

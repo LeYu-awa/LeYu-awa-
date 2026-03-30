@@ -1,0 +1,119 @@
+package repository
+
+import (
+	"erp-new/backend/models"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+type ProcessTaskRepository struct {
+	DB *gorm.DB
+}
+
+func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
+	return &ProcessTaskRepository{DB: db}
+}
+
+func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, planQty int, taskDate time.Time, routes []models.ProcessRoute, params map[string]string) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		for _, rt := range routes {
+			task := models.ProcessTask{
+				ProductionOrderNo: orderNo,
+				ProcessCode:       processCode,
+				Sequence:          rt.Sequence,
+				StepName:          rt.StepName,
+				StepGroup:         rt.StepGroup,
+				PlanQuantity:      planQty,
+				TaskDate:          taskDate,
+				ProcessParams:     params[rt.StepName],
+				DispatchStatus:    func() string {
+					if taskDate.IsZero() {
+						return "unplanned"
+					}
+					return "pending"
+				}(),
+			}
+			if err := tx.Create(&task).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (r *ProcessTaskRepository) ScheduleOrderTasks(orderNo string, date time.Time) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").
+		Updates(map[string]interface{}{
+			"task_date":       date,
+			"dispatch_status": "pending",
+		}).Error
+}
+
+func (r *ProcessTaskRepository) List(date time.Time, status string) ([]models.ProcessTask, error) {
+	var tasks []models.ProcessTask
+	tx := r.DB.Model(&models.ProcessTask{}).Order("step_group asc, sequence asc")
+	if !date.IsZero() {
+		tx = tx.Where("task_date = ?", date)
+	}
+	if status != "" {
+		tx = tx.Where("dispatch_status = ?", status)
+	}
+	err := tx.Find(&tasks).Error
+	return tasks, err
+}
+
+func (r *ProcessTaskRepository) UpdateDispatch(id int, shift, machine, operator string, when time.Time) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("task_id = ?", id).
+		Updates(map[string]interface{}{
+			"dispatch_status": "done",
+			"dispatch_shift":  shift,
+			"machine_name":    machine,
+			"operator_name":   operator,
+			"dispatch_time":   when,
+		}).Error
+}
+
+func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift string) error {
+  updates := map[string]interface{}{}
+  if !planDate.IsZero() {
+    updates["task_date"] = planDate
+    updates["dispatch_status"] = "pending"
+  }
+  if planQty > 0 {
+    updates["plan_quantity"] = planQty
+  }
+	if shift != "" {
+		updates["shift"] = shift
+	}
+  if len(updates) == 0 {
+    return nil
+  }
+  return r.DB.Model(&models.ProcessTask{}).
+    Where("task_id = ?", id).
+    Updates(updates).Error
+}
+
+func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) error {
+	// 首先，如果存在 unplanned 的任务，且指定了订单号，我们需要先将其状态更新为 pending 并设置日期
+	if orderNo != "" {
+		r.DB.Model(&models.ProcessTask{}).
+			Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").
+			Updates(map[string]interface{}{
+				"task_date":       date,
+				"dispatch_status": "pending",
+			})
+	}
+
+	tx := r.DB.Model(&models.ProcessTask{}).
+		Where("task_date = ?", date).
+		Where("dispatch_status <> ?", "done")
+	if orderNo != "" {
+		tx = tx.Where("production_order_no = ?", orderNo)
+	}
+	return tx.Updates(map[string]interface{}{
+		"dispatch_status": "pending",
+	}).Error
+}

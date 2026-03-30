@@ -1,0 +1,35 @@
+package repository
+
+import (
+	"erp-new/backend/models"
+	"gorm.io/gorm"
+)
+
+type ProcessRouteRepository struct {
+	DB *gorm.DB
+}
+
+func NewProcessRouteRepository(db *gorm.DB) *ProcessRouteRepository {
+	return &ProcessRouteRepository{DB: db}
+}
+
+func (r *ProcessRouteRepository) ListByProcessCode(processCode string) ([]models.ProcessRoute, error) {
+	var routes []models.ProcessRoute
+	err := r.DB.Where("process_code = ?", processCode).Order("sequence asc").Find(&routes).Error
+	return routes, err
+}
+
+func (r *ProcessRouteRepository) Replace(processCode string, routes []models.ProcessRoute) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("process_code = ?", processCode).Delete(&models.ProcessRoute{}).Error; err != nil {
+			return err
+		}
+		if len(routes) > 0 {
+			if err := tx.Create(&routes).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+

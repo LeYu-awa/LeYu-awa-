@@ -83,6 +83,68 @@ type ProcessParameter struct {
 	Process     Process `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
 }
 
+// ProcessRoute 工艺路线表
+type ProcessRoute struct {
+  BaseModel
+  RouteID     int    `gorm:"primaryKey;autoIncrement;column:route_id;comment:路线ID" json:"route_id"`
+  ProcessCode string `gorm:"size:50;index;column:process_code;comment:工艺编码" json:"process_code"`
+  Sequence    int    `gorm:"not null;column:sequence;comment:工序序号" json:"sequence"`
+  StepName    string `gorm:"size:100;not null;column:step_name;comment:工序名称" json:"step_name"`
+  StepGroup   string `gorm:"size:100;not null;column:step_group;comment:工序组" json:"step_group"`
+}
+
+// ProcessTask 工序任务表
+type ProcessTask struct {
+  BaseModel
+  TaskID            int       `gorm:"primaryKey;autoIncrement;column:task_id;comment:任务ID" json:"task_id"`
+  ProductionOrderNo string    `gorm:"size:50;index;column:production_order_no;comment:生产单号" json:"production_order_no"`
+  ProcessCode       string    `gorm:"size:50;index;column:process_code;comment:工艺编码" json:"process_code"`
+  Sequence          int       `gorm:"not null;column:sequence;comment:工序序号" json:"sequence"`
+  StepName          string    `gorm:"size:100;not null;column:step_name;comment:工序名称" json:"step_name"`
+  StepGroup         string    `gorm:"size:100;not null;column:step_group;comment:工序组" json:"step_group"`
+  PlanQuantity      int       `gorm:"not null;default:0;column:plan_quantity;comment:计划数量" json:"plan_quantity"`
+  ProcessParams     string    `gorm:"type:text;column:process_params;comment:工艺参数JSON" json:"process_params"`
+  TaskDate          time.Time `gorm:"column:task_date;comment:任务日期" json:"task_date"`
+  Shift             string    `gorm:"size:20;column:shift;comment:计划班次" json:"shift"`
+  DispatchStatus    string    `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:派工状态" json:"dispatch_status"`
+  DispatchShift     string    `gorm:"size:20;column:dispatch_shift;comment:派工班次" json:"dispatch_shift"`
+  MachineName       string    `gorm:"size:50;column:machine_name;comment:机台/设备" json:"machine_name"`
+  OperatorName      string    `gorm:"size:50;column:operator_name;comment:操作工" json:"operator_name"`
+  DispatchTime      *time.Time `gorm:"column:dispatch_time;comment:派工时间" json:"dispatch_time,omitempty"`
+}
+
+type ProcessCatalog struct {
+  BaseModel
+  CatalogID   int    `gorm:"primaryKey;autoIncrement;column:catalog_id" json:"catalog_id"`
+  ProcessCode string `gorm:"size:50;uniqueIndex;column:process_code" json:"process_code"`
+  Remark      string `gorm:"size:200;column:remark" json:"remark"`
+}
+
+type ProcessParamTemplate struct {
+  BaseModel
+  TemplateID  int    `gorm:"primaryKey;autoIncrement;column:template_id" json:"template_id"`
+  ProcessCode string `gorm:"size:50;index;column:process_code" json:"process_code"`
+  StepName    string `gorm:"size:100;index;column:step_name" json:"step_name"`
+  ParamName   string `gorm:"size:100;column:param_name" json:"param_name"`
+  ParamField  string `gorm:"size:100;column:param_field" json:"param_field"`
+  ParamType   string `gorm:"size:20;column:param_type" json:"param_type"`
+  ParamUnit   string `gorm:"size:20;column:param_unit" json:"param_unit"`
+  IsRequired  bool   `gorm:"column:is_required" json:"is_required"`
+  SortOrder   int    `gorm:"column:sort_order" json:"sort_order"`
+  DefaultValue string `gorm:"size:200;column:default_value" json:"default_value"`
+  Options     string `gorm:"type:text;column:options" json:"options"`
+}
+
+type ProcessParamValue struct {
+  BaseModel
+  ValueID     int    `gorm:"primaryKey;autoIncrement;column:value_id" json:"value_id"`
+  ProcessCode string `gorm:"size:50;index;column:process_code" json:"process_code"`
+  StepName    string `gorm:"size:100;index;column:step_name" json:"step_name"`
+  ParamField  string `gorm:"size:100;index;column:param_field" json:"param_field"`
+  ParamValue  string `gorm:"size:200;column:param_value" json:"param_value"`
+  ParamUnit   string `gorm:"size:20;column:param_unit" json:"param_unit"`
+}
+
 // WorkOrder 工单表
 type WorkOrder struct {
 	BaseModel
@@ -269,7 +331,7 @@ type Role struct {
 	RoleID      int          `gorm:"primaryKey;autoIncrement;column:role_id;comment:角色ID" json:"role_id"`
 	RoleName    string       `gorm:"size:50;uniqueIndex;not null;column:role_name;comment:角色名称" json:"role_name"`
 	Description string       `gorm:"size:255;column:description;comment:描述" json:"description"`
-	Permissions []Permission `gorm:"many2many:role_permissions;joinForeignKey:RoleRoleID;joinReferences:PermissionPermissionID" json:"permissions,omitempty"`
+	Permissions []Permission `gorm:"many2many:role_permissions;joinForeignKey:RoleID;joinReferences:PermissionID" json:"permissions,omitempty"`
 	UserRoles   []UserRole   `gorm:"foreignKey:RoleID" json:"user_roles,omitempty"`
 }
 
@@ -280,16 +342,16 @@ type Permission struct {
 	PermissionName string `gorm:"size:100;not null;column:permission_name;comment:权限名称" json:"permission_name"`
 	PermissionCode string `gorm:"size:100;uniqueIndex;column:permission_code;comment:权限编码" json:"permission_code"`
 	Description    string `gorm:"size:255;column:description;comment:描述" json:"description"`
-	Roles          []Role `gorm:"many2many:role_permissions;joinForeignKey:PermissionPermissionID;joinReferences:RoleRoleID" json:"roles,omitempty"`
+	Roles          []Role `gorm:"many2many:role_permissions;joinForeignKey:PermissionID;joinReferences:RoleID" json:"roles,omitempty"`
 }
 
 // RolePermission 角色权限关联表
 type RolePermission struct {
 	BaseModel
-	PermissionPermissionID int         `gorm:"primaryKey;column:permission_permission_id;comment:权限ID" json:"permission_permission_id"`
-	RoleRoleID             int         `gorm:"primaryKey;column:role_role_id;comment:角色ID" json:"role_role_id"`
-	Role                   *Role       `gorm:"foreignKey:RoleRoleID;references:RoleID" json:"role,omitempty"`
-	Permission             *Permission `gorm:"foreignKey:PermissionPermissionID;references:PermissionID" json:"permission,omitempty"`
+	PermissionID int         `gorm:"column:permission_id;index:idx_role_perm,unique;comment:权限ID" json:"permission_id"`
+	RoleID       int         `gorm:"column:role_id;index:idx_role_perm,unique;comment:角色ID" json:"role_id"`
+	Role         *Role       `gorm:"foreignKey:RoleID;references:RoleID" json:"role,omitempty"`
+	Permission   *Permission `gorm:"foreignKey:PermissionID;references:PermissionID" json:"permission,omitempty"`
 }
 
 // UserRole 用户角色关联表
@@ -372,8 +434,8 @@ type ProductionOrder struct {
 	DeliveryDate      time.Time         `gorm:"not null;column:delivery_date;comment:交付日期" json:"delivery_date"`
 	BatchDates        []ProductionBatch `gorm:"foreignKey:OrderID" json:"batch_dates,omitempty"`
 	ProductType       string            `gorm:"size:20;not null;column:product_type;comment:产品类型" json:"product_type"`
-	ProcessID         int               `gorm:"column:process_id;comment:生产工艺ID" json:"process_id"`
-	Process           *Process          `gorm:"foreignKey:ProcessID" json:"process,omitempty"`
+	ProcessID         int               `gorm:"column:process_id;comment:工艺目录ID" json:"process_id"`
+	ProcessCatalog    *ProcessCatalog   `gorm:"foreignKey:ProcessID" json:"process_catalog,omitempty"`
 	OrderStatus       string            `gorm:"size:20;not null;default:pending;column:order_status;comment:订单状态" json:"order_status"`
 	CompletedQuantity int               `gorm:"not null;default:0;column:completed_quantity;comment:已完成数量" json:"completed_quantity"`
 	Remark            string            `gorm:"size:500;column:remark;comment:备注" json:"remark"`
@@ -518,7 +580,25 @@ type ContractReview struct {
 }
 
 // ============================================
-// 十二、检验录入类（1 个表）
+// 十五、客户价格管理类（1 个表）
+// ============================================
+
+// CustomerPrice 客户价格表
+type CustomerPrice struct {
+	BaseModel
+	PriceID       int      `gorm:"primaryKey;autoIncrement;column:price_id;comment:价格ID" json:"price_id"`
+	CustomerID    int      `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
+	Customer      *Customer `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
+	CustomerName  string   `gorm:"size:100;not null;column:customer_name;comment:客户名称" json:"customer_name"`
+	CustomerCode  string   `gorm:"size:50;column:customer_code;comment:客户编码" json:"customer_code"`
+	ProductName   string   `gorm:"size:100;not null;column:product_name;comment:产品名称" json:"product_name"`
+	Specification string   `gorm:"size:100;column:specification;comment:规格型号" json:"specification"`
+	UnitPrice     float64  `gorm:"type:decimal(18,2);not null;column:unit_price;comment:单价" json:"unit_price"`
+	Remark        string   `gorm:"size:255;column:remark;comment:备注" json:"remark"`
+}
+
+// ============================================
+// 十六、检验录入类（1 个表）
 // ============================================
 
 // InspectionEntry 检验录入表
