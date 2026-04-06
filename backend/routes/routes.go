@@ -91,6 +91,7 @@ func InitRoutes(r *gin.Engine) {
 	employeeGroup := r.Group("/api/employee")
 	employeeGroup.Use(middleware.JWTAuth())
 	{
+		employeeGroup.GET("", controller.ListEmployees)
 		employeeGroup.POST("", controller.CreateEmployee)
 		employeeGroup.POST("/batch", controller.BatchCreateEmployee)
 		employeeGroup.DELETE("/:id", controller.DeleteEmployee)

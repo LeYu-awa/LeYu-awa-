@@ -197,13 +197,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { Search, InfoFilled } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { stockOutReference, productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
-
-// 获取当前用户（模拟）
-const currentUser = 'admin'
+import { productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
 
 const searchForm = reactive({
   workOrderNo: '',
@@ -248,6 +245,17 @@ interface StockOutItem {
 
 const stockOutList = ref<StockOutItem[]>([])
 
+const buildOptions = (values: string[]) => {
+  return Array.from(new Set(values.filter(Boolean))).map(value => ({
+    label: value,
+    value
+  }))
+}
+
+const specificationOptions = computed(() => buildOptions(stockOutList.value.map(item => item.specification)))
+const materialNameOptions = computed(() => buildOptions(stockOutList.value.map(item => item.materialName)))
+const productTypeOptions = computed(() => buildOptions(stockOutList.value.map(item => item.productType)))
+
 // 弹窗相关
 const outboundDialogVisible = ref(false)
 const returnDialogVisible = ref(false)
@@ -282,8 +290,8 @@ const fetchList = async () => {
         customer: item.customer || '',
         outboundQuantity: item.out_quantity ? String(item.out_quantity) : '',
         price: item.price ? String(item.price) : '',
-        receiver: item.recipient_id ? String(item.recipient_id) : '',
-        outboundOperator: item.out_person_id ? String(item.out_person_id) : '',
+        receiver: item.recipient?.employee_name || (item.recipient_id ? String(item.recipient_id) : ''),
+        outboundOperator: item.out_person?.employee_name || (item.out_person_id ? String(item.out_person_id) : ''),
         outboundDate: item.out_date || '',
         outboundOrderNo: item.out_no || '', // 后端可能生成的单号
         returnQuantity: '',

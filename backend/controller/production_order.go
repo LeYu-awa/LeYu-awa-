@@ -17,7 +17,8 @@ func InitProductionOrderService(svc *service.ProductionOrderService) {
 type CreateProductionOrderInput struct {
 	OrderNo       string                       `json:"order_no" binding:"required"`
 	ProductionNo  string                       `json:"production_no" binding:"required"`
-	CustomerID    int                          `json:"customer_id" binding:"required"`
+	CustomerID    int                          `json:"customer_id"`
+	CustomerName  string                       `json:"customer_name"`
 	ProductID     int                          `json:"product_id" binding:"required"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
@@ -39,6 +40,7 @@ type UpdateProductionOrderInput struct {
 	OrderNo       string                       `json:"order_no"`
 	ProductionNo  string                       `json:"production_no"`
 	CustomerID    int                          `json:"customer_id"`
+	CustomerName  string                       `json:"customer_name"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name"`
 	Specification string                       `json:"specification"`
@@ -120,6 +122,7 @@ func CreateProductionOrder(c *gin.Context) {
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
+		CustomerName:  input.CustomerName,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
@@ -145,7 +148,7 @@ func CreateProductionOrder(c *gin.Context) {
 
 	order, err := productionOrderService.CreateOrder(serviceInput)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order created", "data": order})
@@ -179,6 +182,7 @@ func UpdateProductionOrder(c *gin.Context) {
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
+		CustomerName:  input.CustomerName,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
@@ -211,7 +215,7 @@ func UpdateProductionOrder(c *gin.Context) {
 
 	order, err := productionOrderService.UpdateOrder(uint(id), serviceInput)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order updated", "data": order})

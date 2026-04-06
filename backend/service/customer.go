@@ -60,6 +60,10 @@ func (s *CustomerService) GetCustomerByID(id uint) (*models.Customer, error) {
 	return s.repo.FindByID(id)
 }
 
+func (s *CustomerService) GetCustomerByName(name string) (*models.Customer, error) {
+	return s.repo.FindByName(strings.TrimSpace(name))
+}
+
 func (s *CustomerService) GetCustomerByIDString(idStr string) (*models.Customer, error) {
 	id, err := strconv.ParseUint(idStr, 10, 32)
 	if err != nil {

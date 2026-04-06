@@ -5,10 +5,14 @@ import (
 	"time"
 )
 
+func parseDateOnly(value string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02", value, time.Local)
+}
+
 type ProcessTaskService struct {
-	repo       *repository.ProcessTaskRepository
-	routeRepo  *repository.ProcessRouteRepository
-  paramRepo  *repository.ProcessParamRepository
+	repo      *repository.ProcessTaskRepository
+	routeRepo *repository.ProcessRouteRepository
+	paramRepo *repository.ProcessParamRepository
 }
 
 func NewProcessTaskService(repo *repository.ProcessTaskRepository, routeRepo *repository.ProcessRouteRepository, paramRepo *repository.ProcessParamRepository) *ProcessTaskService {
@@ -27,49 +31,74 @@ func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
 	if err != nil {
 		return err
 	}
-  // 组装每个工序的参数JSON
-  paramsMap := map[string]string{}
-  values, _ := s.paramRepo.ListValues(input.ProcessCode)
-  byStep := map[string]map[string]string{}
-  for _, v := range values {
-    if _, ok := byStep[v.StepName]; !ok {
-      byStep[v.StepName] = map[string]string{}
-    }
-    byStep[v.StepName][v.ParamField] = v.ParamValue
-  }
-  for step, kv := range byStep {
-    // 简单序列化为 JSON 对象字符串
-    buf := "{"
-    i := 0
-    for k, val := range kv {
-      if i > 0 {
-        buf += ","
-      }
-      // 基本转义
-      buf += `"` + k + `":"` + val + `"`
-      i++
-    }
-    buf += "}"
-    paramsMap[step] = buf
-  }
+	// 组装每个工序的参数JSON
+	paramsMap := map[string]string{}
+	values, _ := s.paramRepo.ListValues(input.ProcessCode)
+	byStep := map[string]map[string]string{}
+	for _, v := range values {
+		if _, ok := byStep[v.StepName]; !ok {
+			byStep[v.StepName] = map[string]string{}
+		}
+		byStep[v.StepName][v.ParamField] = v.ParamValue
+	}
+	for step, kv := range byStep {
+		// 简单序列化为 JSON 对象字符串
+		buf := "{"
+		i := 0
+		for k, val := range kv {
+			if i > 0 {
+				buf += ","
+			}
+			// 基本转义
+			buf += `"` + k + `":"` + val + `"`
+			i++
+		}
+		buf += "}"
+		paramsMap[step] = buf
+	}
 	var d time.Time
 	if input.TaskDate != "" {
-		t, parseErr := time.Parse("2006-01-02", input.TaskDate)
+		t, parseErr := parseDateOnly(input.TaskDate)
 		if parseErr == nil {
 			d = t
 		}
 	}
-  return s.repo.GenerateFromRoutes(input.ProductionOrderNo, input.ProcessCode, input.PlanQuantity, d, routes, paramsMap)
+	return s.repo.GenerateFromRoutes(input.ProductionOrderNo, input.ProcessCode, input.PlanQuantity, d, routes, paramsMap)
 }
 
-func (s *ProcessTaskService) List(dateStr, status string) (interface{}, error) {
-	var d time.Time
-	if dateStr != "" {
-		if t, err := time.Parse("2006-01-02", dateStr); err == nil {
-			d = t
+type ProcessTaskQuery struct {
+	Date              string
+	StartDate         string
+	EndDate           string
+	Status            string
+	ProductionOrderNo string
+}
+
+func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
+	repoQuery := repository.ProcessTaskListQuery{
+		Status:            query.Status,
+		ProductionOrderNo: query.ProductionOrderNo,
+	}
+
+	if query.Date != "" {
+		if t, err := parseDateOnly(query.Date); err == nil {
+			repoQuery.Date = &t
+		}
+		return s.repo.List(repoQuery)
+	}
+
+	if query.StartDate != "" {
+		if t, err := parseDateOnly(query.StartDate); err == nil {
+			repoQuery.StartDate = &t
 		}
 	}
-	return s.repo.List(d, status)
+	if query.EndDate != "" {
+		if t, err := parseDateOnly(query.EndDate); err == nil {
+			repoQuery.EndDate = &t
+		}
+	}
+
+	return s.repo.List(repoQuery)
 }
 
 func (s *ProcessTaskService) Dispatch(id int, shift, machine, operator string) error {
@@ -77,21 +106,21 @@ func (s *ProcessTaskService) Dispatch(id int, shift, machine, operator string) e
 }
 
 func (s *ProcessTaskService) Save(items []struct {
-  TaskID   int
-  PlanDate string
-  Quantity int
-  Shift    string
+	TaskID   int
+	PlanDate string
+	Quantity int
+	Shift    string
 }) error {
-  for _, it := range items {
-    var d time.Time
-    if it.PlanDate != "" {
-      if t, err := time.Parse("2006-01-02", it.PlanDate); err == nil {
-        d = t
-      }
-    }
-    if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift); err != nil {
-      return err
-    }
-  }
-  return nil
+	for _, it := range items {
+		var d time.Time
+		if it.PlanDate != "" {
+			if t, err := parseDateOnly(it.PlanDate); err == nil {
+				d = t
+			}
+		}
+		if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -174,15 +174,16 @@ const handleProdSearch = async () => {
       processTypes: prodQueryForm.processTypes.join(',')
     })
     if (res.code === 200) {
-      prodData.value = (res.data?.production_records || []).map((item: any) => ({
+      const productionRecords = res.data?.prodData || res.data?.production_records || []
+      prodData.value = productionRecords.map((item: any) => ({
         date: item.date ? dayjs(item.date).format('YYYY-MM-DD') : '',
-        productionOrderNo: item.production_order_no || '',
-        purchaseOrderNo: item.purchase_order_no || '',
-        productInfo: item.product_info || '',
+        productionOrderNo: item.productionOrderNo || item.production_order_no || '',
+        purchaseOrderNo: item.purchaseOrderNo || item.purchase_order_no || '',
+        productInfo: item.productInfo || item.product_info || '',
         process: item.process || '',
-        inputQty: item.input_qty || 0,
-        qualifiedQty: item.qualified_qty || 0,
-        passRate: item.pass_rate || '0%',
+        inputQty: item.inputQty || item.input_qty || 0,
+        qualifiedQty: item.qualifiedQty || item.qualified_qty || 0,
+        passRate: item.passRate || item.pass_rate || '0%',
         defects: item.defects || '',
         inspector: item.inspector || ''
       }))

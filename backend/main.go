@@ -79,7 +79,7 @@ func main() {
 
 	productionOrderRepo := repository.NewProductionOrderRepository(global.DB)
 	inspectionEntryRepo := repository.NewInspectionEntryRepository(global.DB)
-	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo)
+	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, customerService)
 	controller.InitProductionOrderService(productionOrderService)
 
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)

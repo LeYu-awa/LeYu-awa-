@@ -69,6 +69,28 @@ func (s *EmployeeService) GetTeamMembers(teamIDStr string) ([]EmployeeListItem, 
 	return items, nil
 }
 
+func (s *EmployeeService) GetAllEmployees() ([]EmployeeListItem, error) {
+	employees, err := s.employeeRepo.FindAll()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]EmployeeListItem, 0, len(employees))
+	for _, employee := range employees {
+		item := EmployeeListItem{
+			ID:         employee.EmployeeID,
+			Name:       employee.EmployeeName,
+			EmployeeID: employee.EmployeeNo,
+			Position:   employee.Position,
+		}
+		if employee.Team != nil {
+			item.TeamID = employee.Team.TeamID
+			item.TeamName = employee.Team.TeamName
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
 func (s *EmployeeService) CreateEmployee(input CreateEmployeeInput) (*models.Employee, error) {
 	name := strings.TrimSpace(input.EmployeeName)
 	if name == "" {

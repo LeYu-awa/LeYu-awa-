@@ -38,6 +38,15 @@ func (r *CustomerRepository) FindByCode(code string) (*models.Customer, error) {
 	return &customer, nil
 }
 
+func (r *CustomerRepository) FindByName(name string) (*models.Customer, error) {
+	var customer models.Customer
+	err := r.DB.Where("customer_name = ?", name).First(&customer).Error
+	if err != nil {
+		return nil, err
+	}
+	return &customer, nil
+}
+
 func (r *CustomerRepository) Create(customer *models.Customer) error {
 	return r.DB.Create(customer).Error
 }

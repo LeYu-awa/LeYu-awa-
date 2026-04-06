@@ -34,6 +34,15 @@ type BatchCreateEmployeeInput struct {
 // @Param id path int true "班组ID"
 // @Success 200 {object} map[string]interface{}
 // @Router /team/{id}/members [get]
+func ListEmployees(c *gin.Context) {
+	employees, err := employeeService.GetAllEmployees()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": employees})
+}
+
 func ListTeamMembers(c *gin.Context) {
 	teamID := c.Param("id")
 	members, err := employeeService.GetTeamMembers(teamID)

@@ -21,7 +21,7 @@ type GenerateScheduleInput struct {
 func (s *ProcessScheduleService) Generate(input GenerateScheduleInput) error {
 	var d time.Time
 	if input.PlanDate != "" {
-		if t, err := time.Parse("2006-01-02", input.PlanDate); err == nil {
+		if t, err := parseDateOnly(input.PlanDate); err == nil {
 			d = t
 		}
 	}
@@ -32,36 +32,36 @@ func (s *ProcessScheduleService) Generate(input GenerateScheduleInput) error {
 }
 
 type ScheduleItem struct {
-  TaskID   int
-  PlanDate string
-  Quantity int
-  Shift    string
+	TaskID   int    `json:"task_id"`
+	PlanDate string `json:"plan_date"`
+	Quantity int    `json:"plan_quantity"`
+	Shift    string `json:"shift"`
 }
 
 func (s *ProcessScheduleService) Save(items []ScheduleItem) error {
-  for _, it := range items {
-    var d time.Time
-    if it.PlanDate != "" {
-      if t, err := time.Parse("2006-01-02", it.PlanDate); err == nil {
-        d = t
-      }
-    }
-    if err := s.taskRepo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift); err != nil {
-      return err
-    }
-  }
-  return nil
+	for _, it := range items {
+		var d time.Time
+		if it.PlanDate != "" {
+			if t, err := parseDateOnly(it.PlanDate); err == nil {
+				d = t
+			}
+		}
+		if err := s.taskRepo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *ProcessScheduleService) GenerateToday(orderNo, dateStr string) error {
-  var d time.Time
-  if dateStr != "" {
-    if t, err := time.Parse("2006-01-02", dateStr); err == nil {
-      d = t
-    }
-  }
-  if d.IsZero() {
-    d = time.Now()
-  }
-  return s.taskRepo.GenerateToday(orderNo, d)
+	var d time.Time
+	if dateStr != "" {
+		if t, err := parseDateOnly(dateStr); err == nil {
+			d = t
+		}
+	}
+	if d.IsZero() {
+		d = time.Now()
+	}
+	return s.taskRepo.GenerateToday(orderNo, d)
 }

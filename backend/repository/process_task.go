@@ -11,6 +11,14 @@ type ProcessTaskRepository struct {
 	DB *gorm.DB
 }
 
+type ProcessTaskListQuery struct {
+	Date              *time.Time
+	StartDate         *time.Time
+	EndDate           *time.Time
+	Status            string
+	ProductionOrderNo string
+}
+
 func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
 	return &ProcessTaskRepository{DB: db}
 }
@@ -27,7 +35,7 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 				PlanQuantity:      planQty,
 				TaskDate:          taskDate,
 				ProcessParams:     params[rt.StepName],
-				DispatchStatus:    func() string {
+				DispatchStatus: func() string {
 					if taskDate.IsZero() {
 						return "unplanned"
 					}
@@ -51,16 +59,26 @@ func (r *ProcessTaskRepository) ScheduleOrderTasks(orderNo string, date time.Tim
 		}).Error
 }
 
-func (r *ProcessTaskRepository) List(date time.Time, status string) ([]models.ProcessTask, error) {
+func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.ProcessTask, error) {
 	var tasks []models.ProcessTask
-	tx := r.DB.Model(&models.ProcessTask{}).Order("step_group asc, sequence asc")
-	if !date.IsZero() {
-		tx = tx.Where("task_date = ?", date)
+	tx := r.DB.Model(&models.ProcessTask{})
+	if query.ProductionOrderNo != "" {
+		tx = tx.Where("production_order_no = ?", query.ProductionOrderNo)
 	}
-	if status != "" {
-		tx = tx.Where("dispatch_status = ?", status)
+	if query.Date != nil {
+		tx = tx.Where("task_date = ?", *query.Date)
+	} else {
+		if query.StartDate != nil {
+			tx = tx.Where("task_date >= ?", *query.StartDate)
+		}
+		if query.EndDate != nil {
+			tx = tx.Where("task_date <= ?", *query.EndDate)
+		}
 	}
-	err := tx.Find(&tasks).Error
+	if query.Status != "" {
+		tx = tx.Where("dispatch_status = ?", query.Status)
+	}
+	err := tx.Order("task_date asc").Order("step_group asc").Order("sequence asc").Find(&tasks).Error
 	return tasks, err
 }
 
@@ -77,23 +95,23 @@ func (r *ProcessTaskRepository) UpdateDispatch(id int, shift, machine, operator 
 }
 
 func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift string) error {
-  updates := map[string]interface{}{}
-  if !planDate.IsZero() {
-    updates["task_date"] = planDate
-    updates["dispatch_status"] = "pending"
-  }
-  if planQty > 0 {
-    updates["plan_quantity"] = planQty
-  }
+	updates := map[string]interface{}{}
+	if !planDate.IsZero() {
+		updates["task_date"] = planDate
+		updates["dispatch_status"] = "pending"
+	}
+	if planQty > 0 {
+		updates["plan_quantity"] = planQty
+	}
 	if shift != "" {
 		updates["shift"] = shift
 	}
-  if len(updates) == 0 {
-    return nil
-  }
-  return r.DB.Model(&models.ProcessTask{}).
-    Where("task_id = ?", id).
-    Updates(updates).Error
+	if len(updates) == 0 {
+		return nil
+	}
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("task_id = ?", id).
+		Updates(updates).Error
 }
 
 func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) error {

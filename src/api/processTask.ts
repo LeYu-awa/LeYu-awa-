@@ -8,7 +8,13 @@ export function processTaskGenerate(data: { production_order_no: string; process
   })
 }
 
-export function processTaskList(params: { date?: string; status?: string }) {
+export function processTaskList(params: {
+  date?: string
+  start_date?: string
+  end_date?: string
+  status?: string
+  production_order_no?: string
+}) {
   return request({
     url: '/api/process_task',
     method: 'get',
@@ -40,7 +46,7 @@ export function tasksAwaitingDispatch(params: { date?: string }) {
   })
 }
 
-export function scheduleSave(data: Array<{ task_id: number; plan_date?: string; plan_quantity?: number }>) {
+export function scheduleSave(data: Array<{ task_id: number; plan_date?: string; plan_quantity?: number; shift?: string }>) {
   return request({
     url: '/api/schedule/save',
     method: 'post',

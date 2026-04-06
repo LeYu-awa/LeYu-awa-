@@ -171,7 +171,7 @@ import dayjs from 'dayjs'
 import { useRouter } from 'vue-router'
 import { productionOrderList } from '@/api/production'
 import { productStockInCreate, productStockInList } from '@/api/stock'
-import { getUserList } from '@/api/user'
+import { getEmployeeList } from '@/api/employee'
 
 const router = useRouter()
 const stockInFormRef = ref<FormInstance>()
@@ -223,10 +223,10 @@ const orderList = ref<any[]>([])
 const fetchInitialData = async () => {
   try {
     // 1. 获取操作员列表
-    const userRes = await getUserList()
+    const userRes = await getEmployeeList()
     if (userRes.code === 200) {
       userList.value = (userRes.data || []).map((u: any) => ({
-        label: u.username,
+        label: u.name || u.employee_name || u.username,
         value: u.id
       }))
     }
@@ -252,7 +252,7 @@ const fetchInitialData = async () => {
         stockInNo: `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.id).padStart(3, '0')}`,
         productName: r.material_name,
         quantity: r.stock_in_quantity,
-        operator: r.operator_id, // TODO: 转换ID为名字
+        operator: r.operator?.employee_name || (r.operator_id ? String(r.operator_id) : ''),
         stockDate: dayjs(r.stock_in_date).format('YYYY-MM-DD')
       }))
     }

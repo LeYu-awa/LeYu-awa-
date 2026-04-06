@@ -177,17 +177,17 @@
           </el-table-column>
           <el-table-column prop="shift" label="班次" width="80" fixed />
           
-          <!-- 动态日期列：展示未来15天 -->
-          <el-table-column 
-            v-for="(date, index) in dateColumns" 
-            :key="index" 
-            :label="date" 
+          <!-- 动态日期列：从订单历史排班起点开始展示15天 -->
+          <el-table-column
+            v-for="date in dateColumns"
+            :key="date.iso"
+            :label="date.label"
             width="100"
           >
             <template #default="scope">
               <div class="schedule-cell">
-                <div class="task-name">{{ getCellInfo(scope.row, index).text }}</div>
-                <el-tag v-if="getCellInfo(scope.row, index).statusText" :type="getCellInfo(scope.row, index).statusType" size="small">{{ getCellInfo(scope.row, index).statusText }}</el-tag>
+                <div class="task-name">{{ resolveCellInfo(scope.row, date.iso).text }}</div>
+                <el-tag v-if="resolveCellInfo(scope.row, date.iso).statusText" :type="resolveCellInfo(scope.row, date.iso).statusType" size="small">{{ resolveCellInfo(scope.row, date.iso).statusText }}</el-tag>
               </div>
             </template>
           </el-table-column>
@@ -198,19 +198,64 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { Check, Plus, Minus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { TableColumnCtx } from 'element-plus'
 import { productionOrderList } from '@/api/production'
 import { useRouter, useRoute } from 'vue-router'
-import { tasksUnscheduled, scheduleGenerateToday, processTaskList, scheduleSave } from '@/api/processTask'
+import { scheduleGenerateToday, processTaskList, scheduleSave } from '@/api/processTask'
 import { processTaskGenerate } from '@/api/processTask'
 import { processCatalogList } from '@/api/processCatalog'
 import request from '@/utils/request'
 
 const route = useRoute()
 const router = useRouter()
+
+const DATE_WINDOW_DAYS = 15
+const SCHEDULABLE_STATUSES = new Set(['unplanned', 'pending'])
+
+const formatDateISO = (value: Date | string | null | undefined): string => {
+  if (!value) return ''
+  if (typeof value === 'string') {
+    const matched = value.match(/^(\d{4}-\d{2}-\d{2})/)
+    if (matched?.[1]) {
+      return matched[1] === '0001-01-01' ? '' : matched[1]
+    }
+    const parsed = new Date(value)
+    if (Number.isNaN(parsed.getTime())) {
+      return ''
+    }
+    return formatDateISO(parsed)
+  }
+
+  const yyyy = value.getFullYear()
+  const mm = String(value.getMonth() + 1).padStart(2, '0')
+  const dd = String(value.getDate()).padStart(2, '0')
+  const iso = `${yyyy}-${mm}-${dd}`
+  return iso === '0001-01-01' ? '' : iso
+}
+
+const parseISODate = (value: string) => {
+  const [yearText = '1970', monthText = '1', dayText = '1'] = value.split('-')
+  const year = Number(yearText)
+  const month = Number(monthText)
+  const day = Number(dayText)
+  return new Date(year, month - 1, day)
+}
+
+const addDays = (dateISO: string, offset: number) => {
+  const nextDate = parseISODate(dateISO)
+  nextDate.setDate(nextDate.getDate() + offset)
+  return formatDateISO(nextDate)
+}
+
+const formatDateLabel = (dateISO: string) => {
+  const [, month, day] = dateISO.split('-')
+  return `${Number(month)}月${Number(day)}日`
+}
+
+const getTodayISO = () => formatDateISO(new Date())
 
 // 订单信息表单
 const orderForm = reactive({
@@ -287,16 +332,18 @@ const handleSelectProcess = () => {
   ElMessage.info('功能开发中：打开工艺编码选择弹窗')
 }
 
-// 生成日期列（从3月1日开始往后15天）
+// 生成日期列：优先从当前订单最早排班日开始，否则从今天开始
+void handleSelectProcess
+const dateWindowStart = ref<string>(getTodayISO())
+
 const dateColumns = computed(() => {
-  const dates: string[] = []
-  const startDate = new Date()
-  for (let i = 0; i < 15; i++) {
-    const d = new Date(startDate)
-    d.setDate(startDate.getDate() + i)
-    dates.push(`${d.getMonth() + 1}月${d.getDate()}日`)
-  }
-  return dates
+  return Array.from({ length: DATE_WINDOW_DAYS }, (_, index) => {
+    const iso = addDays(dateWindowStart.value, index)
+    return {
+      iso,
+      label: formatDateLabel(iso)
+    }
+  })
 })
 
 // 模拟排程数据结构
@@ -328,42 +375,47 @@ const calculateSpans = (data: PlanRow[]) => {
 
   // 计算 Order Span
   // let orderStartIndex = 0 // 预留：后续多订单合并时用于标记起始索引
-  if (data.length > 0) {
-    data[0].isFirstInOrder = true
-    if (data[0]) {
-      data[0].orderRowSpan = data.length
-    }
+  const firstRow = data[0]
+  if (!firstRow) {
+    return
   }
+  firstRow.isFirstInOrder = true
+  firstRow.orderRowSpan = data.length
 
   // 计算 Process Span
   // 遍历数据，找到每个工序的起始行和行数
   let processStartIndex = 0
-  let currentProcess = ''
-  if (data.length > 0) {
-    currentProcess = data[0].processName
-  }
+  let currentProcess = firstRow.processName
 
   for (let i = 0; i < data.length; i++) {
-    if (data[i].processName !== currentProcess) {
+    const currentRow = data[i]
+    if (!currentRow) continue
+    if (currentRow.processName !== currentProcess) {
       // 结束上一个工序
-      data[processStartIndex].isFirstInProcess = true
-      data[processStartIndex].processRowSpan = i - processStartIndex
+      const startRow = data[processStartIndex]
+      if (startRow) {
+        startRow.isFirstInProcess = true
+        startRow.processRowSpan = i - processStartIndex
+      }
       
       // 开始新工序
-      currentProcess = data[i].processName
+      currentProcess = currentRow.processName
       processStartIndex = i
     }
   }
   // 处理最后一个工序
-  if (data.length > 0) {
-    data[processStartIndex].isFirstInProcess = true
-    data[processStartIndex].processRowSpan = data.length - processStartIndex
+  const lastProcessRow = data[processStartIndex]
+  if (lastProcessRow) {
+    lastProcessRow.isFirstInProcess = true
+    lastProcessRow.processRowSpan = data.length - processStartIndex
   }
   
   // 计算 Machine Span (每3行一个机台)
   for (let i = 0; i < data.length; i += 3) {
-      data[i].isFirstInMachine = true
-      data[i].machineRowSpan = 3
+    const machineRow = data[i]
+    if (!machineRow) continue
+    machineRow.isFirstInMachine = true
+    machineRow.machineRowSpan = 3
   }
 }
 
@@ -376,7 +428,7 @@ const inferProcessGroups = (order: any): string[] => {
   return ['研磨组', '抛光组']
 }
 
-const initialMachinesFor = (group: string): string[] => {
+const initialMachinesFor = (_group: string): string[] => {
   // 每个组至少一个机台，用户可通过“加机台”继续新增
   return ['1#']
 }
@@ -423,9 +475,108 @@ const generateInitialData = (order: any, groups?: string[]): PlanRow[] => {
   return rows
 }
 
+interface ProcessTaskRecord {
+  task_id: number
+  production_order_no: string
+  step_name: string
+  step_group: string
+  plan_quantity: number
+  task_date?: string
+  shift?: string
+  dispatch_shift?: string
+  dispatch_status?: string
+  taskDateISO: string
+  displayShift: string
+}
+
+interface EditableTaskRecord {
+  task_id: number
+  step_name: string
+  plan_quantity: number
+  plan_date: string
+  shift: string
+}
+
 const planTableData = ref<PlanRow[]>([])
-const tasks = ref<any[]>([])
-const editable = ref<Array<{ task_id: number; step_name: string; plan_quantity: number; plan_date: string; shift: string }>>([])
+const displayTasks = ref<ProcessTaskRecord[]>([])
+const editableTasks = ref<EditableTaskRecord[]>([])
+
+const buildTaskCellKey = (orderNo: string, taskDate: string, processName: string, shift: string) => {
+  return `${orderNo}__${taskDate}__${processName}__${shift}`
+}
+
+const normalizeTaskRecord = (task: any): ProcessTaskRecord => {
+  return {
+    ...task,
+    taskDateISO: formatDateISO(task?.task_date),
+    displayShift: task?.dispatch_shift || task?.shift || ''
+  }
+}
+
+const buildEditableTasks = (taskList: ProcessTaskRecord[]): EditableTaskRecord[] => {
+  return taskList
+    .filter(task => SCHEDULABLE_STATUSES.has(task.dispatch_status || ''))
+    .map(task => ({
+      task_id: task.task_id,
+      step_name: task.step_name,
+      plan_quantity: task.plan_quantity,
+      plan_date: task.taskDateISO,
+      shift: task.shift || ''
+    }))
+}
+
+const updateDateWindowStart = (taskList: ProcessTaskRecord[]) => {
+  const scheduledDates = taskList
+    .map(task => task.taskDateISO)
+    .filter(Boolean)
+    .sort()
+
+  dateWindowStart.value = scheduledDates[0] || getTodayISO()
+}
+
+const displayTaskMap = computed(() => {
+  const taskMap = new Map<string, ProcessTaskRecord>()
+
+  displayTasks.value.forEach(task => {
+    if (!task.taskDateISO || !task.displayShift || task.dispatch_status === 'unplanned') {
+      return
+    }
+
+    const processNames = [task.step_name, task.step_group].filter(Boolean)
+
+    processNames.forEach(processName => {
+      const cellKey = buildTaskCellKey(task.production_order_no, task.taskDateISO, processName, task.displayShift)
+      const existing = taskMap.get(cellKey)
+      if (!existing || task.dispatch_status === 'done') {
+        taskMap.set(cellKey, task)
+      }
+    })
+  })
+
+  return taskMap
+})
+
+const loadOrderScheduleData = async () => {
+  if (!orderForm.productionOrderNo) {
+    displayTasks.value = []
+    editableTasks.value = []
+    dateWindowStart.value = getTodayISO()
+    return
+  }
+
+  try {
+    const res = await processTaskList({ production_order_no: orderForm.productionOrderNo })
+    const taskList = res.code === 200 && Array.isArray(res.data) ? res.data : []
+    const normalizedTasks = taskList.map((task: any) => normalizeTaskRecord(task))
+    displayTasks.value = normalizedTasks
+    editableTasks.value = buildEditableTasks(normalizedTasks)
+    updateDateWindowStart(normalizedTasks)
+  } catch (_) {
+    displayTasks.value = []
+    editableTasks.value = []
+    dateWindowStart.value = getTodayISO()
+  }
+}
 
 const fillOrderForm = (o: any) => {
   orderForm.productionOrderNo = o?.production_no || ''
@@ -464,18 +615,21 @@ const loadOrders = async () => {
         fillOrderForm(target.raw)
         const steps = await fetchProcessSteps(target.raw.process_catalog?.process_code || target.raw.process?.process_code || '')
         planTableData.value = generateInitialData(target.raw, steps)
-        await loadTasks()
+        await loadOrderScheduleData()
         return
       }
     }
 
     if (orderOptions.value.length > 0) {
       const first = orderOptions.value[0]
+      if (!first) {
+        return
+      }
       currentOrderNo.value = first.value
       fillOrderForm(first.raw)
       const steps = await fetchProcessSteps(first.raw.process_catalog?.process_code || first.raw.process?.process_code || '')
       planTableData.value = generateInitialData(first.raw, steps)
-      await loadTasks()
+      await loadOrderScheduleData()
     }
   }
 }
@@ -489,7 +643,7 @@ watch(() => route.query.orderNo, async (newOrderNo) => {
       fillOrderForm(target.raw)
       const steps = await fetchProcessSteps(target.raw.process_catalog?.process_code || target.raw.process?.process_code || '')
       planTableData.value = generateInitialData(target.raw, steps)
-      loadTasks()
+      await loadOrderScheduleData()
     }
   }
 })
@@ -505,7 +659,7 @@ watch(() => orderForm.processCode, async (newCode) => {
 })
 
 // 合并单元格方法
-const objectSpanMethod = ({ row, column, rowIndex, columnIndex }: any) => {
+const objectSpanMethod = ({ row, columnIndex }: any) => {
   if (columnIndex === 0) { // 生产订单号
     if (row.isFirstInOrder) {
       return { rowspan: row.orderRowSpan, colspan: 1 }
@@ -536,7 +690,7 @@ const handleOrderChange = async (val: string) => {
   const steps = await fetchProcessSteps(opt.raw.process_catalog?.process_code || opt.raw.process?.process_code || '')
   planTableData.value = generateInitialData(opt.raw, steps)
   ElMessage.success(`已切换至订单 ${val}`)
-  loadTasks()
+  await loadOrderScheduleData()
 }
 
 const handleAddMachineToProcess = (row: PlanRow) => {
@@ -547,7 +701,8 @@ const handleAddMachineToProcess = (row: PlanRow) => {
   // 找到当前工序的最后一行索引
   let insertIndex = -1
   for (let i = planTableData.value.length - 1; i >= 0; i--) {
-    if (planTableData.value[i].processName === row.processName) {
+    const currentRow = planTableData.value[i]
+    if (currentRow?.processName === row.processName) {
       insertIndex = i + 1
       break
     }
@@ -584,56 +739,33 @@ const handleRemoveMachine = (row: PlanRow) => {
   }
 }
 
-const loadTasks = async () => {
-  try {
-    const res = await tasksUnscheduled()
-    if (res.code === 200) {
-      const all = res.data || []
-      tasks.value = all.filter((t: any) => t.production_order_no === orderForm.productionOrderNo)
-      editable.value = tasks.value.map((t: any) => ({
-        task_id: t.task_id,
-        step_name: t.step_name,
-        plan_quantity: t.plan_quantity,
-        plan_date: t.task_date ? String(t.task_date).slice(0,10) : '',
-        shift: t.shift || ''
-      }))
-    }
-  } catch (_) {
-    try {
-      const res2 = await processTaskList({ status: 'unplanned' })
-      if (res2.code === 200) {
-        const all = res2.data || []
-        tasks.value = all.filter((t: any) => t.production_order_no === orderForm.productionOrderNo)
-        editable.value = tasks.value.map((t: any) => ({
-          task_id: t.task_id,
-          step_name: t.step_name,
-          plan_quantity: t.plan_quantity,
-          plan_date: t.task_date ? String(t.task_date).slice(0,10) : '',
-          shift: t.shift || ''
-        }))
-      }
-    } catch (_) {}
-  }
-}
-
 type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger' | undefined
 
-const getCellInfo = (row: PlanRow, dateIndex: number): { text: string; statusText: string; statusType: TagType } => {
-  const startDate = new Date()
-  const d = new Date(startDate)
-  d.setDate(startDate.getDate() + dateIndex)
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  const dateISO = `${yyyy}-${mm}-${dd}`
-  const t = tasks.value.find((x: any) => x.task_date && String(x.task_date).slice(0, 10) === dateISO && (x.step_name === row.processName || x.step_group === row.processName))
-  if (!t) return { text: '', statusText: '', statusType: undefined }
-  const status = t.dispatch_status
-  return {
-    text: `${t.production_order_no}-${t.step_name}`,
-    statusText: status === 'pending' ? '待派' : (status === 'done' ? '已派工' : '未排程'),
-    statusType: status === 'pending' ? 'warning' : (status === 'done' ? 'success' : 'info')
+const resolveCellInfo = (row: PlanRow, dateISO: string): { text: string; statusText: string; statusType: TagType } => {
+  const cellKey = buildTaskCellKey(row.productionOrderNo, dateISO, row.processName, row.shift)
+  const task = displayTaskMap.value.get(cellKey)
+
+  if (!task) {
+    return { text: '', statusText: '', statusType: undefined }
   }
+
+  if (task.dispatch_status === 'pending') {
+    return {
+      text: task.step_name || task.step_group || '',
+      statusText: '待派工',
+      statusType: 'warning'
+    }
+  }
+
+  if (task.dispatch_status === 'done') {
+    return {
+      text: task.step_name || task.step_group || '',
+      statusText: '已派工',
+      statusType: 'success'
+    }
+  }
+
+  return { text: '', statusText: '', statusType: undefined }
 }
 
 const generateTodayTasks = async () => {
@@ -705,23 +837,24 @@ const getSummaries = (param: { columns: TableColumnCtx<PlanRow>[]; data: PlanRow
   return sums
 }
 
-const handleSave = () => {
-  const payload = editable.value.map(it => ({
+const handleSave = async () => {
+  const payload = editableTasks.value.map(it => ({
     task_id: it.task_id,
     plan_date: it.plan_date,
     plan_quantity: it.plan_quantity,
     shift: it.shift
   }))
-  scheduleSave(payload as any).then(res => {
+  try {
+    const res = await scheduleSave(payload as any)
     if ((res as any).code === 200) {
       ElMessage.success('排程已保存')
-      loadTasks()
+      await loadOrderScheduleData()
     } else {
       ElMessage.error((res as any).message || '保存排程失败')
     }
-  }).catch((e: any) => {
+  } catch (e: any) {
     ElMessage.error(e.message || '保存排程报错')
-  })
+  }
 }
 loadOrders()
 fetchProcessCatalog()

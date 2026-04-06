@@ -100,7 +100,7 @@
  import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
-import { dispatchReference } from '@/api/production'
+import { dispatchReference, productionOrderList } from '@/api/production'
 import { tasksAwaitingDispatch, processTaskDispatch, processTaskList } from '@/api/processTask'
  
  const route = useRoute()
@@ -119,6 +119,11 @@ type TodayRow = {
   morningShiftStatus: '待派工' | '已派工'
   middleShiftStatus: '待派工' | '已派工'
   nightShiftStatus: '待派工' | '已派工'
+}
+
+type ProductionOrderMeta = {
+  productName: string
+  productSpec: string
 }
  
  const processGroups = ref<string[]>([])
@@ -159,6 +164,26 @@ const openConfirm = (row: TodayRow, shift: '白班' | '中班' | '夜班') => {
    genDispatchNo()
  }
  
+const loadOrderMetaMap = async () => {
+  const orderMetaMap = new Map<string, ProductionOrderMeta>()
+
+  try {
+    const res = await productionOrderList()
+    if (res.code === 200 && Array.isArray(res.data)) {
+      res.data.forEach((item: any) => {
+        const productionNo = item?.production_no
+        if (!productionNo) return
+        orderMetaMap.set(productionNo, {
+          productName: item?.product_name || '',
+          productSpec: item?.specification || ''
+        })
+      })
+    }
+  } catch (_) {}
+
+  return orderMetaMap
+}
+
  const genDispatchNo = async () => {
    try {
      const res = await dispatchReference()
@@ -200,6 +225,7 @@ const handleConfirm = async () => {
 }
  
  const loadData = async () => {
+  const orderMetaMap = await loadOrderMetaMap()
   let rows: TodayRow[] = []
   try {
     const res = await tasksAwaitingDispatch({ date: dayjs(selectedDate.value).format('YYYY-MM-DD') })
@@ -208,8 +234,8 @@ const handleConfirm = async () => {
       rows = list.map((t: any) => ({
         taskId: t.task_id,
         productionOrderNo: t.production_order_no,
-        productName: '',
-        productSpec: '',
+        productName: orderMetaMap.get(t.production_order_no)?.productName || '',
+        productSpec: orderMetaMap.get(t.production_order_no)?.productSpec || '',
         processName: t.step_name,
         processGroup: t.step_group,
         planQuantity: t.plan_quantity || 0,
@@ -227,8 +253,8 @@ const handleConfirm = async () => {
         rows = list.map((t: any) => ({
           taskId: t.task_id,
           productionOrderNo: t.production_order_no,
-          productName: '',
-          productSpec: '',
+          productName: orderMetaMap.get(t.production_order_no)?.productName || '',
+          productSpec: orderMetaMap.get(t.production_order_no)?.productSpec || '',
           processName: t.step_name,
           processGroup: t.step_group,
           planQuantity: t.plan_quantity || 0,
@@ -245,6 +271,9 @@ const handleConfirm = async () => {
     const key = r.processGroup || r.processName
     if (!byGroup[key]) byGroup[key] = []
     byGroup[key].push(r)
+   })
+   Object.keys(groupedData).forEach(g => {
+    delete groupedData[g]
    })
    processGroups.value = Object.keys(byGroup)
    processGroups.value.forEach(g => {

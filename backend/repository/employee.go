@@ -15,6 +15,15 @@ func NewEmployeeRepository(db *gorm.DB) *EmployeeRepository {
 	return &EmployeeRepository{DB: db}
 }
 
+func (r *EmployeeRepository) FindAll() ([]models.Employee, error) {
+	var employees []models.Employee
+	err := r.DB.
+		Order("employee_id asc").
+		Preload("Team").
+		Find(&employees).Error
+	return employees, err
+}
+
 func (r *EmployeeRepository) FindByTeamID(teamID uint) ([]models.Employee, error) {
 	var employees []models.Employee
 	err := r.DB.

@@ -17,7 +17,7 @@ func InitProcessTaskService(taskRepo *repository.ProcessTaskRepository, routeRep
 
 // 兼容路径：GET /api/tasks/unscheduled
 func ListUnscheduledTasks(c *gin.Context) {
-	list, err := processTaskService.List("", "unplanned")
+	list, err := processTaskService.List(service.ProcessTaskQuery{Status: "unplanned"})
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -28,7 +28,10 @@ func ListUnscheduledTasks(c *gin.Context) {
 // 兼容路径：GET /api/tasks/awaiting-dispatch
 func ListAwaitingDispatch(c *gin.Context) {
 	dateStr := c.Query("date")
-	list, err := processTaskService.List(dateStr, "pending")
+	list, err := processTaskService.List(service.ProcessTaskQuery{
+		Date:   dateStr,
+		Status: "pending",
+	})
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -72,9 +75,13 @@ func GenerateProcessTasks(c *gin.Context) {
 }
 
 func ListProcessTasks(c *gin.Context) {
-	date := c.Query("date")
-	status := c.Query("status")
-	list, err := processTaskService.List(date, status)
+	list, err := processTaskService.List(service.ProcessTaskQuery{
+		Date:              c.Query("date"),
+		StartDate:         c.Query("start_date"),
+		EndDate:           c.Query("end_date"),
+		Status:            c.Query("status"),
+		ProductionOrderNo: c.Query("production_order_no"),
+	})
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return

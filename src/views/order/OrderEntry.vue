@@ -313,12 +313,14 @@ const submitForm = async (formEl: FormInstance | undefined) => {
       loading.value = true
       try {
         const selectedProcess = processCatalogOptions.value.find(p => p.process_code === orderForm.processId)
+        const customerName = getCustomerName().trim()
         const payload = {
           order_no: orderForm.orderNo,
           production_no: `PROD-${Date.now()}`,
-          // 如果用户是自己输入的客户名字(此时 customerId 是 string)，为了防止后端报错(后端需要 int)，我们传 1(默认/未知客户) 或看后端是否支持传名称新建。
-          // 暂时如果输入的是文本，传默认客户ID 1，如果选择的是已有的，传真实的ID。
-          customer_id: typeof orderForm.customerId === 'number' ? orderForm.customerId : 1, 
+          // 手输客户名时改传 customer_name，由后端匹配或自动建档。
+          // 只有明确选择了已有客户时，才直接传真实 customer_id。
+          customer_id: typeof orderForm.customerId === 'number' ? orderForm.customerId : 0,
+          customer_name: customerName,
           product_id: 1,  // 假设产品暂无独立表，或者先给默认值
           product_name: orderForm.productName,
           specification: orderForm.specification,
@@ -391,7 +393,6 @@ const allColumns = [
   { prop: 'orderDate', label: '下单日期', minWidth: '120', sortable: true },
   { prop: 'status', label: '状态', minWidth: '100', sortable: false }
 ]
-const printColumns = ref(allColumns.map(c => c.prop))
 const visibleColumns = ref(allColumns.map(c => c.prop))
 
 const columns = computed(() => {
@@ -512,14 +513,23 @@ const handlePriceFile = (file: any) => {
         priceDict.value = obj || {}
       } else {
         const lines = text.split(/\r?\n/).filter(l => l.trim())
-        const header = lines[0].split(',').map(h => h.trim().toLowerCase())
+        if (lines.length === 0) {
+          priceDict.value = {}
+          return
+        }
+        const firstLine = lines[0]
+        if (!firstLine) {
+          priceDict.value = {}
+          return
+        }
+        const header = firstLine.split(',').map(h => h.trim().toLowerCase())
         const idxC = header.indexOf('customer')
         const idxP = header.indexOf('product_name')
         const idxS = header.indexOf('specification')
         const idxPrice = header.indexOf('price')
         const dict: Record<string, number> = {}
         for (let i = 1; i < lines.length; i++) {
-          const cols = lines[i].split(',')
+          const cols = (lines[i] || '').split(',')
           const c = (cols[idxC] || '').toLowerCase().trim()
           const p = (cols[idxP] || '').toLowerCase().trim()
           const s = (cols[idxS] || '').toLowerCase().trim()
