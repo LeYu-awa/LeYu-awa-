@@ -35,14 +35,9 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('../views/sales/Statement.vue')
       },
       {
-        path: 'production/dispatch',
-        name: 'ProductionDispatch',
-        component: () => import('../views/production/ProductionDispatch.vue')
-      },
-      {
-        path: 'production/plan',
-        name: 'ProductionPlan',
-        component: () => import('../views/production/ProductionPlan.vue')
+        path: 'sales/customer-price',
+        name: 'CustomerPrice',
+        component: () => import('../views/sales/CustomerPriceList.vue')
       },
       {
         path: 'production/pending-shipment',
@@ -50,14 +45,44 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('../views/production/PendingShipment.vue')
       },
       {
-        path: 'production/query',
-        name: 'ProductionQuery',
-        component: () => import('../views/production/ProductionQuery.vue')
+        path: 'production/plan',
+        name: 'ProductionPlan',
+        component: () => import('../views/production/ProductionPlan.vue')
+      },
+      {
+        path: 'production/today-dispatch',
+        name: 'TodayDispatch',
+        component: () => import('../views/production/TodayDispatch.vue')
+      },
+      {
+        path: 'production/dispatch',
+        name: 'ProductionDispatch',
+        component: () => import('../views/production/ProductionDispatch.vue')
+      },
+      {
+        path: 'production/sales-query',
+        name: 'SalesOrderQuery',
+        component: () => import('../views/production/SalesOrderQuery.vue')
+      },
+      {
+        path: 'production/task-query',
+        name: 'ProductionTaskQuery',
+        component: () => import('../views/production/ProductionTaskQuery.vue')
       },
       {
         path: 'production/process-flow-entry',
         name: 'ProcessFlowEntry',
         component: () => import('../views/production/ProcessFlowEntry.vue')
+      },
+      {
+        path: 'production/process-route',
+        name: 'ProcessRouteConfig',
+        component: () => import('../views/production/ProcessRouteConfig.vue')
+      },
+      {
+        path: 'production/process-params',
+        name: 'ProcessParamConfig',
+        component: () => import('../views/production/ProcessParamConfig.vue')
       },
       {
         path: 'inspection/entry',

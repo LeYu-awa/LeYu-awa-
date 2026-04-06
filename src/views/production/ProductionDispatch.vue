@@ -5,6 +5,13 @@
         <div class="page-title">生产任务派工</div>
         <span class="header-tip">今日待派 / {{ currentDate }}</span>
       </div>
+      <el-alert
+        v-if="selectedCtx.orderNo"
+        :title="`来自排程：订单 ${selectedCtx.orderNo} | 组 ${selectedCtx.processName || '—'} | 机台 ${selectedCtx.machine || '—'} | 班次 ${selectedCtx.shift || '—'} | 日期 ${selectedCtx.date || '—'}`"
+        type="success"
+        :closable="false"
+        style="margin-bottom: 10px"
+      />
 
       <!-- 区块一：生产任务明细 -->
       <div class="section-container mb-20">
@@ -12,6 +19,7 @@
           :data="taskList" 
           border 
           style="width: 100%"
+          :fit="true"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
         >
@@ -20,12 +28,12 @@
               <el-tag type="warning">延期待派</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
-          <el-table-column prop="customerName" label="客户名称" width="150" />
-          <el-table-column prop="contractNo" label="合同号" width="150" />
-          <el-table-column prop="productName" label="产品名称" width="150" />
-          <el-table-column prop="productSpec" label="产品规格" width="150" />
-          <el-table-column prop="planQuantity" label="计划数量" width="100" />
+          <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
+          <el-table-column prop="customerName" label="客户名称" min-width="160" />
+          <el-table-column prop="contractNo" label="合同号" min-width="150" />
+          <el-table-column prop="productName" label="产品名称" min-width="180" />
+          <el-table-column prop="productSpec" label="产品规格" min-width="200" />
+          <el-table-column prop="planQuantity" label="计划数量" min-width="120" />
         </el-table>
       </div>
 
@@ -36,27 +44,28 @@
           border 
           style="width: 100%"
           height="400"
+          :fit="true"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
           @row-click="loadProcessParams"
         >
-          <el-table-column prop="processName" label="工序" width="150" />
-          <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
-          <el-table-column prop="productName" label="产品名称" width="150" />
-          <el-table-column prop="productSpec" label="产品规格" width="150" />
-          <el-table-column prop="morningShift" label="白班" width="150">
+          <el-table-column prop="processName" label="工序" min-width="140" />
+          <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
+          <el-table-column prop="productName" label="产品名称" min-width="150" />
+          <el-table-column prop="productSpec" label="产品规格" min-width="180" />
+          <el-table-column prop="morningShift" label="白班" min-width="150">
             <template #default="scope">
               <el-tag v-if="scope.row.morningShift === '已派工'" type="success">已派工</el-tag>
               <el-tag v-else type="warning">待派工1</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="middleShift" label="中班" width="150">
+          <el-table-column prop="middleShift" label="中班" min-width="150">
              <template #default="scope">
               <el-tag v-if="scope.row.middleShift === '已派工'" type="success">已派工</el-tag>
               <el-tag v-else type="warning">待派工</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="nightShift" label="晚班" width="250">
+          <el-table-column prop="nightShift" label="晚班" min-width="250">
             <template #default="scope">
                <div v-if="scope.row.nightAction === 'print'">
                  <el-button type="primary" link size="small">打印生成加工任务单</el-button>
@@ -149,6 +158,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { workOrderOptions, dispatchReference, dispatchCreate } from '@/api/production'
 import { ElMessage } from 'element-plus'
 import { processList as fetchProcessList } from '@/api/process'
+import { useRoute } from 'vue-router'
 
 const currentDate = ref(new Date().toLocaleDateString())
 
@@ -175,6 +185,15 @@ const deviceInfo = reactive({
   remark: ''
 })
 
+const route = useRoute()
+const selectedCtx = reactive({
+  orderNo: String(route.query.orderNo || ''),
+  processName: String(route.query.processName || ''),
+  machine: String(route.query.machine || ''),
+  shift: String(route.query.shift || ''),
+  date: String(route.query.date || '')
+})
+
 onMounted(async () => {
   try {
     const optsRes = await workOrderOptions()
@@ -189,11 +208,16 @@ onMounted(async () => {
         planQuantity: item.planned_quantity
       }))
 
-      // 暂且用第一个数据填充下方的工序列表做展示
-      if (taskList.value.length > 0) {
+      if (selectedCtx.orderNo) {
         processList.value = [
-          { processName: taskList.value[0].productName, productionOrderNo: taskList.value[0].productionOrderNo, productName: '待关联', productSpec: '待关联', morningShift: '待派工1', middleShift: '待派工', nightAction: 'wait' }
+          { processName: selectedCtx.processName || (taskList.value[0]?.productName || '待关联'), productionOrderNo: selectedCtx.orderNo, productName: '待关联', productSpec: '待关联', morningShift: selectedCtx.shift === '白班' ? '待派工1' : '', middleShift: selectedCtx.shift === '中班' ? '待派工' : '', nightAction: selectedCtx.shift === '夜班' ? 'report' : 'wait' }
         ]
+      } else {
+        if (taskList.value.length > 0) {
+          processList.value = [
+            { processName: taskList.value[0].productName, productionOrderNo: taskList.value[0].productionOrderNo, productName: '待关联', productSpec: '待关联', morningShift: '待派工1', middleShift: '待派工', nightAction: 'wait' }
+          ]
+        }
       }
     }
     

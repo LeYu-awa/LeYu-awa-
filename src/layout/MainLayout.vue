@@ -32,17 +32,21 @@
             <span>销售管理</span>
           </template>
           <el-menu-item index="/sales/statement">对账单</el-menu-item>
+          <el-menu-item index="/sales/customer-price">客户价格表单</el-menu-item>
         </el-sub-menu>
         <el-sub-menu index="/production">
           <template #title>
             <el-icon><Tools /></el-icon>
             <span>生产管理</span>
           </template>
-          <el-menu-item index="/production/dispatch">生产派工</el-menu-item>
+          <el-menu-item index="/production/pending-shipment">生产任务</el-menu-item>
           <el-menu-item index="/production/plan">生产排程计划</el-menu-item>
-          <el-menu-item index="/production/pending-shipment">待发货明细</el-menu-item>
-          <el-menu-item index="/production/query">查询</el-menu-item>
+          <el-menu-item index="/production/today-dispatch">今日待派工</el-menu-item>
+          <el-menu-item index="/production/sales-query">销售订单查询</el-menu-item>
+          <el-menu-item index="/production/task-query">生产查询</el-menu-item>
           <el-menu-item index="/production/process-flow-entry">工艺流程录入</el-menu-item>
+          <el-menu-item index="/production/process-route">工艺路线配置</el-menu-item>
+          <el-menu-item index="/production/process-params">工艺参数配置</el-menu-item>
         </el-sub-menu>
         <el-sub-menu index="/inspection">
           <template #title>

@@ -7,6 +7,7 @@
           <el-button type="primary" @click="handleSave">
             <el-icon><Check /></el-icon> 保存排程
           </el-button>
+          <el-button type="success" style="margin-left: 10px;" @click="generateTodayTasks">生成今日任务</el-button>
         </div>
       </div>
 
@@ -65,7 +66,7 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="订单数量">
-                <el-input-number v-model="orderForm.orderQuantity" :min="1" style="width: 100%" @change="calculatePlanInput" />
+                <el-input v-model.number="orderForm.orderQuantity" type="number" style="width: 100%" @input="calculatePlanInput" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -80,10 +81,14 @@
             </el-col>
             <el-col :span="6">
               <el-form-item label="工艺编码">
-                <div class="input-with-button">
-                  <el-input v-model="orderForm.processCode" placeholder="请选择" readonly />
-                  <el-button type="primary" plain @click="handleSelectProcess">选取</el-button>
-                </div>
+                <el-select v-model="orderForm.processCode" placeholder="请选择" style="width: 100%" filterable>
+                  <el-option
+                    v-for="item in processCatalogOptions"
+                    :key="item.catalog_id"
+                    :label="item.process_code"
+                    :value="item.process_code"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
           </el-row>
@@ -91,7 +96,7 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="良率(%)">
-                <el-input-number v-model="orderForm.yieldRate" :min="0" :max="100" style="width: 100%" @change="calculatePlanInput" />
+                <el-input v-model.number="orderForm.yieldRate" type="number" style="width: 100%" @input="calculatePlanInput" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -121,9 +126,8 @@
       <!-- 下半部分：生产排程计划表格 -->
       <div class="section-container">
         <div class="plan-actions" style="margin-bottom: 15px; display: flex; justify-content: flex-end;">
-          <el-select v-model="currentOrderNo" placeholder="切换生产订单" style="width: 200px" @change="handleOrderChange">
-            <el-option label="PN26030001" value="PN26030001" />
-            <el-option label="PN26030002" value="PN26030002" />
+          <el-select v-model="currentOrderNo" placeholder="切换生产订单" style="width: 240px" @change="handleOrderChange">
+            <el-option v-for="opt in orderOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </div>
 
@@ -181,7 +185,10 @@
             width="100"
           >
             <template #default="scope">
-              <el-input v-model="scope.row.schedule[date]" size="small" />
+              <div class="schedule-cell">
+                <div class="task-name">{{ getCellInfo(scope.row, index).text }}</div>
+                <el-tag v-if="getCellInfo(scope.row, index).statusText" :type="getCellInfo(scope.row, index).statusType" size="small">{{ getCellInfo(scope.row, index).statusText }}</el-tag>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -191,37 +198,88 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Check, Plus, Minus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { TableColumnCtx } from 'element-plus'
+import { productionOrderList } from '@/api/production'
+import { useRouter, useRoute } from 'vue-router'
+import { tasksUnscheduled, scheduleGenerateToday, processTaskList, scheduleSave } from '@/api/processTask'
+import { processTaskGenerate } from '@/api/processTask'
+import { processCatalogList } from '@/api/processCatalog'
+import request from '@/utils/request'
+
+const route = useRoute()
+const router = useRouter()
 
 // 订单信息表单
 const orderForm = reactive({
-  productionOrderNo: 'PN26030001',
-  customerName: '某客户',
-  purchaseOrderNo: 'PO20250101',
-  customerMaterialNo: '01.01.025.121',
-  productName: 'BF33单抛片',
-  productSpec: '85*85*0.17',
-  qualityRequirement: '85*85*0.4005±0.008mm 单面磨砂...',
-  orderQuantity: 2000,
-  price: '¥18',
-  deliveryDate: '2025-01-31',
-  processCode: 'GY001',
+  productionOrderNo: '',
+  customerName: '',
+  purchaseOrderNo: '',
+  customerMaterialNo: '',
+  productName: '',
+  productSpec: '',
+  qualityRequirement: '',
+  orderQuantity: 0,
+  price: '',
+  deliveryDate: '',
+  processCode: '',
   yieldRate: 85,
-  planInputQuantity: 2353,
-  planQuantity: 2000,
+  planInputQuantity: 0,
+  planQuantity: 0,
   scheduledQuantity: 0,
-  pendingQuantity: 2000
+  pendingQuantity: 0
 })
 
-const currentOrderNo = ref('PN26030001')
+const currentOrderNo = ref<string>('')
+const orderOptions = ref<Array<{ label: string; value: string; raw: any }>>([])
+const processCatalogOptions = ref<any[]>([])
+
+// 获取工艺目录
+const fetchProcessCatalog = async () => {
+  try {
+    const res = await processCatalogList()
+    if (res.code === 200) {
+      processCatalogOptions.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取工艺目录失败:', error)
+  }
+}
+
+// 获取工艺路线步骤
+const fetchProcessSteps = async (processCode: string): Promise<string[]> => {
+  if (!processCode) return []
+  try {
+    const res = await request({
+      url: `/api/process/steps/${processCode}`,
+      method: 'get'
+    })
+    if (res.code === 200 && res.data && res.data.length > 0) {
+      // 获取工序名称列表，并保持顺序
+      const steps: string[] = []
+      res.data.forEach((item: any) => {
+        if (item.step_name && !steps.includes(item.step_name)) {
+          steps.push(item.step_name)
+        }
+      })
+      return steps
+    }
+  } catch (error) {
+    console.error('获取工艺路线失败:', error)
+  }
+  return []
+}
 
 // 自动计算计划投入数
 const calculatePlanInput = () => {
-  if (orderForm.orderQuantity && orderForm.yieldRate) {
-    orderForm.planInputQuantity = Math.ceil(orderForm.orderQuantity / (orderForm.yieldRate / 100))
+  const qty = Number(orderForm.orderQuantity) || 0
+  const rate = Number(orderForm.yieldRate) || 0
+  if (qty > 0 && rate > 0) {
+    orderForm.planInputQuantity = Math.ceil(qty / (rate / 100))
+  } else {
+    orderForm.planInputQuantity = 0
   }
 }
 
@@ -231,8 +289,8 @@ const handleSelectProcess = () => {
 
 // 生成日期列（从3月1日开始往后15天）
 const dateColumns = computed(() => {
-  const dates = []
-  const startDate = new Date('2026-03-01')
+  const dates: string[] = []
+  const startDate = new Date()
   for (let i = 0; i < 15; i++) {
     const d = new Date(startDate)
     d.setDate(startDate.getDate() + i)
@@ -310,81 +368,141 @@ const calculateSpans = (data: PlanRow[]) => {
 }
 
 // 初始数据生成函数
-const generateInitialData = (orderNo: string): PlanRow[] => {
+const inferProcessGroups = (order: any): string[] => {
+  const t = (order?.product_type || '').toLowerCase()
+  if (t === 'double_polished') return ['研磨组', '抛光组']
+  if (t === 'single_polished') return ['精雕组', '抛光组']
+  if (t === 'rough') return ['整形组', '滚圆组']
+  return ['研磨组', '抛光组']
+}
+
+const initialMachinesFor = (group: string): string[] => {
+  // 每个组至少一个机台，用户可通过“加机台”继续新增
+  return ['1#']
+}
+
+const generateInitialData = (order: any, groups?: string[]): PlanRow[] => {
   const rows: PlanRow[] = []
   const shifts = ['白班', '中班', '夜班']
+  const orderNo = order?.production_no || ''
   
-  if (orderNo === 'PN26030001') {
-    // 研磨组
-    const grindingMachines = ['1#', '2#']
-    grindingMachines.forEach(mach => {
-        shifts.forEach((shift, shiftIndex) => {
-            rows.push({
-                id: `${orderNo}-研磨组-${mach}-${shift}`,
-                productionOrderNo: orderNo,
-                processName: '研磨组',
-                machineName: mach,
-                shift: shift,
-                schedule: {},
-                isFirstInOrder: false,
-                orderRowSpan: 0,
-                isFirstInProcess: false,
-                processRowSpan: 0,
-                isFirstInMachine: shiftIndex === 0,
-                machineRowSpan: 3,
-                isLastMachine: false
-            })
-        })
-    })
-
-    // 抛光组
-    const polishingMachines = ['1#-3#', '4#-6#']
-    polishingMachines.forEach(mach => {
-        shifts.forEach((shift, shiftIndex) => {
-            rows.push({
-                id: `${orderNo}-抛光组-${mach}-${shift}`,
-                productionOrderNo: orderNo,
-                processName: '抛光组',
-                machineName: mach,
-                shift: shift,
-                schedule: {},
-                isFirstInOrder: false,
-                orderRowSpan: 0,
-                isFirstInProcess: false,
-                processRowSpan: 0,
-                isFirstInMachine: shiftIndex === 0,
-                machineRowSpan: 3,
-                isLastMachine: false
-            })
-        })
-    })
-  } else {
-    // 默认空数据或另一组数据
-     const machs = ['1#']
-     shifts.forEach((shift, shiftIndex) => {
-        rows.push({
-            id: `${orderNo}-默认工序-${machs[0]}-${shift}`,
-            productionOrderNo: orderNo,
-            processName: '默认工序',
-            machineName: machs[0],
-            shift: shift,
-            schedule: {},
-            isFirstInOrder: false,
-            orderRowSpan: 0,
-            isFirstInProcess: false,
-            processRowSpan: 0,
-            isFirstInMachine: shiftIndex === 0,
-            machineRowSpan: 3,
-            isLastMachine: false
-        })
-     })
+  // 优先使用传入的工序组，如果没有则使用 inferProcessGroups 兜底
+  let activeGroups = groups && groups.length > 0 ? groups : []
+  
+  if (activeGroups.length === 0) {
+    const processCode = orderForm.processCode
+    if (processCode) {
+      console.warn(`未找到工艺编码 ${processCode} 的工序定义，将使用默认配置`)
+    }
+    activeGroups = inferProcessGroups(order)
   }
   
+  activeGroups.forEach(groupName => {
+    const machines = initialMachinesFor(groupName)
+    machines.forEach(mach => {
+      shifts.forEach((shift, shiftIndex) => {
+        rows.push({
+          id: `${orderNo}-${groupName}-${mach}-${shift}`,
+          productionOrderNo: orderNo,
+          processName: groupName,
+          machineName: mach,
+          shift: shift,
+          schedule: {},
+          isFirstInOrder: false,
+          orderRowSpan: 0,
+          isFirstInProcess: false,
+          processRowSpan: 0,
+          isFirstInMachine: shiftIndex === 0,
+          machineRowSpan: 3,
+          isLastMachine: false
+        })
+      })
+    })
+  })
   calculateSpans(rows)
   return rows
 }
 
-const planTableData = ref<PlanRow[]>(generateInitialData('PN26030001'))
+const planTableData = ref<PlanRow[]>([])
+const tasks = ref<any[]>([])
+const editable = ref<Array<{ task_id: number; step_name: string; plan_quantity: number; plan_date: string; shift: string }>>([])
+
+const fillOrderForm = (o: any) => {
+  orderForm.productionOrderNo = o?.production_no || ''
+  orderForm.customerName = o?.customer?.customer_name || ''
+  orderForm.purchaseOrderNo = o?.order_no || ''
+  orderForm.customerMaterialNo = ''
+  orderForm.productName = o?.product_name || ''
+  orderForm.productSpec = o?.specification || ''
+  orderForm.qualityRequirement = ''
+  orderForm.orderQuantity = o?.quantity || 0
+  orderForm.price = ''
+  orderForm.deliveryDate = o?.delivery_date ? String(o.delivery_date).slice(0, 10) : ''
+  orderForm.processCode = o?.process_catalog?.process_code || o?.process?.process_code || ''
+  orderForm.planQuantity = o?.quantity || 0
+  orderForm.pendingQuantity = Math.max((o?.quantity || 0) - (o?.completed_quantity || 0), 0)
+  orderForm.scheduledQuantity = (o?.quantity || 0) - orderForm.pendingQuantity
+  calculatePlanInput()
+}
+
+const loadOrders = async () => {
+  const res = await productionOrderList()
+  if (res.code === 200) {
+    const list = res.data || []
+    orderOptions.value = list.map((o: any) => ({
+      label: o.production_no,
+      value: o.production_no,
+      raw: o
+    }))
+    
+    // 如果路由中有参数，优先跳转到对应订单
+    const queryOrderNo = route.query.orderNo as string
+    if (queryOrderNo) {
+      const target = orderOptions.value.find(o => o.value === queryOrderNo)
+      if (target) {
+        currentOrderNo.value = target.value
+        fillOrderForm(target.raw)
+        const steps = await fetchProcessSteps(target.raw.process_catalog?.process_code || target.raw.process?.process_code || '')
+        planTableData.value = generateInitialData(target.raw, steps)
+        await loadTasks()
+        return
+      }
+    }
+
+    if (orderOptions.value.length > 0) {
+      const first = orderOptions.value[0]
+      currentOrderNo.value = first.value
+      fillOrderForm(first.raw)
+      const steps = await fetchProcessSteps(first.raw.process_catalog?.process_code || first.raw.process?.process_code || '')
+      planTableData.value = generateInitialData(first.raw, steps)
+      await loadTasks()
+    }
+  }
+}
+
+// 监听路由参数变化，实现点击跳转切换订单
+watch(() => route.query.orderNo, async (newOrderNo) => {
+  if (newOrderNo && newOrderNo !== currentOrderNo.value) {
+    const target = orderOptions.value.find(o => o.value === newOrderNo)
+    if (target) {
+      currentOrderNo.value = target.value as string
+      fillOrderForm(target.raw)
+      const steps = await fetchProcessSteps(target.raw.process_catalog?.process_code || target.raw.process?.process_code || '')
+      planTableData.value = generateInitialData(target.raw, steps)
+      loadTasks()
+    }
+  }
+})
+
+watch(() => orderForm.processCode, async (newCode) => {
+  if (newCode) {
+    const steps = await fetchProcessSteps(newCode)
+    const currentOrder = orderOptions.value.find(o => o.value === currentOrderNo.value)?.raw
+    if (currentOrder) {
+        planTableData.value = generateInitialData(currentOrder, steps)
+    }
+  }
+})
 
 // 合并单元格方法
 const objectSpanMethod = ({ row, column, rowIndex, columnIndex }: any) => {
@@ -411,10 +529,14 @@ const objectSpanMethod = ({ row, column, rowIndex, columnIndex }: any) => {
   }
 }
 
-const handleOrderChange = (val: string) => {
-  orderForm.productionOrderNo = val
-  planTableData.value = generateInitialData(val)
+const handleOrderChange = async (val: string) => {
+  const opt = orderOptions.value.find(i => i.value === val)
+  if (!opt) return
+  fillOrderForm(opt.raw)
+  const steps = await fetchProcessSteps(opt.raw.process_catalog?.process_code || opt.raw.process?.process_code || '')
+  planTableData.value = generateInitialData(opt.raw, steps)
   ElMessage.success(`已切换至订单 ${val}`)
+  loadTasks()
 }
 
 const handleAddMachineToProcess = (row: PlanRow) => {
@@ -462,6 +584,88 @@ const handleRemoveMachine = (row: PlanRow) => {
   }
 }
 
+const loadTasks = async () => {
+  try {
+    const res = await tasksUnscheduled()
+    if (res.code === 200) {
+      const all = res.data || []
+      tasks.value = all.filter((t: any) => t.production_order_no === orderForm.productionOrderNo)
+      editable.value = tasks.value.map((t: any) => ({
+        task_id: t.task_id,
+        step_name: t.step_name,
+        plan_quantity: t.plan_quantity,
+        plan_date: t.task_date ? String(t.task_date).slice(0,10) : '',
+        shift: t.shift || ''
+      }))
+    }
+  } catch (_) {
+    try {
+      const res2 = await processTaskList({ status: 'unplanned' })
+      if (res2.code === 200) {
+        const all = res2.data || []
+        tasks.value = all.filter((t: any) => t.production_order_no === orderForm.productionOrderNo)
+        editable.value = tasks.value.map((t: any) => ({
+          task_id: t.task_id,
+          step_name: t.step_name,
+          plan_quantity: t.plan_quantity,
+          plan_date: t.task_date ? String(t.task_date).slice(0,10) : '',
+          shift: t.shift || ''
+        }))
+      }
+    } catch (_) {}
+  }
+}
+
+type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger' | undefined
+
+const getCellInfo = (row: PlanRow, dateIndex: number): { text: string; statusText: string; statusType: TagType } => {
+  const startDate = new Date()
+  const d = new Date(startDate)
+  d.setDate(startDate.getDate() + dateIndex)
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const dateISO = `${yyyy}-${mm}-${dd}`
+  const t = tasks.value.find((x: any) => x.task_date && String(x.task_date).slice(0, 10) === dateISO && (x.step_name === row.processName || x.step_group === row.processName))
+  if (!t) return { text: '', statusText: '', statusType: undefined }
+  const status = t.dispatch_status
+  return {
+    text: `${t.production_order_no}-${t.step_name}`,
+    statusText: status === 'pending' ? '待派' : (status === 'done' ? '已派工' : '未排程'),
+    statusType: status === 'pending' ? 'warning' : (status === 'done' ? 'success' : 'info')
+  }
+}
+
+const generateTodayTasks = async () => {
+  const today = new Date()
+  const yyyy = today.getFullYear()
+  const mm = String(today.getMonth() + 1).padStart(2, '0')
+  const dd = String(today.getDate()).padStart(2, '0')
+  const dateISO = `${yyyy}-${mm}-${dd}`
+  if (!orderForm.productionOrderNo || !orderForm.processCode) {
+    ElMessage.warning('请先选择订单和工艺编码')
+    return
+  }
+  try {
+    // 先确保订单已生成工序任务（未排程）
+    await processTaskGenerate({
+      production_order_no: orderForm.productionOrderNo,
+      process_code: orderForm.processCode,
+      plan_quantity: Number(orderForm.planQuantity) || 0
+    })
+    // 再生成今日排程，将状态置为待派工（兼容路径）
+    const res2 = await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: dateISO })
+    if (res2.code === 200) {
+      ElMessage.success('今日任务已生成')
+      router.push({ path: '/production/today-dispatch', query: { date: dateISO } })
+    } else {
+      ElMessage.error((res2 as any).message || '生成今日任务失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '生成今日任务报错')
+  }
+}
+
 // 底部总和行计算
 const getSummaries = (param: { columns: TableColumnCtx<PlanRow>[]; data: PlanRow[] }) => {
   const { columns, data } = param
@@ -502,9 +706,25 @@ const getSummaries = (param: { columns: TableColumnCtx<PlanRow>[]; data: PlanRow
 }
 
 const handleSave = () => {
-  console.log('保存排程:', planTableData.value)
-  ElMessage.success('排程已保存')
+  const payload = editable.value.map(it => ({
+    task_id: it.task_id,
+    plan_date: it.plan_date,
+    plan_quantity: it.plan_quantity,
+    shift: it.shift
+  }))
+  scheduleSave(payload as any).then(res => {
+    if ((res as any).code === 200) {
+      ElMessage.success('排程已保存')
+      loadTasks()
+    } else {
+      ElMessage.error((res as any).message || '保存排程失败')
+    }
+  }).catch((e: any) => {
+    ElMessage.error(e.message || '保存排程报错')
+  })
 }
+loadOrders()
+fetchProcessCatalog()
 </script>
 
 <style scoped>
@@ -535,6 +755,16 @@ const handleSave = () => {
   justify-content: space-between;
   align-items: center;
   padding: 0 5px;
+}
+:deep(.schedule-cell) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+:deep(.task-name) {
+  font-size: 12px;
+  color: #606266;
 }
 :deep(.el-divider--horizontal) {
   margin: 30px 0;

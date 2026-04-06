@@ -49,7 +49,8 @@
       <el-table
         :data="tableData"
         border
-        stripe
+        size="small"
+        :fit="true"
         style="width: 100%"
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
@@ -103,7 +104,7 @@
       width="900px"
       top="5vh"
     >
-      <el-form :model="form" label-width="140px" class="dialog-form">
+      <el-form :model="form" label-width="120px" class="dialog-form">
         <el-row :gutter="20">
           <el-col :span="8">
             <el-form-item label="工艺编号">
@@ -125,6 +126,11 @@
           <el-col :span="8">
             <el-form-item label="客户">
               <el-input v-model="form.customer" placeholder="如 ZXKH" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="产品名称">
+              <el-input v-model="form.productName" placeholder="如 BF33双抛光片-样品A" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -276,6 +282,7 @@ import { Plus, Search, Setting, Printer } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { processList, processCreate, processUpdate, processDelete } from '@/api/process'
 import printJS from 'print-js'
+import { paramTemplateReplace } from '@/api/processParams'
 
 // 查询表单
 const queryForm = reactive({
@@ -302,6 +309,7 @@ const allColumns = [
   { prop: 'processCode', label: '工艺编号', width: '120', fixed: 'left' },
   { prop: 'materialCode', label: '我司物料编码', width: '150' },
   { prop: 'productType', label: '产品类型', width: '150' },
+  { prop: 'productName', label: '产品名称', width: '150' },
   { prop: 'customer', label: '客户', width: '100' },
   { prop: 'customerMaterialNo', label: '客户物料号', width: '150' },
   { prop: 'spec', label: '规格', width: '150' },
@@ -352,6 +360,7 @@ const fetchList = async () => {
         processCode: item.process_code || '',
         materialCode: item.material_code || '',
         productType: item.product_type || '',
+        productName: item.product_name || '',
         customer: item.customer || '',
         customerMaterialNo: item.customer_material_no || '',
         spec: item.specification || '',
@@ -399,6 +408,7 @@ const form = reactive({
   processCode: '',
   materialCode: '',
   productType: '',
+  productName: '',
   customer: '',
   customerMaterialNo: '',
   spec: '',
@@ -471,6 +481,7 @@ const handleSave = async () => {
   const payload = {
     process_code: form.processCode,
     material_code: form.materialCode,
+    product_name: form.productName,
     product_type: form.productType,
     customer: form.customer,
     customer_material_no: form.customerMaterialNo,
@@ -508,6 +519,12 @@ const handleSave = async () => {
     if (res.code === 200) {
       ElMessage.success('保存成功')
       dialogVisible.value = false
+      try {
+        const templates = buildParamTemplatesFromForm()
+        if (templates.length > 0) {
+          await paramTemplateReplace({ process_code: form.processCode, templates })
+        }
+      } catch (_) {}
       fetchList()
     } else {
       ElMessage.error(res.message || '保存失败')
@@ -552,11 +569,64 @@ const handleCurrentChange = (val: number) => {
   currentPage.value = val
   fetchList()
 }
+
+const buildParamTemplatesFromForm = () => {
+  const t: Array<{ step_name: string; param_name: string; param_field: string; param_type: string; param_unit?: string; is_required?: boolean; sort_order?: number; default_value?: string }> = []
+  let order = 1
+  const add = (step: string, name: string, field: string, type: string, unit?: string, def?: string, req?: boolean) => {
+    t.push({ step_name: step, param_name: name, param_field: field, param_type: type, param_unit: unit || '', is_required: req ?? true, sort_order: order++, default_value: def || '' })
+  }
+  // 开料
+  add('开料', '开料公差', 'cutting_tolerance', 'text', 'mm', form.cuttingTolerance || '')
+  add('开料', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('开料', '光洁度', 'glossiness', 'text', '', '')
+  // 整形
+  add('整形', '整形公差', 'shaping_tolerance', 'text', 'mm', form.shapingTolerance || '')
+  add('整形', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('整形', '光洁度', 'glossiness', 'text', '', '')
+  // 滚圆
+  add('滚圆', '滚圆公差', 'rounding_tolerance', 'text', 'mm', form.roundingTolerance || '')
+  add('滚圆', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('滚圆', '光洁度', 'glossiness', 'text', '', '')
+  // 精雕
+  add('精雕', '精雕公差', 'engraving_tolerance', 'text', 'mm', form.carvingTolerance || '')
+  add('精雕', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('精雕', '光洁度', 'glossiness', 'text', '', '')
+  // 线切割
+  add('线切割', '线切割(投入)规格', 'wire_cut_spec', 'text', 'mm', form.wireCuttingSpec || '')
+  add('线切割', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('线切割', '光洁度', 'glossiness', 'text', '', '')
+  // 研磨
+  add('研磨', '研磨规格', 'grinding_spec', 'text', 'mm', form.grindingSpec || '')
+  add('研磨', '中心厚度', 'grinding_center_thickness', 'number', 'mm', form.grindingThickness || '')
+  add('研磨', '研磨公差', 'grinding_tolerance', 'text', 'mm', form.grindingTolerance || '')
+  add('研磨', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('研磨', '光洁度', 'glossiness', 'text', '', '')
+  // 粗抛
+  add('粗抛', '粗抛规格', 'rough_polish_spec', 'text', 'mm', form.roughPolishingSpec || '')
+  add('粗抛', '粗抛公差', 'rough_polish_tolerance', 'text', 'mm', form.roughPolishingTolerance || '')
+  add('粗抛', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('粗抛', '光洁度', 'glossiness', 'text', '', '')
+  // 精抛
+  add('精抛', '精抛规格', 'fine_polish_spec', 'text', 'mm', form.finePolishingSpec || '')
+  add('精抛', '精抛中心厚度', 'fine_polish_center_thickness', 'number', 'mm', form.finePolishingThickness || '')
+  add('精抛', '精抛公差', 'fine_polish_tolerance', 'text', 'mm', form.finePolishingTolerance || '')
+  add('精抛', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('精抛', '光洁度', 'glossiness', 'text', '', '')
+  return t
+}
 </script>
 
 <style scoped>
 .process-flow-container {
   /* 移除局部 padding/margin，交由全局控制 */
+}
+.page-title-container {
+  margin-bottom: 12px;
+}
+.page-title {
+  font-size: 16px;
+  font-weight: 600;
 }
 .query-area {
   background-color: #f8f9fa;

@@ -54,9 +54,13 @@
             </el-col>
             <el-col :span="12">
               <el-form-item label="工艺流程" prop="processId">
-                <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%">
-                  <el-option label="标准流程 A" value="p001" />
-                  <el-option label="定制流程 B" value="p002" />
+                <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%" filterable>
+                  <el-option
+                    v-for="item in processCatalogOptions"
+                    :key="item.catalog_id"
+                    :label="`${item.process_code} ${item.remark ? '(' + item.remark + ')' : ''}`"
+                    :value="item.process_code"
+                  />
                 </el-select>
               </el-form-item>
             </el-col>
@@ -237,8 +241,10 @@ import { Delete, Search, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
+import { processCatalogList } from '@/api/processCatalog'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
+import { processTaskGenerate } from '@/api/processTask'
 
 interface OrderForm {
   orderNo: string
@@ -267,6 +273,7 @@ const orderForm = reactive<OrderForm>({
 
 const loading = ref(false)
 const customerOptions = ref<any[]>([])
+const processCatalogOptions = ref<any[]>([])
 const priceDict = ref<Record<string, number>>({})
 
 const rules = reactive<FormRules>({
@@ -277,6 +284,17 @@ const rules = reactive<FormRules>({
   processId: [{ required: true, message: '请选择工艺流程', trigger: 'change' }],
   quantity: [{ required: true, message: '请输入产品数量', trigger: 'blur' }]
 })
+
+const fetchProcessCatalog = async () => {
+  try {
+    const res = await processCatalogList()
+    if (res.code === 200) {
+      processCatalogOptions.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取工艺目录失败:', error)
+  }
+}
 
 const addBatchDate = () => {
   if (orderForm.batchDates.length < 3) {
@@ -294,6 +312,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
     if (valid) {
       loading.value = true
       try {
+        const selectedProcess = processCatalogOptions.value.find(p => p.process_code === orderForm.processId)
         const payload = {
           order_no: orderForm.orderNo,
           production_no: `PROD-${Date.now()}`,
@@ -306,7 +325,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           quantity: orderForm.quantity || 1, // 使用填写的数量
           delivery_date: orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
           product_type: orderForm.productType,
-          process_id: 1, // 模拟
+          process_id: selectedProcess ? selectedProcess.catalog_id : 1,
           batch_dates: orderForm.batchDates.filter(d => d).map((d, idx) => ({
             batch_no: idx + 1,
             batch_date: dayjs(d).format('YYYY-MM-DD'),
@@ -317,6 +336,16 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const res = await productionOrderCreate(payload)
         if (res.code === 200) {
           ElMessage.success('订单提交成功！')
+          // 订单录入后，根据工艺编码自动生成工序任务（未排程）
+          try {
+            await processTaskGenerate({
+              production_order_no: payload.production_no,
+              process_code: orderForm.processId,
+              plan_quantity: Number(orderForm.quantity) || 0
+            })
+          } catch (e) {
+            console.error('生成工序任务失败:', e)
+          }
           resetForm(formEl)
           fetchList() // 提交成功后自动刷新下方表格
         } else {
@@ -396,7 +425,7 @@ const fetchList = async () => {
         productName: item.product_name,
         productType: item.product_type,
         customerName: item.customer?.customer_name || '未知客户',
-        processName: item.process?.process_name || '暂无工艺',
+        processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
         orderDate: dayjs(item.CreatedAt).format('YYYY-MM-DD'),
         batchInfo: (() => {
           const batches = (item.batch_dates || item.BatchDates || []).map((b: any) => {
@@ -446,6 +475,7 @@ const fetchCustomerData = async () => {
 onMounted(() => {
   fetchList()
   fetchCustomerData()
+  fetchProcessCatalog()
 })
 
 const getCustomerName = () => {

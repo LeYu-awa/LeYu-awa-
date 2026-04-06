@@ -5,7 +5,7 @@
       <div class="page-title-container">
         <div class="page-title">
           待发货明细
-          <el-tag type="danger" effect="plain" style="margin-left: 10px; font-weight: normal;">显示未完成订单明细</el-tag>
+          <el-tag type="danger" effect="plain" style="margin-left: 10px; font-weight: normal;">显示所有未完成订单明细</el-tag>
         </div>
       </div>
       
@@ -18,7 +18,7 @@
       >
         <el-table-column prop="deliveryDate" label="交货日期" width="150" sortable>
           <template #default="scope">
-            <span class="text-danger">{{ scope.row.deliveryDate }}</span>
+            <span :class="{ 'text-danger': isOverdue(scope.row.deliveryDate) }">{{ scope.row.deliveryDate }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="customerName" label="客户名称" width="180" />
@@ -44,7 +44,7 @@
       <div class="page-title-container">
         <div class="page-title">
           今日交货明细
-          <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ currentDate }}</el-tag>
+          <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ selectedDateDisplay }}</el-tag>
         </div>
         <div style="margin: 10px 0;">
           <el-date-picker v-model="selectedDate" type="date" placeholder="选择交期" format="YYYY/MM/DD" value-format="YYYY-MM-DD" style="margin-right: 10px;" />
@@ -81,19 +81,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { pendingShipment, markShipment } from '@/api/production'
 import dayjs from 'dayjs'
 
 const router = useRouter()
-const currentDate = dayjs().format('YYYY/MM/DD')
 
 const overdueList = ref<any[]>([])
 const todayList = ref<any[]>([])
 const loading = ref(false)
 const selectedDate = ref<string | undefined>(dayjs().format('YYYY-MM-DD'))
+const selectedDateDisplay = computed(() => selectedDate.value ? dayjs(selectedDate.value).format('YYYY/MM/DD') : '')
+
+const isOverdue = (dateStr: string) => {
+  if (!dateStr) return false
+  return dayjs(dateStr).isBefore(dayjs(), 'day')
+}
 
 const fetchList = async (date?: string) => {
   loading.value = true
@@ -147,7 +152,7 @@ const handleShip = async (row: any) => {
     const res = await markShipment({ productionOrderNo: row.productionOrderNo })
     if (res.code === 200) {
       ElMessage.success(`订单 ${row.productionOrderNo} 已标记为发货`)
-      fetchList() // 刷新列表
+      fetchList(selectedDate.value) // 刷新列表，保持当前选择的交期
     } else {
       ElMessage.error(res.message || '发货标记失败')
     }
