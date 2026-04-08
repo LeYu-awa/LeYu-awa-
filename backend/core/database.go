@@ -9,8 +9,10 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 	"os"
+	"strings"
 )
 
 func InitDB(cfg *config.Database) *gorm.DB {
@@ -26,8 +28,18 @@ func InitDB(cfg *config.Database) *gorm.DB {
 	}
 
 	global.DB = db
+	setupJoinTables()
 	AutoMigrate()
 	return db
+}
+
+func setupJoinTables() {
+	if err := global.DB.SetupJoinTable(&models.Role{}, "Permissions", &models.RolePermission{}); err != nil {
+		panic(fmt.Sprintf("failed to setup role_permissions join table for role.permissions: %v", err))
+	}
+	if err := global.DB.SetupJoinTable(&models.Permission{}, "Roles", &models.RolePermission{}); err != nil {
+		panic(fmt.Sprintf("failed to setup role_permissions join table for permission.roles: %v", err))
+	}
 }
 
 func AutoMigrate() {
@@ -38,6 +50,12 @@ func AutoMigrate() {
 	// 简单的创建表逻辑，依赖 DisableForeignKeyConstraintWhenMigrating: true 解决依赖问题
 	// 为了彻底避免 Error 1215，我们临时关闭外键检查
 	global.DB.Exec("SET FOREIGN_KEY_CHECKS = 0")
+	if err := repairLegacyForeignKeys(); err != nil {
+		panic(fmt.Sprintf("failed to repair legacy foreign keys: %v", err))
+	}
+	if err := repairRolePermissionTable(); err != nil {
+		panic(fmt.Sprintf("failed to repair role_permissions table: %v", err))
+	}
 	err := global.DB.Set("gorm:table_options", "ENGINE=InnoDB").AutoMigrate(
 		&models.Role{},
 		&models.Permission{},
@@ -89,8 +107,113 @@ func AutoMigrate() {
 	if err != nil {
 		panic(fmt.Sprintf("failed to migrate tables: %v", err))
 	}
+	if err := backfillProductionOrderCustomerNames(); err != nil {
+		panic(fmt.Sprintf("failed to backfill production order customer names: %v", err))
+	}
 
 	InitDefaultData()
+}
+
+func repairLegacyForeignKeys() error {
+	type foreignKeyRow struct {
+		TableName      string `gorm:"column:TABLE_NAME"`
+		ConstraintName string `gorm:"column:CONSTRAINT_NAME"`
+	}
+
+	var rows []foreignKeyRow
+	if err := global.DB.Raw(`
+SELECT DISTINCT TABLE_NAME, CONSTRAINT_NAME
+FROM information_schema.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = DATABASE()
+  AND REFERENCED_TABLE_NAME IS NOT NULL
+ORDER BY TABLE_NAME, CONSTRAINT_NAME
+`).Scan(&rows).Error; err != nil {
+		return err
+	}
+
+	for _, row := range rows {
+		stmt := fmt.Sprintf(
+			"ALTER TABLE %s DROP FOREIGN KEY %s",
+			quoteIdentifier(row.TableName),
+			quoteIdentifier(row.ConstraintName),
+		)
+		if err := global.DB.Exec(stmt).Error; err != nil {
+			return fmt.Errorf("drop foreign key %s on %s: %w", row.ConstraintName, row.TableName, err)
+		}
+	}
+
+	return nil
+}
+
+func repairRolePermissionTable() error {
+	if !global.DB.Migrator().HasTable(&models.RolePermission{}) {
+		return nil
+	}
+
+	hasLegacyPermissionFK := global.DB.Migrator().HasColumn(&models.RolePermission{}, "permission_permission_id")
+	hasLegacyRoleFK := global.DB.Migrator().HasColumn(&models.RolePermission{}, "role_role_id")
+	if !hasLegacyPermissionFK && !hasLegacyRoleFK {
+		return nil
+	}
+
+	type legacyRolePermission struct {
+		RoleID       int `gorm:"column:role_id"`
+		PermissionID int `gorm:"column:permission_id"`
+	}
+
+	var rows []legacyRolePermission
+	if global.DB.Migrator().HasColumn(&models.RolePermission{}, "role_id") &&
+		global.DB.Migrator().HasColumn(&models.RolePermission{}, "permission_id") {
+		if err := global.DB.Table("role_permissions").
+			Select("role_id", "permission_id").
+			Where("role_id IS NOT NULL AND permission_id IS NOT NULL").
+			Scan(&rows).Error; err != nil {
+			return err
+		}
+	}
+
+	if err := global.DB.Migrator().DropTable(&models.RolePermission{}); err != nil {
+		return err
+	}
+
+	if err := global.DB.Set("gorm:table_options", "ENGINE=InnoDB").AutoMigrate(&models.RolePermission{}); err != nil {
+		return err
+	}
+
+	if len(rows) == 0 {
+		return nil
+	}
+
+	rolePermissions := make([]models.RolePermission, 0, len(rows))
+	for _, row := range rows {
+		rolePermissions = append(rolePermissions, models.RolePermission{
+			RoleID:       row.RoleID,
+			PermissionID: row.PermissionID,
+		})
+	}
+
+	return global.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "role_id"}, {Name: "permission_id"}},
+		DoNothing: true,
+	}).Create(&rolePermissions).Error
+}
+
+func backfillProductionOrderCustomerNames() error {
+	if !global.DB.Migrator().HasTable(&models.ProductionOrder{}) {
+		return nil
+	}
+
+	return global.DB.Exec(`
+UPDATE production_orders po
+JOIN customers c ON c.customer_id = po.customer_id
+SET po.customer_name = c.customer_name
+WHERE (po.customer_name IS NULL OR po.customer_name = '')
+  AND po.customer_id > 0
+`).Error
+}
+
+func quoteIdentifier(name string) string {
+	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
 
 func InitDefaultData() {
@@ -154,7 +277,20 @@ func ensureDefaultRolesAndPermissions() (int, error) {
 	if err = global.DB.Where("permission_code IN ?", []string{"user:list", "user:create", "user:update", "user:delete"}).Find(&permRows).Error; err != nil {
 		return 0, err
 	}
-	if err = global.DB.Model(&adminRole).Association("Permissions").Replace(&permRows); err != nil {
+	rolePermissions := make([]models.RolePermission, 0, len(permRows))
+	for _, perm := range permRows {
+		rolePermissions = append(rolePermissions, models.RolePermission{
+			RoleID:       adminRole.RoleID,
+			PermissionID: perm.PermissionID,
+		})
+	}
+	if len(rolePermissions) > 0 {
+		err = global.DB.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "role_id"}, {Name: "permission_id"}},
+			DoNothing: true,
+		}).Create(&rolePermissions).Error
+	}
+	if err != nil {
 		return 0, err
 	}
 

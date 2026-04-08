@@ -348,8 +348,8 @@ type Permission struct {
 // RolePermission 角色权限关联表
 type RolePermission struct {
 	BaseModel
-	PermissionID int         `gorm:"column:permission_id;index:idx_role_perm,unique;comment:权限ID" json:"permission_id"`
-	RoleID       int         `gorm:"column:role_id;index:idx_role_perm,unique;comment:角色ID" json:"role_id"`
+	PermissionID int         `gorm:"primaryKey;column:permission_id;comment:权限ID" json:"permission_id"`
+	RoleID       int         `gorm:"primaryKey;column:role_id;comment:角色ID" json:"role_id"`
 	Role         *Role       `gorm:"foreignKey:RoleID;references:RoleID" json:"role,omitempty"`
 	Permission   *Permission `gorm:"foreignKey:PermissionID;references:PermissionID" json:"permission,omitempty"`
 }
@@ -425,6 +425,7 @@ type ProductionOrder struct {
 	OrderNo           string            `gorm:"size:50;uniqueIndex;column:order_no;comment:订单号" json:"order_no"`
 	ProductionNo      string            `gorm:"size:50;uniqueIndex;column:production_no;comment:生产单号" json:"production_no"`
 	CustomerID        int               `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
+	CustomerName      string            `gorm:"size:100;column:customer_name;comment:客户名称快照" json:"customer_name"`
 	Customer          *Customer         `gorm:"foreignKey:CustomerID;references:CustomerID" json:"customer,omitempty"`
 	ProductID         int               `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
 	Product           *Product          `gorm:"foreignKey:ProductID;references:ProductID" json:"product,omitempty"`

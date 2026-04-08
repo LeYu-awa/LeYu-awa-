@@ -31,7 +31,7 @@ func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
 	if err != nil {
 		return err
 	}
-	// 组装每个工序的参数JSON
+
 	paramsMap := map[string]string{}
 	values, _ := s.paramRepo.ListValues(input.ProcessCode)
 	byStep := map[string]map[string]string{}
@@ -42,20 +42,19 @@ func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
 		byStep[v.StepName][v.ParamField] = v.ParamValue
 	}
 	for step, kv := range byStep {
-		// 简单序列化为 JSON 对象字符串
 		buf := "{"
 		i := 0
 		for k, val := range kv {
 			if i > 0 {
 				buf += ","
 			}
-			// 基本转义
 			buf += `"` + k + `":"` + val + `"`
 			i++
 		}
 		buf += "}"
 		paramsMap[step] = buf
 	}
+
 	var d time.Time
 	if input.TaskDate != "" {
 		t, parseErr := parseDateOnly(input.TaskDate)
@@ -106,10 +105,11 @@ func (s *ProcessTaskService) Dispatch(id int, shift, machine, operator string) e
 }
 
 func (s *ProcessTaskService) Save(items []struct {
-	TaskID   int
-	PlanDate string
-	Quantity int
-	Shift    string
+	TaskID      int
+	PlanDate    string
+	Quantity    int
+	Shift       string
+	MachineName string
 }) error {
 	for _, it := range items {
 		var d time.Time
@@ -118,7 +118,7 @@ func (s *ProcessTaskService) Save(items []struct {
 				d = t
 			}
 		}
-		if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift); err != nil {
+		if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift, it.MachineName); err != nil {
 			return err
 		}
 	}

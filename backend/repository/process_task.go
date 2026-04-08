@@ -25,7 +25,38 @@ func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
 
 func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, planQty int, taskDate time.Time, routes []models.ProcessRoute, params map[string]string) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
+		var existing []models.ProcessTask
+		if err := tx.Where("production_order_no = ? AND process_code = ?", orderNo, processCode).Find(&existing).Error; err != nil {
+			return err
+		}
+
+		existingBySequence := make(map[int]models.ProcessTask, len(existing))
+		for _, task := range existing {
+			existingBySequence[task.Sequence] = task
+		}
+
 		for _, rt := range routes {
+			if current, ok := existingBySequence[rt.Sequence]; ok {
+				updates := map[string]interface{}{
+					"step_name":      rt.StepName,
+					"step_group":     rt.StepGroup,
+					"process_params": params[rt.StepName],
+				}
+				if current.DispatchStatus == "unplanned" || current.DispatchStatus == "pending" {
+					updates["plan_quantity"] = planQty
+				}
+				if current.TaskDate.IsZero() && !taskDate.IsZero() {
+					updates["task_date"] = taskDate
+					updates["dispatch_status"] = "pending"
+				}
+				if err := tx.Model(&models.ProcessTask{}).
+					Where("task_id = ?", current.TaskID).
+					Updates(updates).Error; err != nil {
+					return err
+				}
+				continue
+			}
+
 			task := models.ProcessTask{
 				ProductionOrderNo: orderNo,
 				ProcessCode:       processCode,
@@ -78,7 +109,7 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	if query.Status != "" {
 		tx = tx.Where("dispatch_status = ?", query.Status)
 	}
-	err := tx.Order("task_date asc").Order("step_group asc").Order("sequence asc").Find(&tasks).Error
+	err := tx.Order("task_date asc").Order("sequence asc").Order("machine_name asc").Find(&tasks).Error
 	return tasks, err
 }
 
@@ -94,7 +125,7 @@ func (r *ProcessTaskRepository) UpdateDispatch(id int, shift, machine, operator 
 		}).Error
 }
 
-func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift string) error {
+func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine string) error {
 	updates := map[string]interface{}{}
 	if !planDate.IsZero() {
 		updates["task_date"] = planDate
@@ -106,6 +137,9 @@ func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, p
 	if shift != "" {
 		updates["shift"] = shift
 	}
+	if machine != "" {
+		updates["machine_name"] = machine
+	}
 	if len(updates) == 0 {
 		return nil
 	}
@@ -115,7 +149,6 @@ func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, p
 }
 
 func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) error {
-	// 首先，如果存在 unplanned 的任务，且指定了订单号，我们需要先将其状态更新为 pending 并设置日期
 	if orderNo != "" {
 		r.DB.Model(&models.ProcessTask{}).
 			Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").

@@ -142,7 +142,7 @@ const fetchList = async () => {
     if (res.code === 200) {
       tableData.value = (res.data || []).map((item: any) => ({
         orderNo: item.production_no || item.order_no || '',
-        customerName: item.customer?.customer_name || '未知客户',
+        customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         productName: item.product_name || '',
         specification: item.specification || '',
         productType: item.product_type || '',

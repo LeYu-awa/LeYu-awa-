@@ -136,7 +136,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
   HomeFilled,
-  List,
   Tools,
   Checked,
   Box,
@@ -167,7 +166,7 @@ const toggleCollapse = () => {
 }
 
 // 拖拽相关逻辑
-const handleMouseDown = (e: MouseEvent) => {
+const handleMouseDown = () => {
   isResizing.value = true
   document.body.style.cursor = 'col-resize'
   document.body.style.userSelect = 'none' // 防止拖拽时选中文本

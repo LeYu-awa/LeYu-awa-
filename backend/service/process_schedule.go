@@ -32,10 +32,11 @@ func (s *ProcessScheduleService) Generate(input GenerateScheduleInput) error {
 }
 
 type ScheduleItem struct {
-	TaskID   int    `json:"task_id"`
-	PlanDate string `json:"plan_date"`
-	Quantity int    `json:"plan_quantity"`
-	Shift    string `json:"shift"`
+	TaskID      int    `json:"task_id"`
+	PlanDate    string `json:"plan_date"`
+	Quantity    int    `json:"plan_quantity"`
+	Shift       string `json:"shift"`
+	MachineName string `json:"machine_name"`
 }
 
 func (s *ProcessScheduleService) Save(items []ScheduleItem) error {
@@ -46,7 +47,7 @@ func (s *ProcessScheduleService) Save(items []ScheduleItem) error {
 				d = t
 			}
 		}
-		if err := s.taskRepo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift); err != nil {
+		if err := s.taskRepo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift, it.MachineName); err != nil {
 			return err
 		}
 	}

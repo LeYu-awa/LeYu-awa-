@@ -14,16 +14,36 @@
       <el-divider />
       <div v-for="group in groupedTemplatesKeys" :key="group" style="margin-bottom: 16px;">
         <div class="group-title">{{ group }}</div>
-        <el-form :model="paramValues[group]" label-width="120px">
+        <el-form :model="paramValues[group] || {}" label-width="120px">
           <el-row :gutter="12">
-            <el-col v-for="tpl in groupedTemplates[group]" :key="tpl.param_field" :span="12" style="margin-bottom: 8px;">
+            <el-col v-for="tpl in groupedTemplates[group] || []" :key="tpl.param_field" :span="12" style="margin-bottom: 8px;">
               <el-form-item :label="tpl.param_name">
-                <el-input v-if="tpl.param_type === 'text'" v-model="paramValues[group][tpl.param_field]" :placeholder="tpl.param_unit || ''" />
-                <el-input v-else-if="tpl.param_type === 'number'" v-model="paramValues[group][tpl.param_field]" type="number" :placeholder="tpl.param_unit || ''" />
-                <el-select v-else-if="tpl.param_type === 'select'" v-model="paramValues[group][tpl.param_field]" filterable>
+                <el-input
+                  v-if="tpl.param_type === 'text'"
+                  :model-value="paramValues[group]?.[tpl.param_field] || ''"
+                  :placeholder="tpl.param_unit || ''"
+                  @update:model-value="setParamValue(group, tpl.param_field, String($event || ''))"
+                />
+                <el-input
+                  v-else-if="tpl.param_type === 'number'"
+                  :model-value="paramValues[group]?.[tpl.param_field] || ''"
+                  type="number"
+                  :placeholder="tpl.param_unit || ''"
+                  @update:model-value="setParamValue(group, tpl.param_field, String($event || ''))"
+                />
+                <el-select
+                  v-else-if="tpl.param_type === 'select'"
+                  :model-value="paramValues[group]?.[tpl.param_field] || ''"
+                  filterable
+                  @update:model-value="setParamValue(group, tpl.param_field, String($event || ''))"
+                >
                   <el-option v-for="opt in parseOptions(tpl.options)" :key="opt" :label="opt" :value="opt" />
                 </el-select>
-                <el-input v-else v-model="paramValues[group][tpl.param_field]" />
+                <el-input
+                  v-else
+                  :model-value="paramValues[group]?.[tpl.param_field] || ''"
+                  @update:model-value="setParamValue(group, tpl.param_field, String($event || ''))"
+                />
               </el-form-item>
             </el-col>
           </el-row>
@@ -36,7 +56,6 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { processStepsList } from '@/api/processRoute'
 import { paramTemplateList, paramValuesList, paramValuesSave } from '@/api/processParams'
 
 type StepRow = { stepNo: number; stepName: string; stepGroup: string }
@@ -157,6 +176,13 @@ const defaultTemplatesForStep = (step: string): TemplateRow[] => {
   ]
 }
 
+const setParamValue = (group: string, field: string, value: string) => {
+  if (!paramValues[group]) {
+    paramValues[group] = {}
+  }
+  paramValues[group][field] = value
+}
+
 const fetchTemplatesAndValues = async (steps: string[]) => {
   try {
     const tplRes: any = await paramTemplateList({ process_code: selectedCode.value })
@@ -173,7 +199,7 @@ const fetchTemplatesAndValues = async (steps: string[]) => {
     const list = templates.value.filter(t => t.step_name === step).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
     groupedTemplates[step] = list.length > 0 ? list : defaultTemplatesForStep(step)
     const init: Record<string, string> = {}
-    groupedTemplates[step].forEach(t => {
+    ;(groupedTemplates[step] || []).forEach(t => {
       init[t.param_field] = t.default_value || ''
     })
     paramValues[step] = init
@@ -183,8 +209,8 @@ const fetchTemplatesAndValues = async (steps: string[]) => {
     if (valRes.code === 200) {
       const list: Array<{ step_name: string; param_field: string; param_value: string }> = valRes.data || []
       list.forEach(v => {
-        if (!paramValues[v.step_name]) paramValues[v.step_name] = {}
-        paramValues[v.step_name][v.param_field] = v.param_value
+        const stepValues = paramValues[v.step_name] || (paramValues[v.step_name] = {})
+        stepValues[v.param_field] = v.param_value
       })
     }
   } catch (_) {}

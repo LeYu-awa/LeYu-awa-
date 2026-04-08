@@ -425,7 +425,7 @@ const fetchList = async () => {
         orderNo: item.order_no,
         productName: item.product_name,
         productType: item.product_type,
-        customerName: item.customer?.customer_name || '未知客户',
+        customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
         orderDate: dayjs(item.CreatedAt).format('YYYY-MM-DD'),
         batchInfo: (() => {

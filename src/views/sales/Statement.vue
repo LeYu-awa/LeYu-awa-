@@ -286,7 +286,6 @@ const formatCurrency = (value: number) => {
 
 // 初始化
 onMounted(() => {
-  const now = new Date()
   const startDate = dayjs().startOf('month').format('YYYY-MM-DD')
   const endDate = dayjs().endOf('month').format('YYYY-MM-DD')
   
@@ -309,10 +308,10 @@ const handleCustomerChange = (val: string) => {
   statementInfo.customerName = val
 }
 
-const handleDateChange = (val: string[]) => {
+const handleDateChange = (val?: string[]) => {
   if (val && val.length === 2) {
-    statementInfo.startDate = val[0]
-    statementInfo.endDate = val[1]
+    statementInfo.startDate = val[0] || ''
+    statementInfo.endDate = val[1] || ''
   } else {
     statementInfo.startDate = ''
     statementInfo.endDate = ''
@@ -371,7 +370,7 @@ const getSummaries = (param: { columns: TableColumnCtx<StatementItem>[]; data: S
     }
     // 只计算金额列
     if (column.property === 'amount') {
-      const values = data.map(item => Number(item[column.property]))
+      const values = data.map(item => Number(item.amount))
       if (!values.every(value => Number.isNaN(value))) {
         const sum = values.reduce((prev, curr) => {
           const value = Number(curr)

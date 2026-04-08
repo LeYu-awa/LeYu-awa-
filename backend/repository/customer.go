@@ -53,7 +53,7 @@ func (r *CustomerRepository) Create(customer *models.Customer) error {
 
 func (r *CustomerRepository) ExistsByCode(code string, excludeID int) (bool, error) {
 	var count int64
-	query := r.DB.Model(&models.Customer{}).Where("customer_code = ?", code)
+	query := r.DB.Unscoped().Model(&models.Customer{}).Where("customer_code = ?", code)
 	if excludeID > 0 {
 		query = query.Where("customer_id <> ?", excludeID)
 	}
@@ -65,7 +65,7 @@ func (r *CustomerRepository) ListAllCodes() ([]string, error) {
 	var rows []struct {
 		CustomerCode string `gorm:"column:customer_code"`
 	}
-	err := r.DB.Model(&models.Customer{}).Select("customer_code").Find(&rows).Error
+	err := r.DB.Unscoped().Model(&models.Customer{}).Select("customer_code").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}

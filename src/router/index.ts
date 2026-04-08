@@ -16,7 +16,6 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
     component: MainLayout,
-    redirect: '/',
     meta: { requiresAuth: true },
     children: [
       {

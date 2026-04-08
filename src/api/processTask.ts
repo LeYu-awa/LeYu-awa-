@@ -46,7 +46,7 @@ export function tasksAwaitingDispatch(params: { date?: string }) {
   })
 }
 
-export function scheduleSave(data: Array<{ task_id: number; plan_date?: string; plan_quantity?: number; shift?: string }>) {
+export function scheduleSave(data: Array<{ task_id: number; plan_date?: string; plan_quantity?: number; shift?: string; machine_name?: string }>) {
   return request({
     url: '/api/schedule/save',
     method: 'post',

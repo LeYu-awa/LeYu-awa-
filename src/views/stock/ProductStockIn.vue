@@ -235,7 +235,7 @@ const fetchInitialData = async () => {
     if (orderRes.code === 200) {
       orderList.value = (orderRes.data || []).map((o: any) => ({
         orderNo: o.production_no,
-        customerName: o.customer?.customer_name || '',
+        customerName: o.customer_name || o.customer?.customer_name || '',
         productName: o.product_name,
         specification: o.specification,
         productType: o.product_type,

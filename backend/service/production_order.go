@@ -142,7 +142,7 @@ func (s *ProductionOrderService) GetOrderByOrderNo(orderNo string) (*models.Prod
 }
 
 func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (*models.ProductionOrder, error) {
-	customerID, err := s.resolveCustomerID(input.CustomerID, input.CustomerName)
+	customer, err := s.resolveCustomer(input.CustomerID, input.CustomerName)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,9 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 	order := &models.ProductionOrder{
 		OrderNo:           input.OrderNo,
 		ProductionNo:      input.ProductionNo,
-		CustomerID:        customerID,
+		CustomerID:        customer.CustomerID,
+		CustomerName:      customer.CustomerName,
+		Customer:          customer,
 		ProductID:         input.ProductID,
 		ProductName:       input.ProductName,
 		Specification:     input.Specification,
@@ -193,17 +195,21 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		order.ProductionNo = input.ProductionNo
 	}
 	if input.CustomerID > 0 {
-		customerID, resolveErr := s.resolveCustomerID(input.CustomerID, input.CustomerName)
+		customer, resolveErr := s.resolveCustomer(input.CustomerID, input.CustomerName)
 		if resolveErr != nil {
 			return nil, resolveErr
 		}
-		order.CustomerID = customerID
+		order.CustomerID = customer.CustomerID
+		order.CustomerName = customer.CustomerName
+		order.Customer = customer
 	} else if strings.TrimSpace(input.CustomerName) != "" {
-		customerID, resolveErr := s.resolveCustomerID(0, input.CustomerName)
+		customer, resolveErr := s.resolveCustomer(0, input.CustomerName)
 		if resolveErr != nil {
 			return nil, resolveErr
 		}
-		order.CustomerID = customerID
+		order.CustomerID = customer.CustomerID
+		order.CustomerName = customer.CustomerName
+		order.Customer = customer
 	}
 	if input.ProductID > 0 {
 		order.ProductID = input.ProductID
@@ -279,7 +285,7 @@ func (s *ProductionOrderService) QueryOrders(query OrderQuery) ([]models.Product
 	if query.CustomerName != "" {
 		filtered := make([]models.ProductionOrder, 0)
 		for _, order := range orders {
-			if order.Customer != nil && order.Customer.CustomerName == query.CustomerName {
+			if safeProductionOrderCustomerName(&order) == query.CustomerName {
 				filtered = append(filtered, order)
 			}
 		}
@@ -345,7 +351,7 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 	for _, order := range orders {
 		item := PendingShipmentItem{
 			DeliveryDate:      order.DeliveryDate.Format("2006-01-02"),
-			CustomerName:      safeCustomerName(order.Customer),
+			CustomerName:      safeProductionOrderCustomerName(&order),
 			ProductionOrderNo: order.ProductionNo,
 			ContractNo:        order.OrderNo,
 			ProductName:       order.ProductName,
@@ -367,29 +373,29 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 	return result, nil
 }
 
-func (s *ProductionOrderService) resolveCustomerID(customerID int, customerName string) (int, error) {
+func (s *ProductionOrderService) resolveCustomer(customerID int, customerName string) (*models.Customer, error) {
 	name := strings.TrimSpace(customerName)
 	if customerID > 0 && s.customerService != nil {
 		customer, err := s.customerService.GetCustomerByID(uint(customerID))
 		if err == nil {
-			return customer.CustomerID, nil
+			return customer, nil
 		}
 		if name == "" {
-			return 0, fmt.Errorf("customer not found")
+			return nil, fmt.Errorf("customer not found")
 		}
 	}
 
 	if name == "" {
-		return 0, fmt.Errorf("customer is required")
+		return nil, fmt.Errorf("customer is required")
 	}
 
 	if s.customerService == nil {
-		return 0, fmt.Errorf("customer service unavailable")
+		return nil, fmt.Errorf("customer service unavailable")
 	}
 
 	customer, err := s.customerService.GetCustomerByName(name)
 	if err == nil {
-		return customer.CustomerID, nil
+		return customer, nil
 	}
 
 	customer, err = s.customerService.CreateCustomer(CreateCustomerInput{
@@ -397,9 +403,9 @@ func (s *ProductionOrderService) resolveCustomerID(customerID int, customerName 
 		Source:       "production_order",
 	})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return customer.CustomerID, nil
+	return customer, nil
 }
 
 func (s *ProductionOrderService) MarkShipped(productionNo string) error {
@@ -462,7 +468,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 		}
 
 		result.SalesData = append(result.SalesData, SalesOrderQueryItem{
-			CustomerName:       safeCustomerName(order.Customer),
+			CustomerName:       safeProductionOrderCustomerName(&order),
 			ProductionOrderNo:  order.ProductionNo,
 			PurchaseOrderNo:    order.OrderNo,
 			CustomerMaterialNo: "",
@@ -628,6 +634,16 @@ func safeCustomerName(c *models.Customer) string {
 		return ""
 	}
 	return c.CustomerName
+}
+
+func safeProductionOrderCustomerName(order *models.ProductionOrder) string {
+	if order == nil {
+		return ""
+	}
+	if strings.TrimSpace(order.CustomerName) != "" {
+		return strings.TrimSpace(order.CustomerName)
+	}
+	return safeCustomerName(order.Customer)
 }
 
 func parseDateOrZero(value string) time.Time {
