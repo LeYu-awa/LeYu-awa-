@@ -1,107 +1,182 @@
 <template>
   <div class="today-dispatch-container">
-    <el-card>
-      <div class="page-title-container">
-        <div class="page-title">
-          今日待派工
-          <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal">
-            {{ selectedDateDisplay }}
-          </el-tag>
+    <el-card shadow="never">
+      <div class="page-header">
+        <div class="page-title-wrap">
+          <div class="page-title">
+            今日待派工
+            <el-tag type="success" effect="plain" class="page-title-tag">
+              {{ selectedDateDisplay }}
+            </el-tag>
+          </div>
         </div>
-        <div class="header-actions">
-          <el-button type="primary" @click="refresh">刷新</el-button>
+        <div class="header-right">
+          <el-date-picker
+            v-model="selectedDate"
+            type="date"
+            placeholder="选择日期"
+            value-format="YYYY-MM-DD"
+            style="width: 160px"
+            @change="handleDateChange"
+          />
+          <el-button link type="primary" @click="refresh" class="refresh-btn">
+            [刷新]
+          </el-button>
         </div>
       </div>
 
-      <el-divider />
-
       <div v-for="group in processGroups" :key="group" class="group-section">
-        <div class="group-title">{{ group }}</div>
-        <el-table
-          :data="groupedData[group] || []"
-          border
-          style="width: 100%"
-          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
-          :cell-style="{ textAlign: 'center' }"
-        >
-          <el-table-column prop="productionOrderNo" label="生产单号" min-width="140" />
-          <el-table-column prop="productName" label="产品名称" min-width="160" />
-          <el-table-column prop="productSpec" label="产品规格" min-width="180" />
-          <el-table-column prop="processName" label="工序" min-width="140" />
-          <el-table-column prop="plannedShift" label="计划班次" width="120">
-            <template #default="scope">
-              <span>{{ scope.row.plannedShift || '未指定' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column prop="machineName" label="计划机台" width="140">
-            <template #default="scope">
-              <span>{{ scope.row.machineName || '未指定' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column prop="planQuantity" label="计划数量" width="120" />
-          <el-table-column prop="paramSummary" label="工艺参数" min-width="220" />
-          <el-table-column label="操作" width="140" fixed="right">
-            <template #default="scope">
-              <el-button type="primary" link @click="openConfirm(scope.row)">派工</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <div class="group-header" @click="toggleGroup(group)">
+          <el-icon class="toggle-icon" :class="{ 'is-collapsed': collapsedGroups.includes(group) }">
+            <CaretBottom />
+          </el-icon>
+          <span class="group-name">{{ group }}</span>
+          <el-tag v-if="(groupedData[group] || []).length > 0" size="small" type="success" style="margin-left: 10px">
+            {{ (groupedData[group] || []).length }} 个任务
+          </el-tag>
+        </div>
+
+        <el-collapse-transition>
+          <div v-show="!collapsedGroups.includes(group)">
+            <el-table
+              :data="groupedData[group] || []"
+              border
+              stripe
+              style="width: 100%"
+              class="dispatch-table"
+              :header-cell-style="{ background: '#f5f7fa', color: '#333', fontWeight: 'bold', textAlign: 'center' }"
+              :cell-style="{ textAlign: 'center' }"
+            >
+              <template #empty>
+                <div class="empty-text">该工序组暂无派工任务</div>
+              </template>
+
+              <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
+              <el-table-column prop="processName" label="工序" min-width="130" />
+              <el-table-column prop="productName" label="产品名称" min-width="150" show-overflow-tooltip />
+              <el-table-column prop="productSpec" label="产品规格" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="plannedShift" label="计划班次" width="110">
+                <template #default="scope">
+                  <span>{{ scope.row.plannedShift || '未指定' }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="machineName" label="计划机台" width="130">
+                <template #default="scope">
+                  <span>{{ scope.row.machineName || '未指定' }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="planQuantity" label="计划数量" width="100" />
+              <el-table-column prop="paramSummary" label="工艺参数" min-width="220" show-overflow-tooltip />
+              <el-table-column label="操作" width="120" fixed="right">
+                <template #default="scope">
+                  <el-button
+                    v-if="scope.row.dispatchStatus !== 'done'"
+                    type="primary"
+                    link
+                    @click="openConfirm(scope.row)"
+                  >
+                    派工
+                  </el-button>
+                  <el-tag v-else type="success" size="small">已派工</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-collapse-transition>
+      </div>
+
+      <div v-if="processGroups.length === 0" class="empty-state">
+        <el-empty description="系统暂无已配置的工序组，请先前往工艺路线配置页面添加" />
       </div>
     </el-card>
 
-    <el-dialog v-model="confirmVisible" title="派工确认" width="600px">
+    <el-dialog v-model="confirmVisible" title="派工确认" width="600px" destroy-on-close>
       <el-form :model="confirmForm" label-width="120px">
-        <el-form-item label="派工单号">
-          <el-input v-model="confirmForm.dispatchNo" />
-        </el-form-item>
-        <el-form-item label="生产单号">
-          <el-input v-model="confirmForm.productionOrderNo" readonly />
-        </el-form-item>
-        <el-form-item label="工序">
-          <el-input v-model="confirmForm.processName" readonly />
-        </el-form-item>
-        <el-form-item label="所属组">
-          <el-input v-model="confirmForm.processGroup" readonly />
-        </el-form-item>
-        <el-form-item label="班次">
-          <el-select v-model="confirmForm.shift" style="width: 100%" :disabled="confirmForm.shiftLocked">
-            <el-option v-for="shift in shiftOptions" :key="shift" :label="shift" :value="shift" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="机台/设备">
-          <el-select
-            v-model="confirmForm.machine"
-            placeholder="输入或选择机台"
-            style="width: 100%"
-            filterable
-            allow-create
-            default-first-option
-          >
-            <el-option v-for="machine in machineOptions" :key="machine" :label="machine" :value="machine" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="操作工">
-          <el-select v-model="confirmForm.operator" placeholder="选择操作工" style="width: 100%">
-            <el-option v-for="operator in operatorOptions" :key="operator" :label="operator" :value="operator" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="计划数量">
-          <el-input v-model="confirmForm.planQuantity" readonly />
-        </el-form-item>
-        <el-form-item label="派工数量">
-          <el-input v-model.number="confirmForm.dispatchQuantity" type="number" />
-        </el-form-item>
-        <el-form-item label="扫码派工单号">
-          <div class="scan-row">
-            <el-input v-model="confirmForm.scanCode" placeholder="扫描或手输派工单号" />
-            <el-button type="primary" plain @click="simulateScan">扫码</el-button>
-          </div>
-        </el-form-item>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="派工单号">
+              <el-input v-model="confirmForm.dispatchNo" readonly />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="生产单号">
+              <el-input v-model="confirmForm.productionOrderNo" readonly />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="工序">
+              <el-input v-model="confirmForm.processName" readonly />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="所属组">
+              <el-input v-model="confirmForm.processGroup" readonly />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="班次">
+              <el-select v-model="confirmForm.shift" style="width: 100%" :disabled="confirmForm.shiftLocked">
+                <el-option v-for="shift in shiftOptions" :key="shift" :label="shift" :value="shift" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="计划数量">
+              <el-input v-model="confirmForm.planQuantity" readonly />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="机台/设备">
+              <el-select
+                v-model="confirmForm.machine"
+                placeholder="输入或选择机台"
+                style="width: 100%"
+                filterable
+                allow-create
+                default-first-option
+              >
+                <el-option v-for="machine in machineOptions" :key="machine" :label="machine" :value="machine" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="操作工">
+              <el-select v-model="confirmForm.operator" placeholder="选择操作工" style="width: 100%" filterable>
+                <el-option v-for="operator in operatorOptions" :key="operator" :label="operator" :value="operator" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="派工数量">
+              <el-input-number v-model="confirmForm.dispatchQuantity" :min="1" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="扫码派工单号">
+              <div class="scan-row">
+                <el-input v-model="confirmForm.scanCode" placeholder="扫描或手输派工单号" />
+                <el-button type="primary" plain @click="simulateScan">扫码</el-button>
+              </div>
+            </el-form-item>
+          </el-col>
+        </el-row>
       </el-form>
 
       <template #footer>
         <el-button @click="confirmVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirm">确认派工</el-button>
+        <el-button type="primary" :loading="submitLoading" @click="handleConfirm">确认派工</el-button>
       </template>
     </el-dialog>
   </div>
@@ -111,9 +186,12 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
+import { CaretBottom } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { dispatchReference, productionOrderList } from '@/api/production'
 import { processTaskDispatch, processTaskList, tasksAwaitingDispatch } from '@/api/processTask'
+import { processCatalogList } from '@/api/processCatalog'
+import { processRouteList } from '@/api/processRoute'
 
 type TodayRow = {
   taskId: number
@@ -126,6 +204,7 @@ type TodayRow = {
   paramSummary: string
   plannedShift: string
   machineName: string
+  dispatchStatus: string
 }
 
 type ProductionOrderMeta = {
@@ -134,16 +213,18 @@ type ProductionOrderMeta = {
 }
 
 const route = useRoute()
-const selectedDate = ref(String(route.query.date || dayjs().format('YYYY-MM-DD')))
+const selectedDate = ref<string>(String(route.query.date || dayjs().format('YYYY-MM-DD')))
 const selectedDateDisplay = computed(() => dayjs(selectedDate.value).format('YYYY/MM/DD'))
 
 const processGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
+const collapsedGroups = ref<string[]>([])
 const machineOptions = ref<string[]>([])
-const operatorOptions = ref<string[]>(['张三', '李四', '王五'])
+const operatorOptions = ref<string[]>(['张三', '李四', '王五', '赵六', '钱七'])
 const shiftOptions = ['白班', '中班', '夜班']
 
 const confirmVisible = ref(false)
+const submitLoading = ref(false)
 const confirmForm = reactive({
   taskId: 0,
   dispatchNo: '',
@@ -170,7 +251,9 @@ async function loadOrderMetaMap() {
     if (res.code === 200 && Array.isArray(res.data)) {
       res.data.forEach((item: any) => {
         const productionNo = item?.production_no
-        if (!productionNo) return
+        if (!productionNo) {
+          return
+        }
         orderMetaMap.set(productionNo, {
           productName: item?.product_name || '',
           productSpec: item?.specification || ''
@@ -179,6 +262,31 @@ async function loadOrderMetaMap() {
     }
   } catch (_) {}
   return orderMetaMap
+}
+
+async function loadKnownGroups() {
+  const groupSet = new Set<string>()
+  try {
+    const catalogRes = await processCatalogList()
+    if (catalogRes.code === 200 && Array.isArray(catalogRes.data)) {
+      const routePromises = catalogRes.data.map((item: any) => processRouteList(item.process_code))
+      const routeResults = await Promise.all(routePromises)
+      routeResults.forEach((res: any) => {
+        if (res.code === 200 && Array.isArray(res.data)) {
+          res.data.forEach((route: any) => {
+            if (route.step_group) {
+              groupSet.add(route.step_group)
+            } else if (route.step_name) {
+              groupSet.add(route.step_name)
+            }
+          })
+        }
+      })
+    }
+  } catch (error) {
+    console.error('获取工序组失败:', error)
+  }
+  return Array.from(groupSet).sort()
 }
 
 async function genDispatchNo() {
@@ -193,27 +301,45 @@ async function genDispatchNo() {
 }
 
 function summarizeParams(jsonStr?: string) {
-  if (!jsonStr) return ''
+  if (!jsonStr) {
+    return ''
+  }
   try {
     const obj = JSON.parse(jsonStr)
-    const keys = Object.keys(obj)
-    if (keys.length === 0) return ''
-    return keys
+    const entries = Object.entries(obj)
+    if (entries.length === 0) {
+      return ''
+    }
+    return entries
       .slice(0, 3)
-      .map(key => `${key}:${obj[key]}`)
+      .map(([key, value]) => `${key}:${value}`)
       .join('；')
   } catch (_) {
-    return ''
+    return jsonStr || ''
+  }
+}
+
+function toggleGroup(group: string) {
+  const index = collapsedGroups.value.indexOf(group)
+  if (index > -1) {
+    collapsedGroups.value.splice(index, 1)
+    return
+  }
+  collapsedGroups.value.push(group)
+}
+
+function handleDateChange(val?: string) {
+  if (val) {
+    loadData()
   }
 }
 
 function loadMachineOptions(row: TodayRow) {
   const sameGroupRows = groupedData[row.processGroup] || []
-  const machines = uniqueStrings([
+  machineOptions.value = uniqueStrings([
     ...sameGroupRows.map(item => item.machineName || ''),
     row.machineName || ''
   ])
-  machineOptions.value = machines
 }
 
 async function openConfirm(row: TodayRow) {
@@ -247,24 +373,34 @@ async function handleConfirm() {
     ElMessage.warning('请先输入或选择机台')
     return
   }
+  if (!confirmForm.operator) {
+    ElMessage.warning('请选择操作工')
+    return
+  }
 
-  const res = await processTaskDispatch(confirmForm.taskId, {
-    shift: confirmForm.shift,
-    machine: confirmForm.machine,
-    operator: confirmForm.operator
-  })
-
-  if (res.code === 200) {
-    ElMessage.success('派工成功')
-    confirmVisible.value = false
-    await loadData()
-  } else {
-    ElMessage.error(res.message || '派工失败')
+  submitLoading.value = true
+  try {
+    const res = await processTaskDispatch(confirmForm.taskId, {
+      shift: confirmForm.shift,
+      machine: confirmForm.machine,
+      operator: confirmForm.operator
+    })
+    if (res.code === 200) {
+      ElMessage.success('派工成功')
+      confirmVisible.value = false
+      await loadData()
+    } else {
+      ElMessage.error(res.message || '派工失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '派工报错')
+  } finally {
+    submitLoading.value = false
   }
 }
 
 async function loadData() {
-  const orderMetaMap = await loadOrderMetaMap()
+  const [orderMetaMap, knownGroups] = await Promise.all([loadOrderMetaMap(), loadKnownGroups()])
   let rows: TodayRow[] = []
 
   try {
@@ -276,11 +412,12 @@ async function loadData() {
         productName: orderMetaMap.get(task.production_order_no)?.productName || '',
         productSpec: orderMetaMap.get(task.production_order_no)?.productSpec || '',
         processName: task.step_name,
-        processGroup: task.step_group,
+        processGroup: task.step_group || task.step_name || '未分组',
         planQuantity: task.plan_quantity || 0,
         paramSummary: summarizeParams(task.process_params),
         plannedShift: task.shift || '',
-        machineName: task.machine_name || ''
+        machineName: task.machine_name || '',
+        dispatchStatus: task.dispatch_status || 'pending'
       }))
     }
   } catch (_) {
@@ -292,16 +429,20 @@ async function loadData() {
         productName: orderMetaMap.get(task.production_order_no)?.productName || '',
         productSpec: orderMetaMap.get(task.production_order_no)?.productSpec || '',
         processName: task.step_name,
-        processGroup: task.step_group,
+        processGroup: task.step_group || task.step_name || '未分组',
         planQuantity: task.plan_quantity || 0,
         paramSummary: summarizeParams(task.process_params),
         plannedShift: task.shift || '',
-        machineName: task.machine_name || ''
+        machineName: task.machine_name || '',
+        dispatchStatus: task.dispatch_status || 'pending'
       }))
     }
   }
 
   const byGroup: Record<string, TodayRow[]> = {}
+  knownGroups.forEach(group => {
+    byGroup[group] = []
+  })
   rows.forEach(row => {
     const key = row.processGroup || row.processName || '未分组'
     if (!byGroup[key]) {
@@ -313,7 +454,7 @@ async function loadData() {
   Object.keys(groupedData).forEach(key => {
     delete groupedData[key]
   })
-  processGroups.value = Object.keys(byGroup)
+  processGroups.value = Object.keys(byGroup).sort()
   processGroups.value.forEach(group => {
     groupedData[group] = byGroup[group] || []
   })
@@ -331,24 +472,107 @@ onMounted(() => {
 <style scoped>
 .today-dispatch-container {
   padding: 20px;
+  background-color: #f0f2f5;
+  min-height: calc(100vh - 84px);
 }
 
-.group-section {
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 20px;
 }
 
-.group-title {
+.page-title-wrap {
+  display: flex;
+  align-items: center;
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.page-title-tag {
+  font-weight: normal;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.refresh-btn {
+  font-size: 14px;
+}
+
+.group-section {
+  margin-bottom: 25px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  padding: 10px 15px;
+  background-color: #fff;
+  border: 1px solid #ebeef5;
+  border-bottom: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.3s;
+}
+
+.group-header:hover {
+  background-color: #f5f7fa;
+}
+
+.toggle-icon {
+  margin-right: 10px;
+  font-size: 18px;
+  color: #909399;
+  transition: transform 0.3s;
+}
+
+.toggle-icon.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.group-name {
   font-size: 16px;
   font-weight: bold;
   color: #303133;
-  margin-bottom: 10px;
-  padding-left: 10px;
-  border-left: 4px solid #409eff;
+}
+
+.dispatch-table {
+  border-top: none;
+}
+
+.empty-state {
+  margin-top: 50px;
+}
+
+.empty-text {
+  padding: 20px;
+  color: #909399;
+  font-style: italic;
 }
 
 .scan-row {
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+:deep(.el-card__body) {
+  padding: 20px;
+}
+
+:deep(.el-table th.el-table__cell) {
+  background-color: #f5f7fa !important;
 }
 </style>
