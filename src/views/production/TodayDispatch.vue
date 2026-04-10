@@ -1,10 +1,10 @@
-<template>
+﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
           <div class="page-title">
-            濞寸姴锕ュΛ鈺侇嚗閸涱喗鐑︾€?
+            今日待派工
             <el-tag type="success" effect="plain" class="page-title-tag">
               {{ selectedDateDisplay }}
             </el-tag>
@@ -14,13 +14,13 @@
           <el-date-picker
             v-model="selectedDate"
             type="date"
-            placeholder="闂侇偄顦扮€氥劑寮妷锔藉焸"
+            placeholder="选择日期"
             value-format="YYYY-MM-DD"
             style="width: 160px"
             @change="handleDateChange"
           />
           <el-button link type="primary" @click="refresh" class="refresh-btn">
-            [闁告帡鏀遍弻濂?
+            刷新
           </el-button>
         </div>
       </div>
@@ -30,7 +30,7 @@
         type="info"
         show-icon
         :closable="false"
-        title="\u4eca\u65e5\u6682\u65e0\u5f85\u6d3e\u5de5\u4efb\u52a1\uff0c\u8bf7\u5148\u5728\u6392\u73ed\u8ba1\u5212\u4e2d\u4fdd\u5b58\u4eca\u65e5\u6392\u73ed\u3002"
+        title="今日暂无待派工任务，请先在排班计划中保存今日排班。"
         style="margin-bottom: 16px"
       />
 
@@ -41,7 +41,7 @@
           </el-icon>
           <span class="group-name">{{ group }}</span>
           <el-tag v-if="(groupedData[group] || []).length > 0" size="small" type="success" style="margin-left: 10px">
-            {{ (groupedData[group] || []).length }} 濞戞搩浜欓幑銏ゅ礉?
+            {{ (groupedData[group] || []).length }} 条任务
           </el-tag>
         </div>
 
@@ -57,26 +57,26 @@
               :cell-style="{ textAlign: 'center' }"
             >
               <template #empty>
-                <div class="empty-text">閻犲洢鍎辨导鎰償韫囨洜鐭嬮柡鍡楀€瑰Λ銈吤洪幆褌绱ｅù鐘侯嚙婵?/div>
+                <div class="empty-text">暂无数据</div>
               </template>
 
-              <el-table-column prop="productionOrderNo" label="闁汇垻鍠嶆鍥础閺囩偛濞? min-width="150" />
-              <el-table-column prop="processName" label="鐎规悶鍎辩花? min-width="130" />
-              <el-table-column prop="productName" label="濞存籂鍐╂儌闁告艾绉惰ⅷ" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="productSpec" label="濞存籂鍐╂儌閻熸瑥瀚悧? min-width="160" show-overflow-tooltip />
-              <el-table-column prop="plannedShift" label="閻犱讲鈧啿鐏婇柣婵愬幗椤? width="110">
+              <el-table-column prop="productionOrderNo" label="生产订单" min-width="150" />
+              <el-table-column prop="processName" label="工序" min-width="120" />
+              <el-table-column prop="productName" label="产品名称" min-width="150" show-overflow-tooltip />
+              <el-table-column prop="productSpec" label="规格" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="plannedShift" label="班次" width="110">
                 <template #default="scope">
-                  <span>{{ scope.row.plannedShift || '闁哄牜浜濈€垫氨鈧? }}</span>
+                  <span>{{ scope.row.plannedShift || '未指定' }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="machineName" label="閻犱讲鈧啿鐏婇柡鍫濇惈瑜? width="130">
+              <el-table-column prop="machineName" label="机台" width="130">
                 <template #default="scope">
-                  <span>{{ scope.row.machineName || '闁哄牜浜濈€垫氨鈧? }}</span>
+                  <span>{{ scope.row.machineName || '未指定' }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="planQuantity" label="閻犱讲鈧啿鐏婇柡浣峰嵆閸? width="100" />
-              <el-table-column prop="paramSummary" label="鐎规悶鍎存竟鎾诲矗閸屾稒娈? min-width="220" show-overflow-tooltip />
-              <el-table-column label="闁瑰灝绉崇紞? width="120" fixed="right">
+              <el-table-column prop="planQuantity" label="计划数量" width="100" />
+              <el-table-column prop="paramSummary" label="参数摘要" min-width="220" show-overflow-tooltip />
+              <el-table-column label="操作" width="120" fixed="right">
                 <template #default="scope">
                   <el-button
                     v-if="scope.row.dispatchStatus !== 'done'"
@@ -84,9 +84,9 @@
                     link
                     @click="openConfirm(scope.row)"
                   >
-                    婵炲弶鍎虫导?
+                    派工
                   </el-button>
-                  <el-tag v-else type="success" size="small">鐎圭寮跺ǎ鍐差啅?/el-tag>
+                  <el-tag v-else type="success" size="small">已派工</el-tag>
                 </template>
               </el-table-column>
             </el-table>
@@ -95,20 +95,20 @@
       </div>
 
       <div v-if="processGroups.length === 0" class="empty-state">
-        <el-empty description="缂侇垵宕电划娲汲閸屾稒锟ョ€瑰憡鐓￠崢銈囩磾椤旂偓鐣辩€规悶鍎辩花顓犵磼閸曞墎绀夐悹鍥у槻閸樻盯宕滃鍛獢鐎规悶鍎存竟鎾舵崉椤栨粌娈犻梺鏉跨Ф閻ゅ棙銇勯悽鍛婃〃婵烇綀顕ф慨? />
+        <el-empty description="暂无待派工任务" />
       </div>
     </el-card>
 
-    <el-dialog v-model="confirmVisible" title="婵炲弶鍎虫导鎰兜椤旀鍚? width="600px" destroy-on-close>
-      <el-form :model="confirmForm" label-width="120px">
+    <el-dialog v-model="confirmVisible" title="派工确认" width="600px" destroy-on-close>
+      <el-form :model="confirmForm" label-width="110px">
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="婵炲弶鍎虫导鎰板础閺囩偛濞?>
+            <el-form-item label="派工单号">
               <el-input v-model="confirmForm.dispatchNo" readonly />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="闁汇垻鍠嶆鍥础閺囩偛濞?>
+            <el-form-item label="生产订单">
               <el-input v-model="confirmForm.productionOrderNo" readonly />
             </el-form-item>
           </el-col>
@@ -116,12 +116,12 @@
 
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="鐎规悶鍎辩花?>
+            <el-form-item label="工序">
               <el-input v-model="confirmForm.processName" readonly />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="闁圭鍋撻悘鐐靛仧缁?>
+            <el-form-item label="工序组">
               <el-input v-model="confirmForm.processGroup" readonly />
             </el-form-item>
           </el-col>
@@ -129,14 +129,31 @@
 
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="闁绘繍鍘介?>
-              <el-select v-model="confirmForm.shift" style="width: 100%" :disabled="confirmForm.shiftLocked">
-                <el-option v-for="shift in shiftOptions" :key="shift" :label="shift" :value="shift" />
+            <el-form-item label="班次">
+              <el-select v-model="confirmForm.shift" placeholder="选择班次" style="width: 100%" :disabled="confirmForm.shiftLocked">
+                <el-option v-for="item in shiftOptions" :key="item" :label="item" :value="item" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="閻犱讲鈧啿鐏婇柡浣峰嵆閸?>
+            <el-form-item label="机台">
+              <el-select v-model="confirmForm.machine" placeholder="选择机台" style="width: 100%">
+                <el-option v-for="item in machineOptions" :key="item" :label="item" :value="item" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="操作员">
+              <el-select v-model="confirmForm.operator" placeholder="选择操作员" style="width: 100%">
+                <el-option v-for="item in operatorOptions" :key="item" :label="item" :value="item" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="计划数量">
               <el-input v-model="confirmForm.planQuantity" readonly />
             </el-form-item>
           </el-col>
@@ -144,53 +161,27 @@
 
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="闁哄牆鎼ぐ?閻犱焦鍎抽ˇ?>
-              <el-select
-                v-model="confirmForm.machine"
-                placeholder="閺夊牊鎸搁崣鍡涘箣閺嶎厸鍋撴径瀣仴闁哄牆鎼ぐ?
-                style="width: 100%"
-                filterable
-                allow-create
-                default-first-option
-              >
-                <el-option v-for="machine in machineOptions" :key="machine" :label="machine" :value="machine" />
-              </el-select>
+            <el-form-item label="派工数量">
+              <el-input-number v-model="confirmForm.dispatchQuantity" :min="0" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="闁瑰灝绉崇紞鏂款啅?>
-              <el-select v-model="confirmForm.operator" placeholder="闂侇偄顦扮€氥劑骞欏鍕▕鐎? style="width: 100%" filterable>
-                <el-option v-for="operator in operatorOptions" :key="operator" :label="operator" :value="operator" />
-              </el-select>
+            <el-form-item label="扫码">
+              <el-input v-model="confirmForm.scanCode" placeholder="扫描派工单号" />
             </el-form-item>
           </el-col>
         </el-row>
 
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="婵炲弶鍎虫导鎰板极娴兼潙娅?>
-              <el-input-number v-model="confirmForm.dispatchQuantity" :min="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="闁规鍋嗛悥婊兠洪幆褌绱ｉ柛妤佹礀瑜?>
-              <div class="scan-row">
-                <el-input v-model="confirmForm.scanCode" placeholder="闁规鍋呭鍧楀箣閺嶃劌顤侀弶鍫熸尰濞ｅ啿顔忛妷銉ョ闁? />
-                <el-button type="primary" plain @click="simulateScan">闁规鍋嗛悥?/el-button>
-              </div>
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <div class="dialog-actions">
+          <el-button @click="simulateScan">模拟扫码</el-button>
+          <div class="dialog-spacer"></div>
+          <el-button @click="confirmVisible = false">取消</el-button>
+          <el-button type="primary" :loading="submitLoading" @click="handleConfirm">确认派工</el-button>
+        </div>
       </el-form>
-
-      <template #footer>
-        <el-button @click="confirmVisible = false">闁告瑦鐗楃粔?/el-button>
-        <el-button type="primary" :loading="submitLoading" @click="handleConfirm">缁绢収鍠涢璇裁洪幆褌绱?/el-button>
-      </template>
     </el-dialog>
   </div>
 </template>
-
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -230,8 +221,8 @@ const processGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
 const collapsedGroups = ref<string[]>([])
 const machineOptions = ref<string[]>([])
-const operatorOptions = ref<string[]>(['鐎殿喚濮崇粭?, '闁哄楠稿ú?, '闁绘粌顑勭花?, '閻犙囨涧閸?, '闂佽棄褰夌粩?])
-const shiftOptions = ['闁谎呮櫕瑜?, '濞戞搩鍘捐ぐ?, '濠㈣埖绮庤ぐ?]
+const operatorOptions = ref<string[]>(['操作员A', '操作员B', '操作员C', '操作员D', '操作员E'])
+const shiftOptions = ['白班', '中班', '夜班']
 
 const confirmVisible = ref(false)
 const submitLoading = ref(false)
@@ -294,7 +285,7 @@ async function loadKnownGroups() {
       })
     }
   } catch (error) {
-    console.error('闁兼儳鍢茶ぐ鍥ь啅閵夈儳纰嶇紓浣稿閵囨垹鎷?', error)
+    console.error('加载工艺分组失败', error)
   }
   return Array.from(groupSet).sort()
 }
@@ -323,7 +314,7 @@ function summarizeParams(jsonStr?: string) {
     return entries
       .slice(0, 3)
       .map(([key, value]) => `${key}:${value}`)
-      .join('闁?)
+      .join('，')
   } catch (_) {
     return jsonStr || ''
   }
@@ -376,15 +367,15 @@ function simulateScan() {
 
 async function handleConfirm() {
   if (!confirmForm.shift) {
-    ElMessage.warning('閻犲洤鍢查崢娑㈡焻婢跺顏ラ柣婵愬幗椤?)
+    ElMessage.warning('请先选择班次')
     return
   }
   if (!confirmForm.machine) {
-    ElMessage.warning('閻犲洤鍢查崢娑欐綇閹惧啿寮抽柟瀛樼墵閳ь剙顦扮€氥劑寮甸崫鍕叡')
+    ElMessage.warning('请先选择机台')
     return
   }
   if (!confirmForm.operator) {
-    ElMessage.warning('閻犲洨鍏橀埀顒€顦扮€氥劑骞欏鍕▕鐎?)
+    ElMessage.warning('请先选择操作员')
     return
   }
 
@@ -397,14 +388,14 @@ async function handleConfirm() {
       operator: confirmForm.operator
     })
     if (res.code === 200) {
-      ElMessage.success('婵炲弶鍎虫导鎰板箣閹邦剙顫?)
+      ElMessage.success('派工成功')
       confirmVisible.value = false
       await loadData()
     } else {
-      ElMessage.error(res.message || '婵炲弶鍎虫导鎰緞鏉堫偉袝')
+      ElMessage.error(res.message || '派工失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '婵炲弶鍎虫导鎰板箮閵夆晜鏅?)
+    ElMessage.error(error.message || '派工异常')
   } finally {
     submitLoading.value = false
   }
@@ -423,7 +414,7 @@ async function loadData() {
         productName: orderMetaMap.get(task.production_order_no)?.productName || '',
         productSpec: orderMetaMap.get(task.production_order_no)?.productSpec || '',
         processName: task.step_name,
-        processGroup: task.step_group || task.step_name || '闁哄牜浜滈崹搴ｇ磼?,
+        processGroup: task.step_group || task.step_name || '未分组',
         planQuantity: task.plan_quantity || 0,
         paramSummary: summarizeParams(task.process_params),
         plannedShift: task.shift || '',
@@ -440,7 +431,7 @@ async function loadData() {
         productName: orderMetaMap.get(task.production_order_no)?.productName || '',
         productSpec: orderMetaMap.get(task.production_order_no)?.productSpec || '',
         processName: task.step_name,
-        processGroup: task.step_group || task.step_name || '闁哄牜浜滈崹搴ｇ磼?,
+        processGroup: task.step_group || task.step_name || '未分组',
         planQuantity: task.plan_quantity || 0,
         paramSummary: summarizeParams(task.process_params),
         plannedShift: task.shift || '',
@@ -455,7 +446,7 @@ async function loadData() {
     byGroup[group] = []
   })
   rows.forEach(row => {
-    const key = row.processGroup || row.processName || '闁哄牜浜滈崹搴ｇ磼?
+    const key = row.processGroup || row.processName || '未分组'
     if (!byGroup[key]) {
       byGroup[key] = []
     }
