@@ -1,11 +1,15 @@
 package controller
 
 import (
+	"erp-new/backend/global"
+	"erp-new/backend/models"
 	"erp-new/backend/service"
 	"erp-new/backend/utils"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 )
 
 var productionOrderService *service.ProductionOrderService
@@ -151,7 +155,64 @@ func CreateProductionOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order created", "data": order})
+
+	autoWarning := ""
+	planDate := resolveAutoPlanDate(order)
+	processCode := resolveProcessCodeByCatalogID(order.ProcessID)
+	if processCode != "" && processTaskService != nil {
+		if err := processTaskService.Generate(service.GenerateTaskInput{
+			ProductionOrderNo: order.ProductionNo,
+			ProcessCode:       processCode,
+			PlanQuantity:      order.Quantity,
+			TaskDate:          planDate,
+		}); err != nil {
+			autoWarning = "订单已创建，但自动生成生产任务失败：" + err.Error()
+		} else if processScheduleService != nil {
+			if err := processScheduleService.GenerateToday(order.ProductionNo, planDate); err != nil {
+				autoWarning = "订单已创建，但自动生成排程失败：" + err.Error()
+			}
+		}
+	}
+
+	resp := gin.H{"code": 200, "message": "Production order created", "data": order}
+	if autoWarning != "" {
+		resp["warning"] = autoWarning
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+func resolveProcessCodeByCatalogID(processID int) string {
+	if processID <= 0 || global.DB == nil {
+		return ""
+	}
+
+	var catalog models.ProcessCatalog
+	if err := global.DB.Select("process_code").Where("catalog_id = ?", processID).First(&catalog).Error; err != nil {
+		return ""
+	}
+	return strings.TrimSpace(catalog.ProcessCode)
+}
+
+func resolveAutoPlanDate(order *models.ProductionOrder) string {
+	if order == nil {
+		return ""
+	}
+
+	target := order.DeliveryDate
+	for i := range order.BatchDates {
+		d := order.BatchDates[i].BatchDate
+		if d.IsZero() {
+			continue
+		}
+		if target.IsZero() || d.Before(target) {
+			target = d
+		}
+	}
+
+	if target.IsZero() {
+		target = time.Now()
+	}
+	return target.Format("2006-01-02")
 }
 
 // UpdateProductionOrder ������������

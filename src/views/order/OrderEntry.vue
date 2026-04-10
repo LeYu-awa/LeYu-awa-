@@ -244,7 +244,6 @@ import { getCustomerList } from '@/api/customer'
 import { processCatalogList } from '@/api/processCatalog'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
-import { processTaskGenerate } from '@/api/processTask'
 
 interface OrderForm {
   orderNo: string
@@ -338,15 +337,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const res = await productionOrderCreate(payload)
         if (res.code === 200) {
           ElMessage.success('订单提交成功！')
-          // 订单录入后，根据工艺编码自动生成工序任务（未排程）
-          try {
-            await processTaskGenerate({
-              production_order_no: payload.production_no,
-              process_code: orderForm.processId,
-              plan_quantity: Number(orderForm.quantity) || 0
-            })
-          } catch (e) {
-            console.error('生成工序任务失败:', e)
+          if ((res as any).warning) {
+            ElMessage.warning((res as any).warning)
           }
           resetForm(formEl)
           fetchList() // 提交成功后自动刷新下方表格

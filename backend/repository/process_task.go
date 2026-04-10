@@ -26,12 +26,43 @@ func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
 func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, planQty int, taskDate time.Time, routes []models.ProcessRoute, params map[string]string) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
 		var existing []models.ProcessTask
-		if err := tx.Where("production_order_no = ? AND process_code = ?", orderNo, processCode).Find(&existing).Error; err != nil {
+		if err := tx.Where("production_order_no = ? AND process_code = ?", orderNo, processCode).Order("task_id asc").Find(&existing).Error; err != nil {
 			return err
+		}
+
+		routeBySequence := make(map[int]models.ProcessRoute, len(routes))
+		for _, rt := range routes {
+			routeBySequence[rt.Sequence] = rt
 		}
 
 		existingBySequence := make(map[int]models.ProcessTask, len(existing))
 		for _, task := range existing {
+			if _, ok := routeBySequence[task.Sequence]; !ok {
+				if task.DispatchStatus == "unplanned" || task.DispatchStatus == "pending" {
+					if err := tx.Where("task_id = ?", task.TaskID).Delete(&models.ProcessTask{}).Error; err != nil {
+						return err
+					}
+				}
+				continue
+			}
+
+			if prev, exists := existingBySequence[task.Sequence]; exists {
+				keep := prev
+				remove := task
+				if prev.DispatchStatus != "done" && task.DispatchStatus == "done" {
+					keep = task
+					remove = prev
+				}
+				existingBySequence[task.Sequence] = keep
+
+				if remove.DispatchStatus == "unplanned" || remove.DispatchStatus == "pending" {
+					if err := tx.Where("task_id = ?", remove.TaskID).Delete(&models.ProcessTask{}).Error; err != nil {
+						return err
+					}
+				}
+				continue
+			}
+
 			existingBySequence[task.Sequence] = task
 		}
 
@@ -57,6 +88,11 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 				continue
 			}
 
+			storedTaskDate := taskDate
+			if storedTaskDate.IsZero() {
+				storedTaskDate = time.Now()
+			}
+
 			task := models.ProcessTask{
 				ProductionOrderNo: orderNo,
 				ProcessCode:       processCode,
@@ -64,7 +100,7 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 				StepName:          rt.StepName,
 				StepGroup:         rt.StepGroup,
 				PlanQuantity:      planQty,
-				TaskDate:          taskDate,
+				TaskDate:          storedTaskDate,
 				ProcessParams:     params[rt.StepName],
 				DispatchStatus: func() string {
 					if taskDate.IsZero() {
@@ -87,6 +123,8 @@ func (r *ProcessTaskRepository) ScheduleOrderTasks(orderNo string, date time.Tim
 		Updates(map[string]interface{}{
 			"task_date":       date,
 			"dispatch_status": "pending",
+			"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
+			"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
 		}).Error
 }
 
@@ -162,6 +200,8 @@ func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) er
 			Updates(map[string]interface{}{
 				"task_date":       date,
 				"dispatch_status": "pending",
+				"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
+				"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
 			})
 	}
 
@@ -173,5 +213,7 @@ func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) er
 	}
 	return tx.Updates(map[string]interface{}{
 		"dispatch_status": "pending",
+		"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
+		"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
 	}).Error
 }
