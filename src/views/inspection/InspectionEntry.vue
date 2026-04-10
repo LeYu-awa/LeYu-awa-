@@ -115,12 +115,20 @@
       </div>
 
       <!-- 历史记录列表 -->
-      <div class="history-section">
+      <div class="history-section" v-if="currentOrderNo">
         <div class="section-title">
           <el-icon><Clock /></el-icon>
           <span>最近检验记录</span>
         </div>
-        <el-table :data="historyList" border stripe size="large" class="history-table">
+        <el-table 
+          :data="historyList" 
+          border 
+          stripe 
+          size="large" 
+          class="history-table"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
+          :cell-style="{ textAlign: 'center' }"
+        >
           <el-table-column prop="inspection_date" label="派工时间" width="110" />
           <el-table-column prop="dispatch_no" label="派工单号" width="120" />
           <el-table-column label="加工厚度" width="105">
@@ -635,7 +643,8 @@ onMounted(() => {
   width: 160px; /* 标签宽度适当增加 */
   font-weight: bold;
   border-right: 1px solid #000;
-  background-color: #f9f9f9;
+  background-color: #f5f7fa; /* 统一使用生产查询页面的表头颜色 */
+  color: #606266;
 }
 
 .report-cell.value {
@@ -678,7 +687,8 @@ onMounted(() => {
 }
 
 .header-row {
-  background-color: #f2f2f2;
+  background-color: #f5f7fa;
+  color: #606266;
   font-weight: bold;
 }
 
