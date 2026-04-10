@@ -9,6 +9,9 @@
             当前订单：<el-tag type="primary">{{ currentOrderNo }}</el-tag>
           </div>
         </div>
+        <div class="header-right">
+          <el-button type="success" icon="Plus" @click="showManualEntry">手动录入</el-button>
+        </div>
       </div>
 
       <!-- 派工任务选择 (当选中订单后显示) -->
@@ -167,6 +170,122 @@
       </div>
     </div>
 
+    <!-- 手动录入对话框 -->
+    <el-dialog
+      v-model="manualDialogVisible"
+      title="手动录入检测记录"
+      width="800px"
+      destroy-on-close
+    >
+      <el-form :model="manualForm" label-width="120px" :rules="manualRules" ref="manualFormRef">
+        <el-divider content-position="left">基础信息</el-divider>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="生产单号" prop="orderNo">
+              <el-input v-model="manualForm.orderNo" placeholder="请输入生产单号" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="派工单号" prop="dispatchNo">
+              <el-input v-model="manualForm.dispatchNo" placeholder="请输入派工单号" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="产品名称" prop="productName">
+              <el-input v-model="manualForm.productName" placeholder="请输入产品名称" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="规格型号" prop="specification">
+              <el-input v-model="manualForm.specification" placeholder="请输入规格型号" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="当前工序" prop="processName">
+              <el-input v-model="manualForm.processName" placeholder="请输入工序名称" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="操作人员" prop="operatorName">
+              <el-input v-model="manualForm.operatorName" placeholder="请输入操作人" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="派工日期" prop="dispatchDate">
+              <el-date-picker v-model="manualForm.dispatchDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="派工数量" prop="dispatchQuantity">
+              <el-input-number v-model="manualForm.dispatchQuantity" :min="0" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-divider content-position="left">工艺参数</el-divider>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="加工厚度" prop="thickness">
+              <el-input v-model="manualForm.thickness" placeholder="mm">
+                <template #append>mm</template>
+              </el-input>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="加工公差" prop="tolerance">
+              <el-input v-model="manualForm.tolerance" placeholder="mm">
+                <template #append>mm</template>
+              </el-input>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-divider content-position="left">检验结果</el-divider>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="检验员" prop="inspector">
+              <el-input v-model="manualForm.inspector" placeholder="必填" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="检验数量" prop="totalQty">
+              <el-input-number v-model="manualForm.totalQty" :min="0" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="合格数量" prop="qualifiedQty">
+              <el-input-number v-model="manualForm.qualifiedQty" :min="0" :max="manualForm.totalQty" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="不合格数">
+              <span class="text-danger" style="font-weight: bold; font-size: 18px">{{ manualForm.totalQty - manualForm.qualifiedQty }}</span>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="合格率">
+              <span :class="manualPassRateStatus" style="font-weight: bold; font-size: 18px">{{ manualPassRateDisplay }}</span>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item label="不良描述" prop="defects">
+          <el-input v-model="manualForm.defects" type="textarea" placeholder="异常原因..." />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="manualDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitManualEntry" :loading="submitLoading">提交记录</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 右侧侧边栏：生产单号列表 -->
     <div class="sidebar">
       <div class="sidebar-header">
@@ -219,6 +338,106 @@ const orderList = ref<any[]>([])
 const currentOrderNo = ref('')
 const currentDispatchNo = ref('')
 const orderTasks = ref<any[]>([])
+
+// 手动录入相关
+const manualDialogVisible = ref(false)
+const manualFormRef = ref()
+const manualForm = reactive({
+  orderNo: '',
+  dispatchNo: '',
+  productName: '',
+  specification: '',
+  processName: '',
+  operatorName: '',
+  dispatchDate: '',
+  dispatchQuantity: 0,
+  thickness: '',
+  tolerance: '',
+  inspector: '',
+  totalQty: 0,
+  qualifiedQty: 0,
+  defects: ''
+})
+
+const manualRules = {
+  orderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
+  dispatchNo: [{ required: true, message: '请输入派工单号', trigger: 'blur' }],
+  inspector: [{ required: true, message: '请输入检验员', trigger: 'blur' }]
+}
+
+const manualPassRateDisplay = computed(() => {
+  if (manualForm.totalQty === 0) return '0%'
+  const rate = (manualForm.qualifiedQty / manualForm.totalQty) * 100
+  return rate.toFixed(2) + '%'
+})
+
+const manualPassRateStatus = computed(() => {
+  if (manualForm.totalQty === 0) return ''
+  const rate = (manualForm.qualifiedQty / manualForm.totalQty) * 100
+  return rate >= 98 ? 'text-success' : 'text-danger'
+})
+
+const showManualEntry = () => {
+  Object.assign(manualForm, {
+    orderNo: currentOrderNo.value || '',
+    dispatchNo: '',
+    productName: '',
+    specification: '',
+    processName: '',
+    operatorName: '',
+    dispatchDate: dayjs().format('YYYY-MM-DD'),
+    dispatchQuantity: 0,
+    thickness: '',
+    tolerance: '',
+    inspector: '',
+    totalQty: 0,
+    qualifiedQty: 0,
+    defects: ''
+  })
+  manualDialogVisible.value = true
+}
+
+const submitManualEntry = async () => {
+  if (!manualFormRef.value) return
+  await manualFormRef.value.validate(async (valid: boolean) => {
+    if (valid) {
+      submitLoading.value = true
+      try {
+        const params = {
+          厚度: manualForm.thickness,
+          公差: manualForm.tolerance
+        }
+        const payload = {
+          dispatchNo: manualForm.dispatchNo,
+          orderNo: manualForm.orderNo,
+          productName: manualForm.productName,
+          specification: manualForm.specification,
+          dispatchQuantity: manualForm.dispatchQuantity,
+          operatorName: manualForm.operatorName,
+          result: parseFloat(manualPassRateDisplay.value) >= 98 ? '合格' : '不合格',
+          qualifiedQty: manualForm.qualifiedQty,
+          unqualifiedQty: manualForm.totalQty - manualForm.qualifiedQty,
+          processParams: JSON.stringify(params),
+          remark: manualForm.defects,
+          inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
+        }
+
+        const res = await inspectionCreate(payload)
+        if (res.code === 200) {
+          ElMessage.success('手动录入提交成功')
+          manualDialogVisible.value = false
+          fetchHistory()
+        } else {
+          ElMessage.error(res.message || '提交失败')
+        }
+      } catch (error: any) {
+        ElMessage.error('提交报错: ' + error.message)
+      } finally {
+        submitLoading.value = false
+      }
+    }
+  })
+}
 
 // 派工信息展示
 const dispatchInfo = reactive({
@@ -563,6 +782,11 @@ onMounted(() => {
   align-items: center;
   padding-bottom: 20px;
   border-bottom: 1px solid #ebeef5;
+}
+
+.header-right {
+  display: flex;
+  gap: 10px;
 }
 
 .header-left {

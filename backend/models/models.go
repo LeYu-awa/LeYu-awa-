@@ -617,6 +617,7 @@ type InspectionEntry struct {
 	Result           string    `gorm:"size:30;column:result;comment:检验结果" json:"result"`
 	QualifiedQty     int       `gorm:"column:qualified_qty;comment:合格数量" json:"qualified_qty"`
 	UnqualifiedQty   int       `gorm:"column:unqualified_qty;comment:不合格数量" json:"unqualified_qty"`
+	ProcessParams    string    `gorm:"type:text;column:process_params;comment:工艺参数" json:"process_params"`
 	Remark           string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 	InspectionDate   time.Time `gorm:"not null;column:inspection_date;comment:检验日期" json:"inspection_date"`
 }

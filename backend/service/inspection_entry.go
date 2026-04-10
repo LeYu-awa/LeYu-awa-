@@ -31,6 +31,7 @@ type InspectionEntryInput struct {
 	Result           string `json:"result"`
 	QualifiedQty     int    `json:"qualifiedQty"`
 	UnqualifiedQty   int    `json:"unqualifiedQty"`
+	ProcessParams    string `json:"processParams"`
 	Remark           string `json:"remark"`
 	InspectionDate   string `json:"inspectionDate"`
 }
@@ -130,6 +131,7 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 		Result:           strings.TrimSpace(input.Result),
 		QualifiedQty:     input.QualifiedQty,
 		UnqualifiedQty:   input.UnqualifiedQty,
+		ProcessParams:    strings.TrimSpace(input.ProcessParams),
 		Remark:           strings.TrimSpace(input.Remark),
 		InspectionDate:   inspectionDate,
 	}
@@ -165,6 +167,7 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 	item.Result = strings.TrimSpace(input.Result)
 	item.QualifiedQty = input.QualifiedQty
 	item.UnqualifiedQty = input.UnqualifiedQty
+	item.ProcessParams = strings.TrimSpace(input.ProcessParams)
 	item.Remark = strings.TrimSpace(input.Remark)
 
 	if strings.TrimSpace(input.InspectionDate) != "" {
@@ -208,6 +211,7 @@ func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
 		Result:           item.Result,
 		QualifiedQty:     item.QualifiedQty,
 		UnqualifiedQty:   item.UnqualifiedQty,
+		ProcessParams:    item.ProcessParams,
 		Remark:           item.Remark,
 		InspectionDate:   item.InspectionDate.Format("2006-01-02"),
 	}

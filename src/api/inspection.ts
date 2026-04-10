@@ -11,6 +11,7 @@ export interface InspectionPayload {
   result: string
   qualifiedQty: number
   unqualifiedQty: number
+  processParams?: string
   remark: string
   inspectionDate?: string
 }
