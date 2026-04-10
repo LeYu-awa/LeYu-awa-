@@ -176,20 +176,36 @@ func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, stat
 		Update("dispatch_status", status).Error
 }
 
-func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine string) error {
+func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
 	updates := map[string]interface{}{}
-	if !planDate.IsZero() {
-		updates["task_date"] = planDate
-		updates["dispatch_status"] = "pending"
+	if dispatchStatus == "unplanned" {
+		updates["dispatch_status"] = "unplanned"
+		if !planDate.IsZero() {
+			updates["task_date"] = planDate
+		}
+		if shift != "" {
+			updates["shift"] = shift
+		}
+		if machine != "" {
+			updates["machine_name"] = machine
+		}
+	} else {
+		if dispatchStatus == "pending" {
+			updates["dispatch_status"] = "pending"
+		}
+		if !planDate.IsZero() {
+			updates["task_date"] = planDate
+			updates["dispatch_status"] = "pending"
+		}
+		if shift != "" {
+			updates["shift"] = shift
+		}
+		if machine != "" {
+			updates["machine_name"] = machine
+		}
 	}
 	if planQty > 0 {
 		updates["plan_quantity"] = planQty
-	}
-	if shift != "" {
-		updates["shift"] = shift
-	}
-	if machine != "" {
-		updates["machine_name"] = machine
 	}
 	if len(updates) == 0 {
 		return nil
@@ -197,6 +213,74 @@ func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, p
 	return r.DB.Model(&models.ProcessTask{}).
 		Where("task_id = ?", id).
 		Updates(updates).Error
+}
+
+func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	var src models.ProcessTask
+	if err := r.DB.Where("task_id = ?", id).First(&src).Error; err != nil {
+		return err
+	}
+
+	clone := src
+	clone.TaskID = 0
+	clone.DispatchNo = ""
+	clone.DispatchShift = ""
+	clone.OperatorName = ""
+	clone.DispatchTime = nil
+
+	if planQty > 0 {
+		clone.PlanQuantity = planQty
+	}
+
+	if dispatchStatus == "unplanned" {
+		clone.DispatchStatus = "unplanned"
+		if !planDate.IsZero() {
+			clone.TaskDate = planDate
+		}
+		if shift != "" {
+			clone.Shift = shift
+		}
+		if machine != "" {
+			clone.MachineName = machine
+		}
+	} else {
+		clone.DispatchStatus = "pending"
+		if !planDate.IsZero() {
+			clone.TaskDate = planDate
+		}
+		if shift != "" {
+			clone.Shift = shift
+		}
+		if machine != "" {
+			clone.MachineName = machine
+		}
+	}
+
+	return r.DB.Create(&clone).Error
+}
+
+func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	var src models.ProcessTask
+	if err := r.DB.Where("task_id = ?", id).First(&src).Error; err != nil {
+		return err
+	}
+
+	if !planDate.IsZero() && shift != "" && machine != "" {
+		var matched models.ProcessTask
+		err := r.DB.
+			Where("production_order_no = ? AND sequence = ? AND task_date = ? AND shift = ? AND machine_name = ? AND dispatch_status <> ?",
+				src.ProductionOrderNo, src.Sequence, planDate, shift, machine, "done").
+			Order("task_id asc").
+			First(&matched).Error
+		if err == nil {
+			return r.UpdateTaskSchedule(matched.TaskID, planDate, planQty, shift, machine, dispatchStatus)
+		}
+		if err != nil && err != gorm.ErrRecordNotFound {
+			return err
+		}
+	}
+
+	return r.CloneTaskWithSchedule(id, planDate, planQty, shift, machine, dispatchStatus)
 }
 
 func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) error {

@@ -105,11 +105,12 @@ func (s *ProcessTaskService) Dispatch(id int, dispatchNo, shift, machine, operat
 }
 
 func (s *ProcessTaskService) Save(items []struct {
-	TaskID      int
-	PlanDate    string
-	Quantity    int
-	Shift       string
-	MachineName string
+	TaskID         int
+	PlanDate       string
+	Quantity       int
+	Shift          string
+	MachineName    string
+	DispatchStatus string
 }) error {
 	for _, it := range items {
 		var d time.Time
@@ -118,7 +119,7 @@ func (s *ProcessTaskService) Save(items []struct {
 				d = t
 			}
 		}
-		if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift, it.MachineName); err != nil {
+		if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift, it.MachineName, it.DispatchStatus); err != nil {
 			return err
 		}
 	}

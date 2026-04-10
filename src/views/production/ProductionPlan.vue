@@ -2,7 +2,7 @@
   <div class="production-plan-container">
     <el-card>
       <div class="page-title-container">
-        <div class="page-title">生产排班计划</div>
+        <div class="page-title">生产排程计划</div>
         <div class="header-actions">
           <el-button type="primary" @click="handleSave">
             <el-icon><Check /></el-icon>
@@ -16,12 +16,13 @@
 
       <div class="section-container">
         <el-alert
-          title="排班按订单对应的工艺路线展开，机台在排班表内增减，不再依赖独立机台配置。"
+          title="排班按订单对应的工艺路线逐道工序展开，机台在当前排班页手动增减，不再依赖单独的机台配置。"
           type="info"
           show-icon
           :closable="false"
           style="margin-bottom: 20px"
         />
+
         <el-alert
           v-if="validationMessage"
           :title="validationMessage"
@@ -34,10 +35,10 @@
         <el-form :model="orderForm" label-width="120px" class="order-form">
           <el-row :gutter="20">
             <el-col :span="6">
-              <el-form-item label="生产订单">
+              <el-form-item label="生产订单号">
                 <el-select
                   v-model="orderForm.productionOrderNo"
-                  placeholder="选择生产订单"
+                  placeholder="选择订单"
                   style="width: 100%"
                   filterable
                   @change="handleOrderChange"
@@ -52,83 +53,178 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="工艺代码">
-                <el-input v-model="orderForm.processCode" readonly />
+              <el-form-item label="客户名称">
+                <el-input v-model="orderForm.customerName" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="采购单号">
+                <el-input v-model="orderForm.purchaseOrderNo" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="客户物料号">
+                <el-input v-model="orderForm.customerMaterialNo" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="20">
+            <el-col :span="6">
+              <el-form-item label="产品名称">
+                <el-input v-model="orderForm.productName" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="产品规格">
+                <el-input v-model="orderForm.productSpec" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="品质要求">
+                <el-input v-model="orderForm.qualityRequirement" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="20">
+            <el-col :span="6">
+              <el-form-item label="订单数量">
+                <el-input v-model.number="orderForm.orderQuantity" type="number" @input="calculatePlanInput" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="单价">
+                <el-input v-model="orderForm.price" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="交期">
+                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择日期" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="工艺编码">
+                <el-input v-model="orderForm.processCode" readonly placeholder="未绑定工艺" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="20">
+            <el-col :span="6">
+              <el-form-item label="良率(%)">
+                <el-input v-model.number="orderForm.yieldRate" type="number" @input="calculatePlanInput" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="计划投入数">
+                <el-input v-model="orderForm.planInputQuantity" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="6">
               <el-form-item label="计划数量">
-                <el-input v-model="orderForm.planQuantity" readonly />
+                <el-input-number v-model="orderForm.planQuantity" :min="0" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="已排/待排">
+                <div style="display: flex; gap: 10px">
+                  <el-input v-model="orderForm.scheduledQuantity" placeholder="已排" readonly />
+                  <el-input v-model="orderForm.pendingQuantity" placeholder="待排" readonly />
+                </div>
               </el-form-item>
             </el-col>
           </el-row>
         </el-form>
+      </div>
+
+      <el-divider />
+
+      <div class="section-container">
+        <div class="plan-actions">
+          <el-select v-model="currentOrderNo" placeholder="切换生产订单" style="width: 260px" @change="handleOrderChange">
+            <el-option v-for="opt in orderOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </div>
 
         <div class="table-actions-bar">
-          <el-button type="primary" plain @click="refreshTable">
-            刷新排班表
+          <el-button type="primary" size="small" @click="handleSave">
+            <el-icon><Check /></el-icon>
+            保存
           </el-button>
         </div>
 
         <el-table
-          :data="planTableRows"
+          :data="planTableData"
           border
-          stripe
-          :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
+          style="width: 100%"
+          height="540"
+          :span-method="objectSpanMethod"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
-          class="plan-table"
+          empty-text="当前订单暂无可排工序"
         >
-          <el-table-column prop="productionOrderNo" label="生产订单" min-width="140" />
-          <el-table-column prop="sequence" label="工序序号" width="90" />
-          <el-table-column prop="stepName" label="工序" min-width="120" />
-          <el-table-column label="机台" width="160">
+          <el-table-column prop="productionOrderNo" label="生产订单号" width="140" fixed />
+
+          <el-table-column prop="stepName" label="工序" width="180" fixed>
+            <template #default="scope">
+              <div class="process-cell">
+                <div>
+                  <div>{{ scope.row.stepName }}</div>
+                  <div class="process-seq">序号 {{ scope.row.sequence }}</div>
+                </div>
+                <el-button
+                  v-if="scope.row.isFirstInProcess"
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleAddMachineToProcess(scope.row)"
+                >
+                  <el-icon><Plus /></el-icon>
+                  加机台
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column prop="stepGroup" label="所属组" width="120" fixed />
+
+          <el-table-column label="机台" width="150" fixed>
             <template #default="scope">
               <div class="machine-cell">
                 <span>{{ scope.row.machineName }}</span>
                 <el-button
-                  link
-                  type="primary"
-                  size="small"
-                  @click="addMachine(scope.row.sequence)"
-                >
-                  <el-icon><Plus /></el-icon>
-                </el-button>
-                <el-button
-                  link
+                  v-if="scope.row.isFirstInMachine"
                   type="danger"
+                  link
                   size="small"
-                  @click="removeMachine(scope.row.sequence, scope.row.machineName)"
+                  @click="handleRemoveMachine(scope.row)"
                 >
                   <el-icon><Minus /></el-icon>
                 </el-button>
               </div>
             </template>
           </el-table-column>
-          <el-table-column prop="shift" label="班次" width="100" />
-          <el-table-column
-            v-for="date in dateColumns"
-            :key="date.iso"
-            :label="date.label"
-            width="120"
-          >
+
+          <el-table-column prop="shift" label="班次" width="90" fixed />
+
+          <el-table-column v-for="date in dateColumns" :key="date.iso" :label="date.label" width="110">
             <template #default="scope">
               <div
                 class="schedule-cell"
                 :class="{
                   'is-active': Boolean(resolveCellInfo(scope.row, date.iso).statusText),
-                  'is-draft': isDraftCell(scope.row, date.iso),
-                  'is-empty': isCellEmpty(scope.row, date.iso)
+                  'is-unscheduled': resolveCellInfo(scope.row, date.iso).statusText === '不派工',
+                  'is-draft': resolveCellInfo(scope.row, date.iso).statusText === '待保存'
                 }"
                 @click="handleCellClick(scope.row, date.iso)"
               >
-                <div v-if="resolveCellInfo(scope.row, date.iso).text" class="task-text">
-                  {{ resolveCellInfo(scope.row, date.iso).text }}
-                </div>
-                <div class="task-hint">{{ resolveCellInfo(scope.row, date.iso).hint }}</div>
+                <div class="task-text">{{ resolveCellInfo(scope.row, date.iso).text }}</div>
+                <div class="task-hint">{{ resolveCellInfo(scope.row, date.iso).hint || '' }}</div>
                 <el-tag
                   v-if="resolveCellInfo(scope.row, date.iso).statusText"
-                  size="small"
                   :type="resolveCellInfo(scope.row, date.iso).statusType"
+                  size="small"
                 >
                   {{ resolveCellInfo(scope.row, date.iso).statusText }}
                 </el-tag>
@@ -137,6 +233,30 @@
           </el-table-column>
         </el-table>
       </div>
+
+      <el-dialog v-model="statusDialogVisible" title="设置排班状态" width="420px" destroy-on-close>
+        <el-form label-width="90px">
+          <el-form-item label="工序">
+            <div>{{ cellDialog.stepName }} / 序号 {{ cellDialog.sequence }}</div>
+          </el-form-item>
+          <el-form-item label="机台班次">
+            <div>{{ cellDialog.machineName }} / {{ cellDialog.shift }}</div>
+          </el-form-item>
+          <el-form-item label="计划日期">
+            <div>{{ cellDialog.dateISO }}</div>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-radio-group v-model="dialogStatusChoice">
+              <el-radio label="pending">待派工</el-radio>
+              <el-radio label="unplanned">不派工</el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="statusDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmCellStatus">确认</el-button>
+        </template>
+      </el-dialog>
     </el-card>
   </div>
 </template>
@@ -150,6 +270,8 @@ import { processStepsList } from '@/api/processRoute'
 import { processTaskGenerate, processTaskList, scheduleGenerateToday, scheduleSave } from '@/api/processTask'
 import { productionOrderList } from '@/api/production'
 
+type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger' | undefined
+
 interface ProcessRouteItem {
   sequence: number
   step_name: string
@@ -157,12 +279,19 @@ interface ProcessRouteItem {
 }
 
 interface PlanRow {
+  id: string
   productionOrderNo: string
   sequence: number
   stepName: string
   stepGroup: string
   machineName: string
   shift: string
+  isFirstInOrder: boolean
+  orderRowSpan: number
+  isFirstInProcess: boolean
+  processRowSpan: number
+  isFirstInMachine: boolean
+  machineRowSpan: number
 }
 
 interface ProcessTaskRecord {
@@ -175,8 +304,30 @@ interface ProcessTaskRecord {
   task_date?: string
   shift?: string
   machine_name?: string
+  dispatch_shift?: string
   dispatch_status?: string
   taskDateISO: string
+  displayShift: string
+  displayMachine: string
+}
+
+interface AssignmentRecord {
+  task_id: number
+  sequence: number
+  plan_date: string
+  shift: string
+  machine_name: string
+  plan_quantity: number
+  dispatch_status: string
+}
+
+interface DraftAssignment {
+  key: string
+  sequence: number
+  plan_date: string
+  shift: string
+  machine_name: string
+  dispatch_status: 'pending' | 'unplanned'
 }
 
 const route = useRoute()
@@ -187,105 +338,105 @@ const SHIFTS = ['白班', '中班', '夜班']
 
 const orderForm = reactive({
   productionOrderNo: '',
+  customerName: '',
+  purchaseOrderNo: '',
+  customerMaterialNo: '',
+  productName: '',
+  productSpec: '',
+  qualityRequirement: '',
+  orderQuantity: 0,
+  price: '',
+  deliveryDate: '',
   processCode: '',
-  planQuantity: 0
+  yieldRate: 85,
+  planInputQuantity: 0,
+  planQuantity: 0,
+  scheduledQuantity: 0,
+  pendingQuantity: 0
 })
 
 const currentOrderNo = ref('')
 const orderOptions = ref<Array<{ label: string; value: string; raw: any }>>([])
 const processRoutes = ref<ProcessRouteItem[]>([])
 const displayTasks = ref<ProcessTaskRecord[]>([])
+const planTableData = ref<PlanRow[]>([])
 const dateWindowStart = ref(getTodayISO())
 const validationErrors = ref<string[]>([])
 const syncingOrderContext = ref(false)
 
-const draftAssignments = reactive<Record<string, { plan_date: string; shift: string; machine_name: string }>>({})
+const draftAssignments = reactive<Record<string, DraftAssignment>>({})
 const machineAllocations = reactive<Record<number, string[]>>({})
 
-const planTableRows = computed<PlanRow[]>(() => {
-  const rows: PlanRow[] = []
-  processRoutes.value.forEach(routeItem => {
-    const machines = machineAllocations[routeItem.sequence] || ['默认机台']
-    machines.forEach(machine => {
-      SHIFTS.forEach(shift => {
-        rows.push({
-          productionOrderNo: orderForm.productionOrderNo,
-          sequence: routeItem.sequence,
-          stepName: routeItem.step_name,
-          stepGroup: routeItem.step_group,
-          machineName: machine,
-          shift
-        })
-      })
-    })
-  })
-  return rows
+const statusDialogVisible = ref(false)
+const dialogStatusChoice = ref<'pending' | 'unplanned'>('pending')
+const cellDialog = reactive({
+  sequence: 0,
+  stepName: '',
+  machineName: '',
+  shift: '',
+  dateISO: ''
 })
 
-const dateColumns = computed(() =>
-  Array.from({ length: DATE_WINDOW_DAYS }, (_, index) => {
-    const iso = addDays(dateWindowStart.value, index)
-    return { iso, label: formatDateLabel(iso) }
-  })
-)
-
-const savedTaskMap = computed(() => {
-  const map = new Map<string, { plan_quantity: number; dispatch_status: string }>()
-  displayTasks.value.forEach(task => {
-    if (!task.taskDateISO || !task.shift || !task.machine_name) return
-    const key = buildTaskCellKey(task.production_order_no, task.taskDateISO, task.sequence, task.machine_name, task.shift)
-    map.set(key, { plan_quantity: task.plan_quantity, dispatch_status: task.dispatch_status || 'pending' })
-  })
-  return map
-})
-
-const taskLookupBySequence = computed(() => {
-  const map = new Map<number, ProcessTaskRecord>()
-  displayTasks.value.forEach(task => {
-    if (!map.has(task.sequence)) {
-      map.set(task.sequence, task)
+function formatDateISO(value: Date | string | null | undefined): string {
+  if (!value) return ''
+  if (typeof value === 'string') {
+    const matched = value.match(/^(\d{4}-\d{2}-\d{2})/)
+    if (matched?.[1]) {
+      return matched[1] === '0001-01-01' ? '' : matched[1]
     }
-  })
-  return map
-})
+    const parsed = new Date(value)
+    if (Number.isNaN(parsed.getTime())) {
+      return ''
+    }
+    return formatDateISO(parsed)
+  }
 
-const validationMessage = computed(() => validationErrors.value.join('；'))
-
-function getTodayISO() {
-  const now = new Date()
-  const yyyy = now.getFullYear()
-  const mm = String(now.getMonth() + 1).padStart(2, '0')
-  const dd = String(now.getDate()).padStart(2, '0')
+  const yyyy = value.getFullYear()
+  const mm = String(value.getMonth() + 1).padStart(2, '0')
+  const dd = String(value.getDate()).padStart(2, '0')
   return `${yyyy}-${mm}-${dd}`
 }
 
+function parseISODate(value: string) {
+  const [yearText = '1970', monthText = '1', dayText = '1'] = value.split('-')
+  return new Date(Number(yearText), Number(monthText) - 1, Number(dayText))
+}
+
 function addDays(dateISO: string, offset: number) {
-  const date = new Date(dateISO)
-  date.setDate(date.getDate() + offset)
-  const yyyy = date.getFullYear()
-  const mm = String(date.getMonth() + 1).padStart(2, '0')
-  const dd = String(date.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
+  const nextDate = parseISODate(dateISO)
+  nextDate.setDate(nextDate.getDate() + offset)
+  return formatDateISO(nextDate)
 }
 
 function formatDateLabel(dateISO: string) {
   const [, month, day] = dateISO.split('-')
-  return `${Number(month)}-${Number(day)}`
+  return `${Number(month)}月${Number(day)}日`
 }
 
-function buildTaskCellKey(orderNo: string, dateISO: string, sequence: number, machine: string, shift: string) {
-  return `${orderNo}__${dateISO}__${sequence}__${machine}__${shift}`
+function getTodayISO() {
+  return formatDateISO(new Date())
 }
 
-function buildDraftKey(sequence: number, dateISO: string, shift: string, machine: string) {
-  return `${sequence}|${dateISO}|${shift}|${machine}`
+function uniqueStrings(values: string[]) {
+  return Array.from(new Set(values.filter(Boolean)))
 }
 
-function refreshValidationErrors() {
-  const errors: string[] = []
-  if (!orderForm.productionOrderNo) errors.push('请选择生产订单')
-  if (!orderForm.processCode) errors.push('生产订单缺少工艺代码')
-  validationErrors.value = Array.from(new Set(errors))
+function calculatePlanInput() {
+  const qty = Number(orderForm.orderQuantity) || 0
+  const rate = Number(orderForm.yieldRate) || 0
+  orderForm.planInputQuantity = qty > 0 && rate > 0 ? Math.ceil(qty / (rate / 100)) : 0
+}
+
+function buildRowID(orderNo: string, sequence: number, machineName: string, shift: string) {
+  return `${orderNo}__${sequence}__${machineName}__${shift}`
+}
+
+function buildTaskCellKey(orderNo: string, dateISO: string, sequence: number, machineName: string, shift: string) {
+  return `${orderNo}__${dateISO}__${sequence}__${machineName}__${shift}`
+}
+
+function buildDraftCellKey(sequence: number, dateISO: string, shift: string, machineName: string) {
+  return `pending|${sequence}|${dateISO}|${shift}|${machineName}`
 }
 
 function clearDraftAssignments() {
@@ -294,176 +445,401 @@ function clearDraftAssignments() {
   })
 }
 
-function initializeMachineAllocations() {
+function clearMachineAllocations() {
   Object.keys(machineAllocations).forEach(key => {
     delete machineAllocations[Number(key)]
   })
-  processRoutes.value.forEach(routeItem => {
-    machineAllocations[routeItem.sequence] = []
-  })
-  displayTasks.value.forEach(task => {
-    if (!task.machine_name) return
-    if (!machineAllocations[task.sequence]) {
-      machineAllocations[task.sequence] = []
-    }
-    if (!machineAllocations[task.sequence].includes(task.machine_name)) {
-      machineAllocations[task.sequence].push(task.machine_name)
-    }
-  })
-  processRoutes.value.forEach(routeItem => {
-    if (!machineAllocations[routeItem.sequence] || machineAllocations[routeItem.sequence].length === 0) {
-      machineAllocations[routeItem.sequence] = ['默认机台']
-    }
-  })
 }
 
-function normalizeTasks(tasks: any[]): ProcessTaskRecord[] {
-  return tasks.map(task => ({
-    task_id: task.task_id,
-    production_order_no: task.production_order_no,
-    sequence: task.sequence,
-    step_name: task.step_name,
-    step_group: task.step_group,
-    plan_quantity: task.plan_quantity || 0,
-    task_date: task.task_date,
-    shift: task.shift || '',
-    machine_name: task.machine_name || '',
-    dispatch_status: task.dispatch_status || 'pending',
-    taskDateISO: (task.task_date || '').slice(0, 10)
-  }))
+function fillOrderForm(order: any) {
+  orderForm.productionOrderNo = order?.production_no || ''
+  orderForm.customerName = order?.customer_name || order?.customer?.customer_name || ''
+  orderForm.purchaseOrderNo = order?.order_no || ''
+  orderForm.customerMaterialNo = ''
+  orderForm.productName = order?.product_name || ''
+  orderForm.productSpec = order?.specification || ''
+  orderForm.qualityRequirement = ''
+  orderForm.orderQuantity = order?.quantity || 0
+  orderForm.price = ''
+  orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
+  orderForm.processCode =
+    order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
+  orderForm.planQuantity = order?.quantity || 0
+  orderForm.pendingQuantity = Math.max((order?.quantity || 0) - (order?.completed_quantity || 0), 0)
+  orderForm.scheduledQuantity = (order?.quantity || 0) - orderForm.pendingQuantity
+  calculatePlanInput()
 }
 
 async function fetchProcessRoutes(processCode: string) {
-  const res = await processStepsList(processCode)
-  if (res.code === 200) {
-    processRoutes.value = (res.data || []).map((item: any) => ({
-      sequence: Number(item.sequence),
-      step_name: item.step_name,
-      step_group: item.step_group
-    }))
-  } else {
+  if (!processCode) {
     processRoutes.value = []
+    return
   }
+  try {
+    const res = await processStepsList(processCode)
+    if (res.code === 200 && Array.isArray(res.data)) {
+      processRoutes.value = [...res.data].sort((a: ProcessRouteItem, b: ProcessRouteItem) => a.sequence - b.sequence)
+      return
+    }
+  } catch (_) {}
+  processRoutes.value = []
 }
 
-async function loadOrderScheduleData() {
-  if (!orderForm.productionOrderNo) return
-  const res = await processTaskList({ production_order_no: orderForm.productionOrderNo })
-  if (res.code === 200) {
-    const normalized = normalizeTasks(res.data || [])
-    displayTasks.value = normalized
-    updateDateWindowStart(normalized)
-  } else {
-    displayTasks.value = []
+function normalizeTaskRecord(task: any): ProcessTaskRecord {
+  return {
+    ...task,
+    taskDateISO: formatDateISO(task?.task_date),
+    displayShift: task?.dispatch_shift || task?.shift || '',
+    displayMachine: task?.machine_name || ''
   }
-  initializeMachineAllocations()
 }
 
 function updateDateWindowStart(taskList: ProcessTaskRecord[]) {
-  const dates = taskList
-    .map(task => task.taskDateISO)
-    .filter(Boolean)
-    .sort()
-  dateWindowStart.value = dates[0] || getTodayISO()
+  const scheduledDates = taskList.map(task => task.taskDateISO).filter(Boolean).sort()
+  dateWindowStart.value = scheduledDates[0] || getTodayISO()
 }
 
-function resolveCellInfo(row: PlanRow, dateISO: string) {
-  if (isDraftCell(row, dateISO)) {
-    return {
-      text: `数量: ${orderForm.planQuantity || 0}`,
-      hint: '待保存 / 点击取消',
-      statusText: '草稿',
-      statusType: 'info'
+async function loadOrderScheduleData() {
+  if (!orderForm.productionOrderNo) {
+    displayTasks.value = []
+    dateWindowStart.value = getTodayISO()
+    return
+  }
+  const res = await processTaskList({ production_order_no: orderForm.productionOrderNo })
+  const taskList = res.code === 200 && Array.isArray(res.data) ? res.data : []
+  const normalized = taskList.map((task: any) => normalizeTaskRecord(task))
+  displayTasks.value = normalized
+  updateDateWindowStart(normalized)
+}
+
+function initializeMachineAllocations() {
+  clearMachineAllocations()
+  processRoutes.value.forEach(step => {
+    const savedMachines = uniqueStrings(
+      displayTasks.value
+        .filter(task => task.sequence === step.sequence)
+        .map(task => task.machine_name || '')
+    )
+    machineAllocations[step.sequence] = savedMachines.length > 0 ? savedMachines : ['机台1']
+  })
+}
+
+function refreshValidationErrors() {
+  const errors: string[] = []
+  if (!orderForm.productionOrderNo) {
+    errors.push('请先选择生产订单。')
+  }
+  if (!orderForm.processCode) {
+    errors.push('当前订单未绑定工艺流程。')
+  }
+  if (processRoutes.value.length === 0 && orderForm.processCode) {
+    errors.push('当前工艺流程没有配置工序。')
+  }
+  processRoutes.value.forEach(step => {
+    if (!step.step_group) {
+      errors.push(`工序 ${step.step_name || step.sequence} 未配置所属组。`)
     }
-  }
-
-  const assignment = getSavedAssignment(row, dateISO)
-  if (assignment) {
-    const statusText = assignment.dispatch_status === 'done' ? '已派工' : '已排班'
-    const statusType = assignment.dispatch_status === 'done' ? 'success' : 'warning'
-    return {
-      text: `数量: ${assignment.plan_quantity}`,
-      hint: assignment.dispatch_status === 'done' ? '已派工不可修改' : '点击可调整',
-      statusText,
-      statusType
-    }
-  }
-
-  return {
-    text: '',
-    hint: '点击添加排班',
-    statusText: '',
-    statusType: undefined
-  }
+  })
+  validationErrors.value = uniqueStrings(errors)
 }
 
-function getSavedAssignment(row: PlanRow, dateISO: string) {
-  return savedTaskMap.value.get(buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift))
-}
+function calculateSpans(rows: PlanRow[]) {
+  rows.forEach(row => {
+    row.isFirstInOrder = false
+    row.orderRowSpan = 0
+    row.isFirstInProcess = false
+    row.processRowSpan = 0
+    row.isFirstInMachine = false
+    row.machineRowSpan = 0
+  })
 
-function isDraftCell(row: PlanRow, dateISO: string) {
-  return Boolean(draftAssignments[buildDraftKey(row.sequence, dateISO, row.shift, row.machineName)])
-}
-
-function isCellEmpty(row: PlanRow, dateISO: string) {
-  return !isDraftCell(row, dateISO) && !getSavedAssignment(row, dateISO)
-}
-
-function toggleDraftAssignment(sequence: number, dateISO: string, shift: string, machine: string) {
-  const key = buildDraftKey(sequence, dateISO, shift, machine)
-  if (draftAssignments[key]) {
-    delete draftAssignments[key]
+  const firstRow = rows[0]
+  if (!firstRow) {
     return
   }
 
-  Object.keys(draftAssignments)
-    .filter(draftKey => draftKey.startsWith(`${sequence}|`))
-    .forEach(draftKey => delete draftAssignments[draftKey])
+  firstRow.isFirstInOrder = true
+  firstRow.orderRowSpan = rows.length
 
-  draftAssignments[key] = {
-    plan_date: dateISO,
-    shift,
-    machine_name: machine
+  let processStart = 0
+  let currentSequence = firstRow.sequence
+  for (let index = 1; index <= rows.length; index += 1) {
+    const row = rows[index]
+    if (!row || row.sequence !== currentSequence) {
+      const startRow = rows[processStart]
+      if (startRow) {
+        startRow.isFirstInProcess = true
+        startRow.processRowSpan = index - processStart
+      }
+      if (row) {
+        processStart = index
+        currentSequence = row.sequence
+      }
+    }
   }
+
+  let machineStart = 0
+  let currentMachineKey = `${firstRow.sequence}__${firstRow.machineName}`
+  for (let index = 1; index <= rows.length; index += 1) {
+    const row = rows[index]
+    const nextKey = row ? `${row.sequence}__${row.machineName}` : ''
+    if (!row || nextKey !== currentMachineKey) {
+      const startRow = rows[machineStart]
+      if (startRow) {
+        startRow.isFirstInMachine = true
+        startRow.machineRowSpan = index - machineStart
+      }
+      if (row) {
+        machineStart = index
+        currentMachineKey = nextKey
+      }
+    }
+  }
+}
+
+function rebuildPlanTable() {
+  const orderNo = orderForm.productionOrderNo
+  const rows: PlanRow[] = []
+
+  processRoutes.value.forEach(step => {
+    const machines = machineAllocations[step.sequence] || ['机台1']
+    machines.forEach(machineName => {
+      SHIFTS.forEach(shift => {
+        rows.push({
+          id: buildRowID(orderNo, step.sequence, machineName, shift),
+          productionOrderNo: orderNo,
+          sequence: step.sequence,
+          stepName: step.step_name,
+          stepGroup: step.step_group,
+          machineName,
+          shift,
+          isFirstInOrder: false,
+          orderRowSpan: 0,
+          isFirstInProcess: false,
+          processRowSpan: 0,
+          isFirstInMachine: false,
+          machineRowSpan: 0
+        })
+      })
+    })
+  })
+
+  calculateSpans(rows)
+  planTableData.value = rows
+}
+
+const dateColumns = computed(() =>
+  Array.from({ length: DATE_WINDOW_DAYS }, (_, index) => {
+    const iso = addDays(dateWindowStart.value, index)
+    return { iso, label: formatDateLabel(iso) }
+  })
+)
+
+const validationMessage = computed(() => validationErrors.value.join('；'))
+
+const taskLookupBySequence = computed(() => {
+  const taskMap = new Map<number, ProcessTaskRecord>()
+  displayTasks.value.forEach(task => {
+    const existing = taskMap.get(task.sequence)
+    if (!existing || task.dispatch_status === 'done') {
+      taskMap.set(task.sequence, task)
+    }
+  })
+  return taskMap
+})
+
+const draftCellMap = computed(() => {
+  const result = new Map<string, DraftAssignment>()
+  Object.values(draftAssignments).forEach(item => {
+    result.set(item.key, item)
+  })
+  return result
+})
+
+const displayTaskMap = computed(() => {
+  const result = new Map<string, AssignmentRecord>()
+  displayTasks.value.forEach(task => {
+    if (!task.taskDateISO || !task.displayShift || !task.displayMachine) {
+      return
+    }
+    const assignment: AssignmentRecord = {
+      task_id: task.task_id,
+      sequence: task.sequence,
+      plan_date: task.taskDateISO,
+      shift: task.displayShift,
+      machine_name: task.displayMachine,
+      plan_quantity: task.plan_quantity || 0,
+      dispatch_status: task.dispatch_status || 'pending'
+    }
+    const key = buildTaskCellKey(
+      orderForm.productionOrderNo,
+      assignment.plan_date,
+      assignment.sequence,
+      assignment.machine_name,
+      assignment.shift
+    )
+    const existed = result.get(key)
+    if (!existed || assignment.task_id >= existed.task_id) {
+      result.set(key, assignment)
+    }
+  })
+
+  draftCellMap.value.forEach(item => {
+    const assignment: AssignmentRecord = {
+      task_id: Number.MAX_SAFE_INTEGER,
+      sequence: item.sequence,
+      plan_date: item.plan_date,
+      shift: item.shift,
+      machine_name: item.machine_name,
+      plan_quantity: Number(orderForm.planQuantity) || 0,
+      dispatch_status: item.dispatch_status
+    }
+    result.set(
+      buildTaskCellKey(orderForm.productionOrderNo, item.plan_date, item.sequence, item.machine_name, item.shift),
+      assignment
+    )
+  })
+  return result
+})
+
+function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: string; statusText: string; statusType: TagType } {
+  const draftKey = buildDraftCellKey(row.sequence, dateISO, row.shift, row.machineName)
+  const draft = draftCellMap.value.get(draftKey)
+  if (draft?.dispatch_status === 'unplanned') {
+    return { text: '', hint: '不派工(待保存)', statusText: '不派工', statusType: 'danger' }
+  }
+  if (draft?.dispatch_status === 'pending') {
+    return { text: String(orderForm.planQuantity || ''), hint: '待保存', statusText: '待保存', statusType: 'info' }
+  }
+
+  const assignment = displayTaskMap.value.get(
+    buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
+  )
+  if (!assignment) {
+    return { text: '', hint: '点击设置', statusText: '', statusType: undefined }
+  }
+  return {
+    text: String(assignment.plan_quantity || ''),
+    hint:
+      assignment.dispatch_status === 'done'
+        ? '已派工不可修改'
+        : assignment.dispatch_status === 'unplanned'
+          ? '不派工'
+          : '待派工',
+    statusText:
+      assignment.dispatch_status === 'done'
+        ? '已派工'
+        : assignment.dispatch_status === 'unplanned'
+          ? '不派工'
+          : '待派工',
+    statusType:
+      assignment.dispatch_status === 'done'
+        ? 'success'
+        : assignment.dispatch_status === 'unplanned'
+          ? 'danger'
+          : 'warning'
+  }
+}
+
+function validatePlanContext(showMessage = false) {
+  refreshValidationErrors()
+  if (validationErrors.value.length > 0) {
+    if (showMessage) {
+      ElMessage.warning(validationErrors.value[0] || '当前排班条件不完整')
+    }
+    return false
+  }
+  return true
+}
+
+function objectSpanMethod({ row, columnIndex }: { row: PlanRow; columnIndex: number }) {
+  if (columnIndex === 0) {
+    return row.isFirstInOrder ? { rowspan: row.orderRowSpan, colspan: 1 } : { rowspan: 0, colspan: 0 }
+  }
+  if (columnIndex === 1 || columnIndex === 2) {
+    return row.isFirstInProcess ? { rowspan: row.processRowSpan, colspan: 1 } : { rowspan: 0, colspan: 0 }
+  }
+  if (columnIndex === 3) {
+    return row.isFirstInMachine ? { rowspan: row.machineRowSpan, colspan: 1 } : { rowspan: 0, colspan: 0 }
+  }
+  return undefined
 }
 
 function handleCellClick(row: PlanRow, dateISO: string) {
-  const assignment = getSavedAssignment(row, dateISO)
-  if (assignment && assignment.dispatch_status === 'done') {
-    ElMessage.warning('已派工的任务不可修改')
+  const existingTask = taskLookupBySequence.value.get(row.sequence)
+  if (existingTask?.dispatch_status === 'done') {
+    ElMessage.warning('该工序已经派工完成，不能再修改排班。')
     return
   }
-  toggleDraftAssignment(row.sequence, dateISO, row.shift, row.machineName)
+  cellDialog.sequence = row.sequence
+  cellDialog.stepName = row.stepName
+  cellDialog.machineName = row.machineName
+  cellDialog.shift = row.shift
+  cellDialog.dateISO = dateISO
+  dialogStatusChoice.value = 'pending'
+  statusDialogVisible.value = true
 }
 
-function addMachine(sequence: number) {
-  if (!machineAllocations[sequence]) {
-    machineAllocations[sequence] = []
+function confirmCellStatus() {
+  if (!cellDialog.sequence) {
+    statusDialogVisible.value = false
+    return
   }
-  const current = machineAllocations[sequence]
-  let index = current.length + 1
+  const sequence = cellDialog.sequence
+  const cellKey = buildDraftCellKey(sequence, cellDialog.dateISO, cellDialog.shift, cellDialog.machineName)
+  const existing = draftAssignments[cellKey]
+  if (existing && existing.dispatch_status === dialogStatusChoice.value) {
+    delete draftAssignments[cellKey]
+  } else {
+    draftAssignments[cellKey] = {
+      key: cellKey,
+      sequence,
+      plan_date: cellDialog.dateISO,
+      shift: cellDialog.shift,
+      machine_name: cellDialog.machineName,
+      dispatch_status: dialogStatusChoice.value
+    }
+  }
+  statusDialogVisible.value = false
+}
+
+function nextMachineName(sequence: number) {
+  const currentMachines = machineAllocations[sequence] || []
+  let index = currentMachines.length + 1
   let candidate = `机台${index}`
-  while (current.includes(candidate)) {
+  while (currentMachines.includes(candidate)) {
     index += 1
     candidate = `机台${index}`
   }
-  current.push(candidate)
+  return candidate
 }
 
-function removeMachine(sequence: number, machine: string) {
-  const current = machineAllocations[sequence] || []
-  const hasSaved = Array.from(savedTaskMap.value.keys()).some(key => key.includes(`__${sequence}__${machine}__`))
-  if (hasSaved) {
-    ElMessage.warning('该机台已有排班任务，无法移除')
+function handleAddMachineToProcess(row: PlanRow) {
+  const currentMachines = machineAllocations[row.sequence] || ['机台1']
+  machineAllocations[row.sequence] = [...currentMachines, nextMachineName(row.sequence)]
+  rebuildPlanTable()
+}
+
+function handleRemoveMachine(row: PlanRow) {
+  const currentMachines = machineAllocations[row.sequence] || []
+  if (currentMachines.length <= 1) {
+    ElMessage.warning('每道工序至少保留一台机台。')
     return
   }
-  Object.keys(draftAssignments)
-    .filter(draftKey => draftKey.startsWith(`${sequence}|`) && draftKey.endsWith(`|${machine}`))
-    .forEach(draftKey => delete draftAssignments[draftKey])
-  machineAllocations[sequence] = current.filter(item => item !== machine)
-  if (machineAllocations[sequence].length === 0) {
-    machineAllocations[sequence] = ['默认机台']
+
+  const hasSavedOnMachine = displayTasks.value.some(
+    task => task.sequence === row.sequence && task.machine_name === row.machineName && task.dispatch_status !== 'unplanned'
+  )
+  const hasDraftOnMachine = Object.values(draftAssignments).some(
+    draft => draft.sequence === row.sequence && draft.machine_name === row.machineName
+  )
+  if (hasSavedOnMachine || hasDraftOnMachine) {
+    ElMessage.warning('当前排班已经落在这台机台上，请先切换到别的机台后再删除。')
+    return
   }
+
+  machineAllocations[row.sequence] = currentMachines.filter(machine => machine !== row.machineName)
+  rebuildPlanTable()
 }
 
 async function ensureProcessTasks() {
@@ -476,100 +852,85 @@ async function ensureProcessTasks() {
 }
 
 function buildSchedulePayload() {
-  return Object.entries(draftAssignments)
-    .map(([key, assignment]) => {
-      const sequence = Number(key.split('|')[0])
-      const task = taskLookupBySequence.value.get(sequence)
+  return Object.values(draftAssignments)
+    .map(draft => {
+      const matchedTask = displayTasks.value.find(
+        task =>
+          task.sequence === draft.sequence &&
+          task.taskDateISO === draft.plan_date &&
+          (task.shift || task.displayShift) === draft.shift &&
+          task.machine_name === draft.machine_name
+      )
+      const task = matchedTask || taskLookupBySequence.value.get(draft.sequence)
+      if (!task) {
+        return null
+      }
       return {
-        task_id: task?.task_id || 0,
-        plan_date: assignment.plan_date,
-        plan_quantity: task?.plan_quantity || Number(orderForm.planQuantity) || 0,
-        shift: assignment.shift,
-        machine_name: assignment.machine_name
+        task_id: task.task_id,
+        sequence: draft.sequence,
+        plan_date: draft.plan_date,
+        plan_quantity: task.plan_quantity || Number(orderForm.planQuantity) || 0,
+        shift: draft.shift,
+        machine_name: draft.machine_name,
+        dispatch_status: draft.dispatch_status
       }
     })
-    .filter(item => item.task_id > 0)
+    .filter(Boolean)
 }
 
 async function handleSave() {
-  refreshValidationErrors()
-  if (validationErrors.value.length > 0) {
-    ElMessage.warning(validationErrors.value[0])
-    return
-  }
-
   if (Object.keys(draftAssignments).length === 0) {
-    ElMessage.warning('没有草稿可保存')
+    ElMessage.warning('没有需要保存的修改。')
     return
   }
 
   try {
-    const missingTask = Object.keys(draftAssignments).some(key => !taskLookupBySequence.value.get(Number(key.split('|')[0])))
-    if (missingTask) {
-      await ensureProcessTasks()
-    }
-    const payload = buildSchedulePayload()
-    if (payload.length === 0) {
-      ElMessage.warning('无法找到对应任务，请先生成任务')
+    if (!validatePlanContext(true)) {
       return
     }
-    const res = await scheduleSave(payload)
+    const payload = buildSchedulePayload()
+    const res = await scheduleSave(payload as any)
     if (res.code === 200) {
       ElMessage.success('保存成功')
       clearDraftAssignments()
       await loadOrderScheduleData()
+      rebuildPlanTable()
     } else {
       ElMessage.error(res.message || '保存失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '保存异常')
+    ElMessage.error(error.message || '保存报错')
   }
 }
 
 async function generateTodayTasks() {
   const todayISO = getTodayISO()
-  refreshValidationErrors()
-  if (validationErrors.value.length > 0) {
-    ElMessage.warning(validationErrors.value[0])
+  if (!orderForm.productionOrderNo || !orderForm.processCode) {
+    ElMessage.warning('请先选择订单和工艺编码。')
     return
   }
 
   try {
     if (Object.keys(draftAssignments).length > 0) {
-      const missingTask = Object.keys(draftAssignments).some(key => !taskLookupBySequence.value.get(Number(key.split('|')[0])))
-      if (missingTask) {
-        await ensureProcessTasks()
-      }
       const payload = buildSchedulePayload()
-      if (payload.length === 0) {
-        ElMessage.warning('无法找到对应任务，请先生成任务')
-        return
-      }
-      const res = await scheduleSave(payload)
+      const res = await scheduleSave(payload as any)
       if (res.code !== 200) {
-        ElMessage.error(res.message || '保存并生成今日任务失败')
+        ElMessage.error(res.message || '保存并生成任务失败')
         return
       }
       clearDraftAssignments()
-      await loadOrderScheduleData()
     } else {
       await ensureProcessTasks()
       const res = await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: todayISO })
       if (res.code !== 200) {
-        ElMessage.error(res.message || '生成今日任务失败')
+        ElMessage.error((res as any).message || '生成今日任务失败')
         return
       }
     }
     router.push({ path: '/production/today-dispatch', query: { date: todayISO } })
   } catch (error: any) {
-    ElMessage.error(error.message || '生成今日任务异常')
+    ElMessage.error(error.message || '生成今日任务报错')
   }
-}
-
-function fillOrderForm(order: any) {
-  orderForm.productionOrderNo = order?.production_no || ''
-  orderForm.processCode = order?.process_code || ''
-  orderForm.planQuantity = Number(order?.plan_quantity || order?.quantity || order?.order_quantity || 0)
 }
 
 async function loadOrderContext(order: any) {
@@ -577,8 +938,10 @@ async function loadOrderContext(order: any) {
   try {
     fillOrderForm(order)
     clearDraftAssignments()
-    await Promise.all([fetchProcessRoutes(orderForm.processCode), loadOrderScheduleData()])
+    await Promise.allSettled([fetchProcessRoutes(orderForm.processCode), loadOrderScheduleData()])
+    initializeMachineAllocations()
     refreshValidationErrors()
+    rebuildPlanTable()
   } finally {
     syncingOrderContext.value = false
   }
@@ -586,14 +949,18 @@ async function loadOrderContext(order: any) {
 
 async function handleOrderChange(orderNo: string) {
   const target = orderOptions.value.find(item => item.value === orderNo)
-  if (!target) return
+  if (!target) {
+    return
+  }
   currentOrderNo.value = target.value
   await loadOrderContext(target.raw)
 }
 
 async function loadOrders() {
   const res = await productionOrderList()
-  if (res.code !== 200) return
+  if (res.code !== 200) {
+    return
+  }
 
   orderOptions.value = (res.data || []).map((item: any) => ({
     label: item.production_no,
@@ -603,14 +970,12 @@ async function loadOrders() {
 
   const queryOrderNo = String(route.query.orderNo || '')
   const firstOrder = orderOptions.value.find(item => item.value === queryOrderNo) || orderOptions.value[0]
-  if (!firstOrder) return
+  if (!firstOrder) {
+    return
+  }
 
   currentOrderNo.value = firstOrder.value
   await loadOrderContext(firstOrder.raw)
-}
-
-function refreshTable() {
-  loadOrderScheduleData()
 }
 
 watch(
@@ -638,6 +1003,7 @@ watch(
     await fetchProcessRoutes(newCode)
     initializeMachineAllocations()
     refreshValidationErrors()
+    rebuildPlanTable()
   }
 )
 
@@ -651,38 +1017,39 @@ onMounted(async () => {
   padding: 20px;
 }
 
-.page-title-container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: bold;
-  color: #303133;
-}
-
 .table-actions-bar {
   margin-bottom: 10px;
   display: flex;
   justify-content: flex-start;
 }
 
-.order-form {
-  margin-bottom: 10px;
+.plan-actions {
+  margin-bottom: 15px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.process-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.process-seq {
+  font-size: 12px;
+  color: #909399;
 }
 
 .machine-cell {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 :deep(.schedule-cell) {
-  min-height: 52px;
+  min-height: 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -705,8 +1072,8 @@ onMounted(async () => {
   background: #ecf5ff;
 }
 
-:deep(.schedule-cell.is-empty) {
-  background: #fafafa;
+:deep(.schedule-cell.is-unscheduled) {
+  background: #fef0f0;
 }
 
 .task-text {
@@ -717,5 +1084,9 @@ onMounted(async () => {
 .task-hint {
   font-size: 12px;
   color: #909399;
+}
+
+:deep(.el-divider--horizontal) {
+  margin: 30px 0;
 }
 </style>
