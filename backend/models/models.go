@@ -107,6 +107,7 @@ type ProcessTask struct {
 	TaskDate          time.Time  `gorm:"column:task_date;comment:任务日期" json:"task_date"`
 	Shift             string     `gorm:"size:20;column:shift;comment:计划班次" json:"shift"`
 	DispatchStatus    string     `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:派工状态" json:"dispatch_status"`
+	DispatchNo        string     `gorm:"size:50;index;column:dispatch_no;comment:派工单号" json:"dispatch_no"`
 	DispatchShift     string     `gorm:"size:20;column:dispatch_shift;comment:派工班次" json:"dispatch_shift"`
 	MachineName       string     `gorm:"size:50;column:machine_name;comment:机台/设备" json:"machine_name"`
 	OperatorName      string     `gorm:"size:50;column:operator_name;comment:操作工" json:"operator_name"`

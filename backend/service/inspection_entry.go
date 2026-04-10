@@ -12,11 +12,12 @@ import (
 )
 
 type InspectionEntryService struct {
-	repo *repository.InspectionEntryRepository
+	repo     *repository.InspectionEntryRepository
+	taskRepo *repository.ProcessTaskRepository
 }
 
-func NewInspectionEntryService(repo *repository.InspectionEntryRepository) *InspectionEntryService {
-	return &InspectionEntryService{repo: repo}
+func NewInspectionEntryService(repo *repository.InspectionEntryRepository, taskRepo *repository.ProcessTaskRepository) *InspectionEntryService {
+	return &InspectionEntryService{repo: repo, taskRepo: taskRepo}
 }
 
 type InspectionEntryInput struct {
@@ -36,21 +37,48 @@ type InspectionEntryInput struct {
 
 type InspectionEntryVO struct {
 	InspectionID     int    `json:"inspectionId"`
-	DispatchNo       string `json:"dispatchNo"`
-	OrderNo          string `json:"orderNo"`
-	ProductName      string `json:"productName"`
+	DispatchNo       string `json:"dispatch_no"`
+	OrderNo          string `json:"order_no"`
+	ProductName      string `json:"product_name"`
 	Specification    string `json:"specification"`
-	DispatchQuantity int    `json:"dispatchQuantity"`
-	TeamName         string `json:"teamName"`
-	OperatorName     string `json:"operatorName"`
+	DispatchQuantity int    `json:"dispatch_quantity"`
+	ProcessName      string `json:"process_name"`
+	StepName         string `json:"step_name"`
+	OperatorName     string `json:"operator_name"`
+	Operator         string `json:"operator"`
+	DispatchDate     string `json:"dispatch_date"`
+	ProcessParams    string `json:"process_params"`
 	Result           string `json:"result"`
-	QualifiedQty     int    `json:"qualifiedQty"`
-	UnqualifiedQty   int    `json:"unqualifiedQty"`
+	QualifiedQty     int    `json:"qualified_qty"`
+	UnqualifiedQty   int    `json:"unqualified_qty"`
 	Remark           string `json:"remark"`
 	InspectionDate   string `json:"inspectionDate"`
 }
 
 func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*InspectionEntryVO, error) {
+	// 1. 先查派工任务表
+	task, err := s.taskRepo.FindByDispatchNo(strings.TrimSpace(dispatchNo))
+	if err == nil {
+		// 查到了派工任务，需要关联查询生产订单获取产品信息
+		var order models.ProductionOrder
+		if err := s.taskRepo.DB.Where("production_no = ?", task.ProductionOrderNo).First(&order).Error; err == nil {
+			return &InspectionEntryVO{
+				DispatchNo:       task.DispatchNo,
+				OrderNo:          task.ProductionOrderNo,
+				ProductName:      order.ProductName,
+				Specification:    order.Specification,
+				DispatchQuantity: task.PlanQuantity,
+				ProcessName:      task.StepName,
+				StepName:         task.StepName,
+				OperatorName:     task.OperatorName,
+				Operator:         task.OperatorName,
+				DispatchDate:     task.TaskDate.Format("2006-01-02"),
+				ProcessParams:    task.ProcessParams,
+			}, nil
+		}
+	}
+
+	// 2. 如果没查到，查已有的检验记录（兼容逻辑）
 	item, err := s.repo.FindByDispatchNo(strings.TrimSpace(dispatchNo))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -175,8 +203,8 @@ func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
 		ProductName:      item.ProductName,
 		Specification:    item.Specification,
 		DispatchQuantity: item.DispatchQuantity,
-		TeamName:         item.TeamName,
 		OperatorName:     item.OperatorName,
+		Operator:         item.OperatorName,
 		Result:           item.Result,
 		QualifiedQty:     item.QualifiedQty,
 		UnqualifiedQty:   item.UnqualifiedQty,

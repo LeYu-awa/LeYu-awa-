@@ -2,18 +2,15 @@
   <div class="process-flow-container">
     <el-card>
       <div class="page-title-container">
-        <div class="page-title">
-          生产工艺流程录入
-          <el-tag type="info" class="ml-10" style="font-weight: normal; margin-left: 10px;">建立生产工艺流程录入端，方便后续调用</el-tag>
-        </div>
+        <div class="page-title">生产工艺流程录入</div>
         <div class="header-actions">
-          <el-button type="success" plain @click="showColumnSetting = true">
+          <el-button type="success" plain size="large" @click="showColumnSetting = true">
             <el-icon><Setting /></el-icon> 选择打印列
           </el-button>
-          <el-button type="primary" plain @click="printTable">
+          <el-button type="primary" plain size="large" @click="printTable">
             <el-icon><Printer /></el-icon> 打印当前列
           </el-button>
-          <el-button type="primary" @click="handleAdd">
+          <el-button type="primary" size="large" @click="handleAdd">
             <el-icon><Plus /></el-icon> 新增工艺流程
           </el-button>
         </div>
@@ -49,12 +46,12 @@
       <el-table
         :data="tableData"
         border
-        size="small"
-        :fit="true"
+        stripe
         style="width: 100%"
-        :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
+        :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
       >
+      <!-- #606266 -->
         <template v-for="col in columns" :key="col.prop">
           <el-table-column
             v-if="col.visible"
@@ -622,20 +619,41 @@ const buildParamTemplatesFromForm = () => {
   /* 移除局部 padding/margin，交由全局控制 */
 }
 .page-title-container {
-  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
 }
 .page-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: bold;
+  color: #303133;
+  padding-left: 12px;
+  border-left: 4px solid #409EFF;
+}
+.header-actions {
+  display: flex;
+  gap: 12px;
 }
 .query-area {
   background-color: #f8f9fa;
-  padding: 20px;
-  border-radius: 4px;
-  margin-bottom: 20px;
+  padding: 24px;
+  border-radius: 8px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.05);
+}
+:deep(.el-form-item__label) {
+  font-weight: bold;
+  font-size: 15px;
+}
+:deep(.el-table) {
+  font-size: 15px;
+}
+:deep(.el-table .cell) {
+  line-height: 28px;
 }
 .pagination-container {
-  margin-top: 20px;
+  margin-top: 24px;
   display: flex;
   justify-content: flex-end;
 }

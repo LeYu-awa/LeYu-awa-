@@ -42,10 +42,11 @@ func ListAwaitingDispatch(c *gin.Context) {
 // 兼容路径：POST /api/tasks/dispatch
 func DispatchTasks(c *gin.Context) {
 	var body struct {
-		TaskID   int    `json:"task_id"`
-		Shift    string `json:"shift"`
-		Machine  string `json:"machine"`
-		Operator string `json:"operator"`
+		TaskID     int    `json:"task_id"`
+		DispatchNo string `json:"dispatch_no"`
+		Shift      string `json:"shift"`
+		Machine    string `json:"machine"`
+		Operator   string `json:"operator"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
@@ -55,7 +56,7 @@ func DispatchTasks(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "task_id required"})
 		return
 	}
-	if err := processTaskService.Dispatch(body.TaskID, body.Shift, body.Machine, body.Operator); err != nil {
+	if err := processTaskService.Dispatch(body.TaskID, body.DispatchNo, body.Shift, body.Machine, body.Operator); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
@@ -97,15 +98,16 @@ func DispatchProcessTask(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Shift    string `json:"shift"`
-		Machine  string `json:"machine"`
-		Operator string `json:"operator"`
+		DispatchNo string `json:"dispatch_no"`
+		Shift      string `json:"shift"`
+		Machine    string `json:"machine"`
+		Operator   string `json:"operator"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	if err := processTaskService.Dispatch(id, body.Shift, body.Machine, body.Operator); err != nil {
+	if err := processTaskService.Dispatch(id, body.DispatchNo, body.Shift, body.Machine, body.Operator); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}

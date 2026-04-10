@@ -113,16 +113,23 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	return tasks, err
 }
 
-func (r *ProcessTaskRepository) UpdateDispatch(id int, shift, machine, operator string, when time.Time) error {
+func (r *ProcessTaskRepository) UpdateDispatch(id int, dispatchNo, shift, machine, operator string, when time.Time) error {
 	return r.DB.Model(&models.ProcessTask{}).
 		Where("task_id = ?", id).
 		Updates(map[string]interface{}{
 			"dispatch_status": "done",
+			"dispatch_no":     dispatchNo,
 			"dispatch_shift":  shift,
 			"machine_name":    machine,
 			"operator_name":   operator,
 			"dispatch_time":   when,
 		}).Error
+}
+
+func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.ProcessTask, error) {
+	var task models.ProcessTask
+	err := r.DB.Where("dispatch_no = ?", dispatchNo).First(&task).Error
+	return &task, err
 }
 
 func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine string) error {

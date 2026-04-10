@@ -93,7 +93,7 @@ func main() {
 	contractReviewRepo := repository.NewContractReviewRepository(global.DB)
 	controller.InitContractReviewService(contractReviewRepo)
 
-	controller.InitInspectionEntryService(inspectionEntryRepo)
+	controller.InitInspectionEntryService(inspectionEntryRepo, processTaskRepo)
 
 	materialInventoryRepo := repository.NewMaterialInventoryRepository(global.DB)
 	materialInventoryService := service.NewMaterialInventoryService(materialInventoryRepo)

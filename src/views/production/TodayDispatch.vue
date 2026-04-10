@@ -44,7 +44,7 @@
               stripe
               style="width: 100%"
               class="dispatch-table"
-              :header-cell-style="{ background: '#f5f7fa', color: '#333', fontWeight: 'bold', textAlign: 'center' }"
+              :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }"
             >
               <template #empty>
@@ -381,6 +381,7 @@ async function handleConfirm() {
   submitLoading.value = true
   try {
     const res = await processTaskDispatch(confirmForm.taskId, {
+      dispatch_no: confirmForm.dispatchNo,
       shift: confirmForm.shift,
       machine: confirmForm.machine,
       operator: confirmForm.operator

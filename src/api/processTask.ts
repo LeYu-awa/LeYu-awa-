@@ -22,7 +22,7 @@ export function processTaskList(params: {
   })
 }
 
-export function processTaskDispatch(id: number, data: { shift: string; machine: string; operator: string }) {
+export function processTaskDispatch(id: number, data: { dispatch_no?: string; shift: string; machine: string; operator: string }) {
   return request({
     url: `/api/process_task/${id}/dispatch`,
     method: 'put',
