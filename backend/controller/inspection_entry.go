@@ -10,8 +10,15 @@ import (
 
 var inspectionEntryService *service.InspectionEntryService
 
-func InitInspectionEntryService(repo *repository.InspectionEntryRepository, taskRepo *repository.ProcessTaskRepository) {
-	inspectionEntryService = service.NewInspectionEntryService(repo, taskRepo)
+func InitInspectionEntryService(
+	repo *repository.InspectionEntryRepository,
+	taskRepo *repository.ProcessTaskRepository,
+	orderRepo *repository.ProductionOrderRepository,
+	stockInRepo *repository.ProductStockInRepository,
+	dispatchRepo *repository.DispatchRepository,
+	employeeRepo *repository.EmployeeRepository,
+) {
+	inspectionEntryService = service.NewInspectionEntryService(repo, taskRepo, orderRepo, stockInRepo, dispatchRepo, employeeRepo)
 }
 
 func GetInspectionDispatch(c *gin.Context) {

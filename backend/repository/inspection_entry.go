@@ -33,6 +33,21 @@ func (r *InspectionEntryRepository) FindAll(dispatchNo string) ([]models.Inspect
 	return list, err
 }
 
+func (r *InspectionEntryRepository) ListByOrderNo(orderNo string) ([]models.InspectionEntry, error) {
+	var list []models.InspectionEntry
+	err := r.DB.Where("order_no = ?", orderNo).Order("inspection_id desc").Find(&list).Error
+	return list, err
+}
+
+func (r *InspectionEntryRepository) SumQualifiedByOrderNo(orderNo string) (int, error) {
+	var total int
+	err := r.DB.Model(&models.InspectionEntry{}).
+		Where("order_no = ?", orderNo).
+		Select("COALESCE(SUM(qualified_qty), 0)").
+		Scan(&total).Error
+	return total, err
+}
+
 func (r *InspectionEntryRepository) FindByID(id uint) (*models.InspectionEntry, error) {
 	var item models.InspectionEntry
 	err := r.DB.First(&item, "inspection_id = ?", id).Error

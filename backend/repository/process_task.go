@@ -170,6 +170,12 @@ func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.Pro
 	return &task, err
 }
 
+func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, status string) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("dispatch_no = ?", dispatchNo).
+		Update("dispatch_status", status).Error
+}
+
 func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine string) error {
 	updates := map[string]interface{}{}
 	if !planDate.IsZero() {

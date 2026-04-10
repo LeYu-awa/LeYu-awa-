@@ -211,6 +211,8 @@ type QualityStandard struct {
 type QualityInspection struct {
 	BaseModel
 	InspectionID       int                 `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:检验ID" json:"inspection_id"`
+
+	InspectionEntryID int                 `gorm:"index;column:inspection_entry_id;comment:inspection_entry_id" json:"inspection_entry_id"`
 	WorkOrderID        int                 `gorm:"not null;index;column:work_order_id;comment:工单ID" json:"work_order_id"`
 	WorkOrder          *WorkOrder          `gorm:"foreignKey:WorkOrderID;references:WorkOrderID" json:"work_order,omitempty"`
 	InspectorID        int                 `gorm:"not null;column:inspector_id;comment:检验员ID" json:"inspector_id"`
@@ -479,6 +481,8 @@ type ProductionDispatch struct {
 type ProductStockIn struct {
 	BaseModel
 	StockInID         int       `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:入库ID" json:"stock_in_id"`
+
+	InspectionID      int       `gorm:"index;column:inspection_id;comment:inspection_id" json:"inspection_id"`
 	StockInDate       time.Time `gorm:"not null;column:stock_in_date;comment:入库日期" json:"stock_in_date"`
 	StockInNo         string    `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:入库单号" json:"stock_in_no"`
 	ProductionNo      string    `gorm:"size:50;index;column:production_no;comment:生产单号" json:"production_no"`

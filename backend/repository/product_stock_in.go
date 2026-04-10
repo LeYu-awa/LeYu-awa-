@@ -38,6 +38,15 @@ func (r *ProductStockInRepository) FindByStockInNo(stockInNo string) (*models.Pr
 	return &stockIn, nil
 }
 
+func (r *ProductStockInRepository) FindByInspectionID(inspectionID uint) (*models.ProductStockIn, error) {
+	var stockIn models.ProductStockIn
+	err := r.DB.Preload("Operator").Where("inspection_id = ?", inspectionID).First(&stockIn).Error
+	if err != nil {
+		return nil, err
+	}
+	return &stockIn, nil
+}
+
 func (r *ProductStockInRepository) Create(stockIn *models.ProductStockIn) error {
 	return r.DB.Create(stockIn).Error
 }
@@ -48,6 +57,10 @@ func (r *ProductStockInRepository) Update(stockIn *models.ProductStockIn) error 
 
 func (r *ProductStockInRepository) Delete(id uint) error {
 	return r.DB.Delete(&models.ProductStockIn{}, id).Error
+}
+
+func (r *ProductStockInRepository) DeleteByInspectionID(inspectionID uint) error {
+	return r.DB.Delete(&models.ProductStockIn{}, "inspection_id = ?", inspectionID).Error
 }
 
 func (r *ProductStockInRepository) ListByProductionNo(productionNo string) ([]models.ProductStockIn, error) {

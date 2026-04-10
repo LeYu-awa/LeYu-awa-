@@ -4,6 +4,7 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -12,12 +13,30 @@ import (
 )
 
 type InspectionEntryService struct {
-	repo     *repository.InspectionEntryRepository
-	taskRepo *repository.ProcessTaskRepository
+	repo         *repository.InspectionEntryRepository
+	taskRepo     *repository.ProcessTaskRepository
+	orderRepo    *repository.ProductionOrderRepository
+	stockInRepo  *repository.ProductStockInRepository
+	dispatchRepo *repository.DispatchRepository
+	employeeRepo *repository.EmployeeRepository
 }
 
-func NewInspectionEntryService(repo *repository.InspectionEntryRepository, taskRepo *repository.ProcessTaskRepository) *InspectionEntryService {
-	return &InspectionEntryService{repo: repo, taskRepo: taskRepo}
+func NewInspectionEntryService(
+	repo *repository.InspectionEntryRepository,
+	taskRepo *repository.ProcessTaskRepository,
+	orderRepo *repository.ProductionOrderRepository,
+	stockInRepo *repository.ProductStockInRepository,
+	dispatchRepo *repository.DispatchRepository,
+	employeeRepo *repository.EmployeeRepository,
+) *InspectionEntryService {
+	return &InspectionEntryService{
+		repo:         repo,
+		taskRepo:     taskRepo,
+		orderRepo:    orderRepo,
+		stockInRepo:  stockInRepo,
+		dispatchRepo: dispatchRepo,
+		employeeRepo: employeeRepo,
+	}
 }
 
 type InspectionEntryInput struct {
@@ -57,17 +76,23 @@ type InspectionEntryVO struct {
 }
 
 func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*InspectionEntryVO, error) {
-	// 1. 先查派工任务表
-	task, err := s.taskRepo.FindByDispatchNo(strings.TrimSpace(dispatchNo))
-	if err == nil {
-		// 查到了派工任务，需要关联查询生产订单获取产品信息
-		var order models.ProductionOrder
-		if err := s.taskRepo.DB.Where("production_no = ?", task.ProductionOrderNo).First(&order).Error; err == nil {
-			return &InspectionEntryVO{
+	dispatchNo = strings.TrimSpace(dispatchNo)
+	if dispatchNo == "" {
+		return nil, errors.New("dispatch not found")
+	}
+
+	// 1) If inspection entry already exists, return it as source of truth.
+	if item, err := s.repo.FindByDispatchNo(dispatchNo); err == nil {
+		vo := toInspectionVO(*item)
+		return &vo, nil
+	}
+
+	// 2) Otherwise, try to resolve from dispatch task + production order.
+	if s.taskRepo != nil {
+		if task, err := s.taskRepo.FindByDispatchNo(dispatchNo); err == nil {
+			vo := InspectionEntryVO{
 				DispatchNo:       task.DispatchNo,
 				OrderNo:          task.ProductionOrderNo,
-				ProductName:      order.ProductName,
-				Specification:    order.Specification,
 				DispatchQuantity: task.PlanQuantity,
 				ProcessName:      task.StepName,
 				StepName:         task.StepName,
@@ -75,20 +100,19 @@ func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*Inspection
 				Operator:         task.OperatorName,
 				DispatchDate:     task.TaskDate.Format("2006-01-02"),
 				ProcessParams:    task.ProcessParams,
-			}, nil
+			}
+
+			if s.orderRepo != nil && strings.TrimSpace(task.ProductionOrderNo) != "" {
+				if order, err := s.orderRepo.FindByProductionNo(task.ProductionOrderNo); err == nil {
+					vo.ProductName = order.ProductName
+					vo.Specification = order.Specification
+				}
+			}
+			return &vo, nil
 		}
 	}
 
-	// 2. 如果没查到，查已有的检验记录（兼容逻辑）
-	item, err := s.repo.FindByDispatchNo(strings.TrimSpace(dispatchNo))
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, errors.New("dispatch not found")
-		}
-		return nil, err
-	}
-	vo := toInspectionVO(*item)
-	return &vo, nil
+	return nil, errors.New("dispatch not found")
 }
 
 func (s *InspectionEntryService) List(dispatchNo string) ([]InspectionEntryVO, error) {
@@ -107,40 +131,78 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 	if strings.TrimSpace(input.DispatchNo) == "" {
 		return nil, errors.New("dispatchNo is required")
 	}
-	if input.DispatchQuantity > 0 && input.QualifiedQty+input.UnqualifiedQty != input.DispatchQuantity {
-		return nil, errors.New("qualifiedQty + unqualifiedQty must equal dispatchQuantity")
-	}
+	var created *models.InspectionEntry
 
-	inspectionDate := time.Now()
-	if strings.TrimSpace(input.InspectionDate) != "" {
-		parsed, err := time.Parse("2006-01-02", strings.TrimSpace(input.InspectionDate))
-		if err != nil {
-			return nil, errors.New("invalid inspectionDate")
+	// use gorm transaction
+	err := s.repo.DB.Transaction(func(tx *gorm.DB) error {
+		repo := repository.NewInspectionEntryRepository(tx)
+		taskRepo := repository.NewProcessTaskRepository(tx)
+		orderRepo := repository.NewProductionOrderRepository(tx)
+		stockInRepo := repository.NewProductStockInRepository(tx)
+		dispatchRepo := repository.NewDispatchRepository(tx)
+		employeeRepo := repository.NewEmployeeRepository(tx)
+
+		task, taskErr := taskRepo.FindByDispatchNo(strings.TrimSpace(input.DispatchNo))
+		if taskErr != nil {
+			return errors.New("dispatch not found")
 		}
-		inspectionDate = parsed
-	}
 
-	item := &models.InspectionEntry{
-		DispatchNo:       strings.TrimSpace(input.DispatchNo),
-		OrderNo:          strings.TrimSpace(input.OrderNo),
-		ProductName:      strings.TrimSpace(input.ProductName),
-		Specification:    strings.TrimSpace(input.Specification),
-		DispatchQuantity: input.DispatchQuantity,
-		TeamName:         strings.TrimSpace(input.TeamName),
-		OperatorName:     strings.TrimSpace(input.OperatorName),
-		Result:           strings.TrimSpace(input.Result),
-		QualifiedQty:     input.QualifiedQty,
-		UnqualifiedQty:   input.UnqualifiedQty,
-		ProcessParams:    strings.TrimSpace(input.ProcessParams),
-		Remark:           strings.TrimSpace(input.Remark),
-		InspectionDate:   inspectionDate,
-	}
+		if err := applyDispatchDefaultsWithTask(&input, task, orderRepo); err != nil {
+			return err
+		}
+		if err := validateInspectionQty(input.DispatchQuantity, input.QualifiedQty, input.UnqualifiedQty); err != nil {
+			return err
+		}
 
-	if err := s.repo.Create(item); err != nil {
+		inspectionDate, err := parseInspectionDate(input.InspectionDate)
+		if err != nil {
+			return err
+		}
+
+		item := &models.InspectionEntry{
+			DispatchNo:       strings.TrimSpace(input.DispatchNo),
+			OrderNo:          strings.TrimSpace(input.OrderNo),
+			ProductName:      strings.TrimSpace(input.ProductName),
+			Specification:    strings.TrimSpace(input.Specification),
+			DispatchQuantity: input.DispatchQuantity,
+			TeamName:         strings.TrimSpace(input.TeamName),
+			OperatorName:     strings.TrimSpace(input.OperatorName),
+			Result:           strings.TrimSpace(input.Result),
+			QualifiedQty:     input.QualifiedQty,
+			UnqualifiedQty:   input.UnqualifiedQty,
+			ProcessParams:    strings.TrimSpace(input.ProcessParams),
+			Remark:           strings.TrimSpace(input.Remark),
+			InspectionDate:   inspectionDate,
+		}
+
+		if err := repo.Create(item); err != nil {
+			return err
+		}
+
+		if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
+			return err
+		}
+
+		if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
+			return err
+		}
+
+		if err := upsertStockInForInspection(stockInRepo, orderRepo, item); err != nil {
+			return err
+		}
+
+		if err := syncQualityInspection(dispatchRepo, employeeRepo, tx, item); err != nil {
+			return err
+		}
+
+		created = item
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 
-	vo := toInspectionVO(*item)
+	vo := toInspectionVO(*created)
 	return &vo, nil
 }
 
@@ -149,44 +211,86 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 	if err != nil {
 		return nil, errors.New("invalid id")
 	}
+	var updated *models.InspectionEntry
 
-	item, err := s.repo.FindByID(uint(id))
+	err = s.repo.DB.Transaction(func(tx *gorm.DB) error {
+		repo := repository.NewInspectionEntryRepository(tx)
+		taskRepo := repository.NewProcessTaskRepository(tx)
+		orderRepo := repository.NewProductionOrderRepository(tx)
+		stockInRepo := repository.NewProductStockInRepository(tx)
+		dispatchRepo := repository.NewDispatchRepository(tx)
+		employeeRepo := repository.NewEmployeeRepository(tx)
+
+		item, err := repo.FindByID(uint(id))
+		if err != nil {
+			return err
+		}
+
+		if strings.TrimSpace(input.DispatchNo) != "" {
+			item.DispatchNo = strings.TrimSpace(input.DispatchNo)
+		}
+
+		task, taskErr := taskRepo.FindByDispatchNo(strings.TrimSpace(item.DispatchNo))
+		if taskErr != nil {
+			return errors.New("dispatch not found")
+		}
+
+		item.OrderNo = strings.TrimSpace(input.OrderNo)
+		item.ProductName = strings.TrimSpace(input.ProductName)
+		item.Specification = strings.TrimSpace(input.Specification)
+		item.DispatchQuantity = input.DispatchQuantity
+		item.TeamName = strings.TrimSpace(input.TeamName)
+		item.OperatorName = strings.TrimSpace(input.OperatorName)
+		item.Result = strings.TrimSpace(input.Result)
+		item.QualifiedQty = input.QualifiedQty
+		item.UnqualifiedQty = input.UnqualifiedQty
+		item.ProcessParams = strings.TrimSpace(input.ProcessParams)
+		item.Remark = strings.TrimSpace(input.Remark)
+
+		if err := applyDispatchDefaultsToExistingWithTask(item, input, task, orderRepo); err != nil {
+			return err
+		}
+
+		if strings.TrimSpace(input.InspectionDate) != "" {
+			parsed, parseErr := parseInspectionDate(input.InspectionDate)
+			if parseErr != nil {
+				return parseErr
+			}
+			item.InspectionDate = parsed
+		}
+
+		if err := validateInspectionQty(item.DispatchQuantity, item.QualifiedQty, item.UnqualifiedQty); err != nil {
+			return err
+		}
+
+		if err := repo.Update(item); err != nil {
+			return err
+		}
+
+		if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
+			return err
+		}
+
+		if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
+			return err
+		}
+
+		if err := upsertStockInForInspection(stockInRepo, orderRepo, item); err != nil {
+			return err
+		}
+
+		if err := syncQualityInspection(dispatchRepo, employeeRepo, tx, item); err != nil {
+			return err
+		}
+
+		updated = item
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
 
-	if strings.TrimSpace(input.DispatchNo) != "" {
-		item.DispatchNo = strings.TrimSpace(input.DispatchNo)
-	}
-	item.OrderNo = strings.TrimSpace(input.OrderNo)
-	item.ProductName = strings.TrimSpace(input.ProductName)
-	item.Specification = strings.TrimSpace(input.Specification)
-	item.DispatchQuantity = input.DispatchQuantity
-	item.TeamName = strings.TrimSpace(input.TeamName)
-	item.OperatorName = strings.TrimSpace(input.OperatorName)
-	item.Result = strings.TrimSpace(input.Result)
-	item.QualifiedQty = input.QualifiedQty
-	item.UnqualifiedQty = input.UnqualifiedQty
-	item.ProcessParams = strings.TrimSpace(input.ProcessParams)
-	item.Remark = strings.TrimSpace(input.Remark)
-
-	if strings.TrimSpace(input.InspectionDate) != "" {
-		parsed, parseErr := time.Parse("2006-01-02", strings.TrimSpace(input.InspectionDate))
-		if parseErr != nil {
-			return nil, errors.New("invalid inspectionDate")
-		}
-		item.InspectionDate = parsed
-	}
-
-	if item.DispatchQuantity > 0 && item.QualifiedQty+item.UnqualifiedQty != item.DispatchQuantity {
-		return nil, errors.New("qualifiedQty + unqualifiedQty must equal dispatchQuantity")
-	}
-
-	if err := s.repo.Update(item); err != nil {
-		return nil, err
-	}
-
-	vo := toInspectionVO(*item)
+	vo := toInspectionVO(*updated)
 	return &vo, nil
 }
 
@@ -195,7 +299,40 @@ func (s *InspectionEntryService) Delete(idStr string) error {
 	if err != nil {
 		return errors.New("invalid id")
 	}
-	return s.repo.Delete(uint(id))
+	return s.repo.DB.Transaction(func(tx *gorm.DB) error {
+		repo := repository.NewInspectionEntryRepository(tx)
+		taskRepo := repository.NewProcessTaskRepository(tx)
+		orderRepo := repository.NewProductionOrderRepository(tx)
+		stockInRepo := repository.NewProductStockInRepository(tx)
+
+		item, err := repo.FindByID(uint(id))
+		if err != nil {
+			return err
+		}
+
+		if err := repo.Delete(uint(id)); err != nil {
+			return err
+		}
+
+		if strings.TrimSpace(item.DispatchNo) != "" {
+			_ = taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "pending")
+		}
+
+		if strings.TrimSpace(item.OrderNo) != "" {
+			if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
+				return err
+			}
+		}
+
+		if err := stockInRepo.DeleteByInspectionID(uint(item.InspectionID)); err != nil {
+			return err
+		}
+
+		// best-effort delete linked quality inspection
+		_ = tx.Delete(&models.QualityInspection{}, "inspection_entry_id = ?", item.InspectionID).Error
+
+		return nil
+	})
 }
 
 func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
@@ -215,4 +352,239 @@ func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
 		Remark:           item.Remark,
 		InspectionDate:   item.InspectionDate.Format("2006-01-02"),
 	}
+}
+
+func applyDispatchDefaultsWithTask(input *InspectionEntryInput, task *models.ProcessTask, orderRepo *repository.ProductionOrderRepository) error {
+	if strings.TrimSpace(input.OrderNo) == "" {
+		input.OrderNo = task.ProductionOrderNo
+	}
+	if input.DispatchQuantity == 0 {
+		input.DispatchQuantity = task.PlanQuantity
+	}
+	if strings.TrimSpace(input.OperatorName) == "" {
+		input.OperatorName = task.OperatorName
+	}
+	if strings.TrimSpace(input.ProcessParams) == "" {
+		input.ProcessParams = task.ProcessParams
+	}
+
+	if orderRepo != nil && strings.TrimSpace(input.OrderNo) != "" {
+		if order, err := orderRepo.FindByProductionNo(input.OrderNo); err == nil {
+			if strings.TrimSpace(input.ProductName) == "" {
+				input.ProductName = order.ProductName
+			}
+			if strings.TrimSpace(input.Specification) == "" {
+				input.Specification = order.Specification
+			}
+		}
+	}
+	return nil
+}
+
+func applyDispatchDefaultsToExistingWithTask(item *models.InspectionEntry, input InspectionEntryInput, task *models.ProcessTask, orderRepo *repository.ProductionOrderRepository) error {
+	if strings.TrimSpace(item.OrderNo) == "" && strings.TrimSpace(input.OrderNo) == "" {
+		item.OrderNo = task.ProductionOrderNo
+	}
+	if item.DispatchQuantity == 0 && input.DispatchQuantity == 0 {
+		item.DispatchQuantity = task.PlanQuantity
+	}
+	if strings.TrimSpace(item.OperatorName) == "" && strings.TrimSpace(input.OperatorName) == "" {
+		item.OperatorName = task.OperatorName
+	}
+	if strings.TrimSpace(item.ProcessParams) == "" && strings.TrimSpace(input.ProcessParams) == "" {
+		item.ProcessParams = task.ProcessParams
+	}
+
+	if orderRepo != nil && strings.TrimSpace(item.OrderNo) != "" {
+		if order, err := orderRepo.FindByProductionNo(item.OrderNo); err == nil {
+			if strings.TrimSpace(item.ProductName) == "" && strings.TrimSpace(input.ProductName) == "" {
+				item.ProductName = order.ProductName
+			}
+			if strings.TrimSpace(item.Specification) == "" && strings.TrimSpace(input.Specification) == "" {
+				item.Specification = order.Specification
+			}
+		}
+	}
+	return nil
+}
+
+func syncOrderCompletedQuantity(repo *repository.InspectionEntryRepository, orderRepo *repository.ProductionOrderRepository, orderNo string) error {
+	orderNo = strings.TrimSpace(orderNo)
+	if orderNo == "" || orderRepo == nil {
+		return nil
+	}
+
+	total, err := repo.SumQualifiedByOrderNo(orderNo)
+	if err != nil {
+		return err
+	}
+
+	order, err := orderRepo.FindByProductionNo(orderNo)
+	if err != nil {
+		return err
+	}
+
+	completed := total
+	if order.Quantity > 0 && completed > order.Quantity {
+		completed = order.Quantity
+	}
+
+	return orderRepo.UpdateCompletedQuantity(uint(order.OrderID), completed)
+}
+
+func upsertStockInForInspection(stockInRepo *repository.ProductStockInRepository, orderRepo *repository.ProductionOrderRepository, item *models.InspectionEntry) error {
+	if stockInRepo == nil || item == nil {
+		return nil
+	}
+	if item.QualifiedQty <= 0 {
+		return nil
+	}
+
+	var order *models.ProductionOrder
+	if orderRepo != nil && strings.TrimSpace(item.OrderNo) != "" {
+		if o, err := orderRepo.FindByProductionNo(item.OrderNo); err == nil {
+			order = o
+		}
+	}
+
+	materialName := strings.TrimSpace(item.ProductName)
+	spec := strings.TrimSpace(item.Specification)
+	productionNo := strings.TrimSpace(item.OrderNo)
+	purchaseOrderNo := ""
+	customerCode := ""
+	productType := ""
+	if order != nil {
+		if materialName == "" {
+			materialName = order.ProductName
+		}
+		if spec == "" {
+			spec = order.Specification
+		}
+		productionNo = order.ProductionNo
+		purchaseOrderNo = order.OrderNo
+		if order.Customer != nil {
+			customerCode = strings.TrimSpace(order.Customer.CustomerCode)
+		}
+		productType = order.ProductType
+	}
+	if materialName == "" {
+		materialName = "Product"
+	}
+
+	existing, err := stockInRepo.FindByInspectionID(uint(item.InspectionID))
+	if err == nil && existing != nil {
+		if strings.TrimSpace(existing.StockInNo) == "" {
+			existing.StockInNo = generateStockInNo()
+		}
+		existing.ProductionNo = productionNo
+		existing.PurchaseOrderNo = purchaseOrderNo
+		existing.CustomerCode = customerCode
+		existing.MaterialName = materialName
+		existing.ProductType = productType
+		existing.Specification = spec
+		existing.Unit = "pcs"
+		existing.StockInQuantity = item.QualifiedQty
+		existing.TotalQuantity = item.QualifiedQty
+		existing.Remark = "from inspection"
+		return stockInRepo.Update(existing)
+	}
+
+	stockIn := &models.ProductStockIn{
+		StockInNo:         generateStockInNo(),
+		InspectionID:      item.InspectionID,
+		StockInDate:       item.InspectionDate,
+		ProductionNo:      productionNo,
+		PurchaseOrderNo:   purchaseOrderNo,
+		CustomerCode:      customerCode,
+		MaterialName:      materialName,
+		ProductType:       productType,
+		Specification:     spec,
+		Unit:              "pcs",
+		StockInQuantity:   item.QualifiedQty,
+		TotalQuantity:     item.QualifiedQty,
+		WarehouseLocation: "",
+		Remark:            "from inspection",
+	}
+	return stockInRepo.Create(stockIn)
+}
+
+func generateStockInNo() string {
+	timestamp := time.Now().Format("20060102")
+	return fmt.Sprintf("RKZ%s%04d", timestamp, time.Now().UnixNano()%10000)
+}
+
+func syncQualityInspection(dispatchRepo *repository.DispatchRepository, employeeRepo *repository.EmployeeRepository, tx *gorm.DB, item *models.InspectionEntry) error {
+	if dispatchRepo == nil || employeeRepo == nil || tx == nil || item == nil {
+		return nil
+	}
+
+	dispatch, err := dispatchRepo.FindByDispatchNo(strings.TrimSpace(item.DispatchNo))
+	if err != nil {
+		return nil
+	}
+
+	emp, err := employeeRepo.FindByName(strings.TrimSpace(item.OperatorName))
+	if err != nil {
+		return nil
+	}
+
+	result := "qualified"
+	if item.UnqualifiedQty > 0 || strings.Contains(item.Result, "不合格") {
+		result = "unqualified"
+	}
+
+	var qi models.QualityInspection
+	err = tx.Where("inspection_entry_id = ?", item.InspectionID).First(&qi).Error
+	if err == nil {
+		qi.WorkOrderID = dispatch.WorkOrderID
+		qi.InspectorID = emp.EmployeeID
+		qi.SampleQuantity = item.DispatchQuantity
+		qi.QualifiedQuantity = item.QualifiedQty
+		qi.InspectionResult = result
+		qi.InspectionDate = item.InspectionDate
+		return tx.Save(&qi).Error
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+
+	qi = models.QualityInspection{
+		InspectionEntryID: item.InspectionID,
+		WorkOrderID:       dispatch.WorkOrderID,
+		InspectorID:       emp.EmployeeID,
+		SampleQuantity:    item.DispatchQuantity,
+		QualifiedQuantity: item.QualifiedQty,
+		InspectionResult:  result,
+		InspectionDate:    item.InspectionDate,
+	}
+	return tx.Create(&qi).Error
+}
+
+func parseInspectionDate(dateText string) (time.Time, error) {
+	text := strings.TrimSpace(dateText)
+	if text == "" {
+		return time.Now(), nil
+	}
+
+	layouts := []string{
+		"2006-01-02",
+		"2006-01-02 15:04:05",
+		time.RFC3339,
+	}
+	for _, layout := range layouts {
+		if parsed, err := time.Parse(layout, text); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, errors.New("invalid inspectionDate")
+}
+
+func validateInspectionQty(dispatchQty, qualifiedQty, unqualifiedQty int) error {
+	if dispatchQty < 0 || qualifiedQty < 0 || unqualifiedQty < 0 {
+		return errors.New("quantity must be >= 0")
+	}
+	if dispatchQty > 0 && qualifiedQty+unqualifiedQty != dispatchQty {
+		return errors.New("qualifiedQty + unqualifiedQty must equal dispatchQuantity")
+	}
+	return nil
 }

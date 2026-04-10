@@ -43,6 +43,15 @@ func (r *EmployeeRepository) FindByNo(employeeNo string) (*models.Employee, erro
 	return &employee, nil
 }
 
+func (r *EmployeeRepository) FindByName(employeeName string) (*models.Employee, error) {
+	var employee models.Employee
+	err := r.DB.Where("employee_name = ?", employeeName).First(&employee).Error
+	if err != nil {
+		return nil, err
+	}
+	return &employee, nil
+}
+
 func (r *EmployeeRepository) Create(employee *models.Employee) error {
 	return r.DB.Create(employee).Error
 }

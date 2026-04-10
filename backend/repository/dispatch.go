@@ -54,6 +54,15 @@ func (r *DispatchRepository) GetEmployeeByID(id int) (*models.Employee, error) {
 	return &emp, nil
 }
 
+func (r *DispatchRepository) FindByDispatchNo(dispatchNo string) (*models.Dispatch, error) {
+	var dispatch models.Dispatch
+	err := r.DB.Where("dispatch_no = ?", dispatchNo).First(&dispatch).Error
+	if err != nil {
+		return nil, err
+	}
+	return &dispatch, nil
+}
+
 func (r *DispatchRepository) CreateDispatch(dispatch *models.Dispatch) error {
 	return r.DB.Create(dispatch).Error
 }
