@@ -96,6 +96,7 @@ func AutoMigrate() {
 		&models.MaterialInbound{},
 		&models.MaterialOutbound{},
 		&models.SalesStatementItem{},
+		&models.CustomerPrice{},
 		&models.UserRole{},
 		&models.ProcessCatalog{},
 		&models.ProcessParamTemplate{},

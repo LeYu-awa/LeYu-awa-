@@ -36,17 +36,43 @@ func ListCustomerPrices(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": len(list)})
 }
 
 func UpdateCustomerPrice(c *gin.Context) {
 	idStr := c.Param("id")
-	id, _ := strconv.Atoi(idStr)
-	var updates map[string]interface{}
-	if err := c.ShouldBindJSON(&updates); err != nil {
+	id, err := strconv.Atoi(idStr)
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
+
+	var raw map[string]interface{}
+	if err := c.ShouldBindJSON(&raw); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
+
+	allowedFields := map[string]struct{}{
+		"customer_id":   {},
+		"customer_name": {},
+		"customer_code": {},
+		"product_name":  {},
+		"specification": {},
+		"unit_price":    {},
+		"remark":        {},
+	}
+	updates := make(map[string]interface{})
+	for key, value := range raw {
+		if _, ok := allowedFields[key]; ok {
+			updates[key] = value
+		}
+	}
+	if len(updates) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "no valid fields to update"})
+		return
+	}
+
 	if err := customerPriceRepo.Update(id, updates); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -56,7 +82,11 @@ func UpdateCustomerPrice(c *gin.Context) {
 
 func DeleteCustomerPrice(c *gin.Context) {
 	idStr := c.Param("id")
-	id, _ := strconv.Atoi(idStr)
+	id, err := strconv.Atoi(idStr)
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
 	if err := customerPriceRepo.Delete(id); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

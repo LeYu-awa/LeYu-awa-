@@ -247,7 +247,16 @@ const handleAdd = () => {
 
 const handleEdit = (row: any) => {
   dialogType.value = 'edit'
-  Object.assign(priceForm, { ...row })
+  Object.assign(priceForm, {
+    price_id: row.price_id,
+    customer_id: row.customer_id,
+    customer_name: row.customer_name || '',
+    customer_code: row.customer_code || '',
+    product_name: row.product_name || '',
+    specification: row.specification || '',
+    unit_price: Number(row.unit_price ?? 0),
+    remark: row.remark || ''
+  })
   dialogVisible.value = true
 }
 
@@ -265,11 +274,20 @@ const submitForm = async () => {
     if (valid) {
       submitLoading.value = true
       try {
+        const payload = {
+          customer_id: priceForm.customer_id,
+          customer_name: priceForm.customer_name,
+          customer_code: priceForm.customer_code,
+          product_name: priceForm.product_name,
+          specification: priceForm.specification,
+          unit_price: priceForm.unit_price,
+          remark: priceForm.remark
+        }
         if (dialogType.value === 'add') {
-          await customerPriceCreate(priceForm)
+          await customerPriceCreate(payload)
           ElMessage.success('新增成功')
         } else {
-          await customerPriceUpdate(priceForm.price_id!, priceForm)
+          await customerPriceUpdate(priceForm.price_id!, payload)
           ElMessage.success('修改成功')
         }
         dialogVisible.value = false
