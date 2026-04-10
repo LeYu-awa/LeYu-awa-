@@ -92,14 +92,7 @@
             </el-col>
             <el-col :span="6">
               <el-form-item label="工艺编码">
-                <el-select v-model="orderForm.processCode" placeholder="请选择" style="width: 100%" filterable>
-                  <el-option
-                    v-for="item in processCatalogOptions"
-                    :key="item.catalog_id"
-                    :label="item.process_code"
-                    :value="item.process_code"
-                  />
-                </el-select>
+                <el-input v-model="orderForm.processCode" readonly placeholder="未绑定工艺" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -224,7 +217,6 @@ import { Check, Minus, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { processCatalogList } from '@/api/processCatalog'
 import { processStepsList } from '@/api/processRoute'
 import { processTaskGenerate, processTaskList, scheduleGenerateToday, scheduleSave } from '@/api/processTask'
 import { productionOrderList } from '@/api/production'
@@ -306,7 +298,6 @@ const orderForm = reactive({
 
 const currentOrderNo = ref('')
 const orderOptions = ref<Array<{ label: string; value: string; raw: any }>>([])
-const processCatalogOptions = ref<any[]>([])
 const processRoutes = ref<ProcessRouteItem[]>([])
 const displayTasks = ref<ProcessTaskRecord[]>([])
 const planTableData = ref<PlanRow[]>([])
@@ -403,13 +394,6 @@ function fillOrderForm(order: any) {
   orderForm.pendingQuantity = Math.max((order?.quantity || 0) - (order?.completed_quantity || 0), 0)
   orderForm.scheduledQuantity = (order?.quantity || 0) - orderForm.pendingQuantity
   calculatePlanInput()
-}
-
-async function fetchProcessCatalog() {
-  const res = await processCatalogList()
-  if (res.code === 200) {
-    processCatalogOptions.value = res.data || []
-  }
 }
 
 async function fetchProcessRoutes(processCode: string) {
@@ -894,7 +878,7 @@ watch(
 )
 
 onMounted(async () => {
-  await Promise.all([fetchProcessCatalog(), loadOrders()])
+  await loadOrders()
 })
 </script>
 
