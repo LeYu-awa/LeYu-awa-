@@ -1,6 +1,6 @@
 <template>
   <div>
-    <el-card style="height: calc(50vh - 40px);">
+    <el-card shadow="always" class="box-shadow" style="height: 400px;">
       <div class="page-title-container">
         <div class="page-title">销售前十产品</div>
         <div class="header-controls">
@@ -11,13 +11,13 @@
           </el-radio-group>
         </div>
       </div>
-      <div id="salesGoods" style="height: 100%; min-height: 300px;"></div>
+      <div ref="chartRef" style="height: 320px; width: 100%;"></div>
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, nextTick, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
 import moment from 'moment'
 import { salesTopTenList } from '@/api/system'
@@ -25,6 +25,7 @@ import { salesTopTenList } from '@/api/system'
 const rangeLabel = ref('7天')
 const dateRange = ref<[moment.Moment, moment.Moment]>([moment().add(-7, 'days').startOf('day'), moment().startOf('day')])
 const loading = ref(false)
+const chartRef = ref<HTMLElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
 
 const ranges: Record<string, [moment.Moment, moment.Moment]> = {
@@ -40,11 +41,14 @@ const handleRangeChange = (val: string | number | boolean | undefined) => {
 }
 
 const initChart = () => {
-  const chartDom = document.getElementById('salesGoods')
-  if (chartDom) {
-    chartInstance = echarts.init(chartDom)
-    window.addEventListener('resize', () => chartInstance?.resize())
+  if (chartRef.value) {
+    chartInstance = echarts.init(chartRef.value)
+    window.addEventListener('resize', handleResize)
   }
+}
+
+const handleResize = () => {
+  chartInstance?.resize()
 }
 
 const fetchData = async () => {
@@ -58,9 +62,9 @@ const fetchData = async () => {
   loading.value = true
   try {
     const resp: any = await salesTopTenList(form)
-    updateChart(resp)
+    updateChart(resp || [])
   } catch (error) {
-    console.error(error)
+    console.error('获取销售排行数据失败:', error)
     updateChart([])
   } finally {
     loading.value = false
@@ -70,41 +74,64 @@ const fetchData = async () => {
 const updateChart = (data: any[]) => {
   if (!chartInstance) return
 
-  // G2: .interval().position('goods_name*total_sales_quantity').color('#50799e')
   const goodsNames = data.map(item => item.goods_name)
   const quantities = data.map(item => item.total_sales_quantity)
 
   const option = {
     tooltip: {
       trigger: 'axis',
-      axisPointer: {
-        type: 'shadow'
-      }
+      axisPointer: { type: 'shadow' },
+      backgroundColor: 'rgba(255, 255, 255, 0.9)',
+      borderWidth: 0,
+      shadowBlur: 10,
+      shadowColor: 'rgba(0, 0, 0, 0.1)',
+      textStyle: { color: '#333' }
     },
     grid: {
       left: '3%',
       right: '4%',
       bottom: '3%',
+      top: '10%',
       containLabel: true
     },
     xAxis: {
       type: 'category',
       data: goodsNames,
-      axisTick: {
-        alignWithLabel: true
+      axisTick: { alignWithLabel: true },
+      axisLine: { lineStyle: { color: '#eee' } },
+      axisLabel: { 
+        color: '#999',
+        interval: 0,
+        rotate: 30
       }
     },
     yAxis: {
-      type: 'value'
+      type: 'value',
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { type: 'dashed', color: '#eee' } },
+      axisLabel: { color: '#999' }
     },
     series: [
       {
         name: '销量',
         type: 'bar',
-        barWidth: '60%',
+        barWidth: '40%',
         data: quantities,
         itemStyle: {
-          color: '#50799e'
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#50799e' },
+            { offset: 1, color: '#7da1c2' }
+          ]),
+          borderRadius: [4, 4, 0, 0]
+        },
+        emphasis: {
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: '#3a5c7a' },
+              { offset: 1, color: '#50799e' }
+            ])
+          }
         }
       }
     ]
@@ -119,16 +146,33 @@ onMounted(() => {
     fetchData()
   })
 })
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+  chartInstance?.dispose()
+})
 </script>
 
 <style scoped>
-.card-header {
+.box-shadow {
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08) !important;
+  border: 1px solid #ebeef5 !important;
+  transition: all 0.3s;
+}
+.box-shadow:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+.page-title-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 15px;
 }
 .header-controls {
   display: flex;
   align-items: center;
+}
+:deep(.el-card__body) {
+  overflow: hidden !important;
 }
 </style>

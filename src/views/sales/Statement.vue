@@ -579,12 +579,11 @@ const handleExportExcelType2 = async () => {
 
     // 4. 客户名称与对账日期行
     const infoRow = worksheet.addRow([
-      `客户名称：${statementInfo.customerName || '未选择'}`, '', '',
-      `对账日期起：${statementInfo.startDate}`, '至', `${statementInfo.endDate}`, '日期止', '', ''
+      `客户名称：${statementInfo.customerName || '未选择'}`, '', '', '',
+      `对账日期：${statementInfo.startDate} 至 ${statementInfo.endDate}`, '', '', '', ''
     ])
-    worksheet.mergeCells(`A${infoRow.number}:C${infoRow.number}`)
-    worksheet.mergeCells(`D${infoRow.number}:F${infoRow.number}`)
-    worksheet.mergeCells(`G${infoRow.number}:I${infoRow.number}`)
+    worksheet.mergeCells(`A${infoRow.number}:D${infoRow.number}`)
+    worksheet.mergeCells(`E${infoRow.number}:I${infoRow.number}`)
     infoRow.height = 30
     
     for (let i = 1; i <= 9; i++) {
@@ -593,11 +592,18 @@ const handleExportExcelType2 = async () => {
       cell.alignment = { vertical: 'middle', horizontal: 'center' }
       cell.border = {
         top: { style: 'thin' },
-        left: i === 1 ? { style: 'medium' } : (i === 4 || i === 7 ? { style: 'thin' } : undefined),
-        right: i === 9 ? { style: 'medium' } : (i === 3 || i === 6 ? { style: 'thin' } : undefined),
+        left: i === 1 ? { style: 'medium' } : (i === 5 ? { style: 'thin' } : undefined),
+        right: i === 9 ? { style: 'medium' } : (i === 4 ? { style: 'thin' } : undefined),
         bottom: { style: 'thin' }
       }
-      if (i === 1) cell.alignment.horizontal = 'left'
+      if (i === 1) {
+        cell.alignment.horizontal = 'left'
+        cell.alignment.indent = 1
+      }
+      if (i === 5) {
+        cell.alignment.horizontal = 'right'
+        cell.alignment.indent = 1
+      }
     }
 
     // 5. 表头

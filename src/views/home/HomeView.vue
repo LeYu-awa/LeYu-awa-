@@ -2,7 +2,7 @@
   <div class="home-container">
     <el-row :gutter="8">
       <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="always" class="stat-card box-shadow">
           <div class="page-title">今日销售额</div>
           <div class="stat-value">
             {{ item.sales_amount || 0 }}
@@ -10,7 +10,7 @@
         </el-card>
       </el-col>
       <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="always" class="stat-card box-shadow">
           <div class="page-title">今日销售笔数</div>
           <div class="stat-value">
             {{ item.sales_count || 0 }}
@@ -18,7 +18,7 @@
         </el-card>
       </el-col>
       <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="always" class="stat-card box-shadow">
           <div class="page-title">今日采购笔数</div>
           <div class="stat-value">
             {{ item.purchase_count || 0 }}
@@ -27,7 +27,7 @@
       </el-col>
 
       <el-col :span="24" style="margin-top: 8px;">
-        <el-card shadow="hover" class="todo-card">
+        <el-card shadow="always" class="todo-card box-shadow">
           <div class="page-title">待办事项</div>
           <div class="todo-grid">
             <div class="todo-item" @click="navigateTo('/stock/product_stock_in')">
@@ -110,7 +110,34 @@ onMounted(() => {
   --el-color-primary-light-8: #d3e5f8;
   --el-color-primary-light-9: #e6f1fc;
   --el-color-primary-dark-2: #3a5c7a;
+  overflow-y: auto;
+  height: 100%;
 }
+
+/* 隐藏滚动条线条 */
+.home-container::-webkit-scrollbar,
+.home-container :deep(.el-card__body)::-webkit-scrollbar,
+.home-container :deep(.el-scrollbar__wrap)::-webkit-scrollbar {
+  width: 0px !important;
+  height: 0px !important;
+  background: transparent !important;
+}
+
+.home-container {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.box-shadow {
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08) !important;
+  border: 1px solid #ebeef5 !important;
+  transition: all 0.3s;
+}
+
+.box-shadow:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
 .stat-card {
   /* height: 100%; */
 }
