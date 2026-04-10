@@ -36,7 +36,20 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="生产订单号">
-                <el-input v-model="orderForm.productionOrderNo" />
+                <el-select
+                  v-model="orderForm.productionOrderNo"
+                  placeholder="选择订单"
+                  style="width: 100%"
+                  filterable
+                  @change="handleOrderChange"
+                >
+                  <el-option
+                    v-for="item in orderOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -134,6 +147,12 @@
           </el-select>
         </div>
 
+        <div class="table-actions-bar">
+          <el-button type="primary" size="small" @click="handleSave">
+            <el-icon><Check /></el-icon>
+            保存
+          </el-button>
+        </div>
         <el-table
           :data="planTableData"
           border
@@ -305,7 +324,7 @@ const dateWindowStart = ref(getTodayISO())
 const validationErrors = ref<string[]>([])
 const syncingOrderContext = ref(false)
 
-const draftAssignments = reactive<Record<number, { plan_date: string; shift: string; machine_name: string }>>({})
+const draftAssignments = reactive<Record<string, { plan_date: string; shift: string; machine_name: string }>>({})
 const machineAllocations = reactive<Record<number, string[]>>({})
 
 function formatDateISO(value: Date | string | null | undefined): string {
@@ -368,7 +387,7 @@ function buildTaskCellKey(orderNo: string, dateISO: string, sequence: number, ma
 
 function clearDraftAssignments() {
   Object.keys(draftAssignments).forEach(key => {
-    delete draftAssignments[Number(key)]
+    delete draftAssignments[key]
   })
 }
 
@@ -589,8 +608,8 @@ const assignmentBySequence = computed(() => {
     })
   })
 
-  Object.entries(draftAssignments).forEach(([sequenceText, assignment]) => {
-    const sequence = Number(sequenceText)
+  Object.entries(draftAssignments).forEach(([key, assignment]) => {
+    const sequence = parseInt(key.split('|')[0])
     const existingTask = taskLookupBySequence.value.get(sequence)
     result.set(sequence, {
       sequence,
@@ -669,11 +688,26 @@ function handleCellClick(row: PlanRow, dateISO: string) {
     ElMessage.warning('该工序已经派工完成，不能再修改排班。')
     return
   }
-  draftAssignments[row.sequence] = {
-    plan_date: dateISO,
-    shift: row.shift,
-    machine_name: row.machineName
+  toggleDraftAssignment(row.sequence, dateISO, row.shift, row.machineName)
+}
+
+function toggleDraftAssignment(sequence: number, dateISO: string, shift: string, machine: string) {
+  const key = `${sequence}|${dateISO}|${shift}|${machine}`
+  if (draftAssignments[key]) {
+    delete draftAssignments[key]
+  } else {
+    draftAssignments[key] = {
+      plan_date: dateISO,
+      shift: shift,
+      machine_name: machine
+    }
   }
+  rebuildPlanTable()
+}
+
+function isDraftActive(sequence: number, dateISO: string, shift: string, machine: string) {
+  const key = `${sequence}|${dateISO}|${shift}|${machine}`
+  return !!draftAssignments[key]
 }
 
 function nextMachineName(sequence: number) {
@@ -723,56 +757,36 @@ function buildSchedulePayload() {
   return Array.from(assignmentBySequence.value.values())
     .map(assignment => {
       const task = taskLookupBySequence.value.get(assignment.sequence)
-      if (!task || task.dispatch_status === 'done') {
-        return null
-      }
       return {
-        task_id: task.task_id,
+        task_id: task?.task_id || 0,
+        sequence: assignment.sequence,
         plan_date: assignment.plan_date,
-        plan_quantity: task.plan_quantity || Number(orderForm.planQuantity) || 0,
+        plan_quantity: task?.plan_quantity || Number(orderForm.planQuantity) || 0,
         shift: assignment.shift,
         machine_name: assignment.machine_name
       }
     })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item))
-}
-
-async function saveCurrentSchedule(showSuccess = true) {
-  if (!validatePlanContext(true)) {
-    return false
-  }
-  if (assignmentBySequence.value.size === 0) {
-    ElMessage.warning('请先在表格中点击排班日期。')
-    return false
-  }
-
-  await ensureProcessTasks()
-  const payload = buildSchedulePayload()
-  if (payload.length === 0) {
-    ElMessage.warning('当前没有可保存的排班内容。')
-    return false
-  }
-
-  const res = await scheduleSave(payload as any)
-  if ((res as any).code !== 200) {
-    ElMessage.error((res as any).message || '保存排程失败')
-    return false
-  }
-
-  clearDraftAssignments()
-  await loadOrderScheduleData()
-  rebuildPlanTable()
-  if (showSuccess) {
-    ElMessage.success('排程已保存')
-  }
-  return true
 }
 
 async function handleSave() {
+  if (assignmentBySequence.value.size === 0) {
+    ElMessage.warning('没有需要保存的修改。')
+    return
+  }
+  
   try {
-    await saveCurrentSchedule(true)
+    const payload = buildSchedulePayload()
+    const res = await scheduleSave(orderForm.productionOrderNo, payload as any)
+    if (res.code === 200) {
+      ElMessage.success('保存成功')
+      clearDraftAssignments()
+      await loadOrderScheduleData()
+      rebuildPlanTable()
+    } else {
+      ElMessage.error(res.message || '保存失败')
+    }
   } catch (error: any) {
-    ElMessage.error(error.message || '保存排程报错')
+    ElMessage.error(error.message || '保存报错')
   }
 }
 
@@ -785,8 +799,11 @@ async function generateTodayTasks() {
 
   try {
     if (assignmentBySequence.value.size > 0) {
-      const saved = await saveCurrentSchedule(false)
-      if (!saved) {
+      // 如果有未保存的排班，先执行保存
+      const payload = buildSchedulePayload()
+      const res = await scheduleSave(orderForm.productionOrderNo, payload as any)
+      if (res.code !== 200) {
+        ElMessage.error(res.message || '保存并生成任务失败')
         return
       }
     } else {
@@ -885,6 +902,12 @@ onMounted(async () => {
 <style scoped>
 .production-plan-container {
   padding: 20px;
+}
+
+.table-actions-bar {
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: flex-start;
 }
 
 .plan-actions {
