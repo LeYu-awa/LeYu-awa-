@@ -35,8 +35,11 @@
           <el-form-item>
             <el-button type="primary" @click="handleSummary">汇总</el-button>
             <el-button type="success" @click="handleSearch">按对账区间</el-button>
-            <el-button plain type="primary" @click="handlePrint">
-              <el-icon><Printer /></el-icon> 打印对账单
+            <el-button plain type="success" @click="handleExportExcel">
+              <el-icon><Download /></el-icon> 导出为1型对账单
+            </el-button>
+            <el-button plain type="success" @click="handleExportExcelType2">
+              <el-icon><Download /></el-icon> 导出为2型对账单
             </el-button>
           </el-form-item>
         </el-form>
@@ -106,118 +109,18 @@
         </div>
       </div>
     </el-card>
-
-    <!-- 隐藏的打印模板 (包裹在一个固定高度、隐藏溢出的容器中，防止撑开网页) -->
-    <div style="height: 0; overflow: hidden;">
-      <div id="print-statement-template" style="display: none;">
-        <div style="font-family: 'SimSun', '宋体', serif; width: 100%; color: #000; box-sizing: border-box;">
-          <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; table-layout: fixed;">
-          <!-- 1. 公司名称 (外边框: 左右上) -->
-          <tr>
-            <td class="print-company-title" colspan="10" style="padding: 10px 6px 5px 6px; font-weight: bold; border-top: 1px solid #333; border-left: 1px solid #333; border-right: 1px solid #333; border-bottom: none;">
-              铜陵智芯半导体有限公司
-            </td>
-          </tr>
-          
-          <!-- 2. 副标题 (外边框: 左右, 底部加线与客户信息隔开) -->
-          <tr>
-            <td class="print-statement-title" colspan="10" style="padding: 5px 6px 15px 6px; font-weight: bold; letter-spacing: 20px; border-left: 1px solid #333; border-right: 1px solid #333; border-bottom: 1px solid #333; border-top: none;">
-              对 账 单
-            </td>
-          </tr>
-          
-          <!-- 3. 客户名称与时间 (外边框: 左右, 底部与表格隔开) -->
-          <tr>
-            <td colspan="2" style="border-left: 1px solid #333; border-top: none; border-bottom: 1px solid #333; border-right: none; padding: 8px; text-align: right; font-weight: bold; font-size: 16px;">
-              客户名称：
-            </td>
-            <td colspan="4" style="border-top: none; border-bottom: 1px solid #333; border-left: none; border-right: none; padding: 8px; text-align: left; font-weight: bold; font-size: 16px;">
-              {{ statementInfo.customerName || '未选择' }}
-            </td>
-            <td colspan="4" style="border-right: 1px solid #333; border-top: none; border-bottom: 1px solid #333; border-left: none; padding: 8px; text-align: right; font-size: 16px; padding-right: 20px;">
-              对账时间：{{ statementInfo.startDate }} --- {{ statementInfo.endDate }}
-            </td>
-          </tr>
-          
-          <!-- 4. 表头 -->
-          <tr style="font-weight: normal; font-size: 16px;">
-            <td style="border: 1px solid #333; padding: 6px; width: 6%;">序号</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 12%;">送货单号</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 12%;">送货日期</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 12%;">采购单号</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 16%;">产品名称</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 12%;">规格</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 6%;">单位</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 8%;">数量</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 8%;">单价</td>
-            <td style="border: 1px solid #333; padding: 6px; width: 8%;">金额</td>
-          </tr>
-          
-          <!-- 5. 数据行 -->
-          <tr v-for="(item, index) in tableData" :key="index" style="font-size: 14px; height: 30px;">
-            <td style="border: 1px solid #333; padding: 6px;">{{ index + 1 }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.deliveryNo }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.deliveryDate }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.purchaseOrderNo }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.productName }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.spec }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.unit }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ item.quantity }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ formatCurrency(item.price) }}</td>
-            <td style="border: 1px solid #333; padding: 6px;">{{ formatCurrency(item.amount) }}</td>
-          </tr>
-          
-          <!-- 6. 填补空行 -->
-          <tr v-for="i in Math.max(0, 10 - tableData.length)" :key="'empty'+i" style="height: 30px;">
-            <td style="border: 1px solid #333; padding: 6px;">&nbsp;</td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-          </tr>
-          
-          <!-- 7. 合计行 -->
-          <tr style="height: 30px; font-size: 15px;">
-            <td colspan="7" style="border: 1px solid #333; padding: 6px; text-align: left; font-weight: bold;">合计：</td>
-            <td style="border: 1px solid #333; padding: 6px; font-weight: bold;">{{ totalQuantity }}</td>
-            <td style="border: 1px solid #333; padding: 6px;"></td>
-            <td style="border: 1px solid #333; padding: 6px; text-align: right; font-weight: bold;">{{ formatCurrency(totalAmount) }}</td>
-          </tr>
-
-          <!-- 8. 底部签字区空行 (外边框: 左右) -->
-          <tr style="height: 20px;">
-            <td colspan="10" style="border-left: 1px solid #333; border-right: 1px solid #333; border-top: none; border-bottom: none; padding: 6px;">&nbsp;</td>
-          </tr>
-          
-          <!-- 9. 底部签字区 (外边框: 左右) -->
-          <tr style="height: 40px; font-size: 15px;">
-            <td colspan="5" style="border-left: 1px solid #333; border-top: none; border-bottom: none; border-right: none; padding: 6px; text-align: left; padding-left: 50px; vertical-align: top;">送货单位（盖章）：</td>
-            <td colspan="5" style="border-right: 1px solid #333; border-top: none; border-bottom: none; border-left: none; padding: 6px; text-align: left; padding-left: 50px; vertical-align: top;">收货单位（盖章）：</td>
-          </tr>
-          <tr style="height: 40px; font-size: 15px;">
-            <td colspan="5" style="border-left: 1px solid #333; border-bottom: 1px solid #333; border-top: none; border-right: none; padding: 6px; text-align: left; padding-left: 50px; vertical-align: bottom; padding-bottom: 15px;">日期：</td>
-            <td colspan="5" style="border-right: 1px solid #333; border-bottom: 1px solid #333; border-top: none; border-left: none; padding: 6px; text-align: left; padding-left: 50px; vertical-align: bottom; padding-bottom: 15px;">日期：</td>
-          </tr>
-        </table>
-      </div>
-    </div>
-    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { Printer } from '@element-plus/icons-vue'
+import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { TableColumnCtx } from 'element-plus'
 import { getSalesStatement } from '@/api/sales'
 import dayjs from 'dayjs'
-import printJS from 'print-js'
+import ExcelJS from 'exceljs'
+import { saveAs } from 'file-saver'
 
 // 查询表单
 const queryForm = reactive({
@@ -326,36 +229,499 @@ const handleSummary = () => {
   ElMessage.success('汇总计算完成')
 }
 
-const handlePrint = () => {
-  // 先把隐藏的元素显示出来，打印完再隐藏
-  const printElement = document.getElementById('print-statement-template')
-  if (printElement) {
-    printElement.style.display = 'block'
+// 金额转大写
+const digitToChinese = (money: number) => {
+  const cnNums = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
+  const cnIntRadix = ['', '拾', '佰', '仟']
+  const cnIntUnits = ['', '万', '亿', '兆']
+  const cnDecUnits = ['角', '分', '毫', '厘']
+  const cnInteger = '整'
+  const cnIntLast = '元'
+  let integerNum
+  let decimalNum
+  let chineseStr = ''
+  let parts
+  if (money === 0) {
+    return cnNums[0] + cnIntLast + cnInteger
   }
-
-  setTimeout(() => {
-    printJS({
-      printable: 'print-statement-template',
-      type: 'html',
-      targetStyles: ['*'],
-      documentTitle: '对账单',
-      style: `
-        @page { size: A4 landscape; margin: 10mm; }
-        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        /* 强制覆盖所有的 table border 以确保干净 */
-        table { border-collapse: collapse !important; }
-        td { box-sizing: border-box !important; }
-        .print-company-title { font-size: 40px !important; }
-        .print-statement-title { font-size: 32px !important; }
-      `,
-      onPrintDialogClose: () => {
-        // 打印对话框关闭后，重新隐藏元素
-        if (printElement) {
-          printElement.style.display = 'none'
+  money = parseFloat(money.toString())
+  if (isNaN(money)) {
+    return ''
+  }
+  money = Math.round(money * 100) / 100
+  const moneyStr = money.toString()
+  if (moneyStr.indexOf('.') === -1) {
+    integerNum = moneyStr
+    decimalNum = ''
+  } else {
+    parts = moneyStr.split('.')
+    integerNum = parts[0]
+    decimalNum = parts[1].substr(0, 4)
+  }
+  if (parseInt(integerNum, 10) > 0) {
+    let zeroCount = 0
+    const IntLen = integerNum.length
+    for (let i = 0; i < IntLen; i++) {
+      const n = integerNum.substr(i, 1)
+      const p = IntLen - i - 1
+      const q = p / 4
+      const m = p % 4
+      if (n === '0') {
+        zeroCount++
+      } else {
+        if (zeroCount > 0) {
+          chineseStr += cnNums[0]
         }
+        zeroCount = 0
+        chineseStr += cnNums[parseInt(n)] + cnIntRadix[m]
+      }
+      if (m === 0 && zeroCount < 4) {
+        chineseStr += cnIntUnits[Math.floor(q)]
+      }
+    }
+    chineseStr += cnIntLast
+  }
+  if (decimalNum !== '') {
+    const decLen = decimalNum.length
+    for (let i = 0; i < decLen; i++) {
+      const n = decimalNum.substr(i, 1)
+      if (n !== '0') {
+        chineseStr += cnNums[parseInt(n)] + cnDecUnits[i]
+      }
+    }
+  }
+  if (chineseStr === '') {
+    chineseStr += cnNums[0] + cnIntLast + cnInteger
+  } else if (decimalNum === '') {
+    chineseStr += cnInteger
+  }
+  return chineseStr
+}
+
+const handleExportExcel = async () => {
+  try {
+    const workbook = new ExcelJS.Workbook()
+    const worksheet = workbook.addWorksheet('1型对账单', {
+      pageSetup: { paperSize: 9, orientation: 'landscape' }
+    })
+
+    // 1. 设置列宽 (共10列)
+    worksheet.columns = [
+      { width: 8 },  // 序号
+      { width: 18 }, // 送货单号
+      { width: 15 }, // 送货日期
+      { width: 18 }, // 采购单号
+      { width: 25 }, // 产品名称
+      { width: 20 }, // 规格
+      { width: 8 },  // 单位
+      { width: 10 }, // 数量
+      { width: 12 }, // 单价
+      { width: 15 }  // 金额
+    ]
+
+    // 2. 公司名称 (合并10列)
+    const titleRow = worksheet.addRow(['铜陵智芯半导体有限公司'])
+    worksheet.mergeCells(`A${titleRow.number}:J${titleRow.number}`)
+    titleRow.height = 45
+    for (let i = 1; i <= 10; i++) {
+      const cell = titleRow.getCell(i)
+      cell.border = {
+        top: { style: 'medium' },
+        left: i === 1 ? { style: 'medium' } : undefined,
+        right: i === 10 ? { style: 'medium' } : undefined,
+        bottom: { style: 'thin' }
+      }
+      if (i === 1) {
+        cell.font = { name: '宋体', size: 24, bold: true }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      }
+    }
+
+    // 3. 副标题 (合并10列)
+    const subTitleRow = worksheet.addRow(['对 账 单'])
+    worksheet.mergeCells(`A${subTitleRow.number}:J${subTitleRow.number}`)
+    subTitleRow.height = 40
+    for (let i = 1; i <= 10; i++) {
+      const cell = subTitleRow.getCell(i)
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : undefined,
+        right: i === 10 ? { style: 'medium' } : undefined,
+        bottom: { style: 'thin' }
+      }
+      if (i === 1) {
+        cell.font = { name: '宋体', size: 20, bold: true }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      }
+    }
+
+    // 4. 客户信息行 (合并前6列和后4列)
+    const infoRow = worksheet.addRow([
+      `客户名称：${statementInfo.customerName || '未选择'}`, '', '', '', '', '',
+      `对账时间：${statementInfo.startDate} --- ${statementInfo.endDate}`
+    ])
+    worksheet.mergeCells(`A${infoRow.number}:F${infoRow.number}`)
+    worksheet.mergeCells(`G${infoRow.number}:J${infoRow.number}`)
+    infoRow.height = 30
+    
+    for (let i = 1; i <= 6; i++) {
+      const cell = infoRow.getCell(i)
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : undefined,
+        bottom: { style: 'thin' },
+        right: i === 6 ? { style: 'thin' } : undefined
+      }
+      if (i === 1) {
+        cell.font = { name: '宋体', size: 12, bold: true }
+        cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 }
+      }
+    }
+
+    for (let i = 7; i <= 10; i++) {
+      const cell = infoRow.getCell(i)
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 7 ? { style: 'thin' } : undefined,
+        bottom: { style: 'thin' },
+        right: i === 10 ? { style: 'medium' } : undefined
+      }
+      if (i === 7) {
+        cell.font = { name: '宋体', size: 12, bold: true }
+        cell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 }
+      }
+    }
+
+    // 5. 表头
+    const headerRow = worksheet.addRow([
+      '序号', '送货单号', '送货日期', '采购单号', '产品名称', '规格', '单位', '数量', '单价', '金额'
+    ])
+    headerRow.height = 25
+    headerRow.eachCell((cell, colNumber) => {
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFF9F9F9' }
+      }
+      cell.border = {
+        top: { style: 'thin' },
+        left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+        right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
+        bottom: { style: 'thin' }
       }
     })
-  }, 100)
+
+    // 6. 数据行
+    tableData.value.forEach((item, index) => {
+      const row = worksheet.addRow([
+        index + 1,
+        item.deliveryNo,
+        item.deliveryDate,
+        item.purchaseOrderNo,
+        item.productName,
+        item.spec,
+        item.unit,
+        item.quantity,
+        item.price,
+        item.amount
+      ])
+      row.height = 25
+      row.eachCell((cell, colNumber) => {
+        cell.font = { name: '宋体', size: 10 }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }
+        if (colNumber === 5 || colNumber === 6) cell.alignment.horizontal = 'left'
+        if (colNumber === 9 || colNumber === 10) {
+          cell.alignment.horizontal = 'right'
+          cell.numFmt = '¥#,##0.00'
+        }
+        cell.border = {
+          top: { style: 'thin' },
+          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
+          bottom: { style: 'thin' }
+        }
+      })
+    })
+
+    const emptyRowsCount = Math.max(0, 10 - tableData.value.length)
+    for (let i = 0; i < emptyRowsCount; i++) {
+      const row = worksheet.addRow(['', '', '', '', '', '', '', '', '', ''])
+      row.height = 25
+      row.eachCell((cell, colNumber) => {
+        cell.border = {
+          top: { style: 'thin' },
+          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
+          bottom: { style: 'thin' }
+        }
+      })
+    }
+
+    // 7. 合计行
+    const summaryRow = worksheet.addRow(['合计：', '', '', '', '', '', '', totalQuantity.value, '', totalAmount.value])
+    worksheet.mergeCells(`A${summaryRow.number}:G${summaryRow.number}`)
+    summaryRow.height = 30
+    summaryRow.eachCell((cell, colNumber) => {
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      if (colNumber === 1) cell.alignment.horizontal = 'right'
+      if (colNumber === 10) {
+        cell.alignment.horizontal = 'right'
+        cell.numFmt = '¥#,##0.00'
+      }
+      cell.border = {
+        top: { style: 'thin' },
+        left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+        right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
+        bottom: { style: 'thin' }
+      }
+    })
+
+    // 8. 签字盖章区
+    const signRow1 = worksheet.addRow(['送货单位（盖章）：', '', '', '', '', '收货单位（盖章）：', '', '', '', ''])
+    worksheet.mergeCells(`A${signRow1.number}:E${signRow1.number}`)
+    worksheet.mergeCells(`F${signRow1.number}:J${signRow1.number}`)
+    signRow1.height = 80
+    
+    for (let i = 1; i <= 10; i++) {
+      const cell = signRow1.getCell(i)
+      cell.font = { name: '宋体', size: 12, bold: true }
+      cell.alignment = { vertical: 'top', horizontal: 'left', indent: 2 }
+      cell.border = {
+        left: i === 1 ? { style: 'medium' } : (i === 6 ? { style: 'thin' } : undefined),
+        right: i === 5 ? { style: 'thin' } : (i === 10 ? { style: 'medium' } : undefined)
+      }
+    }
+
+    const signRow2 = worksheet.addRow(['日期：', '', '', '', '', '日期：', '', '', '', ''])
+    worksheet.mergeCells(`A${signRow2.number}:E${signRow2.number}`)
+    worksheet.mergeCells(`F${signRow2.number}:J${signRow2.number}`)
+    signRow2.height = 50
+    
+    for (let i = 1; i <= 10; i++) {
+      const cell = signRow2.getCell(i)
+      cell.font = { name: '宋体', size: 12, bold: true }
+      cell.alignment = { vertical: 'top', horizontal: 'left', indent: 2 }
+      cell.border = {
+        left: i === 1 ? { style: 'medium' } : (i === 6 ? { style: 'thin' } : undefined),
+        right: i === 5 ? { style: 'thin' } : (i === 10 ? { style: 'medium' } : undefined),
+        bottom: { style: 'medium' }
+      }
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer()
+    const fileName = `1型对账单_${queryForm.customerName}_${dayjs().format('YYYYMMDD')}.xlsx`
+    saveAs(new Blob([buffer]), fileName)
+    ElMessage.success('1型对账单导出成功')
+  } catch (error: any) {
+    console.error('1型对账单导出失败:', error)
+    ElMessage.error('1型对账单导出失败')
+  }
+}
+
+const handleExportExcelType2 = async () => {
+  try {
+    const workbook = new ExcelJS.Workbook()
+    const worksheet = workbook.addWorksheet('2型对账单', {
+      pageSetup: { paperSize: 9, orientation: 'landscape' }
+    })
+
+    // 1. 设置列宽 (2型共9列)
+    worksheet.columns = [
+      { width: 15 }, // 送货单号
+      { width: 22 }, // 产品名称
+      { width: 15 }, // 订单号
+      { width: 18 }, // 规格
+      { width: 8 },  // 单位
+      { width: 10 }, // 数量
+      { width: 12 }, // 单价
+      { width: 15 }, // 金额
+      { width: 15 }  // 备注
+    ]
+
+    // 2. 公司名称 (合并9列)
+    const titleRow = worksheet.addRow(['铜陵智芯半导体有限公司'])
+    worksheet.mergeCells(`A${titleRow.number}:I${titleRow.number}`)
+    titleRow.height = 45
+    for (let i = 1; i <= 9; i++) {
+      const cell = titleRow.getCell(i)
+      cell.border = {
+        top: { style: 'medium' },
+        left: i === 1 ? { style: 'medium' } : undefined,
+        right: i === 9 ? { style: 'medium' } : undefined,
+        bottom: { style: 'thin' }
+      }
+      if (i === 1) {
+        cell.font = { name: '宋体', size: 24, bold: true }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      }
+    }
+
+    // 3. 副标题 (合并9列)
+    const subTitleRow = worksheet.addRow(['对 账 单'])
+    worksheet.mergeCells(`A${subTitleRow.number}:I${subTitleRow.number}`)
+    subTitleRow.height = 40
+    for (let i = 1; i <= 9; i++) {
+      const cell = subTitleRow.getCell(i)
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : undefined,
+        right: i === 9 ? { style: 'medium' } : undefined,
+        bottom: { style: 'thin' }
+      }
+      if (i === 1) {
+        cell.font = { name: '宋体', size: 20, bold: true }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      }
+    }
+
+    // 4. 客户名称与对账日期行
+    const infoRow = worksheet.addRow([
+      `客户名称：${statementInfo.customerName || '未选择'}`, '', '',
+      `对账日期起：${statementInfo.startDate}`, '至', `${statementInfo.endDate}`, '日期止', '', ''
+    ])
+    worksheet.mergeCells(`A${infoRow.number}:C${infoRow.number}`)
+    worksheet.mergeCells(`D${infoRow.number}:F${infoRow.number}`)
+    worksheet.mergeCells(`G${infoRow.number}:I${infoRow.number}`)
+    infoRow.height = 30
+    
+    for (let i = 1; i <= 9; i++) {
+      const cell = infoRow.getCell(i)
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : (i === 4 || i === 7 ? { style: 'thin' } : undefined),
+        right: i === 9 ? { style: 'medium' } : (i === 3 || i === 6 ? { style: 'thin' } : undefined),
+        bottom: { style: 'thin' }
+      }
+      if (i === 1) cell.alignment.horizontal = 'left'
+    }
+
+    // 5. 表头
+    const headerRow = worksheet.addRow([
+      '送货单号', '产品名称', '订单号', '规格', '单位', '数量', '单价(¥)', '金额', '备注'
+    ])
+    headerRow.height = 25
+    headerRow.eachCell((cell, colNumber) => {
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      cell.border = {
+        top: { style: 'thin' },
+        left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+        right: colNumber === 9 ? { style: 'medium' } : { style: 'thin' },
+        bottom: { style: 'thin' }
+      }
+    })
+
+    // 6. 数据行
+    tableData.value.forEach((item) => {
+      const row = worksheet.addRow([
+        item.deliveryNo,
+        item.productName,
+        item.purchaseOrderNo,
+        item.spec,
+        item.unit,
+        item.quantity,
+        item.price,
+        item.amount,
+        ''
+      ])
+      row.height = 25
+      row.eachCell((cell, colNumber) => {
+        cell.font = { name: '宋体', size: 10 }
+        cell.alignment = { vertical: 'middle', horizontal: 'center' }
+        if (colNumber === 2 || colNumber === 4) cell.alignment.horizontal = 'left'
+        if (colNumber === 7 || colNumber === 8) {
+          cell.alignment.horizontal = 'right'
+          cell.numFmt = '#,##0.00'
+        }
+        cell.border = {
+          top: { style: 'thin' },
+          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          right: colNumber === 9 ? { style: 'medium' } : { style: 'thin' },
+          bottom: { style: 'thin' }
+        }
+      })
+    })
+
+    const emptyRowsCount = Math.max(0, 10 - tableData.value.length)
+    for (let i = 0; i < emptyRowsCount; i++) {
+      const row = worksheet.addRow(['', '', '', '', '', '', '', '', ''])
+      row.height = 25
+      row.eachCell((cell, colNumber) => {
+        cell.border = {
+          top: { style: 'thin' },
+          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          right: colNumber === 9 ? { style: 'medium' } : { style: 'thin' },
+          bottom: { style: 'thin' }
+        }
+      })
+    }
+
+    // 7. 合计金额行
+    const totalRow = worksheet.addRow(['合计金额：', '', '', '', '', '', '', totalAmount.value, ''])
+    worksheet.mergeCells(`A${totalRow.number}:G${totalRow.number}`)
+    totalRow.height = 30
+    for (let i = 1; i <= 9; i++) {
+      const cell = totalRow.getCell(i)
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      if (i === 8) {
+        cell.alignment.horizontal = 'right'
+        cell.numFmt = '¥#,##0.00'
+      }
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : (i === 8 || i === 9 ? { style: 'thin' } : undefined),
+        right: i === 9 ? { style: 'medium' } : (i === 7 || i === 8 ? { style: 'thin' } : undefined),
+        bottom: { style: 'thin' }
+      }
+    }
+
+    // 8. 金额大写行
+    const bigMoneyRow = worksheet.addRow([`金额大写：${digitToChinese(totalAmount.value)}` , '', '', '', '', '', '', '', ''])
+    worksheet.mergeCells(`A${bigMoneyRow.number}:I${bigMoneyRow.number}`)
+    bigMoneyRow.height = 30
+    for (let i = 1; i <= 9; i++) {
+      const cell = bigMoneyRow.getCell(i)
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 }
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : undefined,
+        right: i === 9 ? { style: 'medium' } : undefined,
+        bottom: { style: 'thin' }
+      }
+    }
+
+    // 9. 制表人与客户签字行
+    const lastRow = worksheet.addRow(['制表人：', '', '', '', '客户确认签字（盖章）：', '', '', '', ''])
+    worksheet.mergeCells(`A${lastRow.number}:D${lastRow.number}`)
+    worksheet.mergeCells(`E${lastRow.number}:I${lastRow.number}`)
+    lastRow.height = 60
+    for (let i = 1; i <= 9; i++) {
+      const cell = lastRow.getCell(i)
+      cell.font = { name: '宋体', size: 11, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 }
+      cell.border = {
+        top: { style: 'thin' },
+        left: i === 1 ? { style: 'medium' } : (i === 5 ? { style: 'thin' } : undefined),
+        right: i === 9 ? { style: 'medium' } : (i === 4 ? { style: 'thin' } : undefined),
+        bottom: { style: 'medium' }
+      }
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer()
+    const fileName = `2型对账单_${queryForm.customerName}_${dayjs().format('YYYYMMDD')}.xlsx`
+    saveAs(new Blob([buffer]), fileName)
+    ElMessage.success('2型对账单导出成功')
+  } catch (error: any) {
+    console.error('2型对账单导出失败:', error)
+    ElMessage.error('2型对账单导出失败')
+  }
 }
 
 // 合计行计算
@@ -418,6 +784,36 @@ const getSummaries = (param: { columns: TableColumnCtx<StatementItem>[]; data: S
   /* 这里是包围客户信息、表格和底部盖章区的那个大长方形黑框 */
   border: 1px solid #333;
 }
+/* 移除表格自带的顶部边框，因为它与 ui-info-row 的边框重叠可能导致颜色或宽度异常 */
+.statement-table {
+  border-top: none !important;
+}
+.statement-table :deep(.el-table__inner-wrapper::before) {
+  display: none !important;
+}
+.statement-table :deep(.el-table__border-left-patch) {
+  display: none !important;
+}
+.statement-table :deep(.el-scrollbar__bar) {
+  z-index: 10;
+}
+/* 核心：统一所有边框颜色为 #333 */
+.statement-table :deep(.el-table__row td),
+.statement-table :deep(th.el-table__cell),
+.statement-table :deep(.el-table__footer-wrapper tbody td) {
+  border-color: #333 !important; 
+  border-right: 1px solid #333 !important;
+  border-bottom: 1px solid #333 !important;
+}
+/* 强制左侧边框 */
+.statement-table :deep(.el-table__cell:first-child) {
+  border-left: none !important; /* 已经有外层 statement-body-box 的边框了 */
+}
+/* 移除多余的阴影和伪类边框 */
+.statement-table :deep(.el-table__inner-wrapper) {
+  border-bottom: none !important;
+}
+
 .statement-header-ui {
   margin-bottom: 0;
   padding-top: 20px; /* 给标题上方留出空间 */
@@ -443,7 +839,7 @@ const getSummaries = (param: { columns: TableColumnCtx<StatementItem>[]; data: S
   display: flex;
   justify-content: space-between;
   border-top: 1px solid #333; 
-  border-bottom: none; 
+  border-bottom: 1px solid #333; /* 加上底部边框，即客户名称下面的一条线 */
   padding: 12px 20px;
   background-color: #fff;
   font-size: 15px;
@@ -467,32 +863,13 @@ const getSummaries = (param: { columns: TableColumnCtx<StatementItem>[]; data: S
 .sign-text, .sign-date {
   min-width: 200px;
 }
-/* 去除斑马纹背景，改成纯白，且加深表格线条 */
-.statement-table {
-  background-color: #fff !important;
-  font-family: 'SimSun', '宋体', serif !important; /* 强制表格内字体为宋体 */
-  border-top: 1px solid #333; /* 顶部线条变细一点 */
-}
+/* 去除斑马纹背景，改成纯白 */
 .statement-table :deep(.el-table__body tr),
 .statement-table :deep(.el-table__body td),
 .statement-table :deep(.el-table__header th),
 .statement-table :deep(.el-table__footer-wrapper tbody td) {
   background-color: #fff !important;
   font-family: 'SimSun', '宋体', serif !important; /* 强制表格内字体为宋体 */
-}
-.statement-table :deep(.el-table__row td),
-.statement-table :deep(th.el-table__cell) {
-  border-color: #333; /* 把表格内部线条改为 #333，比纯黑柔和一点，视觉上显得没那么粗 */
   color: #000;
-  border-width: 1px; /* 强制1px宽度，防止表格组件内部样式叠加变粗 */
-}
-.statement-table :deep(.el-table__border-left-patch) {
-  background-color: transparent; /* 去除左侧多余的边框修补 */
-}
-:deep(.el-table__footer-wrapper tbody td) {
-  font-weight: bold;
-  color: #000;
-  border-color: #333; /* 合计行线条 */
-  border-width: 1px;
 }
 </style>

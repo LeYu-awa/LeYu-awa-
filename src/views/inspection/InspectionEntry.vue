@@ -10,7 +10,7 @@
           </div>
         </div>
         <div class="header-right">
-          <el-button type="success" icon="Plus" @click="showManualEntry">手动录入</el-button>
+          <el-button class="manual-entry-btn" icon="Plus" @click="showManualEntry">手动录入</el-button>
         </div>
       </div>
 
@@ -787,6 +787,18 @@ onMounted(() => {
 .header-right {
   display: flex;
   gap: 10px;
+}
+
+.manual-entry-btn {
+  background-color: #50799E !important;
+  border-color: #50799E !important;
+  color: #fff !important;
+}
+
+.manual-entry-btn:hover {
+  background-color: #608eb3 !important;
+  border-color: #608eb3 !important;
+  color: #fff !important;
 }
 
 .header-left {
