@@ -3,188 +3,205 @@
     <el-card class="mb-20">
       <div class="page-title-container">
         <div class="page-title">生产任务派工</div>
-        <span class="header-tip">今日待派 / {{ currentDate }}</span>
+        <div class="header-actions">
+          <span class="header-tip">排程日期区间</span>
+          <el-date-picker
+            v-model="selectedDateRange"
+            type="daterange"
+            unlink-panels
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            value-format="YYYY-MM-DD"
+            style="width: 280px"
+            @change="handleDateRangeChange"
+          />
+          <el-select
+            v-model="selectedOrderNo"
+            clearable
+            filterable
+            placeholder="筛选生产订单"
+            style="width: 220px"
+            @change="handleOrderChange"
+          >
+            <el-option v-for="item in orderOptions" :key="item" :label="item" :value="item" />
+          </el-select>
+          <span class="header-tip">当前：{{ currentRangeText }}</span>
+          <el-button link type="primary" @click="loadData">刷新</el-button>
+          <el-button link @click="resetFilters">重置</el-button>
+        </div>
       </div>
+
+      <div class="shift-time-tip">班次时间：{{ shiftTimeLegend }}</div>
+
       <el-alert
         v-if="selectedCtx.orderNo"
-        :title="`来自排程：订单 ${selectedCtx.orderNo} | 组 ${selectedCtx.processName || '—'} | 机台 ${selectedCtx.machine || '—'} | 班次 ${selectedCtx.shift || '—'} | 日期 ${selectedCtx.date || '—'}`"
+        :title="`来自排程：订单 ${selectedCtx.orderNo} | 工序 ${selectedCtx.processName || '—'} | 机台 ${selectedCtx.machine || '—'} | 班次 ${selectedCtx.shift || '—'} | 日期 ${selectedCtx.date || '—'}`"
         type="success"
         :closable="false"
         style="margin-bottom: 10px"
       />
 
-      <!-- 区块一：生产任务明细 -->
       <div class="section-container mb-20">
-        <el-table 
-          :data="taskList" 
-          border 
+        <el-table
+          v-loading="loading"
+          :data="taskList"
+          border
           style="width: 100%"
           :fit="true"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
+          empty-text="当前暂无待派工任务"
         >
-          <el-table-column prop="status" label="状态" width="100">
-            <template #default>
-              <el-tag type="warning">延期待派</el-tag>
+          <el-table-column prop="dispatchStatus" label="状态" width="110">
+            <template #default="scope">
+              <el-tag :type="statusTagType(scope.row.dispatchStatus)">{{ statusLabel(scope.row.dispatchStatus) }}</el-tag>
             </template>
           </el-table-column>
+          <el-table-column prop="taskDate" label="任务日期" width="120" />
           <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
           <el-table-column prop="customerName" label="客户名称" min-width="160" />
           <el-table-column prop="contractNo" label="合同号" min-width="150" />
           <el-table-column prop="productName" label="产品名称" min-width="180" />
-          <el-table-column prop="productSpec" label="产品规格" min-width="200" />
+          <el-table-column prop="productSpec" label="产品规格" min-width="180" />
           <el-table-column prop="planQuantity" label="计划数量" min-width="120" />
         </el-table>
       </div>
 
-      <!-- 区块二：生产工序待派工明细 -->
-      <div class="section-container mb-20">
-        <el-table 
-          :data="processList" 
-          border 
+      <div class="section-container">
+        <el-table
+          v-loading="loading"
+          :data="processList"
+          border
           style="width: 100%"
-          height="400"
+          height="420"
           :fit="true"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
-          @row-click="loadProcessParams"
+          empty-text="暂无可展示工序"
         >
+          <el-table-column prop="taskDate" label="任务日期" width="120" />
           <el-table-column prop="processName" label="工序" min-width="140" />
           <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
           <el-table-column prop="productName" label="产品名称" min-width="150" />
           <el-table-column prop="productSpec" label="产品规格" min-width="180" />
-          <el-table-column prop="morningShift" label="白班" min-width="150">
+
+          <el-table-column :label="shiftHeader('白班')" min-width="180">
             <template #default="scope">
-              <el-tag v-if="scope.row.morningShift === '已派工'" type="success">已派工</el-tag>
-              <el-tag v-else type="warning">待派工1</el-tag>
+              <div class="shift-cell">
+                <el-tag :type="shiftTagType(scope.row, '白班')">{{ shiftText(scope.row, '白班') }}</el-tag>
+                <el-button
+                  v-if="canDispatch(scope.row, '白班')"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleDispatch(scope.row, '白班')"
+                >
+                  派工
+                </el-button>
+              </div>
             </template>
           </el-table-column>
-          <el-table-column prop="middleShift" label="中班" min-width="150">
-             <template #default="scope">
-              <el-tag v-if="scope.row.middleShift === '已派工'" type="success">已派工</el-tag>
-              <el-tag v-else type="warning">待派工</el-tag>
+
+          <el-table-column :label="shiftHeader('中班')" min-width="180">
+            <template #default="scope">
+              <div class="shift-cell">
+                <el-tag :type="shiftTagType(scope.row, '中班')">{{ shiftText(scope.row, '中班') }}</el-tag>
+                <el-button
+                  v-if="canDispatch(scope.row, '中班')"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleDispatch(scope.row, '中班')"
+                >
+                  派工
+                </el-button>
+              </div>
             </template>
           </el-table-column>
-          <el-table-column prop="nightShift" label="晚班" min-width="250">
+
+          <el-table-column :label="shiftHeader('夜班')" min-width="180">
             <template #default="scope">
-               <div v-if="scope.row.nightAction === 'print'">
-                 <el-button type="primary" link size="small">打印生成加工任务单</el-button>
-               </div>
-               <div v-else-if="scope.row.nightAction === 'scan'">
-                 <el-button type="primary" link size="small">生成扫描码</el-button>
-               </div>
-               <div v-else-if="scope.row.nightAction === 'report'">
-                 <el-button type="primary" link size="small">录入</el-button>
-                 <el-button type="primary" link size="small">查找</el-button>
-                 <el-button type="primary" link size="small">报工</el-button>
-               </div>
-               <el-tag v-else type="warning">待派工2</el-tag>
+              <div class="shift-cell">
+                <el-tag :type="shiftTagType(scope.row, '夜班')">{{ shiftText(scope.row, '夜班') }}</el-tag>
+                <el-button
+                  v-if="canDispatch(scope.row, '夜班')"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleDispatch(scope.row, '夜班')"
+                >
+                  派工
+                </el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
       </div>
-
-      <!-- 区块三 & 四：工序详情与设备信息 -->
-      <div class="detail-section">
-         <div class="detail-header">铜陵智芯半导体有限公司</div>
-         <el-row :gutter="20">
-           <!-- 左侧卡片：研磨工序详情 -->
-           <el-col :span="12">
-             <el-card shadow="hover">
-               <div class="page-title">工艺参数</div>
-               <el-form label-width="100px">
-                 <el-form-item label="操作人">
-                   <el-input v-model="processDetail.operator" readonly />
-                 </el-form-item>
-                 <el-form-item label="派工单号">
-                   <el-input v-model="processDetail.dispatchNo" />
-                 </el-form-item>
-                 <el-form-item label="加工厚度">
-                   <el-input v-model="processDetail.thickness" readonly>
-                     <template #append>mm</template>
-                   </el-input>
-                 </el-form-item>
-                 <el-form-item label="加工公差">
-                   <el-input v-model="processDetail.tolerance" readonly>
-                     <template #append>mm</template>
-                   </el-input>
-                 </el-form-item>
-               </el-form>
-             </el-card>
-           </el-col>
-           
-           <!-- 右侧卡片：检验录入 -->
-           <el-col :span="12">
-             <el-card shadow="hover">
-               <div class="page-title">检验录入</div>
-               <el-form label-width="100px">
-                 <el-form-item label="派工单号">
-                   <div class="flex-row">
-                     <el-input v-model="deviceInfo.dispatchNo" placeholder="手工录入单号" />
-                     <el-button type="primary" plain class="ml-10">扫描派工单号</el-button>
-                   </div>
-                 </el-form-item>
-                 <el-form-item label="加工设备">
-                    <div class="flex-row">
-                      <el-input v-model="deviceInfo.device" />
-                    </div>
-                 </el-form-item>
-                 <el-form-item label="检验员">
-                   <el-input v-model="deviceInfo.inspector" />
-                 </el-form-item>
-                 <el-form-item label="检验结果">
-                   <div class="flex-row gap-10">
-                      <el-input v-model="deviceInfo.qualified" placeholder="合格数" />
-                      <el-input v-model="deviceInfo.unqualified" placeholder="不合格数" />
-                      <el-input v-model="deviceInfo.defective" placeholder="不良品" />
-                   </div>
-                 </el-form-item>
-                 <el-form-item label="备注">
-                   <el-input v-model="deviceInfo.remark" type="textarea" />
-                 </el-form-item>
-               </el-form>
-             </el-card>
-           </el-col>
-         </el-row>
-      </div>
-
-    
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { workOrderOptions, dispatchReference } from '@/api/production'
-import { processList as fetchProcessList } from '@/api/process'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, reactive, ref } from 'vue'
+import dayjs from 'dayjs'
+import { ElMessage } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
+import { dispatchReference, productionOrderList } from '@/api/production'
+import { processTaskDispatch, processTaskList, tasksAwaitingDispatch } from '@/api/processTask'
 
-const currentDate = ref(new Date().toLocaleDateString())
+type ShiftName = '白班' | '中班' | '夜班'
 
-// 生产任务明细数据
-const taskList = ref<any[]>([])
+interface DispatchTask {
+  taskId: number
+  taskDate: string
+  sequence: number
+  processName: string
+  processGroup: string
+  productionOrderNo: string
+  customerName: string
+  contractNo: string
+  productName: string
+  productSpec: string
+  planQuantity: number
+  shift: ShiftName
+  machineName: string
+  dispatchStatus: string
+  dispatchNo: string
+}
 
-// 工序待派工明细数据
-const processList = ref<any[]>([])
+interface ProcessRow {
+  key: string
+  taskDate: string
+  sequence: number
+  processName: string
+  productionOrderNo: string
+  productName: string
+  productSpec: string
+  shiftMap: Record<ShiftName, DispatchTask | null>
+}
 
-const processDetail = reactive({
-  operator: '', 
-  dispatchNo: '',
-  thickness: '',
-  tolerance: ''
-})
+interface OrderMeta {
+  customerName: string
+  contractNo: string
+  productName: string
+  productSpec: string
+}
 
-const deviceInfo = reactive({
-  dispatchNo: '',
-  device: '',
-  inspector: '',
-  qualified: '',
-  unqualified: '',
-  defective: '',
-  remark: ''
-})
+const SHIFT_LIST: ShiftName[] = ['白班', '中班', '夜班']
+const SHIFT_LABEL: Record<ShiftName, string> = {
+  白班: '白班',
+  中班: '中班',
+  夜班: '晚班'
+}
+const SHIFT_TIME_MAP: Record<ShiftName, string> = {
+  白班: '08:00-16:00',
+  中班: '16:00-00:00',
+  夜班: '00:00-08:00'
+}
 
 const route = useRoute()
+const router = useRouter()
 const selectedCtx = reactive({
   orderNo: String(route.query.orderNo || ''),
   processName: String(route.query.processName || ''),
@@ -193,126 +210,355 @@ const selectedCtx = reactive({
   date: String(route.query.date || '')
 })
 
-onMounted(async () => {
-  try {
-    const optsRes = await workOrderOptions()
-    if (optsRes.code === 200 && optsRes.data) {
-      taskList.value = optsRes.data.map((item: any) => ({
-        workOrderId: item.work_order_id,
-        productionOrderNo: item.work_order_no, // 模拟映射
-        customerName: '待关联客户',
-        contractNo: '待关联合同',
-        productName: item.process_name,
-        productSpec: '待关联规格',
-        planQuantity: item.planned_quantity
-      }))
+function initDateRange(): [string, string] {
+  const today = dayjs().format('YYYY-MM-DD')
+  const startDate = String(route.query.start_date || '')
+  const endDate = String(route.query.end_date || '')
+  const singleDate = String(route.query.date || '')
 
-      if (selectedCtx.orderNo) {
-        processList.value = [
-          { processName: selectedCtx.processName || (taskList.value[0]?.productName || '待关联'), productionOrderNo: selectedCtx.orderNo, productName: '待关联', productSpec: '待关联', morningShift: selectedCtx.shift === '白班' ? '待派工1' : '', middleShift: selectedCtx.shift === '中班' ? '待派工' : '', nightAction: selectedCtx.shift === '夜班' ? 'report' : 'wait' }
-        ]
-      } else {
-        if (taskList.value.length > 0) {
-          processList.value = [
-            { processName: taskList.value[0].productName, productionOrderNo: taskList.value[0].productionOrderNo, productName: '待关联', productSpec: '待关联', morningShift: '待派工1', middleShift: '待派工', nightAction: 'wait' }
-          ]
-        }
-      }
-    }
-    
-    const refRes = await dispatchReference()
-    if (refRes.code === 200 && refRes.data) {
-      processDetail.dispatchNo = refRes.data.dispatch_no
-      currentDate.value = refRes.data.default_date
-    }
-    if (processList.value.length > 0) {
-      await loadProcessParams(processList.value[0])
-    }
-  } catch (error) {
-    console.error(error)
+  if (startDate && endDate) {
+    return [startDate, endDate]
   }
-})
+  if (singleDate) {
+    return [singleDate, singleDate]
+  }
+  return [today, dayjs(today).add(6, 'day').format('YYYY-MM-DD')]
+}
 
-const loadProcessParams = async (row: any) => {
+const selectedDateRange = ref<[string, string]>(initDateRange())
+const selectedOrderNo = ref(selectedCtx.orderNo || '')
+const currentRangeText = computed(() => {
+  const [startDate, endDate] = selectedDateRange.value
+  if (!startDate && !endDate) return '-'
+  if (startDate === endDate) return startDate
+  return `${startDate} ~ ${endDate}`
+})
+const shiftTimeLegend = computed(() => SHIFT_LIST.map(shift => `${SHIFT_LABEL[shift]} ${SHIFT_TIME_MAP[shift]}`).join(' ｜ '))
+
+const loading = ref(false)
+const taskList = ref<DispatchTask[]>([])
+const processList = ref<ProcessRow[]>([])
+const orderOptions = ref<string[]>([])
+
+function normalizeShift(value: string): ShiftName {
+  if (value === '晚班') return '夜班'
+  if (value === '中班' || value === '夜班') return value
+  return '白班'
+}
+
+function formatTaskDate(rawDate: unknown): string {
+  if (!rawDate) return ''
+  const text = String(rawDate)
+  const parsed = dayjs(text)
+  if (parsed.isValid()) return parsed.format('YYYY-MM-DD')
+  return text.slice(0, 10)
+}
+
+function dispatchStatusWeight(status: string) {
+  if (status === 'done') return 3
+  if (status === 'pending') return 2
+  if (status === 'unplanned') return 1
+  return 0
+}
+
+function statusLabel(status: string) {
+  if (status === 'done') return '已派工'
+  if (status === 'unplanned') return '不派工'
+  return '待派工'
+}
+
+function statusTagType(status: string): 'success' | 'warning' | 'danger' {
+  if (status === 'done') return 'success'
+  if (status === 'unplanned') return 'danger'
+  return 'warning'
+}
+
+function shiftText(row: ProcessRow, shift: ShiftName) {
+  const task = row.shiftMap[shift]
+  if (!task) return '未排班'
+  return statusLabel(task.dispatchStatus)
+}
+
+function shiftTagType(row: ProcessRow, shift: ShiftName): 'success' | 'warning' | 'danger' | 'info' {
+  const task = row.shiftMap[shift]
+  if (!task) return 'info'
+  return statusTagType(task.dispatchStatus)
+}
+
+function canDispatch(row: ProcessRow, shift: ShiftName) {
+  const task = row.shiftMap[shift]
+  return Boolean(task && task.dispatchStatus === 'pending')
+}
+
+function shiftHeader(shift: ShiftName) {
+  return `${SHIFT_LABEL[shift]} (${SHIFT_TIME_MAP[shift]})`
+}
+
+function getActiveRange(): [string, string] {
+  const [startDate, endDate] = selectedDateRange.value
+  const start = startDate || dayjs().format('YYYY-MM-DD')
+  const end = endDate || start
+  if (dayjs(start).isAfter(dayjs(end))) return [end, start]
+  return [start, end]
+}
+
+function syncRouteQuery() {
+  const nextQuery: Record<string, string> = {}
+  Object.entries(route.query).forEach(([key, val]) => {
+    if (typeof val === 'string' && val) nextQuery[key] = val
+  })
+
+  const [startDate, endDate] = getActiveRange()
+  if (selectedOrderNo.value) {
+    nextQuery.orderNo = selectedOrderNo.value
+  } else {
+    delete nextQuery.orderNo
+  }
+
+  if (startDate === endDate) {
+    nextQuery.date = startDate
+    delete nextQuery.start_date
+    delete nextQuery.end_date
+  } else {
+    nextQuery.start_date = startDate
+    nextQuery.end_date = endDate
+    delete nextQuery.date
+  }
+  router.replace({ query: nextQuery }).catch(() => {})
+}
+
+function handleDateRangeChange() {
+  syncRouteQuery()
+  loadData()
+}
+
+function handleOrderChange() {
+  syncRouteQuery()
+  loadData()
+}
+
+function resetFilters() {
+  const today = dayjs().format('YYYY-MM-DD')
+  selectedDateRange.value = [today, dayjs(today).add(6, 'day').format('YYYY-MM-DD')]
+  selectedOrderNo.value = ''
+  syncRouteQuery()
+  loadData()
+}
+
+async function generateDispatchNo() {
+  const [startDate] = getActiveRange()
   try {
-    const res = await fetchProcessList({
-      name: row.productName,
-      product_type: ''
-    })
-    if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-      const p = res.data[0]
-      processDetail.operator = ''
-      processDetail.thickness = p.grinding_center_thickness || p.fine_polish_center_thickness || ''
-      processDetail.tolerance = p.grinding_tolerance || p.fine_polish_tolerance || ''
-    } else {
-      processDetail.operator = ''
-      processDetail.thickness = ''
-      processDetail.tolerance = ''
+    const refRes = await dispatchReference()
+    if (refRes.code === 200 && refRes.data?.dispatch_no) {
+      return String(refRes.data.dispatch_no)
     }
-  } catch {
-    processDetail.operator = ''
-    processDetail.thickness = ''
-    processDetail.tolerance = ''
+  } catch (_) {}
+  return `PG-${dayjs(startDate).format('YYYYMMDD')}${dayjs().format('HHmmss')}`
+}
+
+async function loadOrderMetaMap() {
+  const map = new Map<string, OrderMeta>()
+  try {
+    const res = await productionOrderList()
+    if (res.code === 200 && Array.isArray(res.data)) {
+      res.data.forEach((item: any) => {
+        const key = String(item?.production_no || '')
+        if (!key) return
+        map.set(key, {
+          customerName: String(item?.customer_name || item?.customer?.customer_name || ''),
+          contractNo: String(item?.order_no || ''),
+          productName: String(item?.product_name || ''),
+          productSpec: String(item?.specification || '')
+        })
+      })
+    }
+  } catch (_) {}
+  return map
+}
+
+function normalizeTask(raw: any, metaMap: Map<string, OrderMeta>): DispatchTask {
+  const productionOrderNo = String(raw?.production_order_no || '')
+  const meta = metaMap.get(productionOrderNo)
+  return {
+    taskId: Number(raw?.task_id || 0),
+    taskDate: formatTaskDate(raw?.task_date),
+    sequence: Number(raw?.sequence || 0),
+    processName: String(raw?.step_name || ''),
+    processGroup: String(raw?.step_group || ''),
+    productionOrderNo,
+    customerName: String(meta?.customerName || ''),
+    contractNo: String(meta?.contractNo || ''),
+    productName: String(meta?.productName || ''),
+    productSpec: String(meta?.productSpec || ''),
+    planQuantity: Number(raw?.plan_quantity || 0),
+    shift: normalizeShift(String(raw?.shift || '白班')),
+    machineName: String(raw?.machine_name || '机台1'),
+    dispatchStatus: String(raw?.dispatch_status || 'pending'),
+    dispatchNo: String(raw?.dispatch_no || '')
   }
 }
 
+function buildProcessRows(tasks: DispatchTask[]) {
+  const grouped = new Map<string, ProcessRow>()
+  tasks.forEach(task => {
+    const groupKey = `${task.taskDate}__${task.productionOrderNo}__${task.sequence}__${task.processName}`
+    if (!grouped.has(groupKey)) {
+      grouped.set(groupKey, {
+        key: groupKey,
+        taskDate: task.taskDate,
+        sequence: task.sequence,
+        processName: task.processName,
+        productionOrderNo: task.productionOrderNo,
+        productName: task.productName,
+        productSpec: task.productSpec,
+        shiftMap: {
+          白班: null,
+          中班: null,
+          夜班: null
+        }
+      })
+    }
+    const row = grouped.get(groupKey)!
+    const existed = row.shiftMap[task.shift]
+    if (!existed || dispatchStatusWeight(task.dispatchStatus) >= dispatchStatusWeight(existed.dispatchStatus)) {
+      row.shiftMap[task.shift] = task
+    }
+  })
+
+  return Array.from(grouped.values()).sort((a, b) => {
+    if (a.taskDate !== b.taskDate) return a.taskDate.localeCompare(b.taskDate)
+    if (a.productionOrderNo !== b.productionOrderNo) return a.productionOrderNo.localeCompare(b.productionOrderNo)
+    return a.sequence - b.sequence
+  })
+}
+
+function buildTaskQuery(activeOrderNo: string) {
+  const [startDate, endDate] = getActiveRange()
+  const taskQuery: Record<string, string> = {}
+  if (startDate === endDate) {
+    taskQuery.date = startDate
+  } else {
+    taskQuery.start_date = startDate
+    taskQuery.end_date = endDate
+  }
+  if (activeOrderNo) taskQuery.production_order_no = activeOrderNo
+  return { taskQuery, singleDate: startDate === endDate, startDate, endDate }
+}
+
+function updateOrderOptions(orderMetaMap: Map<string, OrderMeta>, allTasks: DispatchTask[], pendingTasks: DispatchTask[]) {
+  const mergedOrderNo = new Set<string>([
+    ...Array.from(orderMetaMap.keys()),
+    ...allTasks.map(item => item.productionOrderNo),
+    ...pendingTasks.map(item => item.productionOrderNo)
+  ])
+  orderOptions.value = Array.from(mergedOrderNo).filter(Boolean).sort((a, b) => a.localeCompare(b))
+}
+
+async function handleDispatch(row: ProcessRow, shift: ShiftName) {
+  const task = row.shiftMap[shift]
+  if (!task || task.dispatchStatus !== 'pending') {
+    ElMessage.warning('当前班次没有可派工任务。')
+    return
+  }
+
+  try {
+    const dispatchNo = await generateDispatchNo()
+    const res = await processTaskDispatch(task.taskId, {
+      dispatch_no: dispatchNo,
+      shift,
+      machine: task.machineName || selectedCtx.machine || '机台1',
+      operator: task.operatorName || '系统派工'
+    })
+
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '派工失败')
+      return
+    }
+    ElMessage.success(`派工成功：${task.taskDate} ${task.processName} ${SHIFT_LABEL[shift]}`)
+    await loadData()
+  } catch (error: any) {
+    ElMessage.error(error.message || '派工异常')
+  }
+}
+
+async function loadData() {
+  loading.value = true
+  try {
+    const orderMetaMap = await loadOrderMetaMap()
+    const activeOrderNo = String(selectedOrderNo.value || '').trim()
+    const { taskQuery, singleDate, startDate, endDate } = buildTaskQuery(activeOrderNo)
+
+    const allTaskRes = await processTaskList(taskQuery)
+    const allRaw = allTaskRes.code === 200 && Array.isArray(allTaskRes.data) ? allTaskRes.data : []
+    const allTasks = allRaw.map((item: any) => normalizeTask(item, orderMetaMap))
+
+    let pendingRaw: any[] = []
+    if (singleDate) {
+      try {
+        const pendingRes = await tasksAwaitingDispatch({ date: startDate })
+        pendingRaw = pendingRes.code === 200 && Array.isArray(pendingRes.data) ? pendingRes.data : []
+      } catch (_) {
+        pendingRaw = allRaw.filter((item: any) => String(item?.dispatch_status || '') === 'pending')
+      }
+    } else {
+      const pendingRes = await processTaskList({
+        start_date: startDate,
+        end_date: endDate,
+        status: 'pending',
+        ...(activeOrderNo ? { production_order_no: activeOrderNo } : {})
+      })
+      pendingRaw = pendingRes.code === 200 && Array.isArray(pendingRes.data) ? pendingRes.data : []
+    }
+
+    const pendingTasks = pendingRaw
+      .map((item: any) => normalizeTask(item, orderMetaMap))
+      .filter(item => (activeOrderNo ? item.productionOrderNo === activeOrderNo : true))
+
+    updateOrderOptions(orderMetaMap, allTasks, pendingTasks)
+    taskList.value = pendingTasks
+    processList.value = buildProcessRows(activeOrderNo ? allTasks.filter(item => item.productionOrderNo === activeOrderNo) : allTasks)
+  } catch (error: any) {
+    ElMessage.error(error.message || '加载派工数据失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  await loadData()
+})
 </script>
 
 <style scoped>
 .production-dispatch-container {
   padding: 20px;
 }
-.card-header {
+
+.header-actions {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 10px;
 }
+
 .header-tip {
   color: #909399;
   font-size: 14px;
 }
-.section-title {
-  font-size: 16px;
-  font-weight: bold;
-  color: #303133;
-  margin-bottom: 15px;
-  padding-left: 10px;
-  border-left: 4px solid #409EFF;
+
+.shift-time-tip {
+  margin-bottom: 10px;
+  color: #606266;
+  font-size: 13px;
 }
+
 .mb-20 {
   margin-bottom: 20px;
 }
-.ml-10 {
-  margin-left: 10px;
-}
-.flex-row {
+
+.shift-cell {
   display: flex;
   align-items: center;
-  width: 100%;
-}
-.gap-10 {
-  gap: 10px;
-}
-.detail-section {
-  margin-top: 30px;
-  border-top: 1px solid #ebeef5;
-  padding-top: 20px;
-}
-.detail-header {
-  text-align: center;
-  font-size: 20px;
-  font-weight: bold;
-  margin-bottom: 20px;
-}
-.card-title {
-  font-weight: bold;
-}
-.bottom-actions {
-  margin-top: 20px;
-  display: flex;
-  gap: 15px;
   justify-content: center;
-  border-top: 1px dashed #dcdfe6;
-  padding-top: 20px;
+  gap: 8px;
 }
 </style>
