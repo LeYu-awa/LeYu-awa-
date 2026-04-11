@@ -166,6 +166,8 @@ func InitRoutes(r *gin.Engine) {
 	scheduleGroup := r.Group("/api/schedule")
 	scheduleGroup.Use(middleware.JWTAuth())
 	{
+		scheduleGroup.GET("/machines", controller.ListScheduleMachines)
+		scheduleGroup.POST("/machines", controller.SaveScheduleMachines)
 		scheduleGroup.POST("/save", controller.SaveSchedule)
 		scheduleGroup.POST("/generate-today", controller.GenerateToday)
 	}

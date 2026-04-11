@@ -267,7 +267,14 @@ import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { processStepsList } from '@/api/processRoute'
-import { processTaskGenerate, processTaskList, scheduleGenerateToday, scheduleSave } from '@/api/processTask'
+import {
+  processTaskGenerate,
+  processTaskList,
+  scheduleGenerateToday,
+  scheduleMachineList,
+  scheduleMachineSave,
+  scheduleSave
+} from '@/api/processTask'
 import { productionOrderList } from '@/api/production'
 
 type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger' | undefined
@@ -335,6 +342,7 @@ const router = useRouter()
 
 const DATE_WINDOW_DAYS = 15
 const SHIFTS = ['白班', '中班', '夜班']
+const ORDER_STORAGE_KEY = 'production-plan:last-order'
 
 const orderForm = reactive({
   productionOrderNo: '',
@@ -366,6 +374,7 @@ const syncingOrderContext = ref(false)
 
 const draftAssignments = reactive<Record<string, DraftAssignment>>({})
 const machineAllocations = reactive<Record<number, string[]>>({})
+const machineDirty = ref(false)
 
 const statusDialogVisible = ref(false)
 const dialogStatusChoice = ref<'pending' | 'unplanned'>('pending')
@@ -419,6 +428,32 @@ function getTodayISO() {
 
 function uniqueStrings(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)))
+}
+
+function getRememberedOrderNo() {
+  return localStorage.getItem(ORDER_STORAGE_KEY) || ''
+}
+
+function rememberOrderNo(orderNo: string) {
+  if (orderNo) {
+    localStorage.setItem(ORDER_STORAGE_KEY, orderNo)
+  } else {
+    localStorage.removeItem(ORDER_STORAGE_KEY)
+  }
+}
+
+async function syncRouteOrderNo(orderNo: string) {
+  const current = String(route.query.orderNo || '')
+  if (!orderNo || current === orderNo) {
+    return
+  }
+  await router.replace({
+    path: route.path,
+    query: {
+      ...route.query,
+      orderNo
+    }
+  })
 }
 
 function calculatePlanInput() {
@@ -486,10 +521,15 @@ async function fetchProcessRoutes(processCode: string) {
 }
 
 function normalizeTaskRecord(task: any): ProcessTaskRecord {
+  const taskStatus = String(task?.dispatch_status || '')
+  const rawShift = String(task?.shift || '').trim()
+  const rawDispatchShift = String(task?.dispatch_shift || '').trim()
+  const scheduleShift = taskStatus === 'done' ? rawDispatchShift || rawShift : rawShift
+
   return {
     ...task,
     taskDateISO: formatDateISO(task?.task_date),
-    displayShift: task?.dispatch_shift || task?.shift || '',
+    displayShift: scheduleShift,
     displayMachine: task?.machine_name || ''
   }
 }
@@ -512,16 +552,76 @@ async function loadOrderScheduleData() {
   updateDateWindowStart(normalized)
 }
 
-function initializeMachineAllocations() {
+async function fetchSavedMachines() {
+  const map: Record<number, string[]> = {}
+  if (!orderForm.productionOrderNo) {
+    return map
+  }
+  try {
+    const res = await scheduleMachineList({ production_order_no: orderForm.productionOrderNo })
+    if (res.code !== 200 || !Array.isArray(res.data)) {
+      return map
+    }
+    res.data.forEach((item: any) => {
+      const sequence = Number(item?.sequence)
+      if (!sequence) {
+        return
+      }
+      const machineNames = uniqueStrings(Array.isArray(item?.machine_names) ? item.machine_names : [])
+      if (machineNames.length > 0) {
+        map[sequence] = machineNames
+      }
+    })
+  } catch (_) {}
+  return map
+}
+
+function initializeMachineAllocations(savedMachineMap: Record<number, string[]> = {}) {
   clearMachineAllocations()
   processRoutes.value.forEach(step => {
-    const savedMachines = uniqueStrings(
+    const machinesFromSavedConfig = uniqueStrings(savedMachineMap[step.sequence] || [])
+    const machinesFromTask = uniqueStrings(
       displayTasks.value
         .filter(task => task.sequence === step.sequence)
         .map(task => task.machine_name || '')
     )
-    machineAllocations[step.sequence] = savedMachines.length > 0 ? savedMachines : ['机台1']
+    const mergedMachines = machinesFromSavedConfig.length > 0 ? machinesFromSavedConfig : machinesFromTask
+    machineAllocations[step.sequence] = mergedMachines.length > 0 ? mergedMachines : ['机台1']
   })
+  machineDirty.value = false
+}
+
+function buildMachinePayload() {
+  const machines = processRoutes.value.map(step => {
+    const machineNames = uniqueStrings(machineAllocations[step.sequence] || [])
+    return {
+      sequence: step.sequence,
+      machine_names: machineNames.length > 0 ? machineNames : ['机台1']
+    }
+  })
+
+  return {
+    production_order_no: orderForm.productionOrderNo,
+    machines
+  }
+}
+
+async function saveMachineAllocationsIfNeeded(force = false) {
+  if (!orderForm.productionOrderNo) {
+    return true
+  }
+  if (!force && !machineDirty.value) {
+    return true
+  }
+
+  const payload = buildMachinePayload()
+  const res = await scheduleMachineSave(payload)
+  if (res.code !== 200) {
+    ElMessage.error(res.message || '机台配置保存失败')
+    return false
+  }
+  machineDirty.value = false
+  return true
 }
 
 function refreshValidationErrors() {
@@ -817,6 +917,7 @@ function nextMachineName(sequence: number) {
 function handleAddMachineToProcess(row: PlanRow) {
   const currentMachines = machineAllocations[row.sequence] || ['机台1']
   machineAllocations[row.sequence] = [...currentMachines, nextMachineName(row.sequence)]
+  machineDirty.value = true
   rebuildPlanTable()
 }
 
@@ -839,6 +940,7 @@ function handleRemoveMachine(row: PlanRow) {
   }
 
   machineAllocations[row.sequence] = currentMachines.filter(machine => machine !== row.machineName)
+  machineDirty.value = true
   rebuildPlanTable()
 }
 
@@ -858,7 +960,7 @@ function buildSchedulePayload() {
         task =>
           task.sequence === draft.sequence &&
           task.taskDateISO === draft.plan_date &&
-          (task.shift || task.displayShift) === draft.shift &&
+          task.displayShift === draft.shift &&
           task.machine_name === draft.machine_name
       )
       const task = matchedTask || taskLookupBySequence.value.get(draft.sequence)
@@ -878,8 +980,40 @@ function buildSchedulePayload() {
     .filter(Boolean)
 }
 
+async function prepareSchedulePayload() {
+  let payload = buildSchedulePayload()
+  const draftCount = Object.keys(draftAssignments).length
+
+  if (draftCount > 0 && payload.length === 0) {
+    await ensureProcessTasks()
+    payload = buildSchedulePayload()
+  }
+
+  if (draftCount > 0 && payload.length !== draftCount) {
+    return {
+      ok: false,
+      payload,
+      message: '排班草稿与可保存任务不一致，请刷新后重试。'
+    }
+  }
+
+  if (draftCount > 0 && payload.length === 0) {
+    return {
+      ok: false,
+      payload,
+      message: '未找到可保存的排班任务，请先生成工序任务。'
+    }
+  }
+
+  return {
+    ok: true,
+    payload
+  }
+}
+
 async function handleSave() {
-  if (Object.keys(draftAssignments).length === 0) {
+  const hasDraftChanges = Object.keys(draftAssignments).length > 0
+  if (!hasDraftChanges && !machineDirty.value) {
     ElMessage.warning('没有需要保存的修改。')
     return
   }
@@ -888,16 +1022,32 @@ async function handleSave() {
     if (!validatePlanContext(true)) {
       return
     }
-    const payload = buildSchedulePayload()
-    const res = await scheduleSave(payload as any)
-    if (res.code === 200) {
-      ElMessage.success('保存成功')
-      clearDraftAssignments()
-      await loadOrderScheduleData()
-      rebuildPlanTable()
-    } else {
-      ElMessage.error(res.message || '保存失败')
+
+    const machineSaved = await saveMachineAllocationsIfNeeded()
+    if (!machineSaved) {
+      return
     }
+
+    if (hasDraftChanges) {
+      const prepared = await prepareSchedulePayload()
+      if (!prepared.ok) {
+        ElMessage.warning(prepared.message)
+        return
+      }
+      const payload = prepared.payload
+      const res = await scheduleSave(payload as any)
+      if (res.code !== 200) {
+        ElMessage.error(res.message || '保存失败')
+        return
+      }
+    }
+
+    await loadOrderScheduleData()
+    const savedMachineMap = await fetchSavedMachines()
+    initializeMachineAllocations(savedMachineMap)
+    rebuildPlanTable()
+    clearDraftAssignments()
+    ElMessage.success('保存成功')
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
   }
@@ -911,8 +1061,18 @@ async function generateTodayTasks() {
   }
 
   try {
+    const machineSaved = await saveMachineAllocationsIfNeeded()
+    if (!machineSaved) {
+      return
+    }
+
     if (Object.keys(draftAssignments).length > 0) {
-      const payload = buildSchedulePayload()
+      const prepared = await prepareSchedulePayload()
+      if (!prepared.ok) {
+        ElMessage.warning(prepared.message)
+        return
+      }
+      const payload = prepared.payload
       const res = await scheduleSave(payload as any)
       if (res.code !== 200) {
         ElMessage.error(res.message || '保存并生成任务失败')
@@ -939,7 +1099,8 @@ async function loadOrderContext(order: any) {
     fillOrderForm(order)
     clearDraftAssignments()
     await Promise.allSettled([fetchProcessRoutes(orderForm.processCode), loadOrderScheduleData()])
-    initializeMachineAllocations()
+    const savedMachineMap = await fetchSavedMachines()
+    initializeMachineAllocations(savedMachineMap)
     refreshValidationErrors()
     rebuildPlanTable()
   } finally {
@@ -947,13 +1108,25 @@ async function loadOrderContext(order: any) {
   }
 }
 
+async function selectOrder(
+  target: { label: string; value: string; raw: any },
+  options: { syncRoute?: boolean } = {}
+) {
+  const { syncRoute: shouldSyncRoute = true } = options
+  currentOrderNo.value = target.value
+  rememberOrderNo(target.value)
+  if (shouldSyncRoute) {
+    await syncRouteOrderNo(target.value)
+  }
+  await loadOrderContext(target.raw)
+}
+
 async function handleOrderChange(orderNo: string) {
   const target = orderOptions.value.find(item => item.value === orderNo)
   if (!target) {
     return
   }
-  currentOrderNo.value = target.value
-  await loadOrderContext(target.raw)
+  await selectOrder(target)
 }
 
 async function loadOrders() {
@@ -969,13 +1142,16 @@ async function loadOrders() {
   }))
 
   const queryOrderNo = String(route.query.orderNo || '')
-  const firstOrder = orderOptions.value.find(item => item.value === queryOrderNo) || orderOptions.value[0]
-  if (!firstOrder) {
+  const rememberedOrderNo = getRememberedOrderNo()
+  const targetOrder =
+    orderOptions.value.find(item => item.value === queryOrderNo) ||
+    orderOptions.value.find(item => item.value === rememberedOrderNo) ||
+    orderOptions.value[0]
+  if (!targetOrder) {
     return
   }
 
-  currentOrderNo.value = firstOrder.value
-  await loadOrderContext(firstOrder.raw)
+  await selectOrder(targetOrder)
 }
 
 watch(
@@ -987,8 +1163,7 @@ watch(
     }
     const target = orderOptions.value.find(item => item.value === orderNo)
     if (target) {
-      currentOrderNo.value = target.value
-      await loadOrderContext(target.raw)
+      await selectOrder(target, { syncRoute: false })
     }
   }
 )
@@ -1001,7 +1176,8 @@ watch(
     }
     clearDraftAssignments()
     await fetchProcessRoutes(newCode)
-    initializeMachineAllocations()
+    const savedMachineMap = await fetchSavedMachines()
+    initializeMachineAllocations(savedMachineMap)
     refreshValidationErrors()
     rebuildPlanTable()
   }

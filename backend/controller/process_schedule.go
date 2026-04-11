@@ -10,8 +10,8 @@ import (
 
 var processScheduleService *service.ProcessScheduleService
 
-func InitProcessScheduleService(taskRepo *repository.ProcessTaskRepository) {
-	processScheduleService = service.NewProcessScheduleService(taskRepo)
+func InitProcessScheduleService(taskRepo *repository.ProcessTaskRepository, machineRepo *repository.ProcessScheduleMachineRepository) {
+	processScheduleService = service.NewProcessScheduleService(taskRepo, machineRepo)
 }
 
 func GenerateProcessSchedule(c *gin.Context) {
@@ -35,6 +35,38 @@ func SaveSchedule(c *gin.Context) {
 		return
 	}
 	if err := processScheduleService.Save(body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "saved"})
+}
+
+func ListScheduleMachines(c *gin.Context) {
+	orderNo := c.Query("production_order_no")
+	if orderNo == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "production_order_no is required"})
+		return
+	}
+
+	list, err := processScheduleService.ListMachines(orderNo)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+}
+
+func SaveScheduleMachines(c *gin.Context) {
+	var input service.SaveScheduleMachinesInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	if input.ProductionOrderNo == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "production_order_no is required"})
+		return
+	}
+	if err := processScheduleService.SaveMachines(input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
