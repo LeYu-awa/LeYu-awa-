@@ -33,7 +33,8 @@ func GetInspectionDispatch(c *gin.Context) {
 
 func ListInspectionEntries(c *gin.Context) {
 	dispatchNo := c.Query("dispatchNo")
-	list, err := inspectionEntryService.List(dispatchNo)
+	orderNo := c.Query("orderNo")
+	list, err := inspectionEntryService.List(dispatchNo, orderNo)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

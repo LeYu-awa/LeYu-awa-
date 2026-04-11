@@ -31,7 +31,7 @@ export function inspectionCreate(data: InspectionPayload) {
   })
 }
 
-export function inspectionList(params?: { dispatchNo?: string }) {
+export function inspectionList(params?: { dispatchNo?: string; orderNo?: string }) {
   return request({
     url: '/api/inspection',
     method: 'get',

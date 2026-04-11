@@ -482,7 +482,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 	}
 
 	if s.inspectionRepo != nil {
-		inspections, insErr := s.inspectionRepo.FindAll("")
+		inspections, insErr := s.inspectionRepo.FindAll("", "")
 		if insErr != nil {
 			return nil, insErr
 		}

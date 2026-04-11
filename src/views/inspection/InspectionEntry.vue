@@ -178,52 +178,16 @@
       destroy-on-close
     >
       <el-form :model="manualForm" label-width="120px" :rules="manualRules" ref="manualFormRef">
-        <el-divider content-position="left">基础信息</el-divider>
+        <el-divider content-position="left">最近检验记录同款字段</el-divider>
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="生产单号" prop="orderNo">
-              <el-input v-model="manualForm.orderNo" placeholder="请输入生产单号" />
+            <el-form-item label="派工时间" prop="inspectionDate">
+              <el-date-picker v-model="manualForm.inspectionDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="派工单号" prop="dispatchNo">
               <el-input v-model="manualForm.dispatchNo" placeholder="请输入派工单号" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="产品名称" prop="productName">
-              <el-input v-model="manualForm.productName" placeholder="请输入产品名称" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="规格型号" prop="specification">
-              <el-input v-model="manualForm.specification" placeholder="请输入规格型号" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="当前工序" prop="processName">
-              <el-input v-model="manualForm.processName" placeholder="请输入工序名称" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="操作人员" prop="operatorName">
-              <el-input v-model="manualForm.operatorName" placeholder="请输入操作人" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="派工日期" prop="dispatchDate">
-              <el-date-picker v-model="manualForm.dispatchDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="派工数量" prop="dispatchQuantity">
-              <el-input-number v-model="manualForm.dispatchQuantity" :min="0" style="width: 100%" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -267,7 +231,7 @@
         <el-row :gutter="20">
           <el-col :span="8">
             <el-form-item label="不合格数">
-              <span class="text-danger" style="font-weight: bold; font-size: 18px">{{ manualForm.totalQty - manualForm.qualifiedQty }}</span>
+              <span class="text-danger" style="font-weight: bold; font-size: 18px">{{ manualUnqualifiedQty }}</span>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -275,9 +239,14 @@
               <span :class="manualPassRateStatus" style="font-weight: bold; font-size: 18px">{{ manualPassRateDisplay }}</span>
             </el-form-item>
           </el-col>
+          <el-col :span="8">
+            <el-form-item label="不良率">
+              <span class="text-danger" style="font-weight: bold; font-size: 18px">{{ manualDefectRateDisplay }}</span>
+            </el-form-item>
+          </el-col>
         </el-row>
-        <el-form-item label="不良描述" prop="defects">
-          <el-input v-model="manualForm.defects" type="textarea" placeholder="异常原因..." />
+        <el-form-item label="备注" prop="remark">
+          <el-input v-model="manualForm.remark" type="textarea" placeholder="异常原因..." />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -345,24 +314,41 @@ const manualFormRef = ref()
 const manualForm = reactive({
   orderNo: '',
   dispatchNo: '',
-  productName: '',
-  specification: '',
-  processName: '',
-  operatorName: '',
-  dispatchDate: '',
-  dispatchQuantity: 0,
+  inspectionDate: '',
   thickness: '',
   tolerance: '',
   inspector: '',
   totalQty: 0,
   qualifiedQty: 0,
-  defects: ''
+  remark: ''
 })
 
+const validateTotalQty = (_rule: any, value: number, callback: (error?: Error) => void) => {
+  if (value > 0) {
+    callback()
+    return
+  }
+  callback(new Error('检验数量必须大于0'))
+}
+
+const validateQualifiedQty = (_rule: any, value: number, callback: (error?: Error) => void) => {
+  if (value < 0) {
+    callback(new Error('合格数量不能小于0'))
+    return
+  }
+  if (value > manualForm.totalQty) {
+    callback(new Error('合格数量不能大于检验数量'))
+    return
+  }
+  callback()
+}
+
 const manualRules = {
-  orderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
   dispatchNo: [{ required: true, message: '请输入派工单号', trigger: 'blur' }],
-  inspector: [{ required: true, message: '请输入检验员', trigger: 'blur' }]
+  inspectionDate: [{ required: true, message: '请选择派工时间', trigger: 'change' }],
+  inspector: [{ required: true, message: '请输入检验员', trigger: 'blur' }],
+  totalQty: [{ validator: validateTotalQty, trigger: 'change' }],
+  qualifiedQty: [{ validator: validateQualifiedQty, trigger: 'change' }]
 }
 
 const manualPassRateDisplay = computed(() => {
@@ -377,22 +363,27 @@ const manualPassRateStatus = computed(() => {
   return rate >= 98 ? 'text-success' : 'text-danger'
 })
 
+const manualUnqualifiedQty = computed(() => {
+  const diff = manualForm.totalQty - manualForm.qualifiedQty
+  return diff > 0 ? diff : 0
+})
+
+const manualDefectRateDisplay = computed(() => {
+  if (manualForm.totalQty === 0) return '0%'
+  return ((manualUnqualifiedQty.value / manualForm.totalQty) * 100).toFixed(2) + '%'
+})
+
 const showManualEntry = () => {
   Object.assign(manualForm, {
     orderNo: currentOrderNo.value || '',
     dispatchNo: '',
-    productName: '',
-    specification: '',
-    processName: '',
-    operatorName: '',
-    dispatchDate: dayjs().format('YYYY-MM-DD'),
-    dispatchQuantity: 0,
+    inspectionDate: dayjs().format('YYYY-MM-DD'),
     thickness: '',
     tolerance: '',
     inspector: '',
     totalQty: 0,
     qualifiedQty: 0,
-    defects: ''
+    remark: ''
   })
   manualDialogVisible.value = true
 }
@@ -403,35 +394,54 @@ const submitManualEntry = async () => {
     if (valid) {
       submitLoading.value = true
       try {
+        if (!manualForm.orderNo && currentOrderNo.value) {
+          manualForm.orderNo = currentOrderNo.value
+        }
+        if (!manualForm.orderNo) {
+          try {
+            const dispatchRes = await inspectionDispatch(manualForm.dispatchNo)
+            if (dispatchRes.code === 200 && dispatchRes.data?.order_no) {
+              manualForm.orderNo = dispatchRes.data.order_no
+            }
+          } catch (e) {}
+        }
+        if (!manualForm.orderNo) {
+          ElMessage.warning('请先在右侧选择当前订单，或输入有效派工单号')
+          return
+        }
+
         const params = {
           厚度: manualForm.thickness,
           公差: manualForm.tolerance
         }
+        const normalizedTotalQty = Math.max(manualForm.totalQty, manualForm.qualifiedQty)
         const payload = {
           dispatchNo: manualForm.dispatchNo,
           orderNo: manualForm.orderNo,
-          productName: manualForm.productName,
-          specification: manualForm.specification,
-          dispatchQuantity: manualForm.dispatchQuantity,
-          operatorName: manualForm.operatorName,
+          productName: '',
+          specification: '',
+          dispatchQuantity: normalizedTotalQty,
+          teamName: '',
+          operatorName: manualForm.inspector,
           result: parseFloat(manualPassRateDisplay.value) >= 98 ? '合格' : '不合格',
           qualifiedQty: manualForm.qualifiedQty,
-          unqualifiedQty: manualForm.totalQty - manualForm.qualifiedQty,
+          unqualifiedQty: normalizedTotalQty - manualForm.qualifiedQty,
           processParams: JSON.stringify(params),
-          remark: manualForm.defects,
-          inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
+          remark: manualForm.remark,
+          inspectionDate: manualForm.inspectionDate
         }
 
         const res = await inspectionCreate(payload)
         if (res.code === 200) {
           ElMessage.success('手动录入提交成功')
           manualDialogVisible.value = false
-          fetchHistory()
+          fetchHistory(manualForm.orderNo || currentOrderNo.value)
         } else {
           ElMessage.error(res.message || '提交失败')
         }
       } catch (error: any) {
-        ElMessage.error('提交报错: ' + error.message)
+        const backendMsg = error?.response?.data?.message
+        ElMessage.error(backendMsg || ('提交报错: ' + error.message))
       } finally {
         submitLoading.value = false
       }
@@ -497,6 +507,7 @@ const selectOrder = async (orderNo: string) => {
   currentOrderNo.value = orderNo
   currentDispatchNo.value = ''
   isInfoLoaded.value = false
+  fetchHistory(orderNo)
   
   try {
     // 获取该订单下的派工任务
@@ -552,6 +563,7 @@ const handleScan = async () => {
         currentOrderNo.value = dispatchInfo.orderNo
         fetchOrderTasks(dispatchInfo.orderNo)
       }
+      fetchHistory(dispatchInfo.orderNo)
       currentDispatchNo.value = data.dispatch_no
       
       ElMessage.success('数据加载成功')
@@ -588,24 +600,33 @@ const extractParam = (paramsJson: any, key: string) => {
 }
 
 const submitEntry = async () => {
+  if (!dispatchInfo.dispatchNo) {
+    ElMessage.warning('请先扫描或选择派工单号')
+    return
+  }
   if (!entryForm.inspector) {
     ElMessage.warning('请输入检验员姓名')
+    return
+  }
+  if (entryForm.totalQty <= 0) {
+    ElMessage.warning('检验数量必须大于0')
     return
   }
 
   submitLoading.value = true
   try {
+    const unqualifiedQty = Math.max(entryForm.totalQty - entryForm.qualifiedQty, 0)
     const payload = {
       dispatchNo: dispatchInfo.dispatchNo,
       orderNo: dispatchInfo.orderNo,
       productName: dispatchInfo.productName,
       specification: dispatchInfo.specification,
       dispatchQuantity: dispatchInfo.dispatchQuantity,
-      teamName: '', 
-      operatorName: dispatchInfo.operatorName,
+      teamName: dispatchInfo.processName,
+      operatorName: entryForm.inspector,
       result: parseFloat(passRateDisplay.value) >= 98 ? '合格' : '不合格',
       qualifiedQty: entryForm.qualifiedQty,
-      unqualifiedQty: entryForm.totalQty - entryForm.qualifiedQty,
+      unqualifiedQty: unqualifiedQty,
       remark: entryForm.defects,
       inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
     }
@@ -614,7 +635,7 @@ const submitEntry = async () => {
     if (res.code === 200) {
       ElMessage.success('提交成功')
       resetForm()
-      fetchHistory()
+      fetchHistory(dispatchInfo.orderNo || currentOrderNo.value)
     } else {
       ElMessage.error(res.message || '提交失败')
     }
@@ -649,9 +670,10 @@ const resetForm = () => {
   })
 }
 
-const fetchHistory = async () => {
+const fetchHistory = async (orderNo?: string) => {
   try {
-    const res = await inspectionList()
+    const targetOrderNo = orderNo || currentOrderNo.value
+    const res = await inspectionList(targetOrderNo ? { orderNo: targetOrderNo } : undefined)
     if (res.code === 200) {
       historyList.value = res.data || []
     }
@@ -676,7 +698,6 @@ const getRateClass = (q: number, t: number) => {
 
 onMounted(() => {
   fetchOrders()
-  fetchHistory()
 })
 </script>
 
