@@ -1,12 +1,10 @@
 <template>
   <div class="role-management">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>角色管理</span>
-          <el-button type="primary">新增角色</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">角色管理</div>
+        <el-button type="primary">新增角色</el-button>
+      </div>
       <el-table :data="roleList" style="width: 100%">
         <el-table-column prop="role_id" label="ID" width="80" />
         <el-table-column prop="role_name" label="角色名称" />
@@ -48,9 +46,17 @@ onMounted(() => {
 .role-management {
   padding: 20px;
 }
-.card-header {
+
+.page-title-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
 }
 </style>

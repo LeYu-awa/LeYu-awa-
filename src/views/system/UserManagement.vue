@@ -1,12 +1,10 @@
 <template>
   <div class="user-management">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>用户管理</span>
-          <el-button type="primary">新增用户</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">用户管理</div>
+        <el-button type="primary">新增用户</el-button>
+      </div>
       <el-table :data="userList" style="width: 100%">
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="username" label="用户名" />
@@ -55,9 +53,17 @@ onMounted(() => {
 .user-management {
   padding: 20px;
 }
-.card-header {
+
+.page-title-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
 }
 </style>

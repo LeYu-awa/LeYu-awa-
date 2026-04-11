@@ -16,7 +16,7 @@
         <div class="form-section">
           <div class="section-title">基础信息</div>
           <el-row :gutter="30">
-            <el-col :span="12">
+            <el-col :xs="24" :sm="12">
               <el-form-item label="入库类别" prop="category">
                 <el-radio-group v-model="stockInForm.category">
                   <el-radio label="self_made">自制</el-radio>
@@ -24,7 +24,7 @@
                 </el-radio-group>
               </el-form-item>
             </el-col>
-            <el-col :span="12">
+            <el-col :xs="24" :sm="12">
               <el-form-item label="入库单号">
                 <template #label>
                   <span>入库单号</span>
@@ -41,7 +41,7 @@
         <div class="form-section">
           <div class="section-title">订单关联</div>
           <el-row :gutter="30">
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="生产单号" prop="orderNo">
                 <el-select
                   v-model="stockInForm.orderNo"
@@ -59,12 +59,12 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="客户名称">
                 <el-input v-model="currentOrder.customerName" disabled />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="产品名称">
                 <el-input v-model="currentOrder.productName" disabled />
               </el-form-item>
@@ -72,17 +72,17 @@
           </el-row>
 
           <el-row :gutter="30">
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="规格型号">
                 <el-input v-model="currentOrder.specification" disabled />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="单位">
                 <el-input v-model="currentOrder.unit" disabled />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="入库数量" prop="quantity">
                 <el-input-number
                   v-model="stockInForm.quantity"
@@ -101,7 +101,7 @@
         <div class="form-section">
           <div class="section-title">仓库详情</div>
           <el-row :gutter="30">
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="入库日期" prop="stockDate">
                 <el-date-picker
                   v-model="stockInForm.stockDate"
@@ -113,7 +113,7 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="仓库" prop="warehouse">
                 <el-select v-model="stockInForm.warehouse" placeholder="请选择仓库" style="width: 100%">
                   <el-option label="成品仓 A" value="wh001" />
@@ -121,7 +121,7 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :xs="24" :sm="8">
               <el-form-item label="操作员" prop="operator">
                 <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
                   <el-option

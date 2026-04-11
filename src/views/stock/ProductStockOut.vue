@@ -14,7 +14,7 @@
       <div class="query-section">
         <el-form :model="searchForm" label-width="80px" label-position="right">
           <el-row :gutter="20">
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="规格(mm)">
                 <el-select
                   v-model="searchForm.specification"
@@ -34,7 +34,7 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="材料名称">
                 <el-select
                   v-model="searchForm.materialName"
@@ -54,7 +54,7 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="产品类型">
                 <el-select
                   v-model="searchForm.productType"
@@ -74,15 +74,15 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="生产单号">
                 <el-input v-model="searchForm.workOrderNo" placeholder="输入生产单号" clearable @keyup.enter="handleSearch" />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row class="mt-20 flex-end">
-            <el-button type="primary" icon="Search" @click="handleSearch" style="width: 120px">查询</el-button>
-            <el-button icon="Refresh" @click="resetSearch">重置</el-button>
+            <el-button type="primary" icon="Search" @click="handleSearch" class="mobile-full-width">查询</el-button>
+            <el-button icon="Refresh" @click="resetSearch" class="mobile-full-width">重置</el-button>
           </el-row>
         </el-form>
       </div>
@@ -480,6 +480,18 @@ const handleCurrentChange = (val: number) => {
   justify-content: flex-end;
   gap: 10px;
   align-items: flex-end;
+}
+
+@media screen and (max-width: 768px) {
+  .mobile-full-width {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-top: 10px;
+  }
+  .flex-end {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .pagination-container {

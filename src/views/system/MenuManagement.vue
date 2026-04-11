@@ -1,12 +1,10 @@
 <template>
   <div class="menu-management">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>菜单管理</span>
-          <el-button type="primary">新增菜单</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">菜单管理</div>
+        <el-button type="primary">新增菜单</el-button>
+      </div>
       <el-table :data="menuList" style="width: 100%" row-key="id" border :tree-props="{ children: 'children' }">
         <el-table-column prop="title" label="菜单名称" />
         <el-table-column prop="icon" label="图标" width="100">
@@ -55,9 +53,17 @@ onMounted(() => {
 .menu-management {
   padding: 20px;
 }
-.card-header {
+
+.page-title-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
 }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <div class="home-container">
     <el-row :gutter="8">
-      <el-col :span="8">
+      <el-col :xs="24" :sm="8">
         <el-card shadow="always" class="stat-card box-shadow">
           <div class="page-title">今日销售额</div>
           <div class="stat-value">
@@ -9,7 +9,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :xs="12" :sm="8" class="mobile-mt-8">
         <el-card shadow="always" class="stat-card box-shadow">
           <div class="page-title">今日销售笔数</div>
           <div class="stat-value">
@@ -17,7 +17,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :xs="12" :sm="8" class="mobile-mt-8">
         <el-card shadow="always" class="stat-card box-shadow">
           <div class="page-title">今日采购笔数</div>
           <div class="stat-value">
@@ -49,11 +49,11 @@
         </el-card>
       </el-col>
 
-      <el-col :span="12" style="margin-top: 8px;">
+      <el-col :xs="24" :sm="12" style="margin-top: 8px;">
         <SalesTrend />
       </el-col>
 
-      <el-col :span="12" style="margin-top: 8px;">
+      <el-col :xs="24" :sm="12" style="margin-top: 8px;">
         <SalesGoods />
       </el-col>
     </el-row>
@@ -160,6 +160,22 @@ onMounted(() => {
   border-right: 1px solid #f0f0f0;
   box-sizing: border-box;
   transition: all 0.3s;
+}
+
+@media screen and (max-width: 768px) {
+  .todo-item {
+    width: 33.33%;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .todo-item:nth-child(3n) {
+    border-right: none;
+  }
+  .mobile-mt-8 {
+    margin-top: 8px;
+  }
+  .stat-value {
+    font-size: 24px;
+  }
 }
 .todo-item:last-child {
   border-right: none;

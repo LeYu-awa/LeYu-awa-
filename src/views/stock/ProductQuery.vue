@@ -14,7 +14,7 @@
       <div class="query-section">
         <el-form :model="queryForm" label-width="80px" label-position="right">
           <el-row :gutter="20">
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="起始日期">
                 <el-date-picker
                   v-model="queryForm.startDate"
@@ -25,7 +25,7 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="截止日期">
                 <el-date-picker
                   v-model="queryForm.endDate"
@@ -36,7 +36,7 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="查询类型">
                 <el-select v-model="queryForm.queryType" placeholder="查询类型" style="width: 100%">
                   <el-option label="按产品" value="product" />
@@ -45,7 +45,7 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="对应客户">
                 <el-select v-model="queryForm.customer" placeholder="请选择客户" style="width: 100%" clearable>
                   <el-option label="深圳鑫振华" value="深圳鑫振华" />
@@ -56,7 +56,7 @@
           </el-row>
 
           <el-row :gutter="20" class="mt-20">
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="产品类型">
                 <el-select v-model="filterForm.productType" placeholder="请选择" clearable style="width: 100%">
                   <el-option label="BF33单抛片" value="BF33单抛片" />
@@ -64,19 +64,19 @@
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="规格(mm)">
                 <el-input v-model="filterForm.spec" placeholder="请输入规格" clearable />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="材料名称">
                 <el-input v-model="filterForm.materialName" placeholder="请输入名称" clearable />
               </el-form-item>
             </el-col>
-            <el-col :span="6" class="flex-end">
-              <el-button type="primary" icon="Search" @click="handleSearch" style="width: 120px">查询</el-button>
-              <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-col :xs="24" :sm="12" :md="6" class="flex-end mobile-mt-20">
+              <el-button type="primary" icon="Search" @click="handleSearch" class="mobile-full-width">查询</el-button>
+              <el-button icon="Refresh" @click="resetQuery" class="mobile-full-width">重置</el-button>
             </el-col>
           </el-row>
         </el-form>
@@ -315,6 +315,21 @@ const handleCurrentChange = (val: number) => {
   justify-content: flex-end;
   gap: 10px;
   align-items: flex-end;
+}
+
+@media screen and (max-width: 768px) {
+  .mobile-mt-20 {
+    margin-top: 10px;
+  }
+  .mobile-full-width {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-top: 10px;
+  }
+  .flex-end {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .low-stock {

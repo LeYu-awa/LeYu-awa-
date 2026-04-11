@@ -52,28 +52,29 @@
       title="材料库存录入"
       width="800px"
       top="8vh"
+      :fullscreen="isMobile"
     >
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="20">
           <!-- 第一行：厂家信息 -->
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="厂家" prop="supplierName">
               <el-input v-model="form.supplierName" placeholder="请输入厂家名称" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="供应商编码" prop="supplierCode">
               <el-input v-model="form.supplierCode" placeholder="请输入供应商编码" />
             </el-form-item>
           </el-col>
 
           <!-- 第二行：物料基础信息 -->
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="物料编码" prop="materialCode">
               <el-input v-model="form.materialCode" placeholder="请输入物料编码" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="材料类型" prop="materialCategory">
               <el-select v-model="form.materialCategory" style="width: 100%">
                 <el-option label="原材料" value="raw_material" />
@@ -83,48 +84,48 @@
           </el-col>
 
           <!-- 第三行：产品与规格 -->
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="产品类型" prop="productType">
               <el-input v-model="form.productType" placeholder="请输入产品类型" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="材料名称" prop="materialName">
               <el-input v-model="form.materialName" placeholder="请输入材料名称" />
             </el-form-item>
           </el-col>
 
           <!-- 第四行：规格与单位 -->
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="规格(mm)" prop="spec">
               <el-input v-model="form.spec" placeholder="请输入规格" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="单位" prop="unit">
               <el-input v-model="form.unit" placeholder="请输入单位" />
             </el-form-item>
           </el-col>
 
           <!-- 第五行：库存与预警 -->
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="入库数量" prop="inboundQty">
               <el-input-number v-model="form.inboundQty" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="最低库存量" prop="minStock">
               <el-input-number v-model="form.minStock" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
 
           <!-- 第六行：单价与金额 -->
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="单价" prop="unitPrice">
               <el-input-number v-model="form.unitPrice" :min="0" :precision="4" style="width: 100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :sm="12">
             <el-form-item label="金额">
               <el-input :model-value="displayAmount" disabled />
             </el-form-item>
@@ -147,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import dayjs from 'dayjs'
@@ -156,6 +157,11 @@ import { materialStockList, materialInCreate, type MaterialInboundPayload } from
 
 const loading = ref(false)
 const tableData = ref<any[]>([])
+const isMobile = ref(false)
+
+const checkMobile = () => {
+  isMobile.value = window.innerWidth <= 768
+}
 
 const fetchList = async () => {
   loading.value = true
@@ -265,7 +271,13 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 }
 
 onMounted(() => {
+  checkMobile()
+  window.addEventListener('resize', checkMobile)
   fetchList()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', checkMobile)
 })
 </script>
 
