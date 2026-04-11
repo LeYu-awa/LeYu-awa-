@@ -24,9 +24,11 @@ type CreateProductStockInInput struct {
 	Unit              string `json:"unit" binding:"required"`
 	StockInQuantity   int    `json:"stock_in_quantity" binding:"required,min=1"`
 	TotalQuantity     int    `json:"total_quantity"`
-	WarehouseLocation string `json:"warehouse_location"`
-	Remark            string `json:"remark"`
-	OperatorID        int    `json:"operator_id"`
+	WarehouseLocation string  `json:"warehouse_location"`
+	Remark            string  `json:"remark"`
+	OperatorID        int     `json:"operator_id"`
+	MinStock          int     `json:"min_stock"`
+	Price             float64 `json:"price"`
 }
 
 type UpdateProductStockInInput struct {
@@ -115,8 +117,10 @@ func CreateProductStockIn(c *gin.Context) {
 		StockInQuantity:   input.StockInQuantity,
 		TotalQuantity:     input.TotalQuantity,
 		WarehouseLocation: input.WarehouseLocation,
-		Remark:            input.Remark,
-		OperatorID:        input.OperatorID,
+		Remark:          input.Remark,
+		OperatorID:      input.OperatorID,
+		MinStock:        input.MinStock,
+		Price:           input.Price,
 	}
 	
 	stockIn, err := productStockInService.CreateStockIn(serviceInput)

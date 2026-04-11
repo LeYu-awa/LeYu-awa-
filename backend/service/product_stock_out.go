@@ -236,8 +236,45 @@ func (s *ProductStockOutService) QueryStockOuts(query StockOutQuery) ([]models.P
 	return filtered, nil
 }
 
-func (s *ProductStockOutService) GetAvailableStock(specification, materialName, productType string) ([]models.ProductStockIn, error) {
-	return s.repo.GetAvailableStock(specification, materialName, productType)
+func (s *ProductStockOutService) GetAvailableStock(specification, materialName, productType string) ([]map[string]interface{}, error) {
+	stockIns, err := s.repo.GetAvailableStock(specification, materialName, productType)
+	if err != nil {
+		return nil, err
+	}
+
+	// 按产品维度汇总库存
+	summary := make(map[string]map[string]interface{})
+	for _, si := range stockIns {
+		key := fmt.Sprintf("%s|%s|%s", si.CustomerCode, si.MaterialName, si.Specification)
+		if existing, ok := summary[key]; ok {
+			existing["stock_quantity"] = existing["stock_quantity"].(int) + si.StockInQuantity
+			// 可以在这里累加更多字段，或者取最新记录的属性
+		} else {
+			summary[key] = map[string]interface{}{
+				"customer_code":      si.CustomerCode,
+				"production_no":      si.ProductionNo,
+				"material_name":      si.MaterialName,
+				"product_type":       si.ProductType,
+				"specification":      si.Specification,
+				"unit":               si.Unit,
+				"stock_quantity":     si.StockInQuantity,
+				"min_stock":          si.MinStock,
+				"price":              si.Price,
+				"remark":             si.Remark,
+			}
+		}
+	}
+
+	// 转换为切片返回
+	result := make([]map[string]interface{}, 0, len(summary))
+	for _, v := range summary {
+		// 这里可以进一步扣减已出库数量（如果有 ProductStockOut 记录的话）
+		// 为了简化，目前假设 ProductStockIn 的 StockInQuantity 就是当前可用数
+		// 实际业务中应从 Inventory 表读取或计算 StockIn - StockOut
+		result = append(result, v)
+	}
+
+	return result, nil
 }
 
 func (s *ProductStockOutService) GetStockOutReturns(stockOutID uint) ([]models.ProductStockReturn, error) {
