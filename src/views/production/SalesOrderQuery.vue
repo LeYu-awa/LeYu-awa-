@@ -58,6 +58,7 @@
         border
         stripe
         style="width: 100%"
+        height="100%"
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
       >
@@ -67,6 +68,7 @@
             :prop="col.prop"
             :label="col.label"
             :width="col.width"
+            :min-width="col.minWidth"
             :sortable="col.sortable"
           >
             <template v-if="col.prop === 'pendingQty'" #default="scope">
@@ -127,12 +129,12 @@ const salesData = ref<any[]>([])
 
 const showColumnSetting = ref(false)
 const allColumns = [
-  { prop: 'customerName', label: '客户名称', width: '120', visible: true },
+  { prop: 'customerName', label: '客户名称', minWidth: '150', visible: true },
   { prop: 'productionOrderNo', label: '生产订单号', width: '140', sortable: true, visible: true },
   { prop: 'purchaseOrderNo', label: '采购单号', width: '140', visible: true },
   { prop: 'customerMaterialNo', label: '客户物料号', width: '140', visible: true },
-  { prop: 'productName', label: '产品名称', width: '120', visible: true },
-  { prop: 'productSpec', label: '产品规格', width: '150', visible: true },
+  { prop: 'productName', label: '产品名称', minWidth: '150', visible: true },
+  { prop: 'productSpec', label: '产品规格', minWidth: '200', visible: true },
   { prop: 'orderQuantity', label: '订单数量', width: '100', sortable: true, visible: true },
   { prop: 'price', label: '单价', width: '80', visible: true },
   { prop: 'deliveredQty', label: '已交数量', width: '100', visible: true },
@@ -239,17 +241,34 @@ onMounted(() => {
 <style scoped>
 .sales-order-query-container {
   padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.sales-order-query-container :deep(.el-card) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.sales-order-query-container :deep(.el-card__body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow: hidden;
 }
 .query-area {
   background-color: #f5f7fa;
   padding: 12px;
   border-radius: 4px;
   margin-bottom: 20px;
+  flex-shrink: 0;
 }
 .pagination-container {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 .text-danger {
   color: #F56C6C;

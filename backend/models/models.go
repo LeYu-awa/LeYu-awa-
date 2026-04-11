@@ -114,15 +114,6 @@ type ProcessTask struct {
 	DispatchTime      *time.Time `gorm:"column:dispatch_time;comment:派工时间" json:"dispatch_time,omitempty"`
 }
 
-type ProcessScheduleMachine struct {
-	BaseModel
-	ConfigID          int    `gorm:"primaryKey;autoIncrement;column:config_id" json:"config_id"`
-	ProductionOrderNo string `gorm:"size:50;index:idx_psm_order_seq_sort,priority:1;index:idx_psm_unique_machine,priority:1;column:production_order_no" json:"production_order_no"`
-	Sequence          int    `gorm:"index:idx_psm_order_seq_sort,priority:2;index:idx_psm_unique_machine,priority:2;column:sequence" json:"sequence"`
-	MachineName       string `gorm:"size:50;index:idx_psm_unique_machine,priority:3;column:machine_name" json:"machine_name"`
-	SortOrder         int    `gorm:"index:idx_psm_order_seq_sort,priority:3;column:sort_order" json:"sort_order"`
-}
-
 type ProcessCatalog struct {
 	BaseModel
 	CatalogID   int    `gorm:"primaryKey;autoIncrement;column:catalog_id" json:"catalog_id"`
@@ -219,9 +210,9 @@ type QualityStandard struct {
 // QualityInspection 质量检验表
 type QualityInspection struct {
 	BaseModel
-	InspectionID int `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:检验ID" json:"inspection_id"`
+	InspectionID       int                 `gorm:"primaryKey;autoIncrement;column:inspection_id;comment:检验ID" json:"inspection_id"`
 
-	InspectionEntryID  int                 `gorm:"index;column:inspection_entry_id;comment:inspection_entry_id" json:"inspection_entry_id"`
+	InspectionEntryID int                 `gorm:"index;column:inspection_entry_id;comment:inspection_entry_id" json:"inspection_entry_id"`
 	WorkOrderID        int                 `gorm:"not null;index;column:work_order_id;comment:工单ID" json:"work_order_id"`
 	WorkOrder          *WorkOrder          `gorm:"foreignKey:WorkOrderID;references:WorkOrderID" json:"work_order,omitempty"`
 	InspectorID        int                 `gorm:"not null;column:inspector_id;comment:检验员ID" json:"inspector_id"`
@@ -482,6 +473,16 @@ type ProductionDispatch struct {
 	Remark         string           `gorm:"size:255;column:remark;comment:备注" json:"remark"`
 }
 
+// ProcessScheduleMachine 生产排程机台配置表
+type ProcessScheduleMachine struct {
+	BaseModel
+	ConfigID          int    `gorm:"primaryKey;autoIncrement;column:config_id;comment:配置ID" json:"config_id"`
+	ProductionOrderNo string `gorm:"size:50;index;column:production_order_no;comment:生产单号" json:"production_order_no"`
+	Sequence          int    `gorm:"column:sequence;comment:工序序号" json:"sequence"`
+	MachineName       string `gorm:"size:100;column:machine_name;comment:机台名称" json:"machine_name"`
+	SortOrder         int    `gorm:"column:sort_order;comment:排序" json:"sort_order"`
+}
+
 // ============================================
 // 九、产品出入库管理类（1 个表）
 // ============================================
@@ -489,7 +490,7 @@ type ProductionDispatch struct {
 // ProductStockIn 产品入库表
 type ProductStockIn struct {
 	BaseModel
-	StockInID int `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:入库ID" json:"stock_in_id"`
+	StockInID         int       `gorm:"primaryKey;autoIncrement;column:stock_in_id;comment:入库ID" json:"stock_in_id"`
 
 	InspectionID      int       `gorm:"index;column:inspection_id;comment:inspection_id" json:"inspection_id"`
 	StockInDate       time.Time `gorm:"not null;column:stock_in_date;comment:入库日期" json:"stock_in_date"`

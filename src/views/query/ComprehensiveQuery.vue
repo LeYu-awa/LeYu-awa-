@@ -39,13 +39,14 @@
       </el-form>
 
       <!-- 结果表格 -->
-      <el-table :data="tableData" border style="width: 100%" v-if="refreshTable">
+      <el-table :data="tableData" border style="width: 100%" height="100%" v-if="refreshTable">
         <template v-for="col in columns" :key="col.prop">
           <el-table-column
             v-if="col.visible"
             :prop="col.prop"
             :label="col.label"
             :width="col.width"
+            :min-width="col.minWidth"
             :sortable="col.sortable"
           >
              <template v-if="col.prop === 'status'" #default="scope">
@@ -103,9 +104,9 @@ const loading = ref(false)
 // 所有可用列定义
 const allColumns = [
   { prop: 'orderNo', label: '生产单号', width: '160', sortable: true },
-  { prop: 'customerName', label: '客户名称', width: '150', sortable: true },
-  { prop: 'productName', label: '产品名称', width: '120', sortable: false },
-  { prop: 'specification', label: '规格型号', width: '100', sortable: false },
+  { prop: 'customerName', label: '客户名称', minWidth: '150', sortable: true },
+  { prop: 'productName', label: '产品名称', minWidth: '150', sortable: false },
+  { prop: 'specification', label: '规格型号', minWidth: '120', sortable: false },
   { prop: 'productType', label: '产品类型', width: '100', sortable: false },
   { prop: 'processName', label: '工艺流程', width: '140', sortable: false },
   { prop: 'quantity', label: '订单数量', width: '100', sortable: true },
@@ -232,10 +233,32 @@ watch(visibleColumns, () => {
 </script>
 
 <style scoped>
+.comprehensive-query-container {
+  padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.comprehensive-query-container :deep(.el-card) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.comprehensive-query-container :deep(.el-card__body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow: hidden;
+}
+.demo-form-inline {
+  flex-shrink: 0;
+}
 .pagination-container {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 .column-checkbox {
   margin-bottom: 10px;
