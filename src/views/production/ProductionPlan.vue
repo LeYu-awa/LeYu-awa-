@@ -779,7 +779,11 @@ const displayTaskMap = computed(() => {
       assignment.shift
     )
     const existed = result.get(key)
-    if (!existed || assignment.task_id >= existed.task_id) {
+    if (
+      !existed ||
+      assignment.dispatch_status === 'done' ||
+      (existed.dispatch_status !== 'done' && assignment.task_id >= existed.task_id)
+    ) {
       result.set(key, assignment)
     }
   })
@@ -866,8 +870,10 @@ function objectSpanMethod({ row, columnIndex }: { row: PlanRow; columnIndex: num
 }
 
 function handleCellClick(row: PlanRow, dateISO: string) {
-  const existingTask = taskLookupBySequence.value.get(row.sequence)
-  if (existingTask?.dispatch_status === 'done') {
+  const existingAssignment = displayTaskMap.value.get(
+    buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
+  )
+  if (existingAssignment?.dispatch_status === 'done') {
     ElMessage.warning('该工序已经派工完成，不能再修改排班。')
     return
   }
