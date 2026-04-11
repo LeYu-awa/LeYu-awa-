@@ -115,8 +115,8 @@ func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*Inspection
 	return nil, errors.New("dispatch not found")
 }
 
-func (s *InspectionEntryService) List(dispatchNo string) ([]InspectionEntryVO, error) {
-	list, err := s.repo.FindAll(strings.TrimSpace(dispatchNo))
+func (s *InspectionEntryService) List(dispatchNo, orderNo string) ([]InspectionEntryVO, error) {
+	list, err := s.repo.FindAll(strings.TrimSpace(dispatchNo), strings.TrimSpace(orderNo))
 	if err != nil {
 		return nil, err
 	}
@@ -143,12 +143,36 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 		employeeRepo := repository.NewEmployeeRepository(tx)
 
 		task, taskErr := taskRepo.FindByDispatchNo(strings.TrimSpace(input.DispatchNo))
-		if taskErr != nil {
-			return errors.New("dispatch not found")
-		}
+		hasTask := taskErr == nil && task != nil
 
-		if err := applyDispatchDefaultsWithTask(&input, task, orderRepo); err != nil {
-			return err
+		if hasTask {
+			if err := applyDispatchDefaultsWithTask(&input, task, orderRepo); err != nil {
+				return err
+			}
+		} else {
+			// 手动录入兜底：允许无派工任务录入，但必须携带基本字段。
+			if input.DispatchQuantity <= 0 {
+				return errors.New("dispatch not found, and dispatchQuantity is required")
+			}
+			if strings.TrimSpace(input.OrderNo) == "" {
+				return errors.New("orderNo is required when dispatch not found")
+			}
+			if strings.TrimSpace(input.OperatorName) == "" {
+				return errors.New("operatorName is required when dispatch not found")
+			}
+			if orderRepo != nil && strings.TrimSpace(input.OrderNo) != "" {
+				if order, err := orderRepo.FindByProductionNo(input.OrderNo); err == nil {
+					if strings.TrimSpace(input.ProductName) == "" {
+						input.ProductName = order.ProductName
+					}
+					if strings.TrimSpace(input.Specification) == "" {
+						input.Specification = order.Specification
+					}
+				}
+			}
+		}
+		if strings.TrimSpace(input.TeamName) == "" {
+			input.TeamName = "检验"
 		}
 		if err := validateInspectionQty(input.DispatchQuantity, input.QualifiedQty, input.UnqualifiedQty); err != nil {
 			return err
@@ -179,8 +203,10 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 			return err
 		}
 
-		if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
-			return err
+		if hasTask {
+			if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
+				return err
+			}
 		}
 
 		if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
@@ -231,9 +257,7 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 		}
 
 		task, taskErr := taskRepo.FindByDispatchNo(strings.TrimSpace(item.DispatchNo))
-		if taskErr != nil {
-			return errors.New("dispatch not found")
-		}
+		hasTask := taskErr == nil && task != nil
 
 		item.OrderNo = strings.TrimSpace(input.OrderNo)
 		item.ProductName = strings.TrimSpace(input.ProductName)
@@ -247,8 +271,33 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 		item.ProcessParams = strings.TrimSpace(input.ProcessParams)
 		item.Remark = strings.TrimSpace(input.Remark)
 
-		if err := applyDispatchDefaultsToExistingWithTask(item, input, task, orderRepo); err != nil {
-			return err
+		if hasTask {
+			if err := applyDispatchDefaultsToExistingWithTask(item, input, task, orderRepo); err != nil {
+				return err
+			}
+		} else {
+			if item.DispatchQuantity <= 0 {
+				return errors.New("dispatchQuantity is required when dispatch not found")
+			}
+			if strings.TrimSpace(item.OrderNo) == "" {
+				return errors.New("orderNo is required when dispatch not found")
+			}
+			if strings.TrimSpace(item.OperatorName) == "" {
+				return errors.New("operatorName is required when dispatch not found")
+			}
+			if orderRepo != nil && strings.TrimSpace(item.OrderNo) != "" {
+				if order, err := orderRepo.FindByProductionNo(item.OrderNo); err == nil {
+					if strings.TrimSpace(item.ProductName) == "" {
+						item.ProductName = order.ProductName
+					}
+					if strings.TrimSpace(item.Specification) == "" {
+						item.Specification = order.Specification
+					}
+				}
+			}
+		}
+		if strings.TrimSpace(item.TeamName) == "" {
+			item.TeamName = "检验"
 		}
 
 		if strings.TrimSpace(input.InspectionDate) != "" {
@@ -267,8 +316,10 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 			return err
 		}
 
-		if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
-			return err
+		if hasTask {
+			if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
+				return err
+			}
 		}
 
 		if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
@@ -367,6 +418,9 @@ func applyDispatchDefaultsWithTask(input *InspectionEntryInput, task *models.Pro
 	if strings.TrimSpace(input.ProcessParams) == "" {
 		input.ProcessParams = task.ProcessParams
 	}
+	if strings.TrimSpace(input.TeamName) == "" {
+		input.TeamName = task.StepName
+	}
 
 	if orderRepo != nil && strings.TrimSpace(input.OrderNo) != "" {
 		if order, err := orderRepo.FindByProductionNo(input.OrderNo); err == nil {
@@ -393,6 +447,9 @@ func applyDispatchDefaultsToExistingWithTask(item *models.InspectionEntry, input
 	}
 	if strings.TrimSpace(item.ProcessParams) == "" && strings.TrimSpace(input.ProcessParams) == "" {
 		item.ProcessParams = task.ProcessParams
+	}
+	if strings.TrimSpace(item.TeamName) == "" && strings.TrimSpace(input.TeamName) == "" {
+		item.TeamName = task.StepName
 	}
 
 	if orderRepo != nil && strings.TrimSpace(item.OrderNo) != "" {

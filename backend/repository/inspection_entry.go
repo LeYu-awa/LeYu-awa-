@@ -23,11 +23,14 @@ func (r *InspectionEntryRepository) FindByDispatchNo(dispatchNo string) (*models
 	return &item, nil
 }
 
-func (r *InspectionEntryRepository) FindAll(dispatchNo string) ([]models.InspectionEntry, error) {
+func (r *InspectionEntryRepository) FindAll(dispatchNo, orderNo string) ([]models.InspectionEntry, error) {
 	var list []models.InspectionEntry
 	tx := r.DB.Model(&models.InspectionEntry{}).Order("inspection_id desc")
 	if dispatchNo != "" {
 		tx = tx.Where("dispatch_no = ?", dispatchNo)
+	}
+	if orderNo != "" {
+		tx = tx.Where("order_no = ?", orderNo)
 	}
 	err := tx.Find(&list).Error
 	return list, err
