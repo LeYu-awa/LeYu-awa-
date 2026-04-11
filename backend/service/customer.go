@@ -52,8 +52,8 @@ type UpdateCustomerInput struct {
 	Source        string `json:"source"`
 }
 
-func (s *CustomerService) GetAllCustomers() ([]models.Customer, error) {
-	return s.repo.FindAll()
+func (s *CustomerService) ListCustomers(page, pageSize int, keyword string) ([]models.Customer, int64, error) {
+	return s.repo.FindAll(page, pageSize, keyword)
 }
 
 func (s *CustomerService) GetCustomerByID(id uint) (*models.Customer, error) {

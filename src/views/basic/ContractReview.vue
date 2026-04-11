@@ -4,44 +4,114 @@
       <div class="page-title-container">
         <div class="page-title">合同评审表</div>
         <div class="header-actions">
-          <el-button type="primary" @click="handleSave">
+          <el-button @click="handleBack">
+            返回列表
+          </el-button>
+          <el-button v-if="!isViewMode" type="primary" @click="handleSave">
             <el-icon><Check /></el-icon> 保存
           </el-button>
         </div>
       </div>
 
-      <el-form :model="form" label-width="120px" class="review-form">
+      <el-form :model="form" label-width="120px" class="review-form" :disabled="isViewMode">
         <!-- 顶部信息栏 -->
         <div class="section-container">
           <el-row :gutter="20">
             <el-col :span="8">
               <el-form-item label="客户采购单号">
-                <el-input v-model="form.purchaseOrderNo" placeholder="请输入客户采购单号" />
+                <el-select
+                  v-model="form.purchaseOrderNo"
+                  filterable
+                  allow-create
+                  default-first-option
+                  placeholder="选择或输入采购单号"
+                  style="width: 100%"
+                  @change="handleOrderChange"
+                >
+                  <el-option
+                    v-for="item in productionOrders"
+                    :key="item.production_no"
+                    :label="item.production_no"
+                    :value="item.production_no"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="客户名称/代码">
-                <el-input v-model="form.customerName" placeholder="请输入客户名称或代码" />
+                <el-select
+                  v-model="form.customerName"
+                  filterable
+                  allow-create
+                  default-first-option
+                  placeholder="选择或输入客户"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in customers"
+                    :key="item.customer_id"
+                    :label="item.customer_name"
+                    :value="item.customer_name"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
-              <el-form-item label="备注">
-                <el-input v-model="form.remark" placeholder="请输入备注" />
+              <el-form-item label="交期">
+                <el-date-picker
+                  v-model="form.deliveryDate"
+                  type="date"
+                  placeholder="选择交期"
+                  style="width: 100%"
+                />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="20">
             <el-col :span="8">
               <el-form-item label="工艺编码">
-                <div class="input-with-button">
-                  <el-input v-model="form.processCode" placeholder="请选择工艺编码" readonly />
-                  <el-button type="primary" plain @click="handleSelectProcess">选取</el-button>
-                </div>
+                <el-select
+                  v-model="form.processCode"
+                  filterable
+                  placeholder="请选择工艺编码"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in processCatalogs"
+                    :key="item.catalog_id"
+                    :label="item.process_code"
+                    :value="item.process_code"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="数量">
                 <el-input-number v-model="form.quantity" :min="1" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="单价">
+                <el-input-number v-model="form.price" :min="0" :precision="2" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="20">
+            <el-col :span="16">
+              <el-form-item label="品质要求">
+                <el-input v-model="form.qualityRequirement" placeholder="请输入品质要求" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="生产单号">
+                <el-input v-model="form.productionOrderNo" placeholder="自动生成或手动输入" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="20">
+            <el-col :span="24">
+              <el-form-item label="备注">
+                <el-input v-model="form.remark" placeholder="请输入备注" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -80,7 +150,19 @@
             <div class="section-title">生产管理部确认</div>
             <div class="section-content">
               <el-form-item label="确认人">
-                <el-input v-model="form.productionConfirmUser" placeholder="请输入确认人姓名" />
+                <el-select
+                  v-model="form.productionConfirmUser"
+                  filterable
+                  placeholder="选择确认人"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in employees"
+                    :key="item.employee_id"
+                    :label="item.employee_name"
+                    :value="item.employee_name"
+                  />
+                </el-select>
               </el-form-item>
               <el-form-item label="接单时间">
                 <el-date-picker
@@ -135,7 +217,19 @@
                 />
               </el-form-item>
               <el-form-item label="确认人">
-                <el-input v-model="form.techConfirmUser" />
+                <el-select
+                  v-model="form.techConfirmUser"
+                  filterable
+                  placeholder="选择确认人"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in employees"
+                    :key="item.employee_id"
+                    :label="item.employee_name"
+                    :value="item.employee_name"
+                  />
+                </el-select>
               </el-form-item>
               <el-form-item label="确认日期">
                 <el-date-picker
@@ -153,7 +247,19 @@
             <div class="section-title">品质部确认</div>
             <div class="section-content">
               <el-form-item label="确认人">
-                <el-input v-model="form.qualityConfirmUser" />
+                <el-select
+                  v-model="form.qualityConfirmUser"
+                  filterable
+                  placeholder="选择确认人"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in employees"
+                    :key="item.employee_id"
+                    :label="item.employee_name"
+                    :value="item.employee_name"
+                  />
+                </el-select>
               </el-form-item>
               <el-form-item label="确认日期">
                 <el-date-picker
@@ -190,12 +296,28 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, onMounted, computed } from 'vue'
 import { Check } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { contractReviewCreate, type ContractReviewPayload } from '@/api/contractReview'
+import { useRoute, useRouter } from 'vue-router'
+import { contractReviewCreate, contractReviewUpdate, contractReviewDetail, type ContractReviewPayload } from '@/api/contractReview'
+import { productionOrderList } from '@/api/production'
+import { getCustomerList } from '@/api/customer'
+import { processCatalogList } from '@/api/processCatalog'
+import { getEmployeeList } from '@/api/employee'
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
+const reviewId = ref<string | null>(null)
+
+const isViewMode = computed(() => route.query.mode === 'view')
+
+// 下拉数据
+const productionOrders = ref<any[]>([])
+const customers = ref<any[]>([])
+const processCatalogs = ref<any[]>([])
+const employees = ref<any[]>([])
 
 const form = reactive<ContractReviewPayload>({
   purchaseOrderNo: '',
@@ -226,7 +348,7 @@ const form = reactive<ContractReviewPayload>({
   qualityConfirmUser: '',
   qualityConfirmDate: '',
   
-  // 总经理
+  // 总经理批准
   isApproved: false,
   isIssued: false,
   productionOrderNo: '',
@@ -236,8 +358,66 @@ const form = reactive<ContractReviewPayload>({
   deliveryDate: ''
 })
 
-const handleSelectProcess = () => {
-  ElMessage.info('功能开发中：打开工艺编码选择弹窗')
+const fetchOptions = async () => {
+  try {
+    const [prodRes, custRes, procRes, empRes] = await Promise.all([
+      productionOrderList(),
+      getCustomerList(),
+      processCatalogList(),
+      getEmployeeList()
+    ])
+    
+    if (prodRes.code === 200) productionOrders.value = prodRes.data || []
+    if (custRes.code === 200) customers.value = custRes.data || []
+    if (procRes.code === 200) processCatalogs.value = procRes.data || []
+    if (empRes.code === 200) employees.value = empRes.data || []
+  } catch (error) {
+    console.error('获取选项数据失败', error)
+  }
+}
+
+const fetchDetail = async (id: string) => {
+  loading.value = true
+  try {
+    const res = await contractReviewDetail(id)
+    if (res.code === 200) {
+      Object.assign(form, res.data)
+    }
+  } catch (error: any) {
+    ElMessage.error('获取详情失败: ' + error.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchOptions()
+  const id = route.query.id as string
+  if (id) {
+    reviewId.value = id
+    fetchDetail(id)
+  }
+})
+
+const handleOrderChange = (val: string) => {
+  const order = productionOrders.value.find(o => o.production_no === val)
+  if (order) {
+    form.customerName = order.customer_name
+    form.productName = order.product_name
+    form.productSpec = order.specification
+    form.quantity = order.quantity
+    form.orderQuantity = order.quantity // 同步订单数量
+    form.deliveryDate = order.delivery_date
+    form.productionOrderNo = order.production_no // 同步生产单号
+    // 如果有工艺ID，可以尝试匹配工艺编码
+    if (order.process_catalog) {
+      form.processCode = order.process_catalog.process_code
+    }
+  }
+}
+
+const handleBack = () => {
+  router.push('/basic/contract-review-list')
 }
 
 const handleSave = async () => {
@@ -246,12 +426,21 @@ const handleSave = async () => {
     return
   }
   
+  // 确保 orderQuantity 与 quantity 同步
+  form.orderQuantity = form.quantity
+  
   loading.value = true
   try {
-    const res = await contractReviewCreate(form)
+    let res
+    if (reviewId.value) {
+      res = await contractReviewUpdate(reviewId.value, form)
+    } else {
+      res = await contractReviewCreate(form)
+    }
+    
     if (res.code === 200) {
       ElMessage.success('合同评审保存成功')
-      // 可选：清空表单或者跳转
+      router.push('/basic/contract-review-list')
     } else {
       ElMessage.error(res.message || '保存失败')
     }

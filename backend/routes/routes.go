@@ -214,12 +214,18 @@ func InitRoutes(r *gin.Engine) {
 	{
 		purchaseRequestGroup.GET("", controller.ListPurchaseRequests)
 		purchaseRequestGroup.GET("/:id", controller.GetPurchaseRequestByID)
-		purchaseRequestGroup.POST("", controller.CreatePurchaseRequest)
-		purchaseRequestGroup.PUT("/:id", controller.UpdatePurchaseRequest)
-		purchaseRequestGroup.DELETE("/:id", controller.DeletePurchaseRequest)
 		purchaseRequestGroup.GET("/pending", controller.GetPendingRequests)
-		purchaseRequestGroup.POST("/:id/approve", controller.ApprovePurchaseRequest)
-		purchaseRequestGroup.POST("/:id/reject", controller.RejectPurchaseRequest)
+		
+		// 管理员权限操作
+		adminGroup := purchaseRequestGroup.Group("")
+		adminGroup.Use(middleware.AdminOnly())
+		{
+			adminGroup.POST("", controller.CreatePurchaseRequest)
+			adminGroup.PUT("/:id", controller.UpdatePurchaseRequest)
+			adminGroup.DELETE("/:id", controller.DeletePurchaseRequest)
+			adminGroup.POST("/:id/approve", controller.ApprovePurchaseRequest)
+			adminGroup.POST("/:id/reject", controller.RejectPurchaseRequest)
+		}
 	}
 
 	productionOrderGroup := r.Group("/api/production_order")
@@ -340,5 +346,35 @@ func InitRoutes(r *gin.Engine) {
 		customerPriceGroup.POST("", controller.CreateCustomerPrice)
 		customerPriceGroup.PUT("/:id", controller.UpdateCustomerPrice)
 		customerPriceGroup.DELETE("/:id", controller.DeleteCustomerPrice)
+	}
+
+	supplierGroup := r.Group("/api/supplier")
+	supplierGroup.Use(middleware.JWTAuth())
+	{
+		supplierGroup.GET("", controller.ListSupplier)
+		supplierGroup.GET("/:id", controller.GetSupplierByID)
+		
+		adminGroup := supplierGroup.Group("")
+		adminGroup.Use(middleware.AdminOnly())
+		{
+			adminGroup.POST("", controller.CreateSupplier)
+			adminGroup.PUT("/:id", controller.UpdateSupplier)
+			adminGroup.DELETE("/:id", controller.DeleteSupplier)
+		}
+	}
+
+	equipmentGroup := r.Group("/api/equipment")
+	equipmentGroup.Use(middleware.JWTAuth())
+	{
+		equipmentGroup.GET("", controller.ListEquipment)
+		equipmentGroup.GET("/:id", controller.GetEquipmentByID)
+		
+		adminGroup := equipmentGroup.Group("")
+		adminGroup.Use(middleware.AdminOnly())
+		{
+			adminGroup.POST("", controller.CreateEquipment)
+			adminGroup.PUT("/:id", controller.UpdateEquipment)
+			adminGroup.DELETE("/:id", controller.DeleteEquipment)
+		}
 	}
 }

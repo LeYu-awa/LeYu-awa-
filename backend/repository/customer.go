@@ -14,10 +14,21 @@ func NewCustomerRepository(db *gorm.DB) *CustomerRepository {
 	return &CustomerRepository{DB: db}
 }
 
-func (r *CustomerRepository) FindAll() ([]models.Customer, error) {
+func (r *CustomerRepository) FindAll(page, pageSize int, keyword string) ([]models.Customer, int64, error) {
 	var customers []models.Customer
-	err := r.DB.Order("customer_id DESC").Find(&customers).Error
-	return customers, err
+	var total int64
+	db := r.DB.Model(&models.Customer{})
+	if keyword != "" {
+		db = db.Where("customer_name LIKE ? OR customer_code LIKE ?", "%"+keyword+"%", "%"+keyword+"%")
+	}
+	db.Count(&total)
+
+	tx := db.Order("customer_id DESC")
+	if page > 0 && pageSize > 0 {
+		tx = tx.Offset((page - 1) * pageSize).Limit(pageSize)
+	}
+	err := tx.Find(&customers).Error
+	return customers, total, err
 }
 
 func (r *CustomerRepository) FindByID(id uint) (*models.Customer, error) {

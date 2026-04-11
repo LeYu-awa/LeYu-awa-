@@ -6,8 +6,10 @@ type Supplier struct {
 	BaseModel
 	ID           uint   `gorm:"primaryKey;autoIncrement;column:id" json:"id"`
 	SupplierCode string `gorm:"size:50;not null;uniqueIndex;column:supplier_code;comment:供应商编码" json:"supplier_code"`
-	SupplierName string `gorm:"size:120;not null;index;column:supplier_name;comment:供应商名称" json:"supplier_name"`
-	Remark       string `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	SupplierName  string `gorm:"size:120;not null;index;column:supplier_name;comment:供应商名称" json:"supplier_name"`
+	ContactPerson string `gorm:"size:60;column:contact_person;comment:联系人" json:"contact_person"`
+	ContactPhone  string `gorm:"size:60;column:contact_phone;comment:联系电话" json:"contact_phone"`
+	Remark        string `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 	IsEnabled    bool   `gorm:"not null;default:true;index;column:is_enabled;comment:是否启用" json:"is_enabled"`
 }
 

@@ -110,6 +110,12 @@ func main() {
 	customerPriceRepo := repository.NewCustomerPriceRepository(global.DB)
 	controller.InitCustomerPriceService(customerPriceRepo)
 
+	supplierRepo := repository.NewSupplierRepository(global.DB)
+	controller.InitSupplierService(supplierRepo)
+
+	equipmentRepo := repository.NewEquipmentRepository(global.DB)
+	controller.InitEquipmentService(equipmentRepo)
+
 	r := gin.Default()
 	routes.InitRoutes(r)
 

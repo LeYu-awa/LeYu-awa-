@@ -29,7 +29,7 @@ export interface ContractReviewPayload {
   deliveryDate: string
 }
 
-export function contractReviewList(params: { purchaseOrderNo?: string; customerName?: string; isIssued?: string }) {
+export function contractReviewList(params: { purchaseOrderNo?: string; customerName?: string; isIssued?: string; isApproved?: string }) {
   return request({
     url: '/api/contract_review',
     method: 'get',

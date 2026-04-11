@@ -1,0 +1,45 @@
+package repository
+
+import (
+	"erp-new/backend/models"
+	"gorm.io/gorm"
+)
+
+type EquipmentRepository struct {
+	DB *gorm.DB
+}
+
+func NewEquipmentRepository(db *gorm.DB) *EquipmentRepository {
+	return &EquipmentRepository{DB: db}
+}
+
+func (r *EquipmentRepository) List(name, category string) ([]models.Equipment, error) {
+	var list []models.Equipment
+	tx := r.DB.Model(&models.Equipment{}).Order("id desc")
+	if name != "" {
+		tx = tx.Where("equipment_name LIKE ?", "%"+name+"%")
+	}
+	if category != "" {
+		tx = tx.Where("category = ?", category)
+	}
+	err := tx.Find(&list).Error
+	return list, err
+}
+
+func (r *EquipmentRepository) FindByID(id uint) (*models.Equipment, error) {
+	var item models.Equipment
+	err := r.DB.First(&item, id).Error
+	return &item, err
+}
+
+func (r *EquipmentRepository) Create(item *models.Equipment) error {
+	return r.DB.Create(item).Error
+}
+
+func (r *EquipmentRepository) Update(item *models.Equipment) error {
+	return r.DB.Save(item).Error
+}
+
+func (r *EquipmentRepository) Delete(id uint) error {
+	return r.DB.Delete(&models.Equipment{}, id).Error
+}

@@ -43,6 +43,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '客户单价表', icon: 'PriceTag', parentTitle: '销售财务', parentIcon: 'Money', roles: ['admin'] }
       },
       {
+        path: 'purchase/request',
+        name: 'PurchaseRequest',
+        component: () => import('../views/purchase/PurchaseRequest.vue'),
+        meta: { title: '采购申请', icon: 'ShoppingCart', parentTitle: '采购管理', parentIcon: 'Goods', roles: ['admin'] }
+      },
+      {
         path: 'production/pending-shipment',
         name: 'PendingShipment',
         component: () => import('../views/production/PendingShipment.vue'),
@@ -161,6 +167,18 @@ const routes: Array<RouteRecordRaw> = [
         name: 'CustomerManagement',
         component: () => import('../views/basic/CustomerManagement.vue'),
         meta: { title: '客户管理', icon: 'User', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
+        path: 'basic/supplier',
+        name: 'SupplierManagement',
+        component: () => import('../views/basic/SupplierManagement.vue'),
+        meta: { title: '供应商管理', icon: 'Shop', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
+        path: 'basic/equipment',
+        name: 'EquipmentManagement',
+        component: () => import('../views/basic/EquipmentManagement.vue'),
+        meta: { title: '设备机台管理', icon: 'Cpu', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/team',

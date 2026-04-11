@@ -18,8 +18,9 @@ func ListContractReview(c *gin.Context) {
 	purchaseOrderNo := c.Query("purchaseOrderNo")
 	customerName := c.Query("customerName")
 	isIssued := c.Query("isIssued")
+	isApproved := c.Query("isApproved")
 
-	list, err := contractReviewService.ListContractReviews(purchaseOrderNo, customerName, isIssued)
+	list, err := contractReviewService.ListContractReviews(purchaseOrderNo, customerName, isIssued, isApproved)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return

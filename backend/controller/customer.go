@@ -64,7 +64,11 @@ type CustomerResponse struct {
 // @Success 200 {object} map[string]interface{}
 // @Router /customer [get]
 func ListCustomer(c *gin.Context) {
-	customers, err := customerService.GetAllCustomers()
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "0"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "0"))
+	keyword := c.Query("keyword")
+
+	customers, total, err := customerService.ListCustomers(page, pageSize, keyword)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -73,7 +77,11 @@ func ListCustomer(c *gin.Context) {
 	for i := range customers {
 		result = append(result, toCustomerResponse(&customers[i]))
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": result,
+		"total": total,
+	})
 }
 
 // @Summary 创建客户

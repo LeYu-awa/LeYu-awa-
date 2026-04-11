@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm/logger"
 	"os"
 	"strings"
+	"time"
 )
 
 func InitDB(cfg *config.Database) *gorm.DB {
@@ -53,6 +54,9 @@ func SeedData() {
 		{PermissionName: "班组人员", PermissionCode: "basic:team", Description: "管理班组及人员"},
 		{PermissionName: "质量管理", PermissionCode: "quality", Description: "质量检测及处理权限"},
 		{PermissionName: "库存管理", PermissionCode: "inventory", Description: "入库出库及库存查询"},
+		{PermissionName: "对账单管理", PermissionCode: "sales:statement", Description: "销售对账单管理"},
+		{PermissionName: "供应商管理", PermissionCode: "basic:supplier", Description: "维护供应商资料"},
+		{PermissionName: "设备管理", PermissionCode: "basic:equipment", Description: "维护生产设备/机台"},
 	}
 
 	for _, p := range permissions {
@@ -141,8 +145,6 @@ func AutoMigrate() {
 		&models.Inventory{},
 		&models.StockIn{},
 		&models.StockOut{},
-		&models.PurchaseRequest{},
-		&models.PurchaseRequestItem{},
 		&models.ProductionOrder{},
 		&models.ProductionBatch{},
 		&models.ProductionDispatch{},
@@ -152,11 +154,14 @@ func AutoMigrate() {
 		&models.ContractReview{},
 		&models.InspectionEntry{},
 		&models.Supplier{},
+		&models.PurchaseRequest{},
+		&models.PurchaseRequestItem{},
 		&models.Material{},
 		&models.MaterialInbound{},
 		&models.MaterialOutbound{},
 		&models.SalesStatementItem{},
 		&models.CustomerPrice{},
+		&models.Equipment{},
 		&models.UserRole{},
 		&models.ProcessCatalog{},
 		&models.ProcessParamTemplate{},
@@ -173,6 +178,57 @@ func AutoMigrate() {
 	}
 
 	InitDefaultData()
+	SeedContractReviews()
+}
+
+func SeedContractReviews() {
+	if global.DB == nil {
+		return
+	}
+
+	var count int64
+	global.DB.Model(&models.ContractReview{}).Count(&count)
+	if count > 0 {
+		return
+	}
+
+	now := time.Now()
+	testData := []models.ContractReview{
+		{
+			PurchaseOrderNo:       "PO-2026-001",
+			CustomerName:          "测试客户A",
+			Remark:                "首单测试",
+			ProcessCode:           "PROC-001",
+			Quantity:              1000,
+			OrderQuantity:         1000,
+			Price:                 2.5,
+			DeliveryDate:          &now,
+			ProductName:           "不锈钢螺母",
+			ProductSpec:           "M8",
+			ProductionConfirmUser: "张三",
+			ReceiveDate:           &now,
+			IsApproved:            true,
+			IsIssued:              false,
+		},
+		{
+			PurchaseOrderNo:       "PO-2026-002",
+			CustomerName:          "测试客户B",
+			Remark:                "加急订单",
+			ProcessCode:           "PROC-002",
+			Quantity:              500,
+			OrderQuantity:         500,
+			Price:                 15.8,
+			DeliveryDate:          &now,
+			ProductName:           "精密垫片",
+			ProductSpec:           "D10",
+			ProductionConfirmUser: "李四",
+			ReceiveDate:           &now,
+			IsApproved:            false,
+			IsIssued:              false,
+		},
+	}
+
+	global.DB.Create(&testData)
 }
 
 func repairLegacyForeignKeys() error {

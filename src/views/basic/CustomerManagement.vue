@@ -146,37 +146,23 @@ const rules = reactive<FormRules>({
 })
 
 // --- 计算属性 ---
-const filteredTableData = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  
-  let result = allCustomers.value
-  
-  if (searchKeyword.value) {
-    const keyword = searchKeyword.value.toLowerCase()
-    result = result.filter(item => 
-      item.name.toLowerCase().includes(keyword) || 
-      item.code.toLowerCase().includes(keyword)
-    )
-  }
-  
-  total.value = result.length
-  return result.slice(start, end)
-})
+const filteredTableData = computed(() => allCustomers.value)
 
 // --- 方法 ---
 
 const handleSearch = () => {
-  currentPage.value = 1 // 重置到第一页
+  currentPage.value = 1
   fetchCustomerList()
 }
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  fetchCustomerList()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  fetchCustomerList()
 }
 
 const handleAdd = () => {
@@ -291,13 +277,21 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 }
 
 const fetchCustomerList = async () => {
+  loading.value = true
   try {
-    const res = await getCustomerList()
+    const res = await getCustomerList({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      keyword: searchKeyword.value
+    })
     if (res.code === 200) {
       allCustomers.value = res.data || []
+      total.value = res.total || allCustomers.value.length
     }
   } catch (error: any) {
     ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
   }
 }
 

@@ -3,11 +3,6 @@
     <el-card>
       <div class="page-title-container">
         <div class="page-title">合同评审列表</div>
-        <div class="header-actions">
-          <el-button type="primary" @click="handleAdd">
-            <el-icon><Plus /></el-icon> 新增合同评审
-          </el-button>
-        </div>
       </div>
 
       <!-- 搜索区 -->
@@ -19,10 +14,16 @@
           <el-form-item label="客户名称">
             <el-input v-model="searchForm.customerName" placeholder="请输入客户名称" clearable />
           </el-form-item>
+          <el-form-item label="审核状态">
+            <el-select v-model="searchForm.isApproved" placeholder="请选择" clearable style="width: 120px">
+              <el-option label="通过" :value="true" />
+              <el-option label="未通过" :value="false" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="是否下达">
             <el-select v-model="searchForm.isIssued" placeholder="请选择" clearable style="width: 120px">
-              <el-option label="是" value="是" />
-              <el-option label="否" value="否" />
+              <el-option label="是" :value="true" />
+              <el-option label="否" :value="false" />
             </el-select>
           </el-form-item>
           <el-form-item>
@@ -52,15 +53,18 @@
         <el-table-column prop="orderQuantity" label="订单数量" width="100" />
         <el-table-column prop="price" label="单价" width="100" />
         <el-table-column prop="deliveryDate" label="交期" width="120" />
+        <el-table-column prop="isApproved" label="审核状态" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.isApproved ? 'success' : 'danger'">
+              {{ scope.row.isApproved ? '通过' : '未通过' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="isIssued" label="是否下达" width="120">
           <template #default="scope">
-            <el-switch
-              v-model="scope.row.isIssued"
-              active-text="是"
-              inactive-text="否"
-              inline-prompt
-              @change="handleStatusChange(scope.row)"
-            />
+            <el-tag :type="scope.row.isIssued ? 'primary' : 'info'">
+              {{ scope.row.isIssued ? '已下达' : '未下达' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
@@ -105,7 +109,8 @@ const router = useRouter()
 const searchForm = reactive({
   purchaseOrderNo: '',
   customerName: '',
-  isIssued: ''
+  isApproved: undefined as boolean | undefined,
+  isIssued: undefined as boolean | undefined
 })
 
 // 分页相关
@@ -123,8 +128,8 @@ const fetchList = async () => {
     const res = await contractReviewList({
       purchaseOrderNo: searchForm.purchaseOrderNo || undefined,
       customerName: searchForm.customerName || undefined,
-      isIssued: searchForm.isIssued || undefined,
-      // 如果后端支持分页可以带上 page/size
+      isApproved: searchForm.isApproved !== undefined ? String(searchForm.isApproved) : undefined,
+      isIssued: searchForm.isIssued !== undefined ? String(searchForm.isIssued) : undefined,
     })
     if (res.code === 200) {
       tableData.value = res.data || []
@@ -155,33 +160,15 @@ const handleAdd = () => {
 const handleEdit = (row: any) => {
   router.push({
     path: '/basic/contract-review',
-    query: { id: row.id } // 假设后端主键是 id
+    query: { id: row.reviewId }
   })
 }
 
 const handleView = (row: any) => {
   router.push({
     path: '/basic/contract-review',
-    query: { id: row.id, mode: 'view' }
+    query: { id: row.reviewId, mode: 'view' }
   })
-}
-
-const handleStatusChange = async (row: any) => {
-  try {
-    const res = await contractReviewIssue(row.id, {
-      isIssued: row.isIssued,
-      productionOrderNo: row.productionOrderNo
-    })
-    if (res.code === 200) {
-      ElMessage.success(`状态已更新为：${row.isIssued ? '是' : '否'}`)
-    } else {
-      row.isIssued = !row.isIssued // 恢复
-      ElMessage.error(res.message || '状态更新失败')
-    }
-  } catch (error: any) {
-    row.isIssued = !row.isIssued // 恢复
-    ElMessage.error(error.message || '状态更新报错')
-  }
 }
 
 const handleSizeChange = (val: number) => {

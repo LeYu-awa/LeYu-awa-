@@ -76,7 +76,7 @@ type ContractReviewVO struct {
 	DeliveryDate          string  `json:"deliveryDate"`
 }
 
-func (s *ContractReviewService) ListContractReviews(purchaseOrderNo, customerName, isIssuedRaw string) ([]ContractReviewVO, error) {
+func (s *ContractReviewService) ListContractReviews(purchaseOrderNo, customerName, isIssuedRaw, isApprovedRaw string) ([]ContractReviewVO, error) {
 	var isIssued *bool
 	if strings.TrimSpace(isIssuedRaw) != "" {
 		value, err := parseBoolLike(isIssuedRaw)
@@ -86,7 +86,16 @@ func (s *ContractReviewService) ListContractReviews(purchaseOrderNo, customerNam
 		isIssued = &value
 	}
 
-	list, err := s.repo.FindAll(strings.TrimSpace(purchaseOrderNo), strings.TrimSpace(customerName), isIssued)
+	var isApproved *bool
+	if strings.TrimSpace(isApprovedRaw) != "" {
+		value, err := parseBoolLike(isApprovedRaw)
+		if err != nil {
+			return nil, err
+		}
+		isApproved = &value
+	}
+
+	list, err := s.repo.FindAll(strings.TrimSpace(purchaseOrderNo), strings.TrimSpace(customerName), isIssued, isApproved)
 	if err != nil {
 		return nil, err
 	}

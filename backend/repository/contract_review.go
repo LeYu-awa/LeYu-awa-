@@ -14,7 +14,7 @@ func NewContractReviewRepository(db *gorm.DB) *ContractReviewRepository {
 	return &ContractReviewRepository{DB: db}
 }
 
-func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string, isIssued *bool) ([]models.ContractReview, error) {
+func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string, isIssued, isApproved *bool) ([]models.ContractReview, error) {
 	var list []models.ContractReview
 	tx := r.DB.Model(&models.ContractReview{}).Order("review_id desc")
 
@@ -26,6 +26,9 @@ func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string,
 	}
 	if isIssued != nil {
 		tx = tx.Where("is_issued = ?", *isIssued)
+	}
+	if isApproved != nil {
+		tx = tx.Where("is_approved = ?", *isApproved)
 	}
 
 	err := tx.Find(&list).Error
