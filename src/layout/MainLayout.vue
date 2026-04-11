@@ -15,80 +15,25 @@
         text-color="#6e6e6e"
         active-text-color="#50799e"
       >
-        <el-menu-item index="/">
-          <el-icon><HomeFilled /></el-icon>
-          <span>系统首页</span>
-        </el-menu-item>
-        <el-sub-menu index="2">
-          <template #title>
-            <el-icon><Tickets /></el-icon>
-            <span>订单管理</span>
+          <template v-for="menu in filteredMenus" :key="menu.title || menu.path">
+            <!-- 独立菜单项 -->
+            <el-menu-item v-if="menu.isSingle" :index="menu.path">
+              <el-icon><component :is="menu.icon" /></el-icon>
+              <span>{{ menu.title }}</span>
+            </el-menu-item>
+            
+            <!-- 带有子菜单的项 -->
+            <el-sub-menu v-else-if="menu.children && menu.children.length > 0" :index="menu.title">
+              <template #title>
+                <el-icon><component :is="menu.icon" /></el-icon>
+                <span>{{ menu.title }}</span>
+              </template>
+              <el-menu-item v-for="child in menu.children" :key="child.path" :index="child.path">
+                <el-icon><component :is="child.icon" /></el-icon>
+                <span>{{ child.title }}</span>
+              </el-menu-item>
+            </el-sub-menu>
           </template>
-          <el-menu-item index="/order/entry">订单录入</el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu index="/sales">
-          <template #title>
-            <el-icon><Money /></el-icon>
-            <span>销售管理</span>
-          </template>
-          <el-menu-item index="/sales/statement">对账单</el-menu-item>
-          <el-menu-item index="/sales/customer-price">客户价格表单</el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu index="/production">
-          <template #title>
-            <el-icon><Tools /></el-icon>
-            <span>生产管理</span>
-          </template>
-          <el-menu-item index="/production/pending-shipment">生产任务</el-menu-item>
-          <el-menu-item index="/production/plan">生产排程计划</el-menu-item>
-          <el-menu-item index="/production/today-dispatch">今日待派工</el-menu-item>
-          <el-menu-item index="/production/sales-query">销售订单查询</el-menu-item>
-          <el-menu-item index="/production/task-query">生产查询</el-menu-item>
-          <el-menu-item index="/production/process-flow-entry">工艺流程录入</el-menu-item>
-          <el-menu-item index="/production/process-route">工艺路线配置</el-menu-item>
-          <el-menu-item index="/production/process-params">工艺参数配置</el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu index="/inspection">
-          <template #title>
-            <el-icon><Checked /></el-icon>
-            <span>质量检验</span>
-          </template>
-          <el-menu-item index="/inspection/entry">检验录入</el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu index="/stock">
-          <template #title>
-            <el-icon><Box /></el-icon>
-            <span>库存管理</span>
-          </template>
-          <el-menu-item index="/stock/in">产品入库</el-menu-item>
-          <el-menu-item index="/stock/out">产品出库</el-menu-item>
-          <el-menu-item index="/stock/query">产品查询</el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu index="/material">
-          <template #title>
-            <el-icon><Files /></el-icon>
-            <span>材料管理</span>
-          </template>
-          <el-menu-item index="/material/stock">材料库存量</el-menu-item>
-          <el-menu-item index="/material/in">材料入库</el-menu-item>
-          <el-menu-item index="/material/out">材料领用</el-menu-item>
-          <el-menu-item index="/material/alarm">库存报警</el-menu-item>
-          <el-menu-item index="/material/query">主-辅材料查询</el-menu-item>
-        </el-sub-menu>
-        <el-sub-menu index="/basic">
-          <template #title>
-            <el-icon><Setting /></el-icon>
-            <span>基础信息</span>
-          </template>
-          <el-menu-item index="/basic/customer">客户管理</el-menu-item>
-          <el-menu-item index="/basic/team">班组人员</el-menu-item>
-          <el-menu-item index="/basic/process">工艺流程</el-menu-item>
-          <el-menu-item index="/basic/contract-review-list">合同评审</el-menu-item>
-        </el-sub-menu>
-        <el-menu-item index="/query/comprehensive">
-          <el-icon><Search /></el-icon>
-          <span>综合查询</span>
-        </el-menu-item>
       </el-menu>
       </el-aside>
       <div 
@@ -156,7 +101,74 @@ const router = useRouter()
 const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
 
+// 获取用户角色名称，判断是否为管理员
+const userRole = computed(() => {
+  const userInfo = userStore.userInfo
+  if (!userInfo) return 'user'
+  
+  // 1. 优先检查 role 对象的 role_name
+  if (userInfo.role?.role_name === 'admin') return 'admin'
+  
+  // 2. 检查直接的 role_name 属性
+  if (userInfo.role_name === 'admin') return 'admin'
+  
+  // 3. 最后兜底检查 role_id (假设 1 是 admin)
+  return userInfo.role_id === 1 ? 'admin' : 'user'
+})
+
 const activeMenu = computed(() => route.path)
+
+// 菜单过滤逻辑
+const filteredMenus = computed(() => {
+  const allRoutes = router.options.routes
+  const mainRoute = allRoutes.find(r => r.path === '/')
+  if (!mainRoute || !mainRoute.children) return []
+
+  const currentRole = userRole.value
+  const menus: any[] = []
+
+  mainRoute.children.forEach(r => {
+    // 过滤掉没有 meta 或 meta.title 的路由
+    if (!r.meta || !r.meta.title) return
+    
+    // 如果是管理员，不过滤权限；否则检查 roles
+    if (currentRole !== 'admin') {
+      if (r.meta.roles && !(r.meta.roles as string[]).includes(currentRole)) {
+        return
+      }
+    }
+
+    const parentTitle = r.meta.parentTitle as string
+    // 如果没有父级标题，说明是顶级菜单项（如系统首页）
+    if (!parentTitle) {
+      menus.push({
+        path: '/' + r.path,
+        title: r.meta.title,
+        icon: r.meta.icon,
+        isSingle: true // 标记为独立菜单项
+      })
+      return
+    }
+
+    let parent = menus.find(item => item.title === parentTitle && !item.isSingle)
+    if (!parent) {
+      parent = { 
+        title: parentTitle, 
+        icon: r.meta.parentIcon || 'Menu', 
+        children: [] 
+      }
+      menus.push(parent)
+    }
+    
+    parent.children.push({
+      path: '/' + r.path,
+      title: r.meta.title,
+      icon: r.meta.icon
+    })
+  })
+
+  return menus
+})
 const isCollapse = ref(false)
 const asideWidth = ref(256)
 const isResizing = ref(false)

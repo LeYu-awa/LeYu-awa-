@@ -7,6 +7,11 @@ interface UserInfo {
   username: string
   role_id: number
   role_name?: string
+  role?: {
+    role_id: number
+    role_name: string
+    description: string
+  }
 }
 
 const readStoredUserInfo = (): UserInfo | null => {

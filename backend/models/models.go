@@ -498,6 +498,8 @@ type ProductStockIn struct {
 	Remark            string    `gorm:"size:500;column:remark;comment:说明" json:"remark"`
 	OperatorID        int       `gorm:"column:operator_id;comment:操作员ID" json:"operator_id"`
 	Operator          *Employee `gorm:"foreignKey:OperatorID;references:EmployeeID" json:"operator,omitempty"`
+	MinStock          int       `gorm:"not null;default:0;column:min_stock;comment:最低库存" json:"min_stock"`
+	Price             float64   `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
 }
 
 // ============================================

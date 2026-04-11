@@ -73,9 +73,19 @@ func (r *ProductStockOutRepository) ListByDateRange(startDate, endDate time.Time
 
 func (r *ProductStockOutRepository) GetAvailableStock(specification, materialName, productType string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
-	err := r.DB.Model(&models.ProductStockIn{}).
-		Where("specification = ? AND material_name = ? AND product_type = ?", specification, materialName, productType).
-		Find(&stockIns).Error
+	query := r.DB.Model(&models.ProductStockIn{})
+	
+	if specification != "" {
+		query = query.Where("specification = ?", specification)
+	}
+	if materialName != "" {
+		query = query.Where("material_name = ?", materialName)
+	}
+	if productType != "" {
+		query = query.Where("product_type = ?", productType)
+	}
+	
+	err := query.Find(&stockIns).Error
 	return stockIns, err
 }
 

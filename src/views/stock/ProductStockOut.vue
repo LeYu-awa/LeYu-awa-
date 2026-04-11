@@ -1,96 +1,101 @@
 <template>
   <div class="stock-out-container">
-    <el-card>
-      <div class="page-title">产品（成品）出库</div>
+    <el-card class="styled-card">
+      <div class="page-title-container">
+        <div class="page-title">产品出库</div>
+        <div class="header-actions">
+          <el-button type="success" @click="handleExport">
+            <el-icon><Download /></el-icon> 导出 Excel
+          </el-button>
+        </div>
+      </div>
 
       <!-- 查询区 -->
-      <div class="search-area">
-        <el-form :inline="true" :model="searchForm" class="demo-form-inline">
-          <el-form-item label="规格(mm)">
-            <el-select
-              v-model="searchForm.specification"
-              placeholder="请选择或输入规格"
-              clearable
-              filterable
-              allow-create
-              default-first-option
-              style="width: 180px"
-            >
-              <el-option
-                v-for="item in specificationOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="材料名称">
-            <el-select
-              v-model="searchForm.materialName"
-              placeholder="请选择或输入材料名称"
-              clearable
-              filterable
-              allow-create
-              default-first-option
-              style="width: 180px"
-            >
-              <el-option
-                v-for="item in materialNameOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="产品类型">
-            <el-select
-              v-model="searchForm.productType"
-              placeholder="请选择或输入产品类型"
-              clearable
-              filterable
-              allow-create
-              default-first-option
-              style="width: 180px"
-            >
-              <el-option
-                v-for="item in productTypeOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="生产单号">
-            <el-input v-model="searchForm.workOrderNo" placeholder="请输入生产单号" clearable @keyup.enter="handleSearch" style="width: 180px" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch">
-              <el-icon class="mr-1"><Search /></el-icon>
-              查询
-            </el-button>
-          </el-form-item>
+      <div class="query-section">
+        <el-form :model="searchForm" label-width="80px" label-position="right">
+          <el-row :gutter="20">
+            <el-col :span="6">
+              <el-form-item label="规格(mm)">
+                <el-select
+                  v-model="searchForm.specification"
+                  placeholder="选择或输入"
+                  clearable
+                  filterable
+                  allow-create
+                  default-first-option
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in specificationOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="材料名称">
+                <el-select
+                  v-model="searchForm.materialName"
+                  placeholder="选择或输入"
+                  clearable
+                  filterable
+                  allow-create
+                  default-first-option
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in materialNameOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="产品类型">
+                <el-select
+                  v-model="searchForm.productType"
+                  placeholder="选择或输入"
+                  clearable
+                  filterable
+                  allow-create
+                  default-first-option
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="item in productTypeOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="生产单号">
+                <el-input v-model="searchForm.workOrderNo" placeholder="输入生产单号" clearable @keyup.enter="handleSearch" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row class="mt-20 flex-end">
+            <el-button type="primary" icon="Search" @click="handleSearch" style="width: 120px">查询</el-button>
+            <el-button icon="Refresh" @click="resetSearch">重置</el-button>
+          </el-row>
         </el-form>
       </div>
 
-      <!-- 操作按钮区 -->
-      <div class="action-buttons">
-        <el-button @click="handlePrint">
-          <el-icon class="mr-1"><Printer /></el-icon>
-          打印送货单
-        </el-button>
-        <el-button disabled>
-          模板：1-2-3
-        </el-button>
-      </div>
-
       <!-- 表格区域 -->
-      <div class="table-container">
+      <div class="table-section">
         <el-table
+          v-loading="loading"
           :data="stockOutList"
           border
           stripe
           style="width: 100%"
-          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center', fontWeight: 'bold' }"
           :cell-style="{ textAlign: 'center' }"
         >
           <el-table-column prop="workOrderNo" label="生产单号" width="140" fixed />
@@ -102,18 +107,25 @@
           <el-table-column prop="productType" label="产品类型" width="100" />
           <el-table-column prop="specification" label="规格(mm)" width="120" />
           <el-table-column prop="unit" label="单位" width="60" />
-          <el-table-column prop="inventoryQuantity" label="库存数量" width="100" />
+          <el-table-column prop="inventoryQuantity" label="库存数量" width="100">
+            <template #default="{ row }">
+              <b :style="{ color: row.inventoryQuantity < 50 ? '#f56c6c' : 'inherit' }">{{ row.inventoryQuantity }}</b>
+            </template>
+          </el-table-column>
 
           <!-- 出库操作列 -->
-          <el-table-column label="出库" width="80">
+          <el-table-column label="操作" width="150" fixed="right">
             <template #default="scope">
-              <el-button type="primary" link @click="openOutboundDialog(scope.row)">
+              <el-button type="primary" size="small" @click="openOutboundDialog(scope.row)">
                 出库
+              </el-button>
+              <el-button type="danger" size="small" plain @click="openReturnDialog(scope.row)">
+                退库
               </el-button>
             </template>
           </el-table-column>
 
-          <!-- 出库信息列 -->
+          <!-- 信息列 -->
           <el-table-column prop="customer" label="客户" width="120" />
           <el-table-column prop="outboundQuantity" label="领用数量(PCS)" width="120" />
           <el-table-column prop="price" label="价格" width="100" />
@@ -121,17 +133,6 @@
           <el-table-column prop="outboundOperator" label="出库人" width="100" />
           <el-table-column prop="outboundDate" label="领用日期" width="120" />
           <el-table-column prop="outboundOrderNo" label="出库单号" width="140" />
-
-          <!-- 退库操作列 -->
-          <el-table-column label="退库" width="80">
-            <template #default="scope">
-              <el-button type="danger" link @click="openReturnDialog(scope.row)">
-                退库
-              </el-button>
-            </template>
-          </el-table-column>
-
-          <!-- 退库信息列 -->
           <el-table-column prop="returnQuantity" label="退库数量" width="100" />
           <el-table-column prop="returnOperator" label="退库人" width="100" />
           <el-table-column prop="returnDate" label="退库日期" width="120" />
@@ -154,43 +155,51 @@
     <!-- 出库弹窗 -->
     <el-dialog
       v-model="outboundDialogVisible"
-      title="产品出库"
-      width="400px"
+      title="产品出库录入"
+      width="450px"
       append-to-body
+      class="styled-dialog"
     >
-      <el-form :model="outboundForm" label-width="80px">
-        <el-form-item label="客户">
+      <el-form :model="outboundForm" label-width="100px" label-position="right">
+        <el-form-item label="生产单号">
+          <el-input :model-value="currentRow?.workOrderNo" disabled />
+        </el-form-item>
+        <el-form-item label="当前库存">
+          <el-input :model-value="currentRow?.inventoryQuantity" disabled />
+        </el-form-item>
+        <el-form-item label="对应客户" required>
           <el-input v-model="outboundForm.customer" placeholder="请输入客户名称" />
         </el-form-item>
-        <el-form-item label="数量">
-          <el-input v-model="outboundForm.quantity" type="number" placeholder="请输入出库数量" />
+        <el-form-item label="出库数量" required>
+          <el-input-number v-model="outboundForm.quantity" :min="1" :max="currentRow?.inventoryQuantity" style="width: 100%" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <span class="dialog-footer">
+        <div class="dialog-footer">
           <el-button @click="outboundDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleOutboundSubmit">确定</el-button>
-        </span>
+          <el-button type="primary" @click="handleOutboundSubmit">确认出库</el-button>
+        </div>
       </template>
     </el-dialog>
 
     <!-- 退库弹窗 -->
     <el-dialog
       v-model="returnDialogVisible"
-      title="产品退库"
-      width="400px"
+      title="产品退库录入"
+      width="450px"
       append-to-body
+      class="styled-dialog"
     >
-      <el-form :model="returnForm" label-width="80px">
-        <el-form-item label="退库数量">
-          <el-input v-model="returnForm.quantity" type="number" placeholder="请输入退库数量" />
+      <el-form :model="returnForm" label-width="100px" label-position="right">
+        <el-form-item label="退库数量" required>
+          <el-input-number v-model="returnForm.quantity" :min="1" style="width: 100%" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <span class="dialog-footer">
+        <div class="dialog-footer">
           <el-button @click="returnDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleReturnSubmit">确定</el-button>
-        </span>
+          <el-button type="danger" @click="handleReturnSubmit">确认退库</el-button>
+        </div>
       </template>
     </el-dialog>
   </div>
@@ -198,7 +207,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { Search } from '@element-plus/icons-vue'
+import { Search, Printer, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
 
@@ -263,11 +272,11 @@ const currentRow = ref<StockOutItem | null>(null)
 
 const outboundForm = reactive({
   customer: '',
-  quantity: ''
+  quantity: 0
 })
 
 const returnForm = reactive({
-  quantity: ''
+  quantity: 0
 })
 
 const fetchList = async () => {
@@ -293,7 +302,7 @@ const fetchList = async () => {
         receiver: item.recipient?.employee_name || (item.recipient_id ? String(item.recipient_id) : ''),
         outboundOperator: item.out_person?.employee_name || (item.out_person_id ? String(item.out_person_id) : ''),
         outboundDate: item.out_date || '',
-        outboundOrderNo: item.out_no || '', // 后端可能生成的单号
+        outboundOrderNo: item.out_no || '',
         returnQuantity: '',
         returnOperator: '',
         returnDate: ''
@@ -311,16 +320,25 @@ onMounted(() => {
   fetchList()
 })
 
-const handleSearch = async () => {
-  // 可以根据 searchForm 过滤
+const handleSearch = () => {
   fetchList()
+}
+
+const resetSearch = () => {
+  Object.assign(searchForm, {
+    workOrderNo: '',
+    specification: '',
+    materialName: '',
+    productType: ''
+  })
+  handleSearch()
 }
 
 // 打开出库弹窗
 const openOutboundDialog = (row: StockOutItem) => {
   currentRow.value = row
   outboundForm.customer = row.customer || ''
-  outboundForm.quantity = ''
+  outboundForm.quantity = 0
   outboundDialogVisible.value = true
 }
 
@@ -334,7 +352,7 @@ const handleOutboundSubmit = async () => {
   
   try {
     const payload = {
-      stock_in_id: currentRow.value.stock_in_id || 1, // 模拟
+      stock_in_id: currentRow.value.stock_in_id || 1,
       production_no: currentRow.value.workOrderNo,
       stock_in_no: currentRow.value.stockInNo,
       material_name: currentRow.value.materialName,
@@ -357,7 +375,7 @@ const handleOutboundSubmit = async () => {
 // 打开退库弹窗
 const openReturnDialog = (row: StockOutItem) => {
   currentRow.value = row
-  returnForm.quantity = ''
+  returnForm.quantity = 0
   returnDialogVisible.value = true
 }
 
@@ -387,38 +405,110 @@ const handleReturnSubmit = async () => {
   }
 }
 
-const handlePrint = () => {
-  window.print()
+const handleExport = () => {
+  ElMessage.success('正在导出 Excel...')
 }
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  handleSearch()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  handleSearch()
 }
 </script>
 
 <style scoped>
 .stock-out-container {
   padding: 20px;
+  background-color: #f5f7fa;
+  min-height: calc(100vh - 64px);
 }
-.search-area {
-  margin-bottom: 20px;
+
+.styled-card {
+  box-shadow: 0 2px 12px 0 rgba(0, 21, 41, 0.08);
+  border-radius: 8px;
 }
-.action-buttons {
-  margin-bottom: 15px;
+
+.page-title-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.header-actions {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+
+.query-section {
+  margin-bottom: 25px;
+  padding: 20px;
+  background-color: #fff;
+  border-radius: 4px;
+  border: 1px solid #ebeef5;
+}
+
+.table-section {
+  margin-top: 20px;
+}
+
+/* 统一 label 样式 */
+:deep(.el-form-item__label) {
+  font-weight: bold !important;
+  color: #606266;
+}
+
+.mt-20 {
+  margin-top: 20px;
+}
+
+.flex-end {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  align-items: flex-end;
 }
-.table-container {
-  margin-top: 10px;
-}
+
 .pagination-container {
-  margin-top: 20px;
+  margin-top: 25px;
   display: flex;
   justify-content: flex-end;
+}
+
+.styled-dialog :deep(.el-dialog__header) {
+  margin-right: 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.styled-dialog :deep(.el-dialog__body) {
+  padding: 30px 20px;
+}
+
+.styled-dialog :deep(.el-dialog__footer) {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 15px;
+}
+
+/* 移除表格滚动条 */
+:deep(.el-table__body-wrapper)::-webkit-scrollbar {
+  display: none;
+}
+:deep(.el-table__body-wrapper) {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 </style>

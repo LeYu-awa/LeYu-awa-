@@ -16,19 +16,21 @@ func NewProductStockInService(repo *repository.ProductStockInRepository) *Produc
 }
 
 type CreateProductStockInInput struct {
-	StockInDate       string `json:"stock_in_date"`
-	ProductionNo      string `json:"production_no"`
-	PurchaseOrderNo   string `json:"purchase_order_no"`
-	CustomerCode      string `json:"customer_code"`
-	MaterialName      string `json:"material_name" binding:"required"`
-	ProductType       string `json:"product_type"`
-	Specification     string `json:"specification"`
-	Unit              string `json:"unit" binding:"required"`
-	StockInQuantity   int    `json:"stock_in_quantity" binding:"required,min=1"`
-	TotalQuantity     int    `json:"total_quantity"`
-	WarehouseLocation string `json:"warehouse_location"`
-	Remark            string `json:"remark"`
-	OperatorID        int    `json:"operator_id"`
+	StockInDate       string  `json:"stock_in_date"`
+	ProductionNo      string  `json:"production_no"`
+	PurchaseOrderNo   string  `json:"purchase_order_no"`
+	CustomerCode      string  `json:"customer_code"`
+	MaterialName      string  `json:"material_name" binding:"required"`
+	ProductType       string  `json:"product_type"`
+	Specification     string  `json:"specification"`
+	Unit              string  `json:"unit" binding:"required"`
+	StockInQuantity   int     `json:"stock_in_quantity" binding:"required,min=1"`
+	TotalQuantity     int     `json:"total_quantity"`
+	WarehouseLocation string  `json:"warehouse_location"`
+	Remark            string  `json:"remark"`
+	OperatorID        int     `json:"operator_id"`
+	MinStock          int     `json:"min_stock"`
+	Price             float64 `json:"price"`
 }
 
 type UpdateProductStockInInput struct {
@@ -87,6 +89,8 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 		WarehouseLocation: input.WarehouseLocation,
 		Remark:          input.Remark,
 		OperatorID:      input.OperatorID,
+		MinStock:        input.MinStock,
+		Price:           input.Price,
 	}
 	
 	err = s.repo.Create(stockIn)

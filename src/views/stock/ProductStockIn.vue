@@ -1,6 +1,6 @@
 <template>
   <div class="stock-in-container">
-    <el-card>
+    <el-card class="styled-card">
       <div class="page-title-container">
         <div class="page-title">产品入库</div>
       </div>
@@ -11,148 +11,158 @@
         :rules="rules"
         label-width="120px"
         class="stock-in-form"
+        label-position="right"
       >
-        <el-row :gutter="20">
-          <el-col :span="24">
-            <el-form-item label="入库类别" prop="category">
-              <el-radio-group v-model="stockInForm.category">
-                <el-radio label="self_made">自制</el-radio>
-                <el-radio label="purchased">外购</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <div class="form-section">
+          <div class="section-title">基础信息</div>
+          <el-row :gutter="30">
+            <el-col :span="12">
+              <el-form-item label="入库类别" prop="category">
+                <el-radio-group v-model="stockInForm.category">
+                  <el-radio label="self_made">自制</el-radio>
+                  <el-radio label="purchased">外购</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="入库单号">
+                <template #label>
+                  <span>入库单号</span>
+                  <el-tooltip content="格式：RK + 年月日 + 3 位序号（如 RK20250306001）" placement="top">
+                    <el-icon class="info-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </template>
+                <el-input v-model="stockInForm.stockInNo" disabled placeholder="自动生成" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </div>
 
-        <el-row :gutter="30">
-          <el-col :span="6">
-            <el-form-item label="生产单号" prop="orderNo">
-              <el-select
-                v-model="stockInForm.orderNo"
-                placeholder="请选择"
-                style="width: 100%"
-                filterable
-                @change="handleOrderChange"
-              >
-                <el-option
-                  v-for="item in orderList"
-                  :key="item.orderNo"
-                  :label="`${item.orderNo} - ${item.productName}`"
-                  :value="item.orderNo"
+        <div class="form-section">
+          <div class="section-title">订单关联</div>
+          <el-row :gutter="30">
+            <el-col :span="8">
+              <el-form-item label="生产单号" prop="orderNo">
+                <el-select
+                  v-model="stockInForm.orderNo"
+                  placeholder="请选择"
+                  style="width: 100%"
+                  filterable
+                  @change="handleOrderChange"
+                >
+                  <el-option
+                    v-for="item in orderList"
+                    :key="item.orderNo"
+                    :label="`${item.orderNo} - ${item.productName}`"
+                    :value="item.orderNo"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="客户名称">
+                <el-input v-model="currentOrder.customerName" disabled />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="产品名称">
+                <el-input v-model="currentOrder.productName" disabled />
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="30">
+            <el-col :span="8">
+              <el-form-item label="规格型号">
+                <el-input v-model="currentOrder.specification" disabled />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="单位">
+                <el-input v-model="currentOrder.unit" disabled />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="入库数量" prop="quantity">
+                <el-input-number
+                  v-model="stockInForm.quantity"
+                  :min="0"
+                  style="width: 100%"
+                  :disabled="!stockInForm.orderNo || remainingQty <= 0"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="客户名称">
-              <el-input v-model="currentOrder.customerName" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="产品名称">
-              <el-input v-model="currentOrder.productName" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="规格型号">
-              <el-input v-model="currentOrder.specification" disabled />
-            </el-form-item>
-          </el-col>
-        </el-row>
+                <div v-if="stockInForm.quantity > 0" class="qty-hint">
+                  累计已入库: {{ totalStockedQty }}
+                </div>
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </div>
 
-        <el-row :gutter="30">
-          <el-col :span="6">
-            <el-form-item label="单位">
-              <el-input v-model="currentOrder.unit" disabled />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="入库数量" prop="quantity">
-              <el-input-number
-                v-model="stockInForm.quantity"
-                :min="0"
-                style="width: 100%"
-                :disabled="!stockInForm.orderNo || remainingQty <= 0"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="已入库数量">
-              <el-input v-model="currentOrder.stockedQty" disabled />
-              <div v-if="stockInForm.quantity > 0" class="qty-hint">
-                累计已入库: {{ totalStockedQty }}
-              </div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="6">
-            <el-form-item label="入库单号">
-              <template #label>
-                <span>入库单号</span>
-                <el-tooltip content="格式：RK + 年月日 + 3 位序号（如 RK20250306001）" placement="top">
-                  <el-icon class="info-icon"><QuestionFilled /></el-icon>
-                </el-tooltip>
-              </template>
-              <el-input v-model="stockInForm.stockInNo" disabled placeholder="自动生成" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider />
-
-        <el-row :gutter="30">
-          <el-col :span="8">
-            <el-form-item label="入库日期" prop="stockDate">
-              <el-date-picker
-                v-model="stockInForm.stockDate"
-                type="date"
-                placeholder="选择日期"
-                value-format="YYYY-MM-DD"
-                style="width: 100%"
-                :disabled-date="disabledFutureDate"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="仓库" prop="warehouse">
-              <el-select v-model="stockInForm.warehouse" placeholder="请选择仓库" style="width: 100%">
-                <el-option label="成品仓 A" value="wh001" />
-                <el-option label="成品仓 B" value="wh002" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="操作员" prop="operator">
-              <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
-                <el-option
-                  v-for="item in userList"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
+        <div class="form-section">
+          <div class="section-title">仓库详情</div>
+          <el-row :gutter="30">
+            <el-col :span="8">
+              <el-form-item label="入库日期" prop="stockDate">
+                <el-date-picker
+                  v-model="stockInForm.stockDate"
+                  type="date"
+                  placeholder="选择日期"
+                  value-format="YYYY-MM-DD"
+                  style="width: 100%"
+                  :disabled-date="disabledFutureDate"
                 />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="仓库" prop="warehouse">
+                <el-select v-model="stockInForm.warehouse" placeholder="请选择仓库" style="width: 100%">
+                  <el-option label="成品仓 A" value="wh001" />
+                  <el-option label="成品仓 B" value="wh002" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="操作员" prop="operator">
+                <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
+                  <el-option
+                    v-for="item in userList"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
 
-        <el-row :gutter="30">
-          <el-col :span="24">
-            <el-form-item label="备注" prop="remark">
-              <el-input v-model="stockInForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+          <el-row :gutter="30">
+            <el-col :span="24">
+              <el-form-item label="备注" prop="remark">
+                <el-input v-model="stockInForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </div>
 
-        <el-form-item class="form-buttons">
+        <div class="form-buttons-container">
           <el-button @click="handleCancel">取消</el-button>
-          <el-button type="warning" @click="handleBatchImport">批量导入</el-button>
-          <el-button type="primary" @click="submitForm(stockInFormRef)">确认入库</el-button>
-        </el-form-item>
+          <el-button type="warning" plain @click="handleBatchImport">批量导入</el-button>
+          <el-button type="primary" size="large" @click="submitForm(stockInFormRef)">确认入库</el-button>
+        </div>
       </el-form>
 
       <div class="records-preview">
-        <h3>入库记录预览</h3>
-        <el-table :data="recentRecords" border stripe style="width: 100%">
+        <div class="section-title">近期入库记录</div>
+        <el-table 
+          :data="recentRecords" 
+          border 
+          stripe 
+          style="width: 100%"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
+          :cell-style="{ textAlign: 'center' }"
+        >
           <el-table-column prop="stockInNo" label="入库单号" width="180" />
-          <el-table-column prop="productName" label="产品名称" />
+          <el-table-column prop="productName" label="产品名称" min-width="150" />
           <el-table-column prop="quantity" label="入库数量" width="120" />
           <el-table-column prop="operator" label="操作员" width="120" />
           <el-table-column prop="stockDate" label="入库日期" width="150" />
@@ -366,33 +376,63 @@ const handleCancel = () => {
 <style scoped>
 .stock-in-container {
   padding: 20px;
+  background-color: #f5f7fa;
+  min-height: calc(100vh - 64px);
 }
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+
+.styled-card {
+  box-shadow: 0 2px 12px 0 rgba(0, 21, 41, 0.08);
+  border-radius: 8px;
+}
+
+.page-title-container {
+  margin-bottom: 30px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.page-title {
+  font-size: 20px;
   font-weight: bold;
+  color: #303133;
 }
+
 .stock-in-form {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 20px 0;
 }
-/* 统一 label 样式，防止换行和不对齐 */
+
+.form-section {
+  margin-bottom: 30px;
+  padding: 20px;
+  background-color: #fff;
+  border-radius: 4px;
+  border: 1px solid #ebeef5;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #50799e;
+  margin-bottom: 20px;
+  padding-left: 10px;
+  border-left: 4px solid #50799e;
+}
+
+/* 统一 label 样式 */
 :deep(.el-form-item__label) {
-  font-weight: 500;
+  font-weight: bold !important;
+  font-size: 14px !important; /* 修改为 14px 保持平衡，但加粗 */
   color: #606266;
-  white-space: nowrap;
 }
+
 .qty-hint {
   font-size: 12px;
-  color: #909399;
-  line-height: 1.5;
+  color: #f56c6c;
   margin-top: 4px;
-  position: absolute;
-  bottom: -20px;
-  left: 0;
+  line-height: 1.2;
 }
+
 .info-icon {
   margin-left: 4px;
   font-size: 14px;
@@ -400,20 +440,26 @@ const handleCancel = () => {
   cursor: help;
   vertical-align: middle;
 }
-.form-buttons {
-  margin-top: 40px;
+
+.form-buttons-container {
   display: flex;
-  justify-content: flex-end;
-}
-.records-preview {
+  justify-content: center;
+  gap: 20px;
   margin-top: 40px;
   padding-top: 20px;
   border-top: 1px dashed #ebeef5;
 }
-.records-preview h3 {
-  margin-bottom: 20px;
-  font-size: 16px;
-  color: #303133;
-  font-weight: bold;
+
+.records-preview {
+  margin-top: 40px;
+}
+
+/* 移除滚动条 */
+:deep(.el-table__body-wrapper)::-webkit-scrollbar {
+  display: none;
+}
+:deep(.el-table__body-wrapper) {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 </style>
