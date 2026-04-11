@@ -46,3 +46,10 @@ export function deleteEmployee(id: number) {
     method: 'delete'
   })
 }
+
+export function deleteTeam(id: number) {
+  return request({
+    url: `/api/team/${id}`,
+    method: 'delete'
+  })
+}

@@ -10,19 +10,27 @@
         <div 
           class="tab-item" 
           :class="{ active: loginMode === 'admin' }"
-          @click="loginMode = 'admin'"
+          @click="loginMode = 'admin'; isRegister = false"
         >
           管理员登录
         </div>
         <div 
           class="tab-item" 
           :class="{ active: loginMode === 'user' }"
-          @click="loginMode = 'user'"
+          @click="loginMode = 'user'; isRegister = false"
         >
           用户登录
         </div>
+        <div 
+          class="tab-item" 
+          :class="{ active: isRegister }"
+          @click="isRegister = true; loginMode = 'user'"
+        >
+          用户注册
+        </div>
       </div>
-      <el-form ref="loginFormRef" :model="loginForm" :rules="rules" class="login-form">
+      
+      <el-form v-if="!isRegister" ref="loginFormRef" :model="loginForm" :rules="rules" class="login-form">
         <el-form-item prop="username">
           <el-input 
             v-model="loginForm.username" 
@@ -45,6 +53,53 @@
         <div class="btn-group">
           <el-button type="primary" size="large" class="btn-login" :loading="loading" @click="handleLogin">
             {{ loginMode === 'admin' ? '管理员登录' : '用户登录' }}
+          </el-button>
+        </div>
+      </el-form>
+
+      <!-- 注册表单 -->
+      <el-form v-else ref="registerFormRef" :model="registerForm" :rules="registerRules" class="login-form">
+        <el-form-item prop="username">
+          <el-input 
+            v-model="registerForm.username" 
+            placeholder="请输入用户名"
+            size="large"
+            :prefix-icon="User"
+          />
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input 
+            v-model="registerForm.password" 
+            type="password" 
+            placeholder="请输入密码"
+            size="large"
+            show-password
+            :prefix-icon="Lock"
+          />
+        </el-form-item>
+        <el-form-item prop="confirmPassword">
+          <el-input 
+            v-model="registerForm.confirmPassword" 
+            type="password" 
+            placeholder="请确认密码"
+            size="large"
+            show-password
+            :prefix-icon="Lock"
+          />
+        </el-form-item>
+        <el-form-item prop="teamId">
+          <el-select v-model="registerForm.teamId" placeholder="请选择所属身份/组别" size="large" style="width: 100%">
+            <el-option
+              v-for="team in teams"
+              :key="team.team_id"
+              :label="team.team_name"
+              :value="team.team_id"
+            />
+          </el-select>
+        </el-form-item>
+        <div class="btn-group">
+          <el-button type="success" size="large" class="btn-login" :loading="loading" @click="handleRegister">
+            立即注册
           </el-button>
         </div>
       </el-form>
@@ -71,24 +126,66 @@ import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '../../stores/user'
+import { getTeamList } from '@/api/team'
+import { createUser } from '@/api/user'
 
 const router = useRouter()
 const { locale } = useI18n()
 const userStore = useUserStore()
 const loginFormRef = ref<FormInstance>()
+const registerFormRef = ref<FormInstance>()
 const loading = ref(false)
 const currentLocale = ref(localStorage.getItem('language') || 'zh-CN')
 const loginMode = ref('admin') // 'admin' | 'user'
+const isRegister = ref(false)
+const teams = ref<any[]>([])
 
 const loginForm = reactive({
   username: '',
   password: ''
 })
 
+const registerForm = reactive({
+  username: '',
+  password: '',
+  confirmPassword: '',
+  teamId: '' as number | string
+})
+
 const rules = reactive<FormRules>({
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 })
+
+const registerRules = reactive<FormRules>({
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  confirmPassword: [
+    { required: true, message: '请确认密码', trigger: 'blur' },
+    {
+      validator: (_rule: any, value: string, callback: any) => {
+        if (value !== registerForm.password) {
+          callback(new Error('两次输入密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
+  ],
+  teamId: [{ required: true, message: '请选择身份/组别', trigger: 'change' }]
+})
+
+const fetchTeams = async () => {
+  try {
+    const res = await getTeamList()
+    if (res.code === 200) {
+      teams.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取班组失败')
+  }
+}
 
 const changeLanguage = () => {
   locale.value = currentLocale.value
@@ -114,6 +211,7 @@ onMounted(() => {
     router.push('/')
   }
   updateRules()
+  fetchTeams()
 })
 
 const handleLogin = async () => {
@@ -123,19 +221,41 @@ const handleLogin = async () => {
     if (valid) {
       loading.value = true
       try {
-        // 在实际项目中，这里可以将 loginMode 传递给后端
-        // 目前为了演示，我们在控制台打印当前登录模式
-        console.log('Current Login Mode:', loginMode.value)
-        
-        await userStore.login({
-          ...loginForm,
-          // 如果后端支持 login_type 参数，可以解开下面这行
-          // login_type: loginMode.value
-        })
+        await userStore.login(loginForm)
         ElMessage.success(`${loginMode.value === 'admin' ? '管理员' : '用户'}登录成功`)
         router.push('/')
       } catch (error: any) {
         ElMessage.error(error.message || '登录失败')
+      } finally {
+        loading.value = false
+      }
+    }
+  })
+}
+
+const handleRegister = async () => {
+  if (!registerFormRef.value) return
+  await registerFormRef.value.validate(async (valid) => {
+    if (valid) {
+      loading.value = true
+      try {
+        const payload = {
+          username: registerForm.username,
+          password: registerForm.password,
+          team_id: Number(registerForm.teamId),
+          role_id: 2 // 注册默认为普通用户
+        }
+        const res = await createUser(payload)
+        if (res.code === 200) {
+          ElMessage.success('注册成功，请登录')
+          isRegister.value = false
+          loginForm.username = registerForm.username
+          loginForm.password = ''
+        } else {
+          ElMessage.error(res.message || '注册失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '注册报错')
       } finally {
         loading.value = false
       }

@@ -381,6 +381,8 @@ type User struct {
 	Phone    string `gorm:"size:20;column:phone;comment:手机号" json:"phone"`
 	RoleID   uint   `gorm:"not null;default:1;column:role_id;comment:角色ID" json:"role_id"`
 	Role     Role   `gorm:"foreignKey:RoleID;references:RoleID" json:"role,omitempty"`
+	TeamID   *int   `gorm:"column:team_id;comment:班组ID" json:"team_id"`
+	Team     *Team  `gorm:"foreignKey:TeamID;references:TeamID" json:"team,omitempty"`
 	Status   int    `gorm:"default:1;column:status;comment:状态" json:"status"`
 }
 

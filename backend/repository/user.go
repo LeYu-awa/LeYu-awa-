@@ -16,13 +16,13 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 
 func (r *UserRepository) FindAll() ([]models.User, error) {
 	var users []models.User
-	err := r.DB.Preload("Role").Find(&users).Error
+	err := r.DB.Preload("Role").Preload("Team").Find(&users).Error
 	return users, err
 }
 
 func (r *UserRepository) FindByID(id uint) (*models.User, error) {
 	var user models.User
-	err := r.DB.Preload("Role").Preload("Role.Permissions").First(&user, id).Error
+	err := r.DB.Preload("Role").Preload("Role.Permissions").Preload("Team").First(&user, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (r *UserRepository) FindByID(id uint) (*models.User, error) {
 
 func (r *UserRepository) FindByUsername(username string) (*models.User, error) {
 	var user models.User
-	err := r.DB.Preload("Role").Preload("Role.Permissions").Where("username = ?", username).First(&user).Error
+	err := r.DB.Preload("Role").Preload("Role.Permissions").Preload("Team").Where("username = ?", username).First(&user).Error
 	if err != nil {
 		return nil, err
 	}

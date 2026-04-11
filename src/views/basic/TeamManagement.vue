@@ -6,7 +6,8 @@
         <el-card>
           <div class="page-title-container">
             <div class="page-title">班组人员列表</div>
-            <div>
+            <div class="header-actions">
+              <el-button type="danger" size="small" :disabled="!activeTeam" @click="handleDeleteTeam">删除当前班组</el-button>
               <el-button type="success" size="small" @click="openAddTeamDialog">新增班组</el-button>
               <el-button type="primary" size="small" @click="openAddDialog">新增人员</el-button>
             </div>
@@ -130,7 +131,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { Delete, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { getTeamList, getTeamMembers, createEmployee, batchCreateEmployee, deleteEmployee, createTeam } from '@/api/team'
+import { getTeamList, getTeamMembers, createEmployee, batchCreateEmployee, deleteEmployee, createTeam, deleteTeam } from '@/api/team'
 
 // --- 数据定义 ---
 interface Team {
@@ -242,6 +243,36 @@ const handleDelete = (row: Member) => {
         }
       } catch (error: any) {
         ElMessage.error(error.message || '删除报错')
+      }
+    })
+    .catch(() => {})
+}
+
+const handleDeleteTeam = () => {
+  const team = teams.value.find(t => t.team_id === activeTeam.value)
+  if (!team) return
+
+  ElMessageBox.confirm(
+    `确定要删除班组 "${team.team_name}" 吗？删除后该班组的人员可能无法正确显示。`,
+    '警告',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  )
+    .then(async () => {
+      try {
+        const res = await deleteTeam(team.team_id)
+        if (res.code === 200) {
+          ElMessage.success('班组删除成功')
+          activeTeam.value = ''
+          await fetchTeams()
+        } else {
+          ElMessage.error(res.message || '班组删除失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '班组删除报错')
       }
     })
     .catch(() => {})

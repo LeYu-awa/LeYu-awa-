@@ -58,6 +58,22 @@ func InitRoutes(r *gin.Engine) {
 		userGroup.POST("/set_password", controller.SetPassword) // 增加修改密码接口
 	}
 
+	roleGroup := r.Group("/api/role")
+	roleGroup.Use(middleware.JWTAuth())
+	{
+		roleGroup.GET("", controller.ListRole)
+		roleGroup.POST("", controller.CreateRole)
+		roleGroup.PUT("/:id", controller.UpdateRole)
+		roleGroup.DELETE("/:id", controller.DeleteRole)
+		roleGroup.POST("/:id/permissions", controller.SetRolePermissions)
+	}
+
+	permissionGroup := r.Group("/api/permission")
+	permissionGroup.Use(middleware.JWTAuth())
+	{
+		permissionGroup.GET("", controller.ListPermission)
+	}
+
 	statisticGroup := r.Group("/api/statistic")
 	statisticGroup.Use(middleware.JWTAuth())
 	{
@@ -85,6 +101,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		teamGroup.GET("", controller.ListTeam)
 		teamGroup.POST("", controller.CreateTeam)
+		teamGroup.DELETE("/:id", controller.DeleteTeam)
 		teamGroup.GET("/:id/members", controller.ListTeamMembers)
 	}
 

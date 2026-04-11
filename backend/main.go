@@ -37,6 +37,10 @@ func main() {
 	userService := service.NewUserService(userRepo)
 	controller.InitUserService(userService)
 
+	roleRepo := repository.NewRoleRepository(global.DB)
+	permissionRepo := repository.NewPermissionRepository(global.DB)
+	controller.InitRoleService(roleRepo, permissionRepo)
+
 	customerRepo := repository.NewCustomerRepository(global.DB)
 	customerService := service.NewCustomerService(customerRepo)
 	controller.InitCustomerService(customerRepo)

@@ -30,7 +30,66 @@ func InitDB(cfg *config.Database) *gorm.DB {
 	global.DB = db
 	setupJoinTables()
 	AutoMigrate()
+	SeedData()
 	return db
+}
+
+func SeedData() {
+	if global.DB == nil {
+		return
+	}
+
+	// 1. 初始化权限
+	permissions := []models.Permission{
+		{PermissionName: "系统管理", PermissionCode: "system", Description: "系统管理总权限"},
+		{PermissionName: "用户管理", PermissionCode: "system:user", Description: "查看和编辑用户信息"},
+		{PermissionName: "角色管理", PermissionCode: "system:role", Description: "查看和编辑角色及权限"},
+		{PermissionName: "生产管理", PermissionCode: "production", Description: "生产管理总权限"},
+		{PermissionName: "生产排程", PermissionCode: "production:plan", Description: "查看和编辑生产排程"},
+		{PermissionName: "生产任务", PermissionCode: "production:task", Description: "查看和执行生产任务"},
+		{PermissionName: "基础信息", PermissionCode: "basic", Description: "基础信息管理总权限"},
+		{PermissionName: "客户管理", PermissionCode: "basic:customer", Description: "维护客户资料"},
+		{PermissionName: "产品管理", PermissionCode: "basic:product", Description: "维护产品及规格"},
+		{PermissionName: "班组人员", PermissionCode: "basic:team", Description: "管理班组及人员"},
+		{PermissionName: "质量管理", PermissionCode: "quality", Description: "质量检测及处理权限"},
+		{PermissionName: "库存管理", PermissionCode: "inventory", Description: "入库出库及库存查询"},
+	}
+
+	for _, p := range permissions {
+		var count int64
+		global.DB.Model(&models.Permission{}).Where("permission_code = ?", p.PermissionCode).Count(&count)
+		if count == 0 {
+			global.DB.Create(&p)
+		}
+	}
+
+	// 2. 初始化角色
+	roles := []models.Role{
+		{RoleID: 1, RoleName: "admin", Description: "超级管理员，拥有所有权限"},
+		{RoleID: 2, RoleName: "user", Description: "普通用户，拥有受限权限"},
+	}
+
+	for _, r := range roles {
+		var count int64
+		global.DB.Model(&models.Role{}).Where("role_id = ?", r.RoleID).Count(&count)
+		if count == 0 {
+			global.DB.Create(&r)
+		}
+	}
+
+	// 3. 为管理员关联所有权限
+	var adminRole models.Role
+	global.DB.Where("role_id = ?", 1).First(&adminRole)
+	var allPermissions []models.Permission
+	global.DB.Find(&allPermissions)
+	global.DB.Model(&adminRole).Association("Permissions").Replace(allPermissions)
+
+	// 4. 为普通用户关联受限权限 (例如只能看生产和基础信息)
+	var userRole models.Role
+	global.DB.Where("role_id = ?", 2).First(&userRole)
+	var limitedPermissions []models.Permission
+	global.DB.Where("permission_code LIKE ?", "production%").Or("permission_code LIKE ?", "basic%").Find(&limitedPermissions)
+	global.DB.Model(&userRole).Association("Permissions").Replace(limitedPermissions)
 }
 
 func setupJoinTables() {

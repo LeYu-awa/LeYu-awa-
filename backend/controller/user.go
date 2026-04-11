@@ -18,6 +18,7 @@ type UpdateUserInput struct {
 	Email  string `json:"email"`
 	Phone  string `json:"phone"`
 	RoleID uint   `json:"role_id"`
+	TeamID *int   `json:"team_id"`
 	Status int    `json:"status"`
 }
 
@@ -27,6 +28,7 @@ type CreateUserInput struct {
 	Email    string `json:"email"`
 	Phone    string `json:"phone"`
 	RoleID   uint   `json:"role_id"`
+	TeamID   *int   `json:"team_id"`
 }
 
 type LoginInput struct {
@@ -76,6 +78,7 @@ func CreateUser(c *gin.Context) {
 		Email:    input.Email,
 		Phone:    input.Phone,
 		RoleID:   input.RoleID,
+		TeamID:   input.TeamID,
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -103,6 +106,7 @@ func UpdateUser(c *gin.Context) {
 		Email:  input.Email,
 		Phone:  input.Phone,
 		RoleID: input.RoleID,
+		TeamID: input.TeamID,
 		Status: input.Status,
 	})
 	if err != nil {

@@ -24,12 +24,14 @@ type CreateUserInput struct {
 	Email    string `json:"email"`
 	Phone    string `json:"phone"`
 	RoleID   uint   `json:"role_id"`
+	TeamID   *int   `json:"team_id"`
 }
 
 type UpdateUserInput struct {
 	Email  string `json:"email"`
 	Phone  string `json:"phone"`
 	RoleID uint   `json:"role_id"`
+	TeamID *int   `json:"team_id"`
 	Status int    `json:"status"`
 }
 
@@ -67,6 +69,7 @@ func (s *UserService) CreateUser(input CreateUserInput) (*models.User, error) {
 		Email:    input.Email,
 		Phone:    input.Phone,
 		RoleID:   input.RoleID,
+		TeamID:   input.TeamID,
 		Status:   1,
 	}
 	if user.RoleID == 0 {
@@ -86,10 +89,15 @@ func (s *UserService) UpdateUser(id uint, input UpdateUserInput) (*models.User, 
 		"email":   input.Email,
 		"phone":   input.Phone,
 		"role_id": input.RoleID,
+		"team_id": input.TeamID,
 		"status":  input.Status,
 	}
 
 	for k, v := range updates {
+		if k == "team_id" {
+			s.repo.DB.Model(user).Update(k, v)
+			continue
+		}
 		if v != "" && v != 0 {
 			s.repo.DB.Model(user).Update(k, v)
 		}

@@ -58,3 +58,25 @@ func CreateTeam(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Team created", "data": team})
 }
+
+// @Summary 删除班组
+// @Description 删除一个班组
+// @Tags team
+// @Security BearerAuth
+// @Param id path int true "班组ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /team/{id} [delete]
+func DeleteTeam(c *gin.Context) {
+	var id struct {
+		ID uint `uri:"id" binding:"required"`
+	}
+	if err := c.ShouldBindUri(&id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	if err := teamService.DeleteTeam(id.ID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Team deleted"})
+}
