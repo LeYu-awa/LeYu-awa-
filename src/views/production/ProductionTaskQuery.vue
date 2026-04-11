@@ -70,6 +70,7 @@
         border
         stripe
         style="width: 100%"
+        height="100%"
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
       >
@@ -79,6 +80,7 @@
             :prop="col.prop"
             :label="col.label"
             :width="col.width"
+            :min-width="col.minWidth"
             :sortable="col.sortable"
             :show-overflow-tooltip="col.showOverflow"
           >
@@ -146,12 +148,12 @@ const allColumns = [
   { prop: 'date', label: '日期', width: '120', sortable: true, visible: true },
   { prop: 'productionOrderNo', label: '生产订单号', width: '140', visible: true },
   { prop: 'purchaseOrderNo', label: '采购单号', width: '140', visible: true },
-  { prop: 'productInfo', label: '产品规格', width: '200', showOverflow: true, visible: true },
+  { prop: 'productInfo', label: '产品规格', minWidth: '250', showOverflow: true, visible: true },
   { prop: 'process', label: '工序', width: '100', visible: true },
   { prop: 'inputQty', label: '投入数', width: '100', visible: true },
   { prop: 'qualifiedQty', label: '合格数', width: '100', visible: true },
   { prop: 'passRate', label: '合格率', width: '100', visible: true },
-  { prop: 'defects', label: '不良项', width: '150', showOverflow: true, visible: true },
+  { prop: 'defects', label: '不良项', minWidth: '200', showOverflow: true, visible: true },
   { prop: 'inspector', label: '检验人', width: '100', visible: true }
 ]
 const visibleColumns = ref(allColumns.map(c => c.prop))
@@ -257,17 +259,34 @@ onMounted(() => {
 <style scoped>
 .production-task-query-container {
   padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.production-task-query-container :deep(.el-card) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.production-task-query-container :deep(.el-card__body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow: hidden;
 }
 .query-area {
   background-color: #f5f7fa;
   padding: 12px;
   border-radius: 4px;
   margin-bottom: 20px;
+  flex-shrink: 0;
 }
 .pagination-container {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 .text-success {
   color: #67C23A;

@@ -61,8 +61,8 @@ func main() {
 	controller.InitProcessRouteService(processRouteRepo)
 
 	processTaskRepo := repository.NewProcessTaskRepository(global.DB)
-	processScheduleMachineRepo := repository.NewProcessScheduleMachineRepository(global.DB)
 	processParamRepo := repository.NewProcessParamRepository(global.DB)
+	processScheduleMachineRepo := repository.NewProcessScheduleMachineRepository(global.DB)
 	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
 	controller.InitProcessScheduleService(processTaskRepo, processScheduleMachineRepo)
 

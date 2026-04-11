@@ -61,6 +61,14 @@ export function scheduleSave(data: Array<{
   })
 }
 
+export function scheduleGenerateToday(data?: { production_order_no?: string; date?: string }) {
+  return request({
+    url: '/api/schedule/generate-today',
+    method: 'post',
+    data
+  })
+}
+
 export function scheduleMachineList(params: { production_order_no: string }) {
   return request({
     url: '/api/schedule/machines',
@@ -71,18 +79,13 @@ export function scheduleMachineList(params: { production_order_no: string }) {
 
 export function scheduleMachineSave(data: {
   production_order_no: string
-  machines: Array<{ sequence: number; machine_names: string[] }>
+  machines: Array<{
+    sequence: number
+    machine_names: string[]
+  }>
 }) {
   return request({
     url: '/api/schedule/machines',
-    method: 'post',
-    data
-  })
-}
-
-export function scheduleGenerateToday(data?: { production_order_no?: string; date?: string }) {
-  return request({
-    url: '/api/schedule/generate-today',
     method: 'post',
     data
   })
