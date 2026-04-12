@@ -50,6 +50,8 @@ func InitRoutes(r *gin.Engine) {
 	})
 
 	r.POST("/api/login", controller.Login)
+	r.POST("/api/register", controller.RegisterUser)
+	r.GET("/api/public/team", controller.ListTeam) // 允许未登录获取组别
 
 	// @Summary List users
 	// @Tags users
@@ -351,6 +353,7 @@ func InitRoutes(r *gin.Engine) {
 	salesStatementGroup.Use(middleware.JWTAuth())
 	{
 		salesStatementGroup.GET("", controller.ListSalesStatement)
+		salesStatementGroup.POST("/summary", controller.SummarySalesStatement)
 	}
 
 	customerPriceGroup := r.Group("/api/customer_price")
