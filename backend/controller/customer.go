@@ -6,6 +6,7 @@ import (
 	"erp-new/backend/service"
 	"github.com/gin-gonic/gin"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -78,8 +79,8 @@ func ListCustomer(c *gin.Context) {
 		result = append(result, toCustomerResponse(&customers[i]))
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"code": 200,
-		"data": result,
+		"code":  200,
+		"data":  result,
 		"total": total,
 	})
 }
