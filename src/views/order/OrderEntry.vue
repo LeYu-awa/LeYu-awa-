@@ -468,7 +468,7 @@ const fetchList = async () => {
         productType: item.product_type,
         customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
-        orderDate: dayjs(item.CreatedAt).format('YYYY-MM-DD'),
+        orderDate: dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD'),
         batchInfo: (() => {
           const batches = (item.batch_dates || item.BatchDates || []).map((b: any) => {
             const dt = b.batch_date || b.BatchDate

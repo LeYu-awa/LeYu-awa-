@@ -66,12 +66,44 @@ type UpdateProductionOrderInput struct {
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order [get]
 func ListProductionOrders(c *gin.Context) {
-	orders, err := productionOrderService.GetAllOrders()
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "0"))
+	pageSizeText := strings.TrimSpace(c.Query("page_size"))
+	if pageSizeText == "" {
+		pageSizeText = strings.TrimSpace(c.Query("pageSize"))
+	}
+	pageSize, _ := strconv.Atoi(pageSizeText)
+
+	orderNo := strings.TrimSpace(c.Query("order_no"))
+	if orderNo == "" {
+		orderNo = strings.TrimSpace(c.Query("orderNo"))
+	}
+	productionNo := strings.TrimSpace(c.Query("production_no"))
+	if productionNo == "" {
+		productionNo = strings.TrimSpace(c.Query("productionNo"))
+	}
+	customerName := strings.TrimSpace(c.Query("customer_name"))
+	if customerName == "" {
+		customerName = strings.TrimSpace(c.Query("customerName"))
+	}
+
+	orders, total, err := productionOrderService.ListOrders(service.OrderListQuery{
+		Page:         page,
+		PageSize:     pageSize,
+		OrderNo:      orderNo,
+		ProductionNo: productionNo,
+		CustomerName: customerName,
+	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
+	c.JSON(http.StatusOK, gin.H{
+		"code":      200,
+		"data":      orders,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 // GetProductionOrderByID ���� ID ��ȡ��������

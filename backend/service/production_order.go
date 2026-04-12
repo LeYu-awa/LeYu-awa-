@@ -73,6 +73,14 @@ type UpdateProductionOrderInput struct {
 	Remark        string                       `json:"remark"`
 }
 
+type OrderListQuery struct {
+	Page         int    `form:"page"`
+	PageSize     int    `form:"page_size"`
+	OrderNo      string `form:"order_no"`
+	ProductionNo string `form:"production_no"`
+	CustomerName string `form:"customer_name"`
+}
+
 type OrderQuery struct {
 	StartDate    string `form:"start_date"`
 	EndDate      string `form:"end_date"`
@@ -142,6 +150,16 @@ func (s *ProductionOrderService) GetAllOrders() ([]models.ProductionOrder, error
 	return s.repo.FindAll()
 }
 
+func (s *ProductionOrderService) ListOrders(query OrderListQuery) ([]models.ProductionOrder, int64, error) {
+	return s.repo.List(repository.ProductionOrderListOptions{
+		Page:         query.Page,
+		PageSize:     query.PageSize,
+		OrderNo:      query.OrderNo,
+		ProductionNo: query.ProductionNo,
+		CustomerName: query.CustomerName,
+	})
+}
+
 func (s *ProductionOrderService) GetOrderByID(id uint) (*models.ProductionOrder, error) {
 	return s.repo.FindByID(id)
 }
@@ -172,6 +190,7 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 	order := &models.ProductionOrder{
 		OrderNo:           input.OrderNo,
 		ProductionNo:      input.ProductionNo,
+		EntryTime:         time.Now(),
 		CustomerID:        customer.CustomerID,
 		CustomerName:      customer.CustomerName,
 		Customer:          customer,

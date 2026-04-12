@@ -247,8 +247,8 @@ func (s *ProductStockOutService) QueryStockOuts(query StockOutQuery) ([]models.P
 	return filtered, nil
 }
 
-func (s *ProductStockOutService) GetAvailableStock(specification, materialName, productType string) ([]map[string]interface{}, error) {
-	stockIns, err := s.repo.GetAvailableStock(specification, materialName, productType)
+func (s *ProductStockOutService) GetAvailableStock(specification, materialName, productType, customerCode, productionNo, startDate, endDate string) ([]map[string]interface{}, error) {
+	stockIns, err := s.repo.GetAvailableStock(specification, materialName, productType, customerCode, productionNo, startDate, endDate)
 	if err != nil {
 		return nil, err
 	}

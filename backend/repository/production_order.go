@@ -3,6 +3,7 @@ package repository
 import (
 	"erp-new/backend/models"
 	"gorm.io/gorm"
+	"strings"
 	"time"
 )
 
@@ -10,13 +11,20 @@ type ProductionOrderRepository struct {
 	DB *gorm.DB
 }
 
+type ProductionOrderListOptions struct {
+	Page         int
+	PageSize     int
+	OrderNo      string
+	ProductionNo string
+	CustomerName string
+}
+
 func NewProductionOrderRepository(db *gorm.DB) *ProductionOrderRepository {
 	return &ProductionOrderRepository{DB: db}
 }
 
 func (r *ProductionOrderRepository) FindAll() ([]models.ProductionOrder, error) {
-	var orders []models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").Find(&orders).Error
+	orders, _, err := r.List(ProductionOrderListOptions{})
 	return orders, err
 }
 
@@ -72,42 +80,92 @@ func (r *ProductionOrderRepository) Delete(id uint) error {
 
 func (r *ProductionOrderRepository) ListByStatus(status string) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").Where("order_status = ?", status).Find(&orders).Error
+	err := r.applyDefaultOrdering(
+		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").Where("order_status = ?", status),
+	).Find(&orders).Error
 	return orders, err
 }
 
 func (r *ProductionOrderRepository) ListUncompleted() ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
-		Where("order_status != ?", "completed").
-		Find(&orders).Error
+	err := r.applyDefaultOrdering(
+		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+			Where("order_status != ?", "completed"),
+	).Find(&orders).Error
 	return orders, err
 }
 
 func (r *ProductionOrderRepository) ListByDateRange(startDate, endDate time.Time) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
-		Where("delivery_date BETWEEN ? AND ?", startDate, endDate).
-		Find(&orders).Error
+	err := r.applyDefaultOrdering(
+		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+			Where("delivery_date BETWEEN ? AND ?", startDate, endDate),
+	).Find(&orders).Error
 	return orders, err
 }
 
 func (r *ProductionOrderRepository) ListByCustomerID(customerID uint) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
-	err := r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
-		Where("customer_id = ?", customerID).
-		Find(&orders).Error
+	err := r.applyDefaultOrdering(
+		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+			Where("customer_id = ?", customerID),
+	).Find(&orders).Error
 	return orders, err
 }
 
 func (r *ProductionOrderRepository) ListByProductionNo(productionNo string) ([]models.ProductionOrder, error) {
-	var orders []models.ProductionOrder
-	query := r.DB.Preload("Customer").Preload("Product").Preload("BatchDates")
-	if productionNo != "" {
-		query = query.Where("production_no LIKE ?", "%"+productionNo+"%")
-	}
-	err := query.Find(&orders).Error
+	orders, _, err := r.List(ProductionOrderListOptions{
+		ProductionNo: productionNo,
+	})
 	return orders, err
+}
+
+func (r *ProductionOrderRepository) List(options ProductionOrderListOptions) ([]models.ProductionOrder, int64, error) {
+	var (
+		orders []models.ProductionOrder
+		total  int64
+	)
+
+	countQuery := r.applyListFilters(r.DB.Model(&models.ProductionOrder{}), options)
+	if err := countQuery.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	query := r.applyListFilters(
+		r.DB.Model(&models.ProductionOrder{}).
+			Preload("Customer").
+			Preload("Product").
+			Preload("ProcessCatalog").
+			Preload("BatchDates"),
+		options,
+	)
+	query = r.applyDefaultOrdering(query)
+	if options.Page > 0 && options.PageSize > 0 {
+		offset := (options.Page - 1) * options.PageSize
+		query = query.Offset(offset).Limit(options.PageSize)
+	}
+
+	if err := query.Find(&orders).Error; err != nil {
+		return nil, 0, err
+	}
+	return orders, total, nil
+}
+
+func (r *ProductionOrderRepository) applyListFilters(query *gorm.DB, options ProductionOrderListOptions) *gorm.DB {
+	if keyword := strings.TrimSpace(options.OrderNo); keyword != "" {
+		query = query.Where("order_no LIKE ?", "%"+keyword+"%")
+	}
+	if keyword := strings.TrimSpace(options.ProductionNo); keyword != "" {
+		query = query.Where("production_no LIKE ?", "%"+keyword+"%")
+	}
+	if keyword := strings.TrimSpace(options.CustomerName); keyword != "" {
+		query = query.Where("customer_name LIKE ?", "%"+keyword+"%")
+	}
+	return query
+}
+
+func (r *ProductionOrderRepository) applyDefaultOrdering(query *gorm.DB) *gorm.DB {
+	return query.Order("entry_time DESC").Order("created_at DESC").Order("order_id DESC")
 }
 
 func (r *ProductionOrderRepository) UpdateCompletedQuantity(id uint, quantity int) error {

@@ -38,7 +38,7 @@
             </el-col>
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="查询类型">
-                <el-select v-model="queryForm.queryType" placeholder="查询类型" style="width: 100%">
+                <el-select v-model="queryForm.queryType" placeholder="查询类型" style="width: 100%" clearable>
                   <el-option label="按产品" value="product" />
                   <el-option label="按入库单" value="inbound" />
                   <el-option label="按出库单" value="outbound" />
@@ -47,9 +47,13 @@
             </el-col>
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="对应客户">
-                <el-select v-model="queryForm.customer" placeholder="请选择客户" style="width: 100%" clearable>
-                  <el-option label="深圳鑫振华" value="深圳鑫振华" />
-                  <el-option label="上海高施" value="上海高施" />
+                <el-select v-model="queryForm.customer" placeholder="可按客户筛选" style="width: 100%" clearable filterable>
+                  <el-option
+                    v-for="item in customerOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
                 </el-select>
               </el-form-item>
             </el-col>
@@ -58,9 +62,13 @@
           <el-row :gutter="20" class="mt-20">
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="产品类型">
-                <el-select v-model="filterForm.productType" placeholder="请选择" clearable style="width: 100%">
-                  <el-option label="BF33单抛片" value="BF33单抛片" />
-                  <el-option label="BF33双抛片" value="BF33双抛片" />
+                <el-select v-model="filterForm.productType" placeholder="可按产品类型筛选" clearable filterable allow-create default-first-option style="width: 100%">
+                  <el-option
+                    v-for="item in productTypeOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
                 </el-select>
               </el-form-item>
             </el-col>
@@ -139,18 +147,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { Search, Download, Printer, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productAvailableStock } from '@/api/stock'
-import dayjs from 'dayjs'
+import { getCustomerList } from '@/api/customer'
 
 // 查询表单
 const queryForm = reactive({
   startDate: '',
   endDate: '',
   queryType: 'product',
-  customer: '深圳鑫振华',
+  customer: '',
   printTemplate1: '1',
   printTemplate2: '1'
 })
@@ -169,18 +177,46 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const loading = ref(false)
+const customerOptions = ref<{ label: string; value: string }[]>([])
 
 // 表格数据
 const tableData = ref<any[]>([])
 
+const buildOptions = (values: string[]) => {
+  return Array.from(new Set(values.map(value => String(value || '').trim()).filter(Boolean))).map(value => ({
+    label: value,
+    value
+  }))
+}
+
+const productTypeOptions = computed(() => buildOptions(tableData.value.map(item => item.productType)))
+
+const fetchCustomers = async () => {
+  try {
+    const res = await getCustomerList()
+    if (res.code === 200) {
+      customerOptions.value = (res.data || []).map((item: any) => ({
+        label: String(item.customer_name || item.name || '').trim(),
+        value: String(item.customer_code || item.customer_name || item.name || '').trim()
+      })).filter((item: { label: string; value: string }) => item.value)
+    }
+  } catch (error) {
+    console.error('获取客户列表失败', error)
+  }
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
-    const res = await productAvailableStock({
-      product_type: filterForm.productType,
-      specification: filterForm.spec,
-      material_name: filterForm.materialName
-    })
+    const params: Record<string, string> = {}
+    if (queryForm.startDate) params.start_date = queryForm.startDate
+    if (queryForm.endDate) params.end_date = queryForm.endDate
+    if (queryForm.customer) params.customer_code = queryForm.customer
+    if (filterForm.productType) params.product_type = filterForm.productType
+    if (filterForm.spec) params.specification = filterForm.spec
+    if (filterForm.materialName) params.material_name = filterForm.materialName
+
+    const res = await productAvailableStock(params)
     if (res.code === 200) {
       tableData.value = (res.data || []).map((item: any) => ({
         productionOrderNo: item.production_no || '',
@@ -210,14 +246,7 @@ const fetchList = async () => {
 }
 
 onMounted(() => {
-  // 初始化日期
-  const now = new Date()
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-  
-  queryForm.startDate = dayjs(firstDay).format('YYYY-MM-DD')
-  queryForm.endDate = dayjs(lastDay).format('YYYY-MM-DD')
-  
+  fetchCustomers()
   fetchList()
 })
 
@@ -227,6 +256,14 @@ const handleSearch = () => {
 }
 
 const resetQuery = () => {
+  Object.assign(queryForm, {
+    startDate: '',
+    endDate: '',
+    queryType: 'product',
+    customer: '',
+    printTemplate1: '1',
+    printTemplate2: '1'
+  })
   Object.assign(filterForm, {
     productType: '',
     spec: '',

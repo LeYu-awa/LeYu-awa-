@@ -71,18 +71,30 @@ func (r *ProductStockOutRepository) ListByDateRange(startDate, endDate time.Time
 	return stockOuts, err
 }
 
-func (r *ProductStockOutRepository) GetAvailableStock(specification, materialName, productType string) ([]models.ProductStockIn, error) {
+func (r *ProductStockOutRepository) GetAvailableStock(specification, materialName, productType, customerCode, productionNo, startDate, endDate string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
 	query := r.DB.Model(&models.ProductStockIn{}).Preload("Product")
 
 	if specification != "" {
-		query = query.Where("specification = ?", specification)
+		query = query.Where("specification LIKE ?", "%"+specification+"%")
 	}
 	if materialName != "" {
-		query = query.Where("material_name = ?", materialName)
+		query = query.Where("material_name LIKE ?", "%"+materialName+"%")
 	}
 	if productType != "" {
-		query = query.Where("product_type = ?", productType)
+		query = query.Where("product_type LIKE ?", "%"+productType+"%")
+	}
+	if customerCode != "" {
+		query = query.Where("customer_code LIKE ?", "%"+customerCode+"%")
+	}
+	if productionNo != "" {
+		query = query.Where("production_no LIKE ?", "%"+productionNo+"%")
+	}
+	if startDate != "" {
+		query = query.Where("DATE(stock_in_date) >= ?", startDate)
+	}
+	if endDate != "" {
+		query = query.Where("DATE(stock_in_date) <= ?", endDate)
 	}
 
 	err := query.Find(&stockIns).Error

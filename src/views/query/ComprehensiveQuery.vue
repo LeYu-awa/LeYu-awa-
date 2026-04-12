@@ -151,7 +151,7 @@ const fetchList = async () => {
         quantity: item.quantity || 0,
         dispatchedQty: item.dispatched_quantity || 0,
         stockedQty: item.completed_quantity || 0,
-        orderDate: item.CreatedAt ? dayjs(item.CreatedAt).format('YYYY-MM-DD') : '',
+        orderDate: (item.entry_time || item.CreatedAt) ? dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD') : '',
         deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
         status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
       }))

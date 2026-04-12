@@ -176,6 +176,9 @@ func AutoMigrate() {
 	if err := backfillProductionOrderCustomerNames(); err != nil {
 		panic(fmt.Sprintf("failed to backfill production order customer names: %v", err))
 	}
+	if err := backfillProductionOrderEntryTimes(); err != nil {
+		panic(fmt.Sprintf("failed to backfill production order entry times: %v", err))
+	}
 
 	InitDefaultData()
 	SeedContractReviews()
@@ -326,6 +329,21 @@ JOIN customers c ON c.customer_id = po.customer_id
 SET po.customer_name = c.customer_name
 WHERE (po.customer_name IS NULL OR po.customer_name = '')
   AND po.customer_id > 0
+`).Error
+}
+
+func backfillProductionOrderEntryTimes() error {
+	if !global.DB.Migrator().HasTable(&models.ProductionOrder{}) {
+		return nil
+	}
+	if !global.DB.Migrator().HasColumn(&models.ProductionOrder{}, "entry_time") {
+		return nil
+	}
+
+	return global.DB.Exec(`
+UPDATE production_orders
+SET entry_time = COALESCE(created_at, NOW())
+WHERE entry_time IS NULL
 `).Error
 }
 

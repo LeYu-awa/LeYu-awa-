@@ -433,6 +433,7 @@ type ProductionOrder struct {
 	OrderID           int               `gorm:"primaryKey;autoIncrement;column:order_id;comment:订单ID" json:"order_id"`
 	OrderNo           string            `gorm:"size:50;uniqueIndex;column:order_no;comment:订单号" json:"order_no"`
 	ProductionNo      string            `gorm:"size:50;uniqueIndex;column:production_no;comment:生产单号" json:"production_no"`
+	EntryTime         time.Time         `gorm:"column:entry_time;index;autoCreateTime;comment:生产单录入时间" json:"entry_time"`
 	CustomerID        int               `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
 	CustomerName      string            `gorm:"size:100;column:customer_name;comment:客户名称快照" json:"customer_name"`
 	Customer          *Customer         `gorm:"foreignKey:CustomerID;references:CustomerID" json:"customer,omitempty"`

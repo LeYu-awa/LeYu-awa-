@@ -245,8 +245,18 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="manualForm.remark" type="textarea" placeholder="异常原因..." />
+        <el-form-item label="不良项目">
+          <el-checkbox-group v-model="manualForm.defectReasons" class="defect-reason-group">
+            <el-checkbox
+              v-for="reason in defectReasonOptions"
+              :key="reason"
+              :label="reason"
+              border
+              class="defect-reason-option"
+            >
+              {{ reason }}
+            </el-checkbox>
+          </el-checkbox-group>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -269,7 +279,7 @@
       </div>
       <div class="order-list" v-loading="orderLoading">
         <div
-          v-for="order in filteredOrders"
+          v-for="order in orderList"
           :key="order.production_no"
           class="order-item"
           :class="{ active: currentOrderNo === order.production_no }"
@@ -281,14 +291,32 @@
             <span class="qty-tag">数量: {{ order.quantity }}</span>
           </div>
         </div>
-        <el-empty v-if="filteredOrders.length === 0" description="暂无匹配订单" :image-size="80" />
+        <el-empty v-if="!orderLoading && orderList.length === 0" description="暂无匹配订单" :image-size="80" />
+      </div>
+      <div v-if="orderTotal > 0" class="sidebar-pagination">
+        <div class="sidebar-pagination-summary">
+          <el-input
+            v-model="orderJumpPageInput"
+            size="small"
+            class="sidebar-page-input"
+            placeholder="页码"
+            @keyup.enter="jumpToOrderPage"
+            @blur="syncOrderJumpPageInput"
+          />
+          <span>/{{ orderPageCount }} 页</span>
+          <el-button size="small" type="primary" plain @click="jumpToOrderPage">跳转</el-button>
+        </div>
+        <div v-if="orderPageCount > 1" class="sidebar-pagination-actions">
+          <el-button size="small" text :disabled="orderPage <= 1" @click="orderPage -= 1">上一页</el-button>
+          <el-button size="small" text :disabled="orderPage >= orderPageCount" @click="orderPage += 1">下一页</el-button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Search, Clock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { inspectionDispatch, inspectionCreate, inspectionList } from '@/api/inspection'
@@ -304,13 +332,19 @@ const isInfoLoaded = ref(false)
 
 const orderSearch = ref('')
 const orderList = ref<any[]>([])
+const orderPage = ref(1)
+const orderPageSize = 30
+const orderTotal = ref(0)
 const currentOrderNo = ref('')
 const currentDispatchNo = ref('')
 const orderTasks = ref<any[]>([])
+const orderPageCount = computed(() => Math.max(1, Math.ceil(orderTotal.value / orderPageSize)))
+const orderJumpPageInput = ref('1')
 
 // 手动录入相关
 const manualDialogVisible = ref(false)
 const manualFormRef = ref()
+const defectReasonOptions = ['缺角', '划伤', '裂纹', '破损', '其它']
 const manualForm = reactive({
   orderNo: '',
   dispatchNo: '',
@@ -320,7 +354,7 @@ const manualForm = reactive({
   inspector: '',
   totalQty: 0,
   qualifiedQty: 0,
-  remark: ''
+  defectReasons: [] as string[]
 })
 
 const validateTotalQty = (_rule: any, value: number, callback: (error?: Error) => void) => {
@@ -383,7 +417,7 @@ const showManualEntry = () => {
     inspector: '',
     totalQty: 0,
     qualifiedQty: 0,
-    remark: ''
+    defectReasons: []
   })
   manualDialogVisible.value = true
 }
@@ -427,7 +461,7 @@ const submitManualEntry = async () => {
           qualifiedQty: manualForm.qualifiedQty,
           unqualifiedQty: normalizedTotalQty - manualForm.qualifiedQty,
           processParams: JSON.stringify(params),
-          remark: manualForm.remark,
+          remark: manualForm.defectReasons.join('、'),
           inspectionDate: manualForm.inspectionDate
         }
 
@@ -474,11 +508,6 @@ const entryForm = reactive({
 
 const historyList = ref([])
 
-const filteredOrders = computed(() => {
-  if (!orderSearch.value) return orderList.value
-  return orderList.value.filter(o => o.production_no.toLowerCase().includes(orderSearch.value.toLowerCase()))
-})
-
 const passRateDisplay = computed(() => {
   if (entryForm.totalQty === 0) return '0%'
   const rate = (entryForm.qualifiedQty / entryForm.totalQty) * 100
@@ -494,12 +523,47 @@ const passRateStatus = computed(() => {
 const fetchOrders = async () => {
   orderLoading.value = true
   try {
-    const res = await productionOrderList()
+    const res = await productionOrderList({
+      page: orderPage.value,
+      page_size: orderPageSize,
+      production_no: orderSearch.value.trim() || undefined
+    })
     if (res.code === 200) {
       orderList.value = res.data || []
+      orderTotal.value = Number(res.total ?? orderList.value.length)
+      if (orderPage.value > 1 && orderList.value.length === 0 && orderTotal.value > 0) {
+        orderPage.value = Math.max(1, Math.ceil(orderTotal.value / orderPageSize))
+      }
     }
   } finally {
     orderLoading.value = false
+  }
+}
+
+const parseOrderJumpPageInput = () => {
+  const parsed = Number(orderJumpPageInput.value)
+  if (!Number.isFinite(parsed)) {
+    return null
+  }
+  return Math.min(orderPageCount.value, Math.max(1, Math.trunc(parsed)))
+}
+
+const syncOrderJumpPageInput = () => {
+  const targetPage = parseOrderJumpPageInput()
+  orderJumpPageInput.value = String(targetPage ?? orderPage.value)
+}
+
+const jumpToOrderPage = () => {
+  const targetPage = parseOrderJumpPageInput()
+  if (targetPage == null) {
+    syncOrderJumpPageInput()
+    ElMessage.warning('请输入有效页码')
+    return
+  }
+
+  orderJumpPageInput.value = String(targetPage)
+  if (targetPage !== orderPage.value) {
+    orderPage.value = targetPage
   }
 }
 
@@ -699,6 +763,19 @@ const getRateClass = (q: number, t: number) => {
 onMounted(() => {
   fetchOrders()
 })
+
+watch(orderSearch, () => {
+  if (orderPage.value !== 1) {
+    orderPage.value = 1
+    return
+  }
+  fetchOrders()
+})
+
+watch(orderPage, () => {
+  orderJumpPageInput.value = String(orderPage.value)
+  fetchOrders()
+})
 </script>
 
 <style scoped>
@@ -740,6 +817,39 @@ onMounted(() => {
   overflow-y: auto;
   padding: 10px 0;
   background-color: #fff; /* 确保背景白 */
+}
+
+.sidebar-pagination {
+  padding: 14px 18px 18px;
+  border-top: 1px solid #f2f2f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+}
+
+.sidebar-pagination-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #606266;
+  font-weight: 600;
+}
+
+.sidebar-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-page-input {
+  width: 92px;
+}
+
+.sidebar-page-input :deep(.el-input__wrapper) {
+  min-height: 30px;
 }
 
 .order-item {
@@ -1000,6 +1110,23 @@ onMounted(() => {
   font-size: 24px; /* 从 18px 调大 */
 }
 
+.defect-reason-group {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.defect-reason-option {
+  margin-right: 0;
+  width: 100%;
+}
+
+.defect-reason-option :deep(.el-checkbox__label) {
+  width: 100%;
+  text-align: center;
+}
+
 .text-success { color: #67c23a; }
 .text-danger { color: #f56c6c; }
 
@@ -1043,6 +1170,12 @@ onMounted(() => {
   justify-content: center;
   background: #fff;
   border-radius: 4px;
+}
+
+@media (max-width: 900px) {
+  .defect-reason-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>
 

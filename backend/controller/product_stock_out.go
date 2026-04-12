@@ -282,8 +282,12 @@ func GetAvailableStock(c *gin.Context) {
 	specification := c.Query("specification")
 	materialName := c.Query("material_name")
 	productType := c.Query("product_type")
+	customerCode := c.Query("customer_code")
+	productionNo := c.Query("production_no")
+	startDate := c.Query("start_date")
+	endDate := c.Query("end_date")
 
-	stockIns, err := productStockOutService.GetAvailableStock(specification, materialName, productType)
+	stockIns, err := productStockOutService.GetAvailableStock(specification, materialName, productType, customerCode, productionNo, startDate, endDate)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
