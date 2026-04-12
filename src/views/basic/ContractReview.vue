@@ -128,11 +128,31 @@
               <el-form-item label="客户物料号">
                 <el-input v-model="form.customerMaterialNo" />
               </el-form-item>
+              <el-form-item label="产品资料">
+                <el-select
+                  v-model="form.productId"
+                  filterable
+                  clearable
+                  placeholder="请选择产品资料"
+                  style="width: 100%"
+                  @change="handleProductChange"
+                >
+                  <el-option
+                    v-for="item in productOptions"
+                    :key="item.product_id || item.id"
+                    :label="buildProductLabel(item)"
+                    :value="item.product_id || item.id"
+                  />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="产品编码">
+                <el-input v-model="form.productCode" disabled placeholder="选择产品后自动带入" />
+              </el-form-item>
               <el-form-item label="产品名称">
-                <el-input v-model="form.productName" />
+                <el-input v-model="form.productName" :readonly="Boolean(form.productId)" />
               </el-form-item>
               <el-form-item label="产品规格">
-                <el-input v-model="form.productSpec" />
+                <el-input v-model="form.productSpec" :readonly="Boolean(form.productId)" />
               </el-form-item>
               <el-form-item label="详细描述">
                 <el-input
@@ -305,6 +325,7 @@ import { productionOrderList } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
 import { processCatalogList } from '@/api/processCatalog'
 import { getEmployeeList } from '@/api/employee'
+import { getProductOptions } from '@/api/product'
 
 const route = useRoute()
 const router = useRouter()
@@ -318,6 +339,7 @@ const productionOrders = ref<any[]>([])
 const customers = ref<any[]>([])
 const processCatalogs = ref<any[]>([])
 const employees = ref<any[]>([])
+const productOptions = ref<any[]>([])
 
 const form = reactive<ContractReviewPayload>({
   purchaseOrderNo: '',
@@ -328,6 +350,8 @@ const form = reactive<ContractReviewPayload>({
   
   // 客户要求
   customerMaterialNo: '',
+  productId: 0,
+  productCode: '',
   productName: '',
   productSpec: '',
   productDesc: '',
@@ -360,17 +384,19 @@ const form = reactive<ContractReviewPayload>({
 
 const fetchOptions = async () => {
   try {
-    const [prodRes, custRes, procRes, empRes] = await Promise.all([
+    const [prodRes, custRes, procRes, empRes, productRes] = await Promise.all([
       productionOrderList(),
       getCustomerList(),
       processCatalogList(),
-      getEmployeeList()
+      getEmployeeList(),
+      getProductOptions()
     ])
     
     if (prodRes.code === 200) productionOrders.value = prodRes.data || []
     if (custRes.code === 200) customers.value = custRes.data || []
     if (procRes.code === 200) processCatalogs.value = procRes.data || []
     if (empRes.code === 200) employees.value = empRes.data || []
+    if (productRes.code === 200) productOptions.value = productRes.data || []
   } catch (error) {
     console.error('获取选项数据失败', error)
   }
@@ -399,10 +425,37 @@ onMounted(() => {
   }
 })
 
+const buildProductLabel = (item: any) => {
+  const code = String(item.product_code || '').trim()
+  const name = String(item.product_name || '').trim()
+  const spec = String(item.specification || '').trim()
+  const tail = spec ? ` / ${spec}` : ''
+  return code ? `${code} - ${name}${tail}` : `${name}${tail}`
+}
+
+const handleProductChange = (productId?: number) => {
+  const selectedProduct = productOptions.value.find((item: any) => (item.product_id || item.id) === productId)
+  if (!selectedProduct) {
+    form.productCode = ''
+    if (!form.productId) {
+      form.productName = ''
+      form.productSpec = ''
+    }
+    return
+  }
+
+  form.productId = selectedProduct.product_id || selectedProduct.id || 0
+  form.productCode = selectedProduct.product_code || ''
+  form.productName = selectedProduct.product_name || ''
+  form.productSpec = selectedProduct.specification || ''
+}
+
 const handleOrderChange = (val: string) => {
   const order = productionOrders.value.find(o => o.production_no === val)
   if (order) {
     form.customerName = order.customer_name
+    form.productId = order.product_id || order.product?.product_id || 0
+    form.productCode = order.product?.product_code || ''
     form.productName = order.product_name
     form.productSpec = order.specification
     form.quantity = order.quantity
@@ -412,6 +465,9 @@ const handleOrderChange = (val: string) => {
     // 如果有工艺ID，可以尝试匹配工艺编码
     if (order.process_catalog) {
       form.processCode = order.process_catalog.process_code
+    }
+    if (form.productId) {
+      handleProductChange(form.productId)
     }
   }
 }

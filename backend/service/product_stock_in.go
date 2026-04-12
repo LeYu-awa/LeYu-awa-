@@ -20,6 +20,8 @@ type CreateProductStockInInput struct {
 	ProductionNo      string  `json:"production_no"`
 	PurchaseOrderNo   string  `json:"purchase_order_no"`
 	CustomerCode      string  `json:"customer_code"`
+	ProductID         int     `json:"product_id"`
+	ProductCode       string  `json:"product_code"`
 	MaterialName      string  `json:"material_name" binding:"required"`
 	ProductType       string  `json:"product_type"`
 	Specification     string  `json:"specification"`
@@ -37,6 +39,8 @@ type UpdateProductStockInInput struct {
 	ProductionNo      string `json:"production_no"`
 	PurchaseOrderNo   string `json:"purchase_order_no"`
 	CustomerCode      string `json:"customer_code"`
+	ProductID         int    `json:"product_id"`
+	ProductCode       string `json:"product_code"`
 	MaterialName      string `json:"material_name"`
 	ProductType       string `json:"product_type"`
 	Specification     string `json:"specification"`
@@ -68,36 +72,38 @@ func (s *ProductStockInService) GetStockInByID(id uint) (*models.ProductStockIn,
 
 func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (*models.ProductStockIn, error) {
 	stockInNo := s.generateStockInNo()
-	
+
 	stockInDate, err := time.Parse("2006-01-02", input.StockInDate)
 	if err != nil {
 		stockInDate = time.Now()
 	}
-	
+
 	stockIn := &models.ProductStockIn{
-		StockInNo:       stockInNo,
-		StockInDate:     stockInDate,
-		ProductionNo:    input.ProductionNo,
-		PurchaseOrderNo: input.PurchaseOrderNo,
-		CustomerCode:    input.CustomerCode,
-		MaterialName:    input.MaterialName,
-		ProductType:     input.ProductType,
-		Specification:   input.Specification,
-		Unit:            input.Unit,
-		StockInQuantity: input.StockInQuantity,
-		TotalQuantity:   input.TotalQuantity,
+		StockInNo:         stockInNo,
+		StockInDate:       stockInDate,
+		ProductionNo:      input.ProductionNo,
+		PurchaseOrderNo:   input.PurchaseOrderNo,
+		CustomerCode:      input.CustomerCode,
+		ProductID:         input.ProductID,
+		ProductCode:       input.ProductCode,
+		MaterialName:      input.MaterialName,
+		ProductType:       input.ProductType,
+		Specification:     input.Specification,
+		Unit:              input.Unit,
+		StockInQuantity:   input.StockInQuantity,
+		TotalQuantity:     input.TotalQuantity,
 		WarehouseLocation: input.WarehouseLocation,
-		Remark:          input.Remark,
-		OperatorID:      input.OperatorID,
-		MinStock:        input.MinStock,
-		Price:           input.Price,
+		Remark:            input.Remark,
+		OperatorID:        input.OperatorID,
+		MinStock:          input.MinStock,
+		Price:             input.Price,
 	}
-	
+
 	err = s.repo.Create(stockIn)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return stockIn, nil
 }
 
@@ -106,7 +112,7 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if input.ProductionNo != "" {
 		stockIn.ProductionNo = input.ProductionNo
 	}
@@ -115,6 +121,12 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 	}
 	if input.CustomerCode != "" {
 		stockIn.CustomerCode = input.CustomerCode
+	}
+	if input.ProductID > 0 {
+		stockIn.ProductID = input.ProductID
+	}
+	if input.ProductCode != "" {
+		stockIn.ProductCode = input.ProductCode
 	}
 	if input.MaterialName != "" {
 		stockIn.MaterialName = input.MaterialName
@@ -140,12 +152,12 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 	if input.Remark != "" {
 		stockIn.Remark = input.Remark
 	}
-	
+
 	err = s.repo.Update(stockIn)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return stockIn, nil
 }
 
@@ -156,7 +168,7 @@ func (s *ProductStockInService) DeleteStockIn(id uint) error {
 func (s *ProductStockInService) QueryStockIns(query StockInQuery) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
 	var err error
-	
+
 	if query.StartDate != "" && query.EndDate != "" {
 		startDate, _ := time.Parse("2006-01-02", query.StartDate)
 		endDate, _ := time.Parse("2006-01-02", query.EndDate)
@@ -167,11 +179,11 @@ func (s *ProductStockInService) QueryStockIns(query StockInQuery) ([]models.Prod
 	} else {
 		stockIns, err = s.repo.FindAll()
 	}
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// 过滤查询结果
 	filtered := make([]models.ProductStockIn, 0)
 	for _, stockIn := range stockIns {
@@ -192,7 +204,7 @@ func (s *ProductStockInService) QueryStockIns(query StockInQuery) ([]models.Prod
 		}
 		filtered = append(filtered, stockIn)
 	}
-	
+
 	return filtered, nil
 }
 

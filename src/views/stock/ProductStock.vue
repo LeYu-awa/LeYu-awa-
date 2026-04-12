@@ -17,6 +17,7 @@
       >
         <el-table-column prop="customerName" label="客户名称" width="140" />
         <el-table-column prop="productionNo" label="生产单号" width="160" />
+        <el-table-column prop="productCode" label="产品编码" width="140" />
         <el-table-column prop="productName" label="产品名称" width="140" />
         <el-table-column prop="productType" label="产品类型" width="110" />
         <el-table-column prop="specification" label="规格(mm)" min-width="150" />
@@ -56,24 +57,49 @@
           </el-col>
 
           <el-col :xs="24" :sm="12">
+            <el-form-item label="产品资料" prop="productId">
+              <el-select
+                v-model="form.productId"
+                placeholder="请选择产品资料"
+                filterable
+                clearable
+                style="width: 100%"
+                @change="handleProductChange"
+              >
+                <el-option
+                  v-for="item in productOptions"
+                  :key="item.product_id || item.id"
+                  :label="buildProductLabel(item)"
+                  :value="item.product_id || item.id"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="产品编码">
+              <el-input v-model="form.productCode" disabled />
+            </el-form-item>
+          </el-col>
+
+          <el-col :xs="24" :sm="12">
             <el-form-item label="产品名称" prop="productName">
-              <el-input v-model="form.productName" placeholder="请输入产品名称" />
+              <el-input v-model="form.productName" :readonly="Boolean(form.productId)" placeholder="请输入产品名称" />
             </el-form-item>
           </el-col>
           <el-col :xs="24" :sm="12">
             <el-form-item label="产品类型" prop="productType">
-              <el-input v-model="form.productType" placeholder="请输入产品类型" />
+              <el-input v-model="form.productType" :readonly="Boolean(form.productId)" placeholder="请输入产品类型" />
             </el-form-item>
           </el-col>
 
           <el-col :xs="24" :sm="12">
             <el-form-item label="规格(mm)" prop="specification">
-              <el-input v-model="form.specification" placeholder="请输入规格" />
+              <el-input v-model="form.specification" :readonly="Boolean(form.productId)" placeholder="请输入规格" />
             </el-form-item>
           </el-col>
           <el-col :xs="24" :sm="12">
             <el-form-item label="单位" prop="unit">
-              <el-input v-model="form.unit" placeholder="请输入单位" />
+              <el-input v-model="form.unit" :readonly="Boolean(form.productId)" placeholder="请输入单位" />
             </el-form-item>
           </el-col>
 
@@ -119,10 +145,12 @@ import { computed, onMounted, reactive, ref, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { productAvailableStock, productStockInCreate } from '@/api/stock'
+import { getProductOptions } from '@/api/product'
 
 const loading = ref(false)
 const tableData = ref<any[]>([])
 const isMobile = ref(false)
+const productOptions = ref<any[]>([])
 
 const checkMobile = () => {
   isMobile.value = window.innerWidth <= 768
@@ -146,6 +174,7 @@ const fetchList = async () => {
         return {
           customerName: item.customer_code || item.customer || '',
           productionNo: item.production_no || '',
+          productCode: item.product_code || '',
           productName: item.material_name || '',
           productType: item.product_type || '',
           specification: item.specification || '',
@@ -170,6 +199,8 @@ const fetchList = async () => {
 const createDefaultForm = () => ({
   customerName: '',
   productionNo: '',
+  productId: 0,
+  productCode: '',
   productName: '',
   productType: '',
   specification: '',
@@ -188,6 +219,7 @@ const form = reactive(createDefaultForm())
 const rules = reactive<FormRules>({
   customerName: [{ required: true, message: '请输入客户名称', trigger: 'blur' }],
   productionNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
+  productId: [{ required: true, message: '请选择产品资料', trigger: 'change' }],
   productName: [{ required: true, message: '请输入产品名称', trigger: 'blur' }],
   specification: [{ required: true, message: '请输入规格', trigger: 'blur' }],
   inboundQty: [{ required: true, message: '请输入入库数量', trigger: 'change' }]
@@ -203,6 +235,44 @@ const handleAddInbound = () => {
   dialogVisible.value = true
 }
 
+const buildProductLabel = (item: any) => {
+  const code = String(item.product_code || '').trim()
+  const name = String(item.product_name || '').trim()
+  const spec = String(item.specification || '').trim()
+  const tail = spec ? ` / ${spec}` : ''
+  return code ? `${code} - ${name}${tail}` : `${name}${tail}`
+}
+
+const handleProductChange = (productId?: number) => {
+  const selectedProduct = productOptions.value.find((item: any) => (item.product_id || item.id) === productId)
+  if (!selectedProduct) {
+    form.productCode = ''
+    form.productName = ''
+    form.productType = ''
+    form.specification = ''
+    form.unit = 'PCS'
+    return
+  }
+
+  form.productId = selectedProduct.product_id || selectedProduct.id || 0
+  form.productCode = selectedProduct.product_code || ''
+  form.productName = selectedProduct.product_name || ''
+  form.productType = selectedProduct.product_type || ''
+  form.specification = selectedProduct.specification || ''
+  form.unit = selectedProduct.unit || 'PCS'
+}
+
+const fetchProductData = async () => {
+  try {
+    const res = await getProductOptions()
+    if (res.code === 200) {
+      productOptions.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取产品列表失败', error)
+  }
+}
+
 const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
   await formEl.validate(async (valid) => {
@@ -213,6 +283,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
       const payload = {
         customer_code: form.customerName,
         production_no: form.productionNo,
+        product_id: form.productId,
+        product_code: form.productCode,
         material_name: form.productName,
         product_type: form.productType,
         specification: form.specification,
@@ -243,6 +315,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 onMounted(() => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
+  fetchProductData()
   fetchList()
 })
 

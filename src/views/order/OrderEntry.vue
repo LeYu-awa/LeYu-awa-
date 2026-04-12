@@ -33,7 +33,21 @@
           <el-row :gutter="100">
             <el-col :span="12">
               <el-form-item label="产品名称" prop="productName">
-                <el-input v-model="orderForm.productName" placeholder="请输入产品名称" />
+                <el-select
+                  v-model="orderForm.productId"
+                  placeholder="请选择产品资料"
+                  style="width: 100%"
+                  filterable
+                  clearable
+                  @change="handleProductChange"
+                >
+                  <el-option
+                    v-for="item in productOptions"
+                    :key="item.product_id || item.id"
+                    :label="`${item.product_name}${item.specification ? ` / ${item.specification}` : ''}`"
+                    :value="item.product_id || item.id"
+                  />
+                </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -241,13 +255,16 @@ import { Delete, Search, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
+import { customerPriceList } from '@/api/customerPrice'
 import { processCatalogList } from '@/api/processCatalog'
+import { getProductOptions } from '@/api/product'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
 
 interface OrderForm {
   orderNo: string
   customerId: number | string | undefined // 允许是 string (用户自己输入的客户名)
+  productId: number | undefined
   productName: string
   specification: string
   productType: string
@@ -261,6 +278,7 @@ const orderFormRef = ref<FormInstance>()
 const orderForm = reactive<OrderForm>({
   orderNo: '',
   customerId: undefined,
+  productId: undefined,
   productName: '',
   specification: '',
   productType: 'double_polished',
@@ -272,6 +290,7 @@ const orderForm = reactive<OrderForm>({
 
 const loading = ref(false)
 const customerOptions = ref<any[]>([])
+const productOptions = ref<any[]>([])
 const processCatalogOptions = ref<any[]>([])
 const priceDict = ref<Record<string, number>>({})
 
@@ -292,6 +311,35 @@ const fetchProcessCatalog = async () => {
     }
   } catch (error) {
     console.error('获取工艺目录失败:', error)
+  }
+}
+
+const fetchProductData = async () => {
+  try {
+    const res = await getProductOptions()
+    if (res.code === 200) {
+      productOptions.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取产品列表失败:', error)
+  }
+}
+
+const handleProductChange = (productId?: number) => {
+  const selectedProduct = productOptions.value.find((item: any) => (item.product_id || item.id) === productId)
+  if (!selectedProduct) {
+    orderForm.productName = ''
+    orderForm.specification = ''
+    orderForm.productType = 'double_polished'
+    orderForm.processId = ''
+    return
+  }
+
+  orderForm.productName = selectedProduct.product_name || ''
+  orderForm.specification = selectedProduct.specification || ''
+  orderForm.productType = selectedProduct.product_type || 'double_polished'
+  if (selectedProduct.default_process_code) {
+    orderForm.processId = selectedProduct.default_process_code
   }
 }
 
@@ -320,7 +368,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           // 只有明确选择了已有客户时，才直接传真实 customer_id。
           customer_id: typeof orderForm.customerId === 'number' ? orderForm.customerId : 0,
           customer_name: customerName,
-          product_id: 1,  // 假设产品暂无独立表，或者先给默认值
+          product_id: orderForm.productId || 0,
           product_name: orderForm.productName,
           specification: orderForm.specification,
           quantity: orderForm.quantity || 1, // 使用填写的数量
@@ -362,6 +410,7 @@ const resetForm = (formEl: FormInstance | undefined) => {
   orderForm.batchDates = ['']
   orderForm.quantity = undefined
   orderForm.customerId = undefined
+  orderForm.productId = undefined
 }
 
 // ---------------- 订单查询部分逻辑 ----------------
@@ -456,7 +505,7 @@ const fetchCustomerData = async () => {
     const res = await getCustomerList()
     if (res.code === 200) {
       customerOptions.value = (res.data || []).map((c: any) => ({
-        id: c.id,
+        id: c.customer_id || c.id,
         name: c.customer_name || c.name // 兼容不同后端的字段名
       }))
     }
@@ -469,6 +518,7 @@ onMounted(() => {
   fetchList()
   fetchCustomerData()
   fetchProcessCatalog()
+  fetchProductData()
 })
 
 const getCustomerName = () => {
@@ -487,11 +537,46 @@ const dictKey = () => {
   return `${c}|${p}|${s}`
 }
 
-const updatePrice = () => {
+const updatePriceFromFile = () => {
   const key = dictKey()
   if (key && priceDict.value[key] != null) {
     orderForm.unitPrice = Number(priceDict.value[key])
   }
+}
+
+const fetchCustomerUnitPrice = async () => {
+  const customerName = getCustomerName().trim()
+  if (!customerName || !orderForm.productName.trim()) {
+    updatePriceFromFile()
+    return
+  }
+
+  try {
+    const res = await customerPriceList({
+      customer_name: customerName,
+      product_name: orderForm.productName.trim()
+    })
+    if (res.code === 200) {
+      const list = Array.isArray(res.data) ? res.data : []
+      const exactItem =
+        list.find((item: any) => {
+          const sameProductId = Number(item.product_id || 0) > 0 && Number(item.product_id) === Number(orderForm.productId || 0)
+          const sameSpec = String(item.specification || '').trim() === orderForm.specification.trim()
+          return sameProductId || sameSpec
+        }) ||
+        list.find((item: any) => String(item.specification || '').trim() === orderForm.specification.trim()) ||
+        list[0]
+
+      if (exactItem && exactItem.unit_price != null) {
+        orderForm.unitPrice = Number(exactItem.unit_price)
+        return
+      }
+    }
+  } catch (error) {
+    console.error('获取客户价格失败:', error)
+  }
+
+  updatePriceFromFile()
 }
 
 const handlePriceFile = (file: any) => {
@@ -531,7 +616,7 @@ const handlePriceFile = (file: any) => {
         }
         priceDict.value = dict
       }
-      updatePrice()
+      updatePriceFromFile()
       ElMessage.success('报价文件已载入')
     } catch (e: any) {
       ElMessage.error('报价文件解析失败')
@@ -540,8 +625,8 @@ const handlePriceFile = (file: any) => {
   reader.readAsText(f)
 }
 
-watch(() => [orderForm.customerId, orderForm.productName, orderForm.specification], () => {
-  updatePrice()
+watch(() => [orderForm.customerId, orderForm.productId, orderForm.productName, orderForm.specification], () => {
+  fetchCustomerUnitPrice()
 })
 
 const getProductTypeName = (type: string) => {

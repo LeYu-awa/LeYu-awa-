@@ -16,13 +16,13 @@ func NewProductStockInRepository(db *gorm.DB) *ProductStockInRepository {
 
 func (r *ProductStockInRepository) FindAll() ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
-	err := r.DB.Preload("Operator").Order("stock_in_date DESC").Find(&stockIns).Error
+	err := r.DB.Preload("Operator").Preload("Product").Order("stock_in_date DESC").Find(&stockIns).Error
 	return stockIns, err
 }
 
 func (r *ProductStockInRepository) FindByID(id uint) (*models.ProductStockIn, error) {
 	var stockIn models.ProductStockIn
-	err := r.DB.Preload("Operator").First(&stockIn, id).Error
+	err := r.DB.Preload("Operator").Preload("Product").First(&stockIn, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (r *ProductStockInRepository) FindByID(id uint) (*models.ProductStockIn, er
 
 func (r *ProductStockInRepository) FindByStockInNo(stockInNo string) (*models.ProductStockIn, error) {
 	var stockIn models.ProductStockIn
-	err := r.DB.Preload("Operator").Where("stock_in_no = ?", stockInNo).First(&stockIn).Error
+	err := r.DB.Preload("Operator").Preload("Product").Where("stock_in_no = ?", stockInNo).First(&stockIn).Error
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func (r *ProductStockInRepository) FindByStockInNo(stockInNo string) (*models.Pr
 
 func (r *ProductStockInRepository) FindByInspectionID(inspectionID uint) (*models.ProductStockIn, error) {
 	var stockIn models.ProductStockIn
-	err := r.DB.Preload("Operator").Where("inspection_id = ?", inspectionID).First(&stockIn).Error
+	err := r.DB.Preload("Operator").Preload("Product").Where("inspection_id = ?", inspectionID).First(&stockIn).Error
 	if err != nil {
 		return nil, err
 	}
@@ -65,25 +65,26 @@ func (r *ProductStockInRepository) DeleteByInspectionID(inspectionID uint) error
 
 func (r *ProductStockInRepository) ListByProductionNo(productionNo string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
-	err := r.DB.Preload("Operator").Where("production_no = ?", productionNo).Find(&stockIns).Error
+	err := r.DB.Preload("Operator").Preload("Product").Where("production_no = ?", productionNo).Find(&stockIns).Error
 	return stockIns, err
 }
 
 func (r *ProductStockInRepository) ListByPurchaseOrderNo(purchaseOrderNo string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
-	err := r.DB.Preload("Operator").Where("purchase_order_no = ?", purchaseOrderNo).Find(&stockIns).Error
+	err := r.DB.Preload("Operator").Preload("Product").Where("purchase_order_no = ?", purchaseOrderNo).Find(&stockIns).Error
 	return stockIns, err
 }
 
 func (r *ProductStockInRepository) ListByCustomerCode(customerCode string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
-	err := r.DB.Preload("Operator").Where("customer_code = ?", customerCode).Find(&stockIns).Error
+	err := r.DB.Preload("Operator").Preload("Product").Where("customer_code = ?", customerCode).Find(&stockIns).Error
 	return stockIns, err
 }
 
 func (r *ProductStockInRepository) ListByDateRange(startDate, endDate time.Time) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
 	err := r.DB.Preload("Operator").
+		Preload("Product").
 		Where("stock_in_date BETWEEN ? AND ?", startDate, endDate).
 		Order("stock_in_date DESC").
 		Find(&stockIns).Error
@@ -93,6 +94,7 @@ func (r *ProductStockInRepository) ListByDateRange(startDate, endDate time.Time)
 func (r *ProductStockInRepository) ListByMaterialName(materialName string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
 	err := r.DB.Preload("Operator").
+		Preload("Product").
 		Where("material_name LIKE ?", "%"+materialName+"%").
 		Find(&stockIns).Error
 	return stockIns, err
@@ -110,8 +112,8 @@ func (r *ProductStockInRepository) GetTotalStockInQuantity(productionNo string, 
 func (r *ProductStockInRepository) GetStockInSummary() ([]map[string]interface{}, error) {
 	var summary []map[string]interface{}
 	err := r.DB.Model(&models.ProductStockIn{}).
-		Select("material_name, product_type, specification, SUM(stock_in_quantity) as total_quantity").
-		Group("material_name, product_type, specification").
+		Select("product_id, product_code, material_name, product_type, specification, SUM(stock_in_quantity) as total_quantity").
+		Group("product_id, product_code, material_name, product_type, specification").
 		Scan(&summary).Error
 	return summary, err
 }

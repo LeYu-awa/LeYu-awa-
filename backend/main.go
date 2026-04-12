@@ -46,6 +46,10 @@ func main() {
 	controller.InitCustomerService(customerRepo)
 	_ = customerService
 
+	productRepo := repository.NewProductRepository(global.DB)
+	productService := service.NewProductService(productRepo)
+	controller.InitProductService(productRepo)
+
 	teamRepo := repository.NewTeamRepository(global.DB)
 	controller.InitTeamService(teamRepo)
 
@@ -84,7 +88,7 @@ func main() {
 
 	productionOrderRepo := repository.NewProductionOrderRepository(global.DB)
 	inspectionEntryRepo := repository.NewInspectionEntryRepository(global.DB)
-	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, customerService)
+	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, customerService, productService)
 	controller.InitProductionOrderService(productionOrderService)
 
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)

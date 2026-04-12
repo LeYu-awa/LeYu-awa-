@@ -103,6 +103,7 @@
           <el-table-column prop="purchaseOrderNo" label="采购单号" width="140" />
           <el-table-column prop="customerMaterialCode" label="客户物料编码" width="140" />
           <el-table-column prop="internalMaterialCode" label="我司物料编码" width="140" />
+          <el-table-column prop="productCode" label="产品编码" width="140" />
           <el-table-column prop="materialName" label="材料名称" width="120" />
           <el-table-column prop="productType" label="产品类型" width="100" />
           <el-table-column prop="specification" label="规格(mm)" width="120" />
@@ -119,7 +120,7 @@
               <el-button type="primary" size="small" @click="openOutboundDialog(scope.row)">
                 出库
               </el-button>
-              <el-button type="danger" size="small" plain @click="openReturnDialog(scope.row)">
+              <el-button type="danger" size="small" plain :disabled="!scope.row.id" @click="openReturnDialog(scope.row)">
                 退库
               </el-button>
             </template>
@@ -209,7 +210,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { Search, Printer, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
+import { productStockInList, productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
 
 const searchForm = reactive({
   workOrderNo: '',
@@ -226,6 +227,8 @@ const loading = ref(false)
 interface StockOutItem {
   id?: number
   stock_in_id?: number
+  productId?: number
+  productCode: string
   workOrderNo: string
   stockInNo: string
   purchaseOrderNo: string
@@ -279,34 +282,88 @@ const returnForm = reactive({
   quantity: 0
 })
 
+const mapStockOutRow = (item: any): StockOutItem => ({
+  id: item.stock_out_id || item.id,
+  stock_in_id: item.stock_in_id || item.stock_in?.stock_in_id,
+  productId: item.product_id || item.stock_in?.product_id || item.product?.product_id || 0,
+  productCode: item.product_code || item.stock_in?.product_code || item.stock_in?.product?.product_code || '',
+  workOrderNo: item.production_no || item.stock_in?.production_no || '',
+  stockInNo: item.stock_in_no || item.stock_in?.stock_in_no || '',
+  purchaseOrderNo: item.purchase_order_no || item.stock_in?.purchase_order_no || '',
+  customerMaterialCode: item.customer_code || item.stock_in?.customer_code || '',
+  internalMaterialCode: item.material_code || '',
+  materialName: item.material_name || item.stock_in?.material_name || '',
+  productType: item.product_type || item.stock_in?.product_type || '',
+  specification: item.specification || item.stock_in?.specification || '',
+  unit: item.unit || item.stock_in?.unit || 'PCS',
+  inventoryQuantity: item.stock_quantity || item.stock_in?.stock_in_quantity || 0,
+  customer: item.customer || '',
+  outboundQuantity: item.out_quantity ? String(item.out_quantity) : '',
+  price: item.price != null ? String(item.price) : String(item.stock_in?.price || ''),
+  receiver: item.recipient?.employee_name || (item.recipient_id ? String(item.recipient_id) : ''),
+  outboundOperator: item.out_person?.employee_name || (item.out_person_id ? String(item.out_person_id) : ''),
+  outboundDate: item.out_date || '',
+  outboundOrderNo: item.stock_out_no || item.out_no || '',
+  returnQuantity: '',
+  returnOperator: '',
+  returnDate: ''
+})
+
+const mapStockInRow = (item: any): StockOutItem => ({
+  id: undefined,
+  stock_in_id: item.stock_in_id || item.id,
+  productId: item.product_id || item.product?.product_id || 0,
+  productCode: item.product_code || item.product?.product_code || '',
+  workOrderNo: item.production_no || '',
+  stockInNo: item.stock_in_no || '',
+  purchaseOrderNo: item.purchase_order_no || '',
+  customerMaterialCode: item.customer_code || '',
+  internalMaterialCode: '',
+  materialName: item.material_name || '',
+  productType: item.product_type || '',
+  specification: item.specification || '',
+  unit: item.unit || 'PCS',
+  inventoryQuantity: item.stock_in_quantity || item.stock_quantity || 0,
+  customer: '',
+  outboundQuantity: '',
+  price: item.price != null ? String(item.price) : '',
+  receiver: '',
+  outboundOperator: '',
+  outboundDate: '',
+  outboundOrderNo: '',
+  returnQuantity: '',
+  returnOperator: '',
+  returnDate: ''
+})
+
 const fetchList = async () => {
   loading.value = true
   try {
     const res = await productStockOutList()
-    if (res.code === 200) {
-      stockOutList.value = (res.data || []).map((item: any) => ({
-        id: item.id,
-        workOrderNo: item.production_no || '',
-        stockInNo: item.stock_in_no || '',
-        purchaseOrderNo: item.purchase_order_no || '',
-        customerMaterialCode: item.customer_code || '',
-        internalMaterialCode: item.material_code || '',
-        materialName: item.material_name,
-        productType: item.product_type || '',
-        specification: item.specification || '',
-        unit: item.unit || 'PCS',
-        inventoryQuantity: item.stock_quantity || 0,
-        customer: item.customer || '',
-        outboundQuantity: item.out_quantity ? String(item.out_quantity) : '',
-        price: item.price ? String(item.price) : '',
-        receiver: item.recipient?.employee_name || (item.recipient_id ? String(item.recipient_id) : ''),
-        outboundOperator: item.out_person?.employee_name || (item.out_person_id ? String(item.out_person_id) : ''),
-        outboundDate: item.out_date || '',
-        outboundOrderNo: item.out_no || '',
-        returnQuantity: '',
-        returnOperator: '',
-        returnDate: ''
-      }))
+    const stockOutRows = res.code === 200
+      ? (res.data || []).map(mapStockOutRow).filter((item: StockOutItem) => {
+          if (searchForm.workOrderNo && !String(item.workOrderNo || '').includes(searchForm.workOrderNo)) return false
+          if (searchForm.specification && String(item.specification || '') !== searchForm.specification) return false
+          if (searchForm.materialName && String(item.materialName || '') !== searchForm.materialName) return false
+          if (searchForm.productType && String(item.productType || '') !== searchForm.productType) return false
+          return true
+        })
+      : []
+
+    if (stockOutRows.length > 0) {
+      stockOutList.value = stockOutRows
+      total.value = stockOutRows.length
+      return
+    }
+
+    const stockRes = await productStockInList({
+      production_no: searchForm.workOrderNo,
+      specification: searchForm.specification,
+      material_name: searchForm.materialName,
+      product_type: searchForm.productType
+    })
+    if (stockRes.code === 200) {
+      stockOutList.value = (stockRes.data || []).map(mapStockInRow)
       total.value = stockOutList.value.length
     }
   } catch (error: any) {
@@ -349,13 +406,25 @@ const handleOutboundSubmit = async () => {
     ElMessage.warning('请填写完整出库信息')
     return
   }
+  if (!currentRow.value.stock_in_id) {
+    ElMessage.warning('当前库存记录缺少入库来源，暂时无法出库')
+    return
+  }
   
   try {
     const payload = {
-      stock_in_id: currentRow.value.stock_in_id || 1,
+      stock_in_id: currentRow.value.stock_in_id || 0,
       production_no: currentRow.value.workOrderNo,
       stock_in_no: currentRow.value.stockInNo,
+      customer_code: currentRow.value.customerMaterialCode,
+      product_id: currentRow.value.productId || 0,
+      product_code: currentRow.value.productCode,
       material_name: currentRow.value.materialName,
+      product_type: currentRow.value.productType,
+      specification: currentRow.value.specification,
+      unit: currentRow.value.unit,
+      stock_quantity: Number(currentRow.value.inventoryQuantity || 0),
+      price: Number(currentRow.value.price || 0),
       out_quantity: Number(outboundForm.quantity),
       customer: outboundForm.customer
     }

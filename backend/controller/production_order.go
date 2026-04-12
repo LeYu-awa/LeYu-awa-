@@ -23,7 +23,7 @@ type CreateProductionOrderInput struct {
 	ProductionNo  string                       `json:"production_no" binding:"required"`
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
-	ProductID     int                          `json:"product_id" binding:"required"`
+	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
 	Quantity      int                          `json:"quantity" binding:"required,min=1"`

@@ -72,17 +72,22 @@
           </el-row>
 
           <el-row :gutter="30">
-            <el-col :xs="24" :sm="8">
+            <el-col :xs="24" :sm="6">
+              <el-form-item label="产品编码">
+                <el-input v-model="currentOrder.productCode" disabled />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="6">
               <el-form-item label="规格型号">
                 <el-input v-model="currentOrder.specification" disabled />
               </el-form-item>
             </el-col>
-            <el-col :xs="24" :sm="8">
+            <el-col :xs="24" :sm="6">
               <el-form-item label="单位">
                 <el-input v-model="currentOrder.unit" disabled />
               </el-form-item>
             </el-col>
-            <el-col :xs="24" :sm="8">
+            <el-col :xs="24" :sm="6">
               <el-form-item label="入库数量" prop="quantity">
                 <el-input-number
                   v-model="stockInForm.quantity"
@@ -162,6 +167,7 @@
           :cell-style="{ textAlign: 'center' }"
         >
           <el-table-column prop="stockInNo" label="入库单号" width="180" />
+          <el-table-column prop="productCode" label="产品编码" width="140" />
           <el-table-column prop="productName" label="产品名称" min-width="150" />
           <el-table-column prop="quantity" label="入库数量" width="120" />
           <el-table-column prop="operator" label="操作员" width="120" />
@@ -209,7 +215,10 @@ const stockInForm = reactive<StockInForm>({
 })
 
 const currentOrder = reactive({
+  customerCode: '',
   customerName: '',
+  productId: 0,
+  productCode: '',
   productName: '',
   specification: '',
   unit: '',
@@ -245,11 +254,14 @@ const fetchInitialData = async () => {
     if (orderRes.code === 200) {
       orderList.value = (orderRes.data || []).map((o: any) => ({
         orderNo: o.production_no,
+        customerCode: o.customer?.customer_code || o.customer_code || o.customer_name || '',
         customerName: o.customer_name || o.customer?.customer_name || '',
+        productId: o.product_id || o.product?.product_id || 0,
+        productCode: o.product?.product_code || '',
         productName: o.product_name,
         specification: o.specification,
         productType: o.product_type,
-        unit: 'PCS', // 默认
+        unit: o.product?.unit || 'PCS',
         totalQty: o.quantity,
         stockedQty: o.completed_quantity || 0,
         rawOrder: o // 保存原始数据备用
@@ -259,7 +271,8 @@ const fetchInitialData = async () => {
     const recordsRes = await productStockInList()
     if (recordsRes.code === 200) {
       recentRecords.value = (recordsRes.data || []).map((r: any) => ({
-        stockInNo: `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.id).padStart(3, '0')}`,
+        stockInNo: r.stock_in_no || `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.stock_in_id || r.id || 0).padStart(3, '0')}`,
+        productCode: r.product_code || r.product?.product_code || '',
         productName: r.material_name,
         quantity: r.stock_in_quantity,
         operator: r.operator?.employee_name || (r.operator_id ? String(r.operator_id) : ''),
@@ -316,7 +329,10 @@ onMounted(() => {
 const handleOrderChange = (val: string) => {
   const order = orderList.value.find(o => o.orderNo === val)
   if (order) {
+    currentOrder.customerCode = order.customerCode
     currentOrder.customerName = order.customerName
+    currentOrder.productId = order.productId
+    currentOrder.productCode = order.productCode
     currentOrder.productName = order.productName
     currentOrder.specification = order.specification
     currentOrder.unit = order.unit
@@ -335,7 +351,9 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const payload = {
           stock_in_date: stockInForm.stockDate,
           production_no: stockInForm.orderNo,
-          customer_code: currentOrder.customerName, // 这里用名字代替code，视后端要求而定
+          customer_code: currentOrder.customerCode || currentOrder.customerName,
+          product_id: currentOrder.productId,
+          product_code: currentOrder.productCode,
           material_name: currentOrder.productName,
           product_type: currentOrder.productType,
           specification: currentOrder.specification,

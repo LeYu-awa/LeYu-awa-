@@ -19,12 +19,12 @@ func (r *CustomerPriceRepository) Create(price *models.CustomerPrice) error {
 
 func (r *CustomerPriceRepository) List(customerName, productName string) ([]models.CustomerPrice, error) {
 	var prices []models.CustomerPrice
-	tx := r.DB.Preload("Customer")
+	tx := r.DB.Preload("Customer").Preload("Product")
 	if customerName != "" {
 		tx = tx.Where("customer_name LIKE ?", "%"+customerName+"%")
 	}
 	if productName != "" {
-		tx = tx.Where("product_name LIKE ?", "%"+productName+"%")
+		tx = tx.Where("product_name LIKE ? OR product_code LIKE ?", "%"+productName+"%", "%"+productName+"%")
 	}
 	err := tx.Find(&prices).Error
 	return prices, err

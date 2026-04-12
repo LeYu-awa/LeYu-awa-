@@ -1,6 +1,7 @@
 package service
 
 import (
+	"erp-new/backend/global"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"fmt"
@@ -15,14 +16,22 @@ type ProductionOrderService struct {
 	inspectionRepo  *repository.InspectionEntryRepository
 	taskRepo        *repository.ProcessTaskRepository
 	customerService *CustomerService
+	productService  *ProductService
 }
 
-func NewProductionOrderService(repo *repository.ProductionOrderRepository, inspectionRepo *repository.InspectionEntryRepository, taskRepo *repository.ProcessTaskRepository, customerService *CustomerService) *ProductionOrderService {
+func NewProductionOrderService(
+	repo *repository.ProductionOrderRepository,
+	inspectionRepo *repository.InspectionEntryRepository,
+	taskRepo *repository.ProcessTaskRepository,
+	customerService *CustomerService,
+	productService *ProductService,
+) *ProductionOrderService {
 	return &ProductionOrderService{
 		repo:            repo,
 		inspectionRepo:  inspectionRepo,
 		taskRepo:        taskRepo,
 		customerService: customerService,
+		productService:  productService,
 	}
 }
 
@@ -31,7 +40,7 @@ type CreateProductionOrderInput struct {
 	ProductionNo  string                       `json:"production_no" binding:"required"`
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
-	ProductID     int                          `json:"product_id" binding:"required"`
+	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
 	Quantity      int                          `json:"quantity" binding:"required,min=1"`
@@ -141,11 +150,24 @@ func (s *ProductionOrderService) GetOrderByOrderNo(orderNo string) (*models.Prod
 	return s.repo.FindByOrderNo(orderNo)
 }
 
+func (s *ProductionOrderService) GetOrderByProductionNo(productionNo string) (*models.ProductionOrder, error) {
+	return s.repo.FindByProductionNo(productionNo)
+}
+
 func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (*models.ProductionOrder, error) {
 	customer, err := s.resolveCustomer(input.CustomerID, input.CustomerName)
 	if err != nil {
 		return nil, err
 	}
+	product, err := s.resolveProduct(input.ProductID, input.ProductName, input.Specification, input.ProductType)
+	if err != nil {
+		return nil, err
+	}
+
+	productName := pickFirstNonEmpty(input.ProductName, product.ProductName)
+	specification := pickFirstNonEmpty(input.Specification, product.Specification)
+	productType := pickFirstNonEmpty(input.ProductType, product.ProductType)
+	processID := s.resolveProcessCatalogID(input.ProcessID, product)
 
 	order := &models.ProductionOrder{
 		OrderNo:           input.OrderNo,
@@ -153,13 +175,14 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		CustomerID:        customer.CustomerID,
 		CustomerName:      customer.CustomerName,
 		Customer:          customer,
-		ProductID:         input.ProductID,
-		ProductName:       input.ProductName,
-		Specification:     input.Specification,
+		ProductID:         product.ProductID,
+		Product:           product,
+		ProductName:       productName,
+		Specification:     specification,
 		Quantity:          input.Quantity,
 		DeliveryDate:      input.DeliveryDate,
-		ProductType:       input.ProductType,
-		ProcessID:         input.ProcessID,
+		ProductType:       productType,
+		ProcessID:         processID,
 		OrderStatus:       "pending",
 		CompletedQuantity: 0,
 		Remark:            input.Remark,
@@ -211,13 +234,28 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		order.CustomerName = customer.CustomerName
 		order.Customer = customer
 	}
-	if input.ProductID > 0 {
-		order.ProductID = input.ProductID
+	if input.ProductID > 0 || strings.TrimSpace(input.ProductName) != "" {
+		product, resolveErr := s.resolveProduct(
+			input.ProductID,
+			pickFirstNonEmpty(input.ProductName, order.ProductName),
+			pickFirstNonEmpty(input.Specification, order.Specification),
+			pickFirstNonEmpty(input.ProductType, order.ProductType),
+		)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		order.ProductID = product.ProductID
+		order.Product = product
+		order.ProductName = pickFirstNonEmpty(input.ProductName, product.ProductName)
+		order.Specification = pickFirstNonEmpty(input.Specification, product.Specification)
+		if input.ProcessID <= 0 {
+			order.ProcessID = s.resolveProcessCatalogID(order.ProcessID, product)
+		}
 	}
-	if input.ProductName != "" {
+	if input.ProductName != "" && strings.TrimSpace(order.ProductName) == "" {
 		order.ProductName = input.ProductName
 	}
-	if input.Specification != "" {
+	if input.Specification != "" && strings.TrimSpace(order.Specification) == "" {
 		order.Specification = input.Specification
 	}
 	if input.Quantity > 0 {
@@ -253,6 +291,37 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	}
 
 	return order, nil
+}
+
+func (s *ProductionOrderService) resolveProduct(productID int, productName, specification, productType string) (*models.Product, error) {
+	if s.productService == nil {
+		return &models.Product{
+			ProductID:     productID,
+			ProductName:   strings.TrimSpace(productName),
+			Specification: strings.TrimSpace(specification),
+			ProductType:   strings.TrimSpace(productType),
+		}, nil
+	}
+	return s.productService.ResolveProductReference(productID, productName, specification, productType)
+}
+
+func (s *ProductionOrderService) resolveProcessCatalogID(current int, product *models.Product) int {
+	if current > 0 {
+		return current
+	}
+	if product == nil || global.DB == nil {
+		return current
+	}
+	processCode := strings.TrimSpace(product.DefaultProcessCode)
+	if processCode == "" {
+		return current
+	}
+
+	var catalog models.ProcessCatalog
+	if err := global.DB.Select("catalog_id").Where("process_code = ?", processCode).First(&catalog).Error; err != nil {
+		return current
+	}
+	return catalog.CatalogID
 }
 
 func (s *ProductionOrderService) DeleteOrder(id uint) error {

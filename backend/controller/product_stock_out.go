@@ -19,6 +19,8 @@ type CreateProductStockOutInput struct {
 	StockInNo       string  `json:"stock_in_no"`
 	PurchaseOrderNo string  `json:"purchase_order_no"`
 	CustomerCode    string  `json:"customer_code"`
+	ProductID       int     `json:"product_id"`
+	ProductCode     string  `json:"product_code"`
 	MaterialCode    string  `json:"material_code"`
 	MaterialName    string  `json:"material_name" binding:"required"`
 	ProductType     string  `json:"product_type"`
@@ -82,7 +84,7 @@ func GetProductStockOutByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	stockOut, err := productStockOutService.GetStockOutByID(uint(id))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "Stock out record not found"})
@@ -107,13 +109,15 @@ func CreateProductStockOut(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.CreateProductStockOutInput{
 		StockInID:       input.StockInID,
 		ProductionNo:    input.ProductionNo,
 		StockInNo:       input.StockInNo,
 		PurchaseOrderNo: input.PurchaseOrderNo,
 		CustomerCode:    input.CustomerCode,
+		ProductID:       input.ProductID,
+		ProductCode:     input.ProductCode,
 		MaterialCode:    input.MaterialCode,
 		MaterialName:    input.MaterialName,
 		ProductType:     input.ProductType,
@@ -128,7 +132,7 @@ func CreateProductStockOut(c *gin.Context) {
 		OutDate:         input.OutDate,
 		Remark:          input.Remark,
 	}
-	
+
 	stockOut, err := productStockOutService.CreateStockOut(serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -154,19 +158,19 @@ func ApproveStockOut(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	var input ApproveStockOutInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.ApproveStockOutInput{
 		ApproverID: input.ApproverID,
 		Approved:   input.Approved,
 		Remark:     input.Remark,
 	}
-	
+
 	stockOut, err := productStockOutService.ApproveStockOut(uint(id), serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -191,7 +195,7 @@ func CompleteStockOut(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	stockOut, err := productStockOutService.CompleteStockOut(uint(id))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -216,7 +220,7 @@ func CreateProductStockReturn(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.CreateProductStockReturnInput{
 		StockOutID:     input.StockOutID,
 		ReturnQuantity: input.ReturnQuantity,
@@ -224,7 +228,7 @@ func CreateProductStockReturn(c *gin.Context) {
 		ReturnDate:     input.ReturnDate,
 		Remark:         input.Remark,
 	}
-	
+
 	stockReturn, err := productStockOutService.CreateStockReturn(serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -253,7 +257,7 @@ func QueryProductStockOuts(c *gin.Context) {
 		ProductType:   c.Query("product_type"),
 		ProductionNo:  c.Query("production_no"),
 	}
-	
+
 	stockOuts, err := productStockOutService.QueryStockOuts(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -278,7 +282,7 @@ func GetAvailableStock(c *gin.Context) {
 	specification := c.Query("specification")
 	materialName := c.Query("material_name")
 	productType := c.Query("product_type")
-	
+
 	stockIns, err := productStockOutService.GetAvailableStock(specification, materialName, productType)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -303,7 +307,7 @@ func GetStockOutReturns(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid stock_out_id"})
 		return
 	}
-	
+
 	returns, err := productStockOutService.GetStockOutReturns(uint(stockOutID))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})

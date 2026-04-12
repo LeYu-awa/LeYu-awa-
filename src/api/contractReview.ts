@@ -7,6 +7,8 @@ export interface ContractReviewPayload {
   processCode: string
   quantity: number
   customerMaterialNo: string
+  productId: number
+  productCode: string
   productName: string
   productSpec: string
   productDesc: string

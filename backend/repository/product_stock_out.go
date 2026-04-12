@@ -16,13 +16,13 @@ func NewProductStockOutRepository(db *gorm.DB) *ProductStockOutRepository {
 
 func (r *ProductStockOutRepository) FindAll() ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
-	err := r.DB.Preload("StockIn").Preload("Recipient").Preload("OutPerson").Order("out_date DESC").Find(&stockOuts).Error
+	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").Order("out_date DESC").Find(&stockOuts).Error
 	return stockOuts, err
 }
 
 func (r *ProductStockOutRepository) FindByID(id uint) (*models.ProductStockOut, error) {
 	var stockOut models.ProductStockOut
-	err := r.DB.Preload("StockIn").Preload("Recipient").Preload("OutPerson").First(&stockOut, id).Error
+	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").First(&stockOut, id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -43,28 +43,28 @@ func (r *ProductStockOutRepository) Delete(id uint) error {
 
 func (r *ProductStockOutRepository) ListByProductionNo(productionNo string) ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
-	err := r.DB.Preload("StockIn").Preload("Recipient").Preload("OutPerson").
+	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").
 		Where("production_no = ?", productionNo).Find(&stockOuts).Error
 	return stockOuts, err
 }
 
 func (r *ProductStockOutRepository) ListByStockInNo(stockInNo string) ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
-	err := r.DB.Preload("StockIn").Preload("Recipient").Preload("OutPerson").
+	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").
 		Where("stock_in_no = ?", stockInNo).Find(&stockOuts).Error
 	return stockOuts, err
 }
 
 func (r *ProductStockOutRepository) ListByCustomer(customer string) ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
-	err := r.DB.Preload("StockIn").Preload("Recipient").Preload("OutPerson").
+	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").
 		Where("customer = ?", customer).Find(&stockOuts).Error
 	return stockOuts, err
 }
 
 func (r *ProductStockOutRepository) ListByDateRange(startDate, endDate time.Time) ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
-	err := r.DB.Preload("StockIn").Preload("Recipient").Preload("OutPerson").
+	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").
 		Where("out_date BETWEEN ? AND ?", startDate, endDate).
 		Order("out_date DESC").
 		Find(&stockOuts).Error
@@ -73,8 +73,8 @@ func (r *ProductStockOutRepository) ListByDateRange(startDate, endDate time.Time
 
 func (r *ProductStockOutRepository) GetAvailableStock(specification, materialName, productType string) ([]models.ProductStockIn, error) {
 	var stockIns []models.ProductStockIn
-	query := r.DB.Model(&models.ProductStockIn{})
-	
+	query := r.DB.Model(&models.ProductStockIn{}).Preload("Product")
+
 	if specification != "" {
 		query = query.Where("specification = ?", specification)
 	}
@@ -84,7 +84,7 @@ func (r *ProductStockOutRepository) GetAvailableStock(specification, materialNam
 	if productType != "" {
 		query = query.Where("product_type = ?", productType)
 	}
-	
+
 	err := query.Find(&stockIns).Error
 	return stockIns, err
 }

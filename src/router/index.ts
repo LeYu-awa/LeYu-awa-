@@ -169,6 +169,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '客户管理', icon: 'User', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
+        path: 'basic/product',
+        name: 'ProductManagement',
+        component: () => import('../views/basic/ProductManagement.vue'),
+        meta: { title: '产品资料', icon: 'Box', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
         path: 'basic/equipment',
         name: 'EquipmentManagement',
         component: () => import('../views/basic/EquipmentManagement.vue'),
