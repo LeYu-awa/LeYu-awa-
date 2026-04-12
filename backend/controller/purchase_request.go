@@ -3,9 +3,12 @@ package controller
 import (
 	"erp-new/backend/service"
 	"erp-new/backend/utils"
-	"github.com/gin-gonic/gin"
+	"fmt"
 	"net/http"
 	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 var purchaseRequestService *service.PurchaseRequestService
@@ -15,27 +18,27 @@ func InitPurchaseRequestService(svc *service.PurchaseRequestService) {
 }
 
 type CreatePurchaseRequestInput struct {
-	Department  string                             `json:"department" binding:"required"`
-	RequestDate string                             `json:"request_date"`
-	Items       []CreatePurchaseRequestItemInput   `json:"items" binding:"required,min=1"`
-	Remark      string                             `json:"remark"`
-	ApplicantID int                                `json:"applicant_id"`
+	Department  string                           `json:"department" binding:"required"`
+	RequestDate string                           `json:"request_date"`
+	Items       []CreatePurchaseRequestItemInput `json:"items" binding:"required,min=1"`
+	Remark      string                           `json:"remark"`
+	ApplicantID int                              `json:"applicant_id"`
 }
 
 type CreatePurchaseRequestItemInput struct {
-	MaterialName  string `json:"material_name" binding:"required"`
-	Specification string `json:"specification"`
-	Quantity      int    `json:"quantity" binding:"required,min=1"`
-	Unit          string `json:"unit" binding:"required"`
-	DeliveryDate  string `json:"delivery_date"`
-	Usage         string `json:"usage"`
+	MaterialName  string  `json:"material_name" binding:"required"`
+	Specification string  `json:"specification"`
+	Quantity      int     `json:"quantity" binding:"required,min=1"`
+	Unit          string  `json:"unit" binding:"required"`
+	DeliveryDate  *string `json:"delivery_date,omitempty"`
+	Usage         string  `json:"usage"`
 }
 
 type UpdatePurchaseRequestInput struct {
-	Department  string                             `json:"department"`
-	RequestDate string                             `json:"request_date"`
-	Items       []CreatePurchaseRequestItemInput   `json:"items"`
-	Remark      string                             `json:"remark"`
+	Department  string                           `json:"department"`
+	RequestDate string                           `json:"request_date"`
+	Items       []CreatePurchaseRequestItemInput `json:"items"`
+	Remark      string                           `json:"remark"`
 }
 
 // ListPurchaseRequests 获取采购申请列表
@@ -48,8 +51,12 @@ type UpdatePurchaseRequestInput struct {
 // @Success 200 {object} map[string]interface{}
 // @Router /api/purchase_request [get]
 func ListPurchaseRequests(c *gin.Context) {
-	requests, err := purchaseRequestService.GetAllRequests()
+	requestNo := c.Query("request_no")
+	department := c.Query("department")
+
+	requests, err := purchaseRequestService.GetAllRequests(requestNo, department)
 	if err != nil {
+		fmt.Printf("ListPurchaseRequests error: %v\n", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
@@ -72,7 +79,7 @@ func GetPurchaseRequestByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	request, err := purchaseRequestService.GetRequestByID(uint(id))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "Request not found"})
@@ -94,40 +101,72 @@ func GetPurchaseRequestByID(c *gin.Context) {
 func CreatePurchaseRequest(c *gin.Context) {
 	var input CreatePurchaseRequestInput
 	if err := c.ShouldBindJSON(&input); err != nil {
+		fmt.Printf("CreatePurchaseRequest - ShouldBindJSON error: %v\n", err)
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+	fmt.Printf("CreatePurchaseRequest - input: %+v\n", input)
+
+	// 从 JWT 中获取当前登录用户 ID 作为申请人
+	uidValue, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "User not logged in"})
+		return
+	}
+
+	var applicantID int
+	switch v := uidValue.(type) {
+	case uint:
+		applicantID = int(v)
+	case int:
+		applicantID = v
+	case float64:
+		applicantID = int(v)
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "Invalid user_id type in context"})
+		return
+	}
+
 	serviceInput := service.CreatePurchaseRequestInput{
 		Department:  input.Department,
 		Items:       make([]service.CreatePurchaseRequestItemInput, len(input.Items)),
 		Remark:      input.Remark,
-		ApplicantID: input.ApplicantID,
+		ApplicantID: applicantID,
 	}
-	
+
 	if input.RequestDate != "" {
-		if t, err := utils.ParseTime(input.RequestDate); err == nil {
-			serviceInput.RequestDate = t
+		t, err := utils.ParseTime(input.RequestDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid request_date format"})
+			return
 		}
+		serviceInput.RequestDate = t
+	} else {
+		serviceInput.RequestDate = time.Now() // 默认当前时间
 	}
-	
+
 	for i, item := range input.Items {
+		fmt.Printf("CreatePurchaseRequest - item[%d]: %+v\n", i, item)
 		serviceInput.Items[i] = service.CreatePurchaseRequestItemInput{
 			MaterialName:  item.MaterialName,
 			Specification: item.Specification,
 			Quantity:      item.Quantity,
 			Unit:          item.Unit,
+			Usage:         item.Usage,
 		}
-		if item.DeliveryDate != "" {
-			if t, err := utils.ParseTime(item.DeliveryDate); err == nil {
-				serviceInput.Items[i].DeliveryDate = t
+		if item.DeliveryDate != nil && *item.DeliveryDate != "" {
+			t, err := utils.ParseTime(*item.DeliveryDate)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid delivery_date format in items"})
+				return
 			}
+			serviceInput.Items[i].DeliveryDate = &t
 		}
-		serviceInput.Items[i].Usage = item.Usage
 	}
-	
+
 	request, err := purchaseRequestService.CreateRequest(serviceInput)
 	if err != nil {
+		fmt.Printf("CreateRequest error: %v\n", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
@@ -151,24 +190,27 @@ func UpdatePurchaseRequest(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	var input UpdatePurchaseRequestInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.UpdatePurchaseRequestInput{
 		Department: input.Department,
 		Remark:     input.Remark,
 	}
-	
+
 	if input.RequestDate != "" {
-		if t, err := utils.ParseTime(input.RequestDate); err == nil {
-			serviceInput.RequestDate = t
+		t, err := utils.ParseTime(input.RequestDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid request_date format"})
+			return
 		}
+		serviceInput.RequestDate = t
 	}
-	
+
 	if len(input.Items) > 0 {
 		serviceInput.Items = make([]service.CreatePurchaseRequestItemInput, len(input.Items))
 		for i, item := range input.Items {
@@ -177,16 +219,19 @@ func UpdatePurchaseRequest(c *gin.Context) {
 				Specification: item.Specification,
 				Quantity:      item.Quantity,
 				Unit:          item.Unit,
+				Usage:         item.Usage,
 			}
-			if item.DeliveryDate != "" {
-				if t, err := utils.ParseTime(item.DeliveryDate); err == nil {
-					serviceInput.Items[i].DeliveryDate = t
+			if item.DeliveryDate != nil && *item.DeliveryDate != "" {
+				t, err := utils.ParseTime(*item.DeliveryDate)
+				if err != nil {
+					c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid delivery_date format in items"})
+					return
 				}
+				serviceInput.Items[i].DeliveryDate = &t
 			}
-			serviceInput.Items[i].Usage = item.Usage
 		}
 	}
-	
+
 	request, err := purchaseRequestService.UpdateRequest(uint(id), serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -211,7 +256,7 @@ func DeletePurchaseRequest(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	err = purchaseRequestService.DeleteRequest(uint(id))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -236,7 +281,7 @@ func ApprovePurchaseRequest(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	err = purchaseRequestService.ApproveRequest(uint(id))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -261,7 +306,7 @@ func RejectPurchaseRequest(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	err = purchaseRequestService.RejectRequest(uint(id), "")
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})

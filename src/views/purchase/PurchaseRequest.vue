@@ -145,6 +145,11 @@
               <el-input v-model="scope.row.unit" placeholder="单位" />
             </template>
           </el-table-column>
+          <el-table-column prop="delivery_date" label="交付日期" width="120">
+            <template #default="scope">
+              <el-input v-model="scope.row.delivery_date" placeholder="YYYY-MM-DD" />
+            </template>
+          </el-table-column>
           <el-table-column label="操作" width="80" v-if="dialogType !== 'view'">
             <template #default="scope">
               <el-button type="danger" link @click="removeItem(scope.$index)">删除</el-button>
@@ -199,7 +204,7 @@ const requestForm = reactive({
   request_date: new Date(),
   remark: '',
   items: [
-    { material_name: '', specification: '', quantity: 1, unit: 'pcs' }
+    { material_name: '', specification: '', quantity: 1, unit: 'pcs', delivery_date: '' }
   ]
 })
 
@@ -244,7 +249,7 @@ const handleAdd = () => {
   requestForm.department = ''
   requestForm.request_date = new Date()
   requestForm.remark = ''
-  requestForm.items = [{ material_name: '', specification: '', quantity: 1, unit: 'pcs' }]
+  requestForm.items = [{ material_name: '', specification: '', quantity: 1, unit: 'pcs', delivery_date: '' }]
   dialogVisible.value = true
 }
 
@@ -304,7 +309,7 @@ const handleDelete = (row: any) => {
 }
 
 const addItem = () => {
-  requestForm.items.push({ material_name: '', specification: '', quantity: 1, unit: 'pcs' })
+  requestForm.items.push({ material_name: '', specification: '', quantity: 1, unit: 'pcs', delivery_date: '' })
 }
 
 const removeItem = (index: number) => {
@@ -321,7 +326,21 @@ const submitForm = async (formEl: FormInstance | undefined) => {
       }
       loading.value = true
       try {
-        const res = await createPurchaseRequest(requestForm)
+        // 格式化日期数据
+        const submitData = {
+          department: requestForm.department,
+          request_date: dayjs(requestForm.request_date).format('YYYY-MM-DD'),
+          remark: requestForm.remark,
+          items: requestForm.items.map(item => ({
+            material_name: item.material_name,
+            specification: item.specification,
+            quantity: item.quantity,
+            unit: item.unit,
+            delivery_date: item.delivery_date
+          }))
+        }
+        
+        const res = await createPurchaseRequest(submitData)
         if (res.code === 200) {
           ElMessage.success('提交成功')
           dialogVisible.value = false

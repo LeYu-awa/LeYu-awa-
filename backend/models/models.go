@@ -400,7 +400,7 @@ type PurchaseRequest struct {
 	TotalItems    int                   `gorm:"not null;default:0;column:total_items;comment:总项数" json:"total_items"`
 	RequestStatus string                `gorm:"size:20;not null;default:pending;column:request_status;comment:申请状态" json:"request_status"`
 	ApplicantID   int                   `gorm:"column:applicant_id;comment:申请人ID" json:"applicant_id"`
-	Applicant     *Employee             `gorm:"foreignKey:ApplicantID;references:EmployeeID" json:"applicant,omitempty"`
+	Applicant     *User                 `gorm:"foreignKey:ApplicantID;references:ID" json:"applicant,omitempty"`
 	Items         []PurchaseRequestItem `gorm:"foreignKey:RequestID" json:"items,omitempty"`
 	Remark        string                `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }
@@ -408,15 +408,15 @@ type PurchaseRequest struct {
 // PurchaseRequestItem 采购申请明细表
 type PurchaseRequestItem struct {
 	BaseModel
-	ItemID        int              `gorm:"primaryKey;autoIncrement;column:item_id;comment:明细ID" json:"item_id"`
-	RequestID     int              `gorm:"not null;index;column:request_id;comment:申请ID" json:"request_id"`
-	Request       *PurchaseRequest `gorm:"foreignKey:RequestID;references:RequestID" json:"request,omitempty"`
-	MaterialName  string           `gorm:"size:200;not null;column:material_name;comment:物料名称" json:"material_name"`
-	Specification string           `gorm:"size:200;column:specification;comment:规格型号" json:"specification"`
-	Quantity      int              `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
-	Unit          string           `gorm:"size:20;not null;column:unit;comment:单位" json:"unit"`
-	DeliveryDate  time.Time        `gorm:"column:delivery_date;comment:交付日期" json:"delivery_date"`
-	Usage         string           `gorm:"size:500;column:usage;comment:用途" json:"usage"`
+	ItemID        int               `gorm:"primaryKey;autoIncrement;column:item_id;comment:明细ID" json:"item_id"`
+	RequestID     int               `gorm:"not null;index;column:request_id;comment:申请ID" json:"request_id"`
+	Request       *PurchaseRequest  `gorm:"foreignKey:RequestID;references:RequestID" json:"request,omitempty"`
+	MaterialName  string            `gorm:"size:200;not null;column:material_name;comment:物料名称" json:"material_name"`
+	Specification string            `gorm:"size:200;column:specification;comment:规格型号" json:"specification"`
+	Quantity      int               `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
+	Unit          string            `gorm:"size:20;not null;column:unit;comment:单位" json:"unit"`
+	DeliveryDate  *time.Time        `gorm:"column:delivery_date;comment:交付日期" json:"delivery_date,omitempty"`
+	Usage         string            `gorm:"size:500;column:usage;comment:用途" json:"usage"`
 }
 
 // ============================================

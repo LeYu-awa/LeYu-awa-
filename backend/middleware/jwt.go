@@ -2,8 +2,9 @@ package middleware
 
 import (
 	"erp-new/backend/core"
-	"github.com/gin-gonic/gin"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
 func JWTAuth() gin.HandlerFunc {
@@ -35,8 +36,26 @@ func JWTAuth() gin.HandlerFunc {
 
 func AdminOnly() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		roleID, exists := c.Get("role_id")
-		if !exists || roleID.(int) != 1 {
+		roleIDValue, exists := c.Get("role_id")
+		if !exists {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Admin access required"})
+			c.Abort()
+			return
+		}
+
+		var isAdmin bool
+		switch v := roleIDValue.(type) {
+		case uint:
+			isAdmin = (v == 1)
+		case int:
+			isAdmin = (v == 1)
+		case float64:
+			isAdmin = (int(v) == 1)
+		default:
+			isAdmin = false
+		}
+
+		if !isAdmin {
 			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Admin access required"})
 			c.Abort()
 			return

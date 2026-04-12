@@ -14,6 +14,8 @@ import (
 	"erp-new/backend/global"
 	"erp-new/backend/middleware"
 	"erp-new/backend/models"
+	"fmt"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -23,8 +25,14 @@ type LoginRequest struct {
 }
 
 func InitRoutes(r *gin.Engine) {
+	fmt.Println("Initializing Routes...")
 	// 全局应用CORS中间件
 	r.Use(middleware.Cors())
+
+	// 测试路由
+	r.GET("/api/ping", func(c *gin.Context) {
+		c.JSON(200, gin.H{"message": "pong"})
+	})
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
@@ -215,17 +223,12 @@ func InitRoutes(r *gin.Engine) {
 		purchaseRequestGroup.GET("", controller.ListPurchaseRequests)
 		purchaseRequestGroup.GET("/:id", controller.GetPurchaseRequestByID)
 		purchaseRequestGroup.GET("/pending", controller.GetPendingRequests)
-		
-		// 管理员权限操作
-		adminGroup := purchaseRequestGroup.Group("")
-		adminGroup.Use(middleware.AdminOnly())
-		{
-			adminGroup.POST("", controller.CreatePurchaseRequest)
-			adminGroup.PUT("/:id", controller.UpdatePurchaseRequest)
-			adminGroup.DELETE("/:id", controller.DeletePurchaseRequest)
-			adminGroup.POST("/:id/approve", controller.ApprovePurchaseRequest)
-			adminGroup.POST("/:id/reject", controller.RejectPurchaseRequest)
-		}
+
+		purchaseRequestGroup.POST("", middleware.AdminOnly(), controller.CreatePurchaseRequest)
+		purchaseRequestGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdatePurchaseRequest)
+		purchaseRequestGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeletePurchaseRequest)
+		purchaseRequestGroup.POST("/:id/approve", middleware.AdminOnly(), controller.ApprovePurchaseRequest)
+		purchaseRequestGroup.POST("/:id/reject", middleware.AdminOnly(), controller.RejectPurchaseRequest)
 	}
 
 	productionOrderGroup := r.Group("/api/production_order")
@@ -353,14 +356,9 @@ func InitRoutes(r *gin.Engine) {
 	{
 		supplierGroup.GET("", controller.ListSupplier)
 		supplierGroup.GET("/:id", controller.GetSupplierByID)
-		
-		adminGroup := supplierGroup.Group("")
-		adminGroup.Use(middleware.AdminOnly())
-		{
-			adminGroup.POST("", controller.CreateSupplier)
-			adminGroup.PUT("/:id", controller.UpdateSupplier)
-			adminGroup.DELETE("/:id", controller.DeleteSupplier)
-		}
+		supplierGroup.POST("", middleware.AdminOnly(), controller.CreateSupplier)
+		supplierGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdateSupplier)
+		supplierGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeleteSupplier)
 	}
 
 	equipmentGroup := r.Group("/api/equipment")
@@ -368,13 +366,8 @@ func InitRoutes(r *gin.Engine) {
 	{
 		equipmentGroup.GET("", controller.ListEquipment)
 		equipmentGroup.GET("/:id", controller.GetEquipmentByID)
-		
-		adminGroup := equipmentGroup.Group("")
-		adminGroup.Use(middleware.AdminOnly())
-		{
-			adminGroup.POST("", controller.CreateEquipment)
-			adminGroup.PUT("/:id", controller.UpdateEquipment)
-			adminGroup.DELETE("/:id", controller.DeleteEquipment)
-		}
+		equipmentGroup.POST("", middleware.AdminOnly(), controller.CreateEquipment)
+		equipmentGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdateEquipment)
+		equipmentGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeleteEquipment)
 	}
 }
