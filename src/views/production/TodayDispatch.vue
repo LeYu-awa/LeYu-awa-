@@ -71,7 +71,7 @@
               </el-table-column>
               <el-table-column prop="machineName" label="机台" width="130">
                 <template #default="scope">
-                  <span>{{ scope.row.machineName || '未指定' }}</span>
+                  <span>{{ resolveMachineName(scope.row.machineName) }}</span>
                 </template>
               </el-table-column>
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
@@ -138,7 +138,7 @@
           <el-col :span="12">
             <el-form-item label="机台">
               <el-select v-model="confirmForm.machine" placeholder="选择机台" style="width: 100%">
-                <el-option v-for="item in machineOptions" :key="item" :label="item" :value="item" />
+                <el-option v-for="item in machineOptions" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -188,10 +188,21 @@ import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
 import { CaretBottom } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
 import { processTaskDispatch, processTaskList, tasksAwaitingDispatch } from '@/api/processTask'
 import { processCatalogList } from '@/api/processCatalog'
 import { processRouteList } from '@/api/processRoute'
+import {
+  buildEquipmentLookup,
+  createEquipmentOptions,
+  createLegacyEquipmentOption,
+  isSchedulableEquipment,
+  normalizeEquipmentList,
+  resolveEquipmentDisplay,
+  type EquipmentOption,
+  type EquipmentRecord
+} from '@/utils/equipment'
 
 type TodayRow = {
   taskId: number
@@ -220,9 +231,11 @@ const totalTasks = computed(() => processGroups.value.reduce((sum, group) => sum
 const processGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
 const collapsedGroups = ref<string[]>([])
-const machineOptions = ref<string[]>([])
+const machineOptions = ref<EquipmentOption[]>([])
 const operatorOptions = ref<string[]>(['操作员A', '操作员B', '操作员C', '操作员D', '操作员E'])
 const shiftOptions = ['白班', '中班', '夜班']
+const equipmentList = ref<EquipmentRecord[]>([])
+const equipmentLookup = computed(() => buildEquipmentLookup(equipmentList.value))
 
 const confirmVisible = ref(false)
 const submitLoading = ref(false)
@@ -243,6 +256,21 @@ const confirmForm = reactive({
 
 function uniqueStrings(values: string[]) {
   return Array.from(new Set(values.filter(Boolean)))
+}
+
+function resolveMachineName(machineValue: string) {
+  return resolveEquipmentDisplay(machineValue, equipmentLookup.value)
+}
+
+async function loadEquipmentCatalog() {
+  try {
+    const res = await getEquipmentList()
+    if (res.code === 200) {
+      equipmentList.value = normalizeEquipmentList(res.data)
+      return
+    }
+  } catch (_) {}
+  equipmentList.value = []
 }
 
 async function loadOrderMetaMap() {
@@ -336,11 +364,13 @@ function handleDateChange(val?: string) {
 }
 
 function loadMachineOptions(row: TodayRow) {
-  const sameGroupRows = groupedData[row.processGroup] || []
-  machineOptions.value = uniqueStrings([
-    ...sameGroupRows.map(item => item.machineName || ''),
-    row.machineName || ''
-  ])
+  const options = createEquipmentOptions(equipmentList.value.filter(item => isSchedulableEquipment(item)))
+  const seen = new Set(options.map(item => item.value))
+  const legacy = createLegacyEquipmentOption(row.machineName, equipmentLookup.value)
+  if (legacy && !seen.has(legacy.value)) {
+    options.push(legacy)
+  }
+  machineOptions.value = options
 }
 
 async function openConfirm(row: TodayRow) {
@@ -357,7 +387,7 @@ async function openConfirm(row: TodayRow) {
 
   loadMachineOptions(row)
   await genDispatchNo()
-  confirmForm.machine = row.machineName || machineOptions.value[0] || ''
+  confirmForm.machine = row.machineName || machineOptions.value[0]?.value || ''
   confirmVisible.value = true
 }
 
@@ -467,7 +497,9 @@ function refresh() {
 }
 
 onMounted(() => {
-  loadData()
+  loadEquipmentCatalog().finally(() => {
+    loadData()
+  })
 })
 </script>
 

@@ -1,10 +1,26 @@
 import request from '@/utils/request'
 
-export function getEquipmentList(params?: any) {
+export type EquipmentQueryParams = {
+  name?: string
+  category?: string
+  status?: string | string[]
+}
+
+function normalizeParams(params?: EquipmentQueryParams) {
+  if (!params) {
+    return params
+  }
+  return {
+    ...params,
+    status: Array.isArray(params.status) ? params.status.join(',') : params.status
+  }
+}
+
+export function getEquipmentList(params?: EquipmentQueryParams) {
   return request({
     url: '/api/equipment',
     method: 'get',
-    params
+    params: normalizeParams(params)
   })
 }
 

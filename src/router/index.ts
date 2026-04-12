@@ -106,13 +106,13 @@ const routes: Array<RouteRecordRaw> = [
         path: 'inspection/entry',
         name: 'InspectionEntry',
         component: () => import('../views/inspection/InspectionEntry.vue'),
-        meta: { title: '检测录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'user'] }
+        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'user'] }
       },
       {
         path: 'stock/stock',
         name: 'ProductStock',
         component: () => import('../views/stock/ProductStock.vue'),
-        meta: { title: '产品库存量', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/in',
@@ -136,7 +136,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'material/stock',
         name: 'MaterialStock',
         component: () => import('../views/material/MaterialStock.vue'),
-        meta: { title: '材料库存量', icon: 'List', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '材料库存', icon: 'List', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'material/in',
@@ -160,19 +160,13 @@ const routes: Array<RouteRecordRaw> = [
         path: 'material/query',
         name: 'MaterialQuery',
         component: () => import('../views/material/MaterialQuery.vue'),
-        meta: { title: '主-辅材料查询', icon: 'Search', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '原辅材料查询', icon: 'Search', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'basic/customer',
         name: 'CustomerManagement',
         component: () => import('../views/basic/CustomerManagement.vue'),
         meta: { title: '客户管理', icon: 'User', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
-      },
-      {
-        path: 'basic/supplier',
-        name: 'SupplierManagement',
-        component: () => import('../views/basic/SupplierManagement.vue'),
-        meta: { title: '供应商管理', icon: 'Shop', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/equipment',
@@ -239,7 +233,7 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token = localStorage.getItem('token')
-  
+
   if (to.meta.requiresAuth && !token) {
     return '/login'
   } else if (to.path === '/login' && token) {
