@@ -106,17 +106,6 @@ func InitRoutes(r *gin.Engine) {
 		customerGroup.DELETE("/:id", controller.DeleteCustomer)
 	}
 
-	productGroup := r.Group("/api/product")
-	productGroup.Use(middleware.JWTAuth())
-	{
-		productGroup.GET("", controller.ListProduct)
-		productGroup.GET("/options", controller.ListProductOptions)
-		productGroup.GET("/:id", controller.GetProductByID)
-		productGroup.POST("", controller.CreateProduct)
-		productGroup.PUT("/:id", controller.UpdateProduct)
-		productGroup.DELETE("/:id", controller.DeleteProduct)
-	}
-
 	teamGroup := r.Group("/api/team")
 	teamGroup.Use(middleware.JWTAuth())
 	{
