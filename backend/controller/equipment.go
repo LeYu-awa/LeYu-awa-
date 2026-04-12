@@ -19,7 +19,8 @@ func InitEquipmentService(repo *repository.EquipmentRepository) {
 func ListEquipment(c *gin.Context) {
 	name := c.Query("name")
 	category := c.Query("category")
-	list, err := equipmentService.ListEquipments(name, category)
+	status := c.Query("status")
+	list, err := equipmentService.ListEquipments(name, category, status)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

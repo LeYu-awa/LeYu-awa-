@@ -6,26 +6,37 @@
         <el-button type="primary" @click="handleAdd">新增设备</el-button>
       </div>
 
-      <!-- 搜索栏 -->
       <div class="search-bar">
         <el-form :inline="true" :model="searchForm" @submit.prevent="handleSearch">
           <el-row :gutter="20">
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="设备名称">
-                <el-input v-model="searchForm.name" placeholder="请输入名称" clearable />
+                <el-input v-model="searchForm.name" placeholder="请输入名称或编码" clearable />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="设备类别">
-                <el-select v-model="searchForm.category" placeholder="请选择类别" clearable>
-                  <el-option label="研磨机" value="研磨机" />
-                  <el-option label="抛光机" value="抛光机" />
-                  <el-option label="清洗机" value="清洗机" />
-                  <el-option label="检测仪" value="检测仪" />
+                <el-select
+                  v-model="searchForm.category"
+                  placeholder="全部类别"
+                  clearable
+                  filterable
+                  allow-create
+                  default-first-option
+                  style="width: 100%"
+                >
+                  <el-option v-for="item in categoryOptions" :key="item" :label="item" :value="item" />
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :span="6">
+              <el-form-item label="运行状态">
+                <el-select v-model="searchForm.status" placeholder="全部状态" clearable style="width: 100%">
+                  <el-option v-for="item in EQUIPMENT_STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
               <el-form-item>
                 <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
               </el-form-item>
@@ -34,29 +45,27 @@
         </el-form>
       </div>
 
-      <!-- 设备表格 -->
-      <el-table :data="tableData" border style="width: 100%; margin-top: 20px" v-loading="loading">
-        <el-table-column prop="equipment_code" label="设备编码" width="150" sortable />
-        <el-table-column prop="equipment_name" label="设备名称" min-width="180" sortable />
-        <el-table-column prop="category" label="类别" width="120" />
+      <el-table :data="pagedTableData" border style="width: 100%; margin-top: 20px" v-loading="loading">
+        <el-table-column prop="equipment_code" label="设备编码" width="160" sortable />
+        <el-table-column prop="equipment_name" label="设备名称" min-width="220" sortable />
+        <el-table-column prop="category" label="类别" width="140" />
         <el-table-column prop="status" label="状态" width="120">
-          <template #default="scope">
-            <el-tag :type="getStatusType(scope.row.status)">
-              {{ getStatusLabel(scope.row.status) }}
+          <template #default="{ row }">
+            <el-tag :type="equipmentStatusTagType(row.status)">
+              {{ equipmentStatusLabel(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="location" label="位置" width="150" />
+        <el-table-column prop="location" label="位置" width="180" />
         <el-table-column prop="remark" label="备注" show-overflow-tooltip />
         <el-table-column label="操作" width="180" fixed="right">
-          <template #default="scope">
-            <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(scope.row)">删除</el-button>
+          <template #default="{ row }">
+            <el-button size="small" @click="handleEdit(row)">编辑</el-button>
+            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <!-- 分页 -->
       <div class="pagination-container">
         <el-pagination
           v-model:current-page="currentPage"
@@ -70,18 +79,18 @@
       </div>
     </el-card>
 
-    <!-- 新增/编辑弹窗 -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogType === 'add' ? '新增设备' : '编辑设备'"
-      width="600px"
+      width="640px"
+      destroy-on-close
     >
       <el-form
         ref="equipmentFormRef"
         :model="equipmentForm"
         :rules="rules"
         label-width="120px"
-        class="bold-form"
+        class="equipment-form"
       >
         <el-row :gutter="20">
           <el-col :span="24">
@@ -96,21 +105,22 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="设备类别" prop="category">
-              <el-select v-model="equipmentForm.category" placeholder="选择类别" style="width: 100%">
-                <el-option label="研磨机" value="研磨机" />
-                <el-option label="抛光机" value="抛光机" />
-                <el-option label="清洗机" value="清洗机" />
-                <el-option label="检测仪" value="检测仪" />
+              <el-select
+                v-model="equipmentForm.category"
+                placeholder="选择或输入类别"
+                filterable
+                allow-create
+                default-first-option
+                style="width: 100%"
+              >
+                <el-option v-for="item in categoryOptions" :key="item" :label="item" :value="item" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="运行状态" prop="status">
               <el-select v-model="equipmentForm.status" placeholder="选择状态" style="width: 100%">
-                <el-option label="空闲 (Idle)" value="idle" />
-                <el-option label="运行中 (Running)" value="running" />
-                <el-option label="维护中 (Maintenance)" value="maintenance" />
-                <el-option label="故障 (Fault)" value="fault" />
+                <el-option v-for="item in EQUIPMENT_STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -121,7 +131,7 @@
           </el-col>
           <el-col :span="24">
             <el-form-item label="备注" prop="remark">
-              <el-input v-model="equipmentForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+              <el-input v-model="equipmentForm.remark" type="textarea" :rows="3" placeholder="请输入备注" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -129,7 +139,7 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitForm(equipmentFormRef)">确认</el-button>
+          <el-button type="primary" :loading="submitLoading" @click="submitForm(equipmentFormRef)">确认</el-button>
         </span>
       </template>
     </el-dialog>
@@ -137,27 +147,49 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { getEquipmentList, createEquipment, updateEquipment, deleteEquipment } from '@/api/equipment'
+import { createEquipment, deleteEquipment, getEquipmentList, updateEquipment } from '@/api/equipment'
+import {
+  EQUIPMENT_STATUS_OPTIONS,
+  equipmentStatusLabel,
+  equipmentStatusTagType,
+  normalizeEquipmentList,
+  type EquipmentRecord,
+  type EquipmentStatus
+} from '@/utils/equipment'
+
+type EquipmentFormModel = {
+  id: number
+  equipment_name: string
+  equipment_code: string
+  category: string
+  status: EquipmentStatus
+  location: string
+  remark: string
+}
+
+const defaultCategories = ['切割机', '磨床', '抛光机', '清洗机', '检测仪', '包装机', '测试机']
 
 const searchForm = reactive({
   name: '',
-  category: ''
+  category: '',
+  status: ''
 })
 
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
-const tableData = ref([])
 const loading = ref(false)
+const submitLoading = ref(false)
 const dialogVisible = ref(false)
 const dialogType = ref<'add' | 'edit'>('add')
 const equipmentFormRef = ref<FormInstance>()
+const allTableData = ref<EquipmentRecord[]>([])
 
-const equipmentForm = reactive({
+const equipmentForm = reactive<EquipmentFormModel>({
   id: 0,
   equipment_name: '',
   equipment_code: '',
@@ -167,45 +199,29 @@ const equipmentForm = reactive({
   remark: ''
 })
 
-const rules = reactive<FormRules>({
-  equipment_name: [{ required: true, message: '请输入设备名称', trigger: 'blur' }],
-  equipment_code: [{ required: true, message: '请输入设备编码', trigger: 'blur' }],
-  category: [{ required: true, message: '请选择类别', trigger: 'change' }]
+const categoryOptions = computed(() => {
+  const values = new Set<string>(defaultCategories)
+  allTableData.value.forEach(item => {
+    if (item.category) values.add(item.category)
+  })
+  if (searchForm.category) values.add(searchForm.category)
+  if (equipmentForm.category) values.add(equipmentForm.category)
+  return Array.from(values).filter(Boolean).sort((a, b) => a.localeCompare(b))
 })
 
-const fetchList = async () => {
-  loading.value = true
-  try {
-    const res = await getEquipmentList({
-      name: searchForm.name,
-      category: searchForm.category
-    })
-    if (res.code === 200) {
-      tableData.value = res.data || []
-      total.value = tableData.value.length
-    }
-  } catch (error: any) {
-    ElMessage.error('获取列表失败: ' + error.message)
-  } finally {
-    loading.value = false
-  }
-}
+const pagedTableData = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return allTableData.value.slice(start, start + pageSize.value)
+})
 
-const handleSearch = () => {
-  currentPage.value = 1
-  fetchList()
-}
+const rules = reactive<FormRules<EquipmentFormModel>>({
+  equipment_name: [{ required: true, message: '请输入设备名称', trigger: 'blur' }],
+  equipment_code: [{ required: true, message: '请输入设备编码', trigger: 'blur' }],
+  category: [{ required: true, message: '请选择设备类别', trigger: 'change' }],
+  status: [{ required: true, message: '请选择运行状态', trigger: 'change' }]
+})
 
-const handleSizeChange = (val: number) => {
-  pageSize.value = val
-}
-
-const handleCurrentChange = (val: number) => {
-  currentPage.value = val
-}
-
-const handleAdd = () => {
-  dialogType.value = 'add'
+function resetEquipmentForm() {
   Object.assign(equipmentForm, {
     id: 0,
     equipment_name: '',
@@ -215,79 +231,122 @@ const handleAdd = () => {
     location: '',
     remark: ''
   })
+}
+
+function buildPayload() {
+  return {
+    equipment_name: equipmentForm.equipment_name.trim(),
+    equipment_code: equipmentForm.equipment_code.trim(),
+    category: equipmentForm.category.trim(),
+    status: equipmentForm.status,
+    location: equipmentForm.location.trim(),
+    remark: equipmentForm.remark.trim()
+  }
+}
+
+async function fetchList() {
+  loading.value = true
+  try {
+    const res = await getEquipmentList({
+      name: searchForm.name.trim(),
+      category: searchForm.category.trim(),
+      status: searchForm.status.trim()
+    })
+    if (res.code === 200) {
+      allTableData.value = normalizeEquipmentList(res.data)
+      total.value = allTableData.value.length
+      if ((currentPage.value - 1) * pageSize.value >= total.value && currentPage.value > 1) {
+        currentPage.value = Math.max(1, Math.ceil(total.value / pageSize.value))
+      }
+      return
+    }
+    ElMessage.error(res.message || '获取设备列表失败')
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取设备列表失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleSearch() {
+  currentPage.value = 1
+  fetchList()
+}
+
+function handleSizeChange(value: number) {
+  pageSize.value = value
+}
+
+function handleCurrentChange(value: number) {
+  currentPage.value = value
+}
+
+function handleAdd() {
+  dialogType.value = 'add'
+  resetEquipmentForm()
   dialogVisible.value = true
 }
 
-const handleEdit = (row: any) => {
+function handleEdit(row: EquipmentRecord) {
   dialogType.value = 'edit'
-  Object.assign(equipmentForm, row)
+  Object.assign(equipmentForm, {
+    id: row.id,
+    equipment_name: row.equipment_name,
+    equipment_code: row.equipment_code,
+    category: row.category,
+    status: (row.status as EquipmentStatus) || 'idle',
+    location: row.location,
+    remark: row.remark
+  })
   dialogVisible.value = true
 }
 
-const handleDelete = (row: any) => {
-  ElMessageBox.confirm(`确定要删除设备 "${row.equipment_name}" 吗？`, '警告', {
+function handleDelete(row: EquipmentRecord) {
+  ElMessageBox.confirm(`确定要删除设备“${row.equipment_name || row.equipment_code}”吗？`, '提示', {
     type: 'warning'
   }).then(async () => {
     try {
       const res = await deleteEquipment(row.id)
       if (res.code === 200) {
         ElMessage.success('删除成功')
-        fetchList()
+        await fetchList()
+        return
       }
+      ElMessage.error(res.message || '删除失败')
     } catch (error: any) {
-      ElMessage.error('删除失败: ' + error.message)
+      ElMessage.error(error.message || '删除失败')
     }
   })
 }
 
-const submitForm = async (formEl: FormInstance | undefined) => {
+async function submitForm(formEl?: FormInstance) {
   if (!formEl) return
-  await formEl.validate(async (valid) => {
-    if (valid) {
-      loading.value = true
-      try {
-        if (dialogType.value === 'add') {
-          const res = await createEquipment(equipmentForm)
-          if (res.code === 200) {
-            ElMessage.success('新增成功')
-            dialogVisible.value = false
-            fetchList()
-          }
-        } else {
-          const res = await updateEquipment(equipmentForm.id, equipmentForm)
-          if (res.code === 200) {
-            ElMessage.success('修改成功')
-            dialogVisible.value = false
-            fetchList()
-          }
-        }
-      } catch (error: any) {
-        ElMessage.error('保存失败: ' + error.message)
-      } finally {
-        loading.value = false
-      }
+
+  const valid = await formEl.validate().catch(() => false)
+  if (!valid) {
+    return
+  }
+
+  submitLoading.value = true
+  try {
+    const payload = buildPayload()
+    const res =
+      dialogType.value === 'add'
+        ? await createEquipment(payload)
+        : await updateEquipment(equipmentForm.id, payload)
+
+    if (res.code === 200) {
+      ElMessage.success(dialogType.value === 'add' ? '新增成功' : '保存成功')
+      dialogVisible.value = false
+      await fetchList()
+      return
     }
-  })
-}
-
-const getStatusType = (status: string) => {
-  const types: any = {
-    idle: 'success',
-    running: 'primary',
-    maintenance: 'warning',
-    fault: 'danger'
+    ElMessage.error(res.message || '保存失败')
+  } catch (error: any) {
+    ElMessage.error(error.message || '保存失败')
+  } finally {
+    submitLoading.value = false
   }
-  return types[status] || 'info'
-}
-
-const getStatusLabel = (status: string) => {
-  const labels: any = {
-    idle: '空闲',
-    running: '运行中',
-    maintenance: '维护中',
-    fault: '故障'
-  }
-  return labels[status] || status
 }
 
 onMounted(() => {
@@ -299,22 +358,26 @@ onMounted(() => {
 .equipment-management-container {
   padding: 20px;
 }
+
 .page-title-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
 }
+
 .page-title {
   font-size: 20px;
   font-weight: bold;
 }
+
 .search-bar {
   background-color: #f5f7fa;
   padding: 20px;
   border-radius: 4px;
   margin-bottom: 20px;
 }
+
 .pagination-container {
   margin-top: 20px;
   display: flex;

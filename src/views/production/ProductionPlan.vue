@@ -16,7 +16,7 @@
 
       <div class="section-container">
         <el-alert
-          title="排班按订单对应的工艺路线逐道工序展开，机台在当前排班页手动增减，不再依赖单独的机台配置。"
+          title="排班按订单对应的工艺路线逐道工序展开，机台从“设备机台管理”中选择，不再手工新增临时机台。"
           type="info"
           show-icon
           :closable="false"
@@ -178,10 +178,10 @@
                   type="primary"
                   link
                   size="small"
-                  @click="handleAddMachineToProcess(scope.row)"
+                  @click="openMachineConfig(scope.row)"
                 >
                   <el-icon><Plus /></el-icon>
-                  加机台
+                  配置机台
                 </el-button>
               </div>
             </template>
@@ -189,12 +189,14 @@
 
           <el-table-column prop="stepGroup" label="所属组" width="120" fixed />
 
-          <el-table-column label="机台" width="150" fixed>
+          <el-table-column label="机台" width="190" fixed>
             <template #default="scope">
               <div class="machine-cell">
-                <span>{{ scope.row.machineName }}</span>
+                <span :class="{ 'machine-placeholder': scope.row.machineName === UNASSIGNED_MACHINE }">
+                  {{ resolveMachineDisplay(scope.row.machineName) }}
+                </span>
                 <el-button
-                  v-if="scope.row.isFirstInMachine"
+                  v-if="scope.row.isFirstInMachine && scope.row.machineName !== UNASSIGNED_MACHINE"
                   type="danger"
                   link
                   size="small"
@@ -240,7 +242,7 @@
             <div>{{ cellDialog.stepName }} / 序号 {{ cellDialog.sequence }}</div>
           </el-form-item>
           <el-form-item label="机台班次">
-            <div>{{ cellDialog.machineName }} / {{ cellDialog.shift }}</div>
+            <div>{{ resolveMachineDisplay(cellDialog.machineName) }} / {{ cellDialog.shift }}</div>
           </el-form-item>
           <el-form-item label="计划日期">
             <div>{{ cellDialog.dateISO }}</div>
@@ -257,6 +259,55 @@
           <el-button type="primary" @click="confirmCellStatus">确认</el-button>
         </template>
       </el-dialog>
+
+      <el-dialog v-model="machineDialogVisible" title="配置工序机台" width="560px" destroy-on-close>
+        <el-form label-width="90px">
+          <el-form-item label="工序">
+            <div>{{ machineDialog.stepName }} / {{ machineDialog.stepGroup || '未分组' }}</div>
+          </el-form-item>
+          <el-form-item label="可选机台">
+            <el-select
+              v-model="machineDialog.selectedMachines"
+              multiple
+              filterable
+              collapse-tags
+              collapse-tags-tooltip
+              placeholder="从设备机台管理中选择设备"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in machineDialogOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+              >
+                <div class="machine-option">
+                  <span>{{ item.label }}</span>
+                  <el-tag
+                    v-if="item.equipment"
+                    size="small"
+                    :type="equipmentStatusTagType(item.equipment.status)"
+                  >
+                    {{ equipmentStatusLabel(item.equipment.status) }}
+                  </el-tag>
+                  <el-tag v-else size="small" type="info">历史</el-tag>
+                </div>
+              </el-option>
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="schedulableEquipmentOptions.length === 0" label="提示">
+            <el-alert
+              title="还没有可用于排程的设备，请先到“设备机台管理”新增状态为“空闲/运行中”的机台。"
+              type="warning"
+              :closable="false"
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="machineDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmMachineConfig">确认</el-button>
+        </template>
+      </el-dialog>
     </el-card>
   </div>
 </template>
@@ -266,6 +317,7 @@ import { Check, Minus, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getEquipmentList } from '@/api/equipment'
 import { processStepsList } from '@/api/processRoute'
 import {
   processTaskGenerate,
@@ -276,6 +328,17 @@ import {
   scheduleSave
 } from '@/api/processTask'
 import { productionOrderList } from '@/api/production'
+import {
+  buildEquipmentLookup,
+  createEquipmentOptions,
+  createLegacyEquipmentOption,
+  equipmentStatusLabel,
+  equipmentStatusTagType,
+  isSchedulableEquipment,
+  normalizeEquipmentList,
+  resolveEquipmentDisplay as resolveEquipmentText,
+  type EquipmentRecord
+} from '@/utils/equipment'
 
 type TagType = 'primary' | 'success' | 'warning' | 'info' | 'danger' | undefined
 
@@ -343,6 +406,7 @@ const router = useRouter()
 const DATE_WINDOW_DAYS = 15
 const SHIFTS = ['白班', '中班', '夜班']
 const ORDER_STORAGE_KEY = 'production-plan:last-order'
+const UNASSIGNED_MACHINE = '__UNASSIGNED__'
 
 const orderForm = reactive({
   productionOrderNo: '',
@@ -386,6 +450,35 @@ const cellDialog = reactive({
   dateISO: ''
 })
 
+const machineDialogVisible = ref(false)
+const machineDialog = reactive({
+  sequence: 0,
+  stepName: '',
+  stepGroup: '',
+  selectedMachines: [] as string[]
+})
+
+const equipmentList = ref<EquipmentRecord[]>([])
+const equipmentLookup = computed(() => buildEquipmentLookup(equipmentList.value))
+const schedulableEquipmentOptions = computed(() =>
+  createEquipmentOptions(equipmentList.value.filter(item => isSchedulableEquipment(item)))
+)
+const machineDialogOptions = computed(() => {
+  const options = [...schedulableEquipmentOptions.value]
+  const seen = new Set(options.map(item => item.value))
+  machineDialog.selectedMachines.forEach(value => {
+    if (seen.has(value)) {
+      return
+    }
+    const legacyOption = createLegacyEquipmentOption(value, equipmentLookup.value)
+    if (legacyOption) {
+      options.push(legacyOption)
+      seen.add(legacyOption.value)
+    }
+  })
+  return options
+})
+
 function formatDateISO(value: Date | string | null | undefined): string {
   if (!value) return ''
   if (typeof value === 'string') {
@@ -427,7 +520,7 @@ function getTodayISO() {
 }
 
 function uniqueStrings(values: string[]) {
-  return Array.from(new Set(values.filter(Boolean)))
+  return Array.from(new Set(values.map(item => String(item || '').trim()).filter(Boolean)))
 }
 
 function getRememberedOrderNo() {
@@ -463,15 +556,15 @@ function calculatePlanInput() {
 }
 
 function buildRowID(orderNo: string, sequence: number, machineName: string, shift: string) {
-  return `${orderNo}__${sequence}__${machineName}__${shift}`
+  return `${orderNo}__${sequence}__${machineName || UNASSIGNED_MACHINE}__${shift}`
 }
 
 function buildTaskCellKey(orderNo: string, dateISO: string, sequence: number, machineName: string, shift: string) {
-  return `${orderNo}__${dateISO}__${sequence}__${machineName}__${shift}`
+  return `${orderNo}__${dateISO}__${sequence}__${machineName || UNASSIGNED_MACHINE}__${shift}`
 }
 
 function buildDraftCellKey(sequence: number, dateISO: string, shift: string, machineName: string) {
-  return `pending|${sequence}|${dateISO}|${shift}|${machineName}`
+  return `pending|${sequence}|${dateISO}|${shift}|${machineName || UNASSIGNED_MACHINE}`
 }
 
 function clearDraftAssignments() {
@@ -484,6 +577,26 @@ function clearMachineAllocations() {
   Object.keys(machineAllocations).forEach(key => {
     delete machineAllocations[Number(key)]
   })
+}
+
+function resolveMachineDisplay(machineValue: string) {
+  if (machineValue === UNASSIGNED_MACHINE) {
+    return '未配置机台'
+  }
+  return resolveEquipmentText(machineValue, equipmentLookup.value)
+}
+
+async function loadEquipmentCatalog() {
+  try {
+    const res = await getEquipmentList()
+    if (res.code === 200) {
+      equipmentList.value = normalizeEquipmentList(res.data)
+      refreshValidationErrors()
+      rebuildPlanTable()
+      return
+    }
+  } catch (_) {}
+  equipmentList.value = []
 }
 
 function fillOrderForm(order: any) {
@@ -585,18 +698,17 @@ function initializeMachineAllocations(savedMachineMap: Record<number, string[]> 
         .filter(task => task.sequence === step.sequence)
         .map(task => task.machine_name || '')
     )
-    const mergedMachines = machinesFromSavedConfig.length > 0 ? machinesFromSavedConfig : machinesFromTask
-    machineAllocations[step.sequence] = mergedMachines.length > 0 ? mergedMachines : ['机台1']
+    machineAllocations[step.sequence] = uniqueStrings([...machinesFromSavedConfig, ...machinesFromTask])
   })
   machineDirty.value = false
 }
 
 function buildMachinePayload() {
   const machines = processRoutes.value.map(step => {
-    const machineNames = uniqueStrings(machineAllocations[step.sequence] || [])
+    const machineNames = uniqueStrings((machineAllocations[step.sequence] || []).filter(item => item !== UNASSIGNED_MACHINE))
     return {
       sequence: step.sequence,
-      machine_names: machineNames.length > 0 ? machineNames : ['机台1']
+      machine_names: machineNames
     }
   })
 
@@ -635,9 +747,15 @@ function refreshValidationErrors() {
   if (processRoutes.value.length === 0 && orderForm.processCode) {
     errors.push('当前工艺流程没有配置工序。')
   }
+  if (equipmentList.value.filter(item => isSchedulableEquipment(item)).length === 0) {
+    errors.push('请先在设备机台管理中新增至少一台可排程的设备。')
+  }
   processRoutes.value.forEach(step => {
     if (!step.step_group) {
       errors.push(`工序 ${step.step_name || step.sequence} 未配置所属组。`)
+    }
+    if ((machineAllocations[step.sequence] || []).length === 0) {
+      errors.push(`工序 ${step.step_name || step.sequence} 还没有配置机台。`)
     }
   })
   validationErrors.value = uniqueStrings(errors)
@@ -702,7 +820,8 @@ function rebuildPlanTable() {
   const rows: PlanRow[] = []
 
   processRoutes.value.forEach(step => {
-    const machines = machineAllocations[step.sequence] || ['机台1']
+    const configuredMachines = uniqueStrings(machineAllocations[step.sequence] || [])
+    const machines = configuredMachines.length > 0 ? configuredMachines : [UNASSIGNED_MACHINE]
     machines.forEach(machineName => {
       SHIFTS.forEach(shift => {
         rows.push({
@@ -807,6 +926,10 @@ const displayTaskMap = computed(() => {
 })
 
 function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: string; statusText: string; statusType: TagType } {
+  if (row.machineName === UNASSIGNED_MACHINE) {
+    return { text: '', hint: '先配置机台', statusText: '', statusType: undefined }
+  }
+
   const draftKey = buildDraftCellKey(row.sequence, dateISO, row.shift, row.machineName)
   const draft = draftCellMap.value.get(draftKey)
   if (draft?.dispatch_status === 'unplanned') {
@@ -870,6 +993,10 @@ function objectSpanMethod({ row, columnIndex }: { row: PlanRow; columnIndex: num
 }
 
 function handleCellClick(row: PlanRow, dateISO: string) {
+  if (row.machineName === UNASSIGNED_MACHINE) {
+    ElMessage.warning('请先为当前工序配置机台。')
+    return
+  }
   const existingAssignment = displayTaskMap.value.get(
     buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
   )
@@ -909,30 +1036,32 @@ function confirmCellStatus() {
   statusDialogVisible.value = false
 }
 
-function nextMachineName(sequence: number) {
-  const currentMachines = machineAllocations[sequence] || []
-  let index = currentMachines.length + 1
-  let candidate = `机台${index}`
-  while (currentMachines.includes(candidate)) {
-    index += 1
-    candidate = `机台${index}`
-  }
-  return candidate
+function openMachineConfig(row: PlanRow) {
+  machineDialog.sequence = row.sequence
+  machineDialog.stepName = row.stepName
+  machineDialog.stepGroup = row.stepGroup
+  machineDialog.selectedMachines = [...(machineAllocations[row.sequence] || [])]
+  machineDialogVisible.value = true
 }
 
-function handleAddMachineToProcess(row: PlanRow) {
-  const currentMachines = machineAllocations[row.sequence] || ['机台1']
-  machineAllocations[row.sequence] = [...currentMachines, nextMachineName(row.sequence)]
+function confirmMachineConfig() {
+  if (machineDialog.selectedMachines.length === 0) {
+    ElMessage.warning('请至少选择一台机台。')
+    return
+  }
+  machineAllocations[machineDialog.sequence] = uniqueStrings(machineDialog.selectedMachines)
   machineDirty.value = true
+  machineDialogVisible.value = false
+  refreshValidationErrors()
   rebuildPlanTable()
 }
 
 function handleRemoveMachine(row: PlanRow) {
-  const currentMachines = machineAllocations[row.sequence] || []
-  if (currentMachines.length <= 1) {
-    ElMessage.warning('每道工序至少保留一台机台。')
+  if (row.machineName === UNASSIGNED_MACHINE) {
     return
   }
+
+  const currentMachines = machineAllocations[row.sequence] || []
 
   const hasSavedOnMachine = displayTasks.value.some(
     task => task.sequence === row.sequence && task.machine_name === row.machineName && task.dispatch_status !== 'unplanned'
@@ -947,6 +1076,7 @@ function handleRemoveMachine(row: PlanRow) {
 
   machineAllocations[row.sequence] = currentMachines.filter(machine => machine !== row.machineName)
   machineDirty.value = true
+  refreshValidationErrors()
   rebuildPlanTable()
 }
 
@@ -1067,6 +1197,10 @@ async function generateTodayTasks() {
   }
 
   try {
+    if (!validatePlanContext(true)) {
+      return
+    }
+
     const machineSaved = await saveMachineAllocationsIfNeeded()
     if (!machineSaved) {
       return
@@ -1190,6 +1324,7 @@ watch(
 )
 
 onMounted(async () => {
+  await loadEquipmentCatalog()
   await loadOrders()
 })
 </script>
@@ -1228,6 +1363,17 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.machine-placeholder {
+  color: #909399;
+}
+
+.machine-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 :deep(.schedule-cell) {
