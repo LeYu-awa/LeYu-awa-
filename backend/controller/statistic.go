@@ -3,8 +3,9 @@ package controller
 import (
 	"erp-new/backend/repository"
 	"erp-new/backend/service"
-	"github.com/gin-gonic/gin"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
 var statisticService *service.StatisticService
@@ -27,7 +28,7 @@ func HomeOverview(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, data)
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": data})
 }
 
 // @Summary 销售趋势
@@ -48,7 +49,7 @@ func SalesTrend(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, data)
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": data})
 }
 
 // @Summary 销售Top10
@@ -69,5 +70,5 @@ func SalesTopTen(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, data)
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": data})
 }
