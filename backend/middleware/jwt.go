@@ -39,7 +39,8 @@ func JWTAuth() gin.HandlerFunc {
 func AdminOnly() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		roleID, exists := c.Get("role_id")
-		if !exists || roleID.(int) != 1 {
+		normalizedRoleID, ok := normalizeRoleID(roleID)
+		if !exists || !ok || normalizedRoleID != 1 {
 			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Admin access required"})
 			c.Abort()
 			return

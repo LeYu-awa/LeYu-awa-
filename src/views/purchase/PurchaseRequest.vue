@@ -145,9 +145,16 @@
               <el-input v-model="scope.row.unit" placeholder="单位" />
             </template>
           </el-table-column>
-          <el-table-column prop="delivery_date" label="交付日期" width="120">
+          <el-table-column prop="delivery_date" label="交付日期" width="180">
             <template #default="scope">
-              <el-input v-model="scope.row.delivery_date" placeholder="YYYY-MM-DD" />
+              <el-date-picker
+                v-model="scope.row.delivery_date"
+                type="date"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                placeholder="选择日期"
+                style="width: 100%"
+              />
             </template>
           </el-table-column>
           <el-table-column label="操作" width="80" v-if="dialogType !== 'view'">
@@ -258,7 +265,14 @@ const handleView = async (row: any) => {
   try {
     const res = await getPurchaseRequestDetail(row.request_id)
     if (res.code === 200) {
-      Object.assign(requestForm, res.data)
+      Object.assign(requestForm, {
+        ...res.data,
+        request_date: res.data.request_date ? dayjs(res.data.request_date).toDate() : new Date(),
+        items: (res.data.items || []).map((item: any) => ({
+          ...item,
+          delivery_date: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : ''
+        }))
+      })
       dialogVisible.value = true
     }
   } catch (error: any) {

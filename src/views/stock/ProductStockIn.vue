@@ -106,7 +106,7 @@
         <div class="form-section">
           <div class="section-title">仓库详情</div>
           <el-row :gutter="30">
-            <el-col :xs="24" :sm="8">
+            <el-col :xs="24" :sm="12">
               <el-form-item label="入库日期" prop="stockDate">
                 <el-date-picker
                   v-model="stockInForm.stockDate"
@@ -118,15 +118,7 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="仓库" prop="warehouse">
-                <el-select v-model="stockInForm.warehouse" placeholder="请选择仓库" style="width: 100%">
-                  <el-option label="成品仓 A" value="wh001" />
-                  <el-option label="成品仓 B" value="wh002" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="8">
+            <el-col :xs="24" :sm="12">
               <el-form-item label="操作员" prop="operator">
                 <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
                   <el-option
@@ -198,7 +190,6 @@ interface StockInForm {
   orderNo: string
   stockDate: string
   quantity: number
-  warehouse: string
   remark: string
   operator: string
 }
@@ -209,7 +200,6 @@ const stockInForm = reactive<StockInForm>({
   orderNo: '',
   stockDate: dayjs().format('YYYY-MM-DD'),
   quantity: 0,
-  warehouse: '',
   remark: '',
   operator: ''
 })
@@ -311,7 +301,6 @@ const rules = reactive<FormRules>({
       trigger: 'blur'
     }
   ],
-  warehouse: [{ required: true, message: '请选择仓库', trigger: 'change' }],
   operator: [{ required: true, message: '请选择操作员', trigger: 'change' }]
 })
 
@@ -360,7 +349,6 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           unit: currentOrder.unit,
           stock_in_quantity: stockInForm.quantity,
           total_quantity: currentOrder.totalQty,
-          warehouse_location: stockInForm.warehouse,
           remark: stockInForm.remark,
           operator_id: Number(stockInForm.operator)
         }

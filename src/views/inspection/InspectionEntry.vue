@@ -245,7 +245,7 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="不良项目">
+        <el-form-item label="备注(不合格原因)">
           <el-checkbox-group v-model="manualForm.defectReasons" class="defect-reason-group">
             <el-checkbox
               v-for="reason in defectReasonOptions"
