@@ -9,14 +9,14 @@
       <div class="login-tabs">
         <div 
           class="tab-item" 
-          :class="{ active: loginMode === 'admin' }"
+          :class="{ active: loginMode === 'admin' && !isRegister }"
           @click="loginMode = 'admin'; isRegister = false"
         >
           管理员登录
         </div>
         <div 
           class="tab-item" 
-          :class="{ active: loginMode === 'user' }"
+          :class="{ active: loginMode === 'user' && !isRegister }"
           @click="loginMode = 'user'; isRegister = false"
         >
           用户登录
@@ -88,7 +88,7 @@
           />
         </el-form-item>
         <el-form-item prop="teamId">
-          <el-select v-model="registerForm.teamId" placeholder="请选择所属身份/组别" size="large" style="width: 100%">
+          <el-select v-model="registerForm.teamId" placeholder="请选择所属身份/组别" size="large" style="width: 100%" @focus="fetchTeams">
             <el-option
               v-for="team in teams"
               :key="team.team_id"
@@ -126,8 +126,7 @@ import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '../../stores/user'
-import { getTeamList } from '@/api/team'
-import { createUser } from '@/api/user'
+import { register, getPublicTeamList } from '@/api/user'
 
 const router = useRouter()
 const { locale } = useI18n()
@@ -178,12 +177,12 @@ const registerRules = reactive<FormRules>({
 
 const fetchTeams = async () => {
   try {
-    const res = await getTeamList()
+    const res = await getPublicTeamList()
     if (res.code === 200) {
       teams.value = res.data || []
     }
   } catch (error) {
-    console.error('获取班组失败')
+    console.error('获取班组失败', error)
   }
 }
 
@@ -242,10 +241,9 @@ const handleRegister = async () => {
         const payload = {
           username: registerForm.username,
           password: registerForm.password,
-          team_id: Number(registerForm.teamId),
-          role_id: 2 // 注册默认为普通用户
+          team_id: Number(registerForm.teamId)
         }
-        const res = await createUser(payload)
+        const res = await register(payload)
         if (res.code === 200) {
           ElMessage.success('注册成功，请登录')
           isRegister.value = false

@@ -18,6 +18,22 @@ export function setPassword(data: any) {
   })
 }
 
+export function register(data: any) {
+  return request({
+    url: '/api/register',
+    method: 'post',
+    data
+  })
+}
+
+export function getPublicTeamList(params?: any) {
+  return request({
+    url: '/api/public/team',
+    method: 'get',
+    params
+  })
+}
+
 export function getUserList(params?: any) {
   return request({
     url: '/api/user',

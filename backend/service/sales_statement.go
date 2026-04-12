@@ -49,6 +49,19 @@ func (s *SalesStatementService) List(customerName, startDate, endDate string) ([
 	return out, nil
 }
 
+func (s *SalesStatementService) GenerateSummary(customerName, startDate, endDate string) error {
+	start, err := parseSalesDate(startDate)
+	if err != nil || start == nil {
+		return errors.New("invalid startDate")
+	}
+	end, err := parseSalesDate(endDate)
+	if err != nil || end == nil {
+		return errors.New("invalid endDate")
+	}
+
+	return s.repo.GenerateSummary(strings.TrimSpace(customerName), *start, *end)
+}
+
 func parseSalesDate(value string) (*time.Time, error) {
 	v := strings.TrimSpace(value)
 	if v == "" {

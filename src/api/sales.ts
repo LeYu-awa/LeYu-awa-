@@ -11,3 +11,15 @@ export function getSalesStatement(params?: {
     params
   })
 }
+
+export function summarySalesStatement(data: {
+  customerName: string
+  startDate: string
+  endDate: string
+}) {
+  return request({
+    url: '/api/sales/statement/summary',
+    method: 'post',
+    data
+  })
+}

@@ -117,7 +117,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { TableColumnCtx } from 'element-plus'
-import { getSalesStatement } from '@/api/sales'
+import { getSalesStatement, summarySalesStatement } from '@/api/sales'
 import dayjs from 'dayjs'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -225,8 +225,34 @@ const handleSearch = () => {
   fetchList()
 }
 
-const handleSummary = () => {
-  ElMessage.success('汇总计算完成')
+const handleSummary = async () => {
+  if (!queryForm.customerName) {
+    ElMessage.warning('请先选择客户')
+    return
+  }
+  if (!statementInfo.startDate || !statementInfo.endDate) {
+    ElMessage.warning('请选择对账区间')
+    return
+  }
+  
+  loading.value = true
+  try {
+    const res = await summarySalesStatement({
+      customerName: queryForm.customerName,
+      startDate: statementInfo.startDate,
+      endDate: statementInfo.endDate
+    })
+    if (res.code === 200) {
+      ElMessage.success('汇总成功')
+      fetchList() // 重新查询最新的汇总数据
+    } else {
+      ElMessage.error(res.message || '汇总失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '汇总请求异常')
+  } finally {
+    loading.value = false
+  }
 }
 
 // 金额转大写
