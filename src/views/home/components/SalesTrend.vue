@@ -62,8 +62,7 @@ const fetchData = async () => {
   loading.value = true
   try {
     const resp: any = await salesTrendList(form)
-    // 后端返回的数据结构通常是 [{date: '2024-01-01', total_sales_amount: 100}, ...]
-    updateChart(resp || [])
+    updateChart(resp.data || resp || [])
   } catch (error) {
     console.error('获取销售走势数据失败:', error)
     updateChart([]) 

@@ -74,8 +74,8 @@ const item = ref<any>({})
 const list = async () => {
   loading.value = true
   try {
-    const data = await homeOverview()
-    item.value = data || {}
+    const resp = await homeOverview()
+    item.value = resp.data || resp || {}
   } catch (error) {
     console.error(error)
     // Mock data just in case API fails, to prevent empty ugly boxes if user just wants UI
