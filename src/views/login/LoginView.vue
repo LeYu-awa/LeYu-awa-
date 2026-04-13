@@ -207,7 +207,7 @@ const updateRules = () => {
 onMounted(() => {
   if (userStore.token) {
     userStore.getUserInfo()
-    router.push('/')
+    router.push('/home')
   }
   updateRules()
   fetchTeams()
@@ -222,7 +222,7 @@ const handleLogin = async () => {
       try {
         await userStore.login(loginForm)
         ElMessage.success(`${loginMode.value === 'admin' ? '管理员' : '用户'}登录成功`)
-        router.push('/')
+        router.push('/home')
       } catch (error: any) {
         ElMessage.error(error.message || '登录失败')
       } finally {

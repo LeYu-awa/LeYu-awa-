@@ -20,6 +20,10 @@ const routes: Array<RouteRecordRaw> = [
     children: [
       {
         path: '',
+        redirect: '/home'
+      },
+      {
+        path: 'home',
         name: 'Home',
         component: () => import('../views/home/HomeView.vue'),
         meta: { title: '系统首页', icon: 'House', roles: ['admin', 'user'] }
@@ -243,7 +247,7 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth && !token) {
     return '/login'
   } else if (to.path === '/login' && token) {
-    return '/'
+    return '/home'
   } else {
     return true
   }
