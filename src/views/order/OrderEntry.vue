@@ -2,16 +2,16 @@
   <div class="order-entry-container">
     <el-card>
       <div class="form-wrapper">
-        <div class="page-title">璁㈠崟褰曞叆</div>
+        <div class="page-title">订单录入</div>
         <el-form :model="orderForm" :rules="rules" ref="orderFormRef" label-width="120px" size="large" class="order-form">
           <el-row :gutter="100">
             <el-col :span="12">
-              <el-form-item label="鐢熶骇鍗曞彿" prop="orderNo">
+              <el-form-item label="生产单号" prop="orderNo">
                 <el-input v-model="orderForm.orderNo" placeholder="请输入生产单号" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="瀹㈡埛鍚嶇О" prop="customerId">
+              <el-form-item label="客户名称" prop="customerId">
                 <el-select 
                   v-model="orderForm.customerId" 
                   placeholder="请选择或输入客户名称"
@@ -29,13 +29,18 @@
                 </el-select>
               </el-form-item>
             </el-col>
+            <el-col :span="12">
+              <el-form-item label="客户单号">
+                <el-input v-model="orderForm.customerOrderNo" placeholder="请输入客户单号" />
+              </el-form-item>
+            </el-col>
           </el-row>
           <el-row :gutter="100">
             <el-col :span="12">
-              <el-form-item label="浜у搧鍚嶇О" prop="productName">
+              <el-form-item label="产品名称" prop="productName">
                 <el-select
                   v-model="orderForm.productId"
-                  placeholder="璇烽€夋嫨浜у搧璧勬枡"
+                  placeholder="请选择产品资料"
                   style="width: 100%"
                   filterable
                   clearable
@@ -51,14 +56,14 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="瑙勬牸鍨嬪彿" prop="specification">
+              <el-form-item label="规格型号" prop="specification">
                 <el-input v-model="orderForm.specification" placeholder="请输入规格型号" />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row :gutter="100">
             <el-col :span="12">
-              <el-form-item label="浜у搧绫诲瀷" prop="productType">
+              <el-form-item label="产品类型" prop="productType">
                 <el-radio-group v-model="orderForm.productType">
                   <el-radio label="double_polished">双抛片</el-radio>
                   <el-radio label="single_polished">单抛片</el-radio>
@@ -67,8 +72,8 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="宸ヨ壓娴佺▼" prop="processId">
-                <el-select v-model="orderForm.processId" placeholder="璇烽€夋嫨宸ヨ壓娴佺▼" style="width: 100%" filterable>
+              <el-form-item label="工艺流程" prop="processId">
+                <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%" filterable>
                   <el-option
                     v-for="item in processCatalogOptions"
                     :key="item.catalog_id"
@@ -82,14 +87,14 @@
 
           <el-row :gutter="100">
             <el-col :span="12">
-              <el-form-item label="鍗曚环">
-                <el-input v-model.number="orderForm.unitPrice" type="number" placeholder="鑷姩寮曠敤瀹㈡埛浠锋牸锛屽彲鎵嬪姩淇敼" />
+              <el-form-item label="单价">
+                <el-input v-model.number="orderForm.unitPrice" type="number" placeholder="自动引用客户价格，可手动修改" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="鎶ヤ环鏂囦欢">
+              <el-form-item label="报价文件">
                 <el-upload :auto-upload="false" :show-file-list="false" accept=".csv,.json" :on-change="handlePriceFile">
-                  <el-button>閫夋嫨鎶ヤ环鏂囦欢</el-button>
+                  <el-button>选择报价文件</el-button>
                 </el-upload>
               </el-form-item>
             </el-col>
@@ -97,19 +102,19 @@
 
           <el-row :gutter="100">
             <el-col :span="12">
-              <el-form-item label="浜у搧鏁伴噺" prop="quantity">
+              <el-form-item label="产品数量" prop="quantity">
                 <el-input v-model.number="orderForm.quantity" type="number" placeholder="请输入数量" min="1" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
               <!-- 鍒嗘壒娆℃棩鏈?-->
-              <el-form-item label="鍒嗘壒浜や粯鏃ユ湡" class="batch-date-group">
+              <el-form-item label="分批交付日期" class="batch-date-group">
                 <div class="batch-list-wrapper">
                   <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
                     <el-date-picker
                       v-model="orderForm.batchDates[index]"
                       type="date"
-                      placeholder="閫夋嫨鏃ユ湡"
+                      placeholder="选择日期"
                       style="width: 100%"
                     />
                     <el-button 
@@ -130,10 +135,10 @@
               <el-form-item label=" ">
                 <div class="right-actions-wrapper">
                   <el-button type="primary" plain @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3" class="action-btn">
-                    + 娣诲姞鎵规
+                    + 添加批次
                   </el-button>
-                  <el-button type="primary" @click="submitForm(orderFormRef)" class="action-btn">鎻愪氦璁㈠崟</el-button>
-                  <el-button @click="resetForm(orderFormRef)" class="action-btn">閲嶇疆琛ㄥ崟</el-button>
+                  <el-button type="primary" @click="submitForm(orderFormRef)" class="action-btn">提交订单</el-button>
+                  <el-button @click="resetForm(orderFormRef)" class="action-btn">重置表单</el-button>
                 </div>
               </el-form-item>
             </el-col>
@@ -145,16 +150,16 @@
     <!-- 璁㈠崟鏁版嵁灞曠ず鍖哄煙 -->
     <el-card style="margin-top: 20px;">
       <div class="page-title-container">
-        <div class="page-title">鐢熶骇鏌ヨ琛ㄦ牸</div>
+        <div class="page-title">订单查询表格</div>
         <div>
           <el-button type="primary" size="large" @click="showQueryDialog = true">
-            <el-icon><Search /></el-icon> 璁㈠崟鏌ヨ
+            <el-icon><Search /></el-icon> 订单查询
           </el-button>
           <el-button type="success" plain size="large" @click="showColumnSetting = true">
-            <el-icon><Setting /></el-icon> 閫夋嫨鎵撳嵃鍒?
+            <el-icon><Setting /></el-icon> 选择打印列
           </el-button>
           <el-button type="primary" plain size="large" @click="printTable">
-            <el-icon><Printer /></el-icon> 鎵撳嵃褰撳墠鍒?
+            <el-icon><Printer /></el-icon> 打印当前列
           </el-button>
         </div>
       </div>
@@ -182,8 +187,8 @@
             </template>
           </el-table-column>
         </template>
-        <!-- 鎿嶄綔鍒?-->
-        <el-table-column label="鎿嶄綔" width="100" fixed="right">
+        <!-- 操作鍒?-->
+        <el-table-column label="操作" width="100" fixed="right">
           <template #default="scope">
             <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id)">
               <template #reference>
@@ -217,16 +222,16 @@
       </el-checkbox-group>
     </el-dialog>
 
-    <!-- 璁㈠崟鏌ヨ寮圭獥 -->
-    <el-dialog v-model="showQueryDialog" title="璁㈠崟鏌ヨ" width="600px">
+    <!-- 订单查询寮圭獥 -->
+    <el-dialog v-model="showQueryDialog" title="订单查询" width="600px">
       <el-form :model="queryForm" label-width="100px" class="query-form-dialog">
-        <el-form-item label="鐢熶骇鍗曞彿">
+        <el-form-item label="生产单号">
           <el-input v-model="queryForm.orderNo" placeholder="请输入生产单号" />
         </el-form-item>
-        <el-form-item label="瀹㈡埛鍚嶇О">
+        <el-form-item label="客户名称">
           <el-input v-model="queryForm.customerName" placeholder="请输入客户名称" />
         </el-form-item>
-        <el-form-item label="涓嬪崟鏃ユ湡">
+        <el-form-item label="下单日期">
           <el-date-picker
             v-model="queryForm.dateRange"
             type="daterange"
@@ -240,8 +245,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="resetQuery">閲嶇疆</el-button>
-          <el-button type="primary" :icon="Search" @click="handleQueryDialog">鏌ヨ</el-button>
+          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" :icon="Search" @click="handleQueryDialog">查询</el-button>
         </div>
       </template>
     </el-dialog>
@@ -263,7 +268,8 @@ import printJS from 'print-js'
 
 interface OrderForm {
   orderNo: string
-  customerId: number | string | undefined // 鍏佽鏄?string (鐢ㄦ埛鑷繁杈撳叆鐨勫鎴峰悕)
+  customerId: number | string | undefined
+  customerOrderNo: string
   productId: number | undefined
   productName: string
   specification: string
@@ -278,6 +284,7 @@ const orderFormRef = ref<FormInstance>()
 const orderForm = reactive<OrderForm>({
   orderNo: '',
   customerId: undefined,
+  customerOrderNo: '',
   productId: undefined,
   productName: '',
   specification: '',
@@ -310,7 +317,7 @@ const fetchProcessCatalog = async () => {
       processCatalogOptions.value = res.data || []
     }
   } catch (error) {
-    console.error('鑾峰彇宸ヨ壓鐩綍澶辫触:', error)
+    console.error('获取工艺目录失败:', error)
   }
 }
 
@@ -321,7 +328,7 @@ const fetchProductData = async () => {
       productOptions.value = res.data || []
     }
   } catch (error) {
-    console.error('鑾峰彇浜у搧鍒楄〃澶辫触:', error)
+    console.error('获取产品列表失败:', error)
   }
 }
 
@@ -418,17 +425,18 @@ const queryForm = reactive({
   dateRange: [] as string[]
 })
 
-// 鎵撳嵃閰嶇疆
+// 打印配置
 const allColumns = [
-  { prop: 'orderNo', label: '鐢熶骇鍗曞彿', minWidth: '110', sortable: true },
-  { prop: 'customerName', label: '瀹㈡埛鍚嶇О', minWidth: '90', sortable: true },
-  { prop: 'productName', label: '浜у搧鍚嶇О', minWidth: '110', sortable: false },
-  { prop: 'specification', label: '瑙勬牸鍨嬪彿', minWidth: '105', sortable: false },
-  { prop: 'productType', label: '浜у搧绫诲瀷', minWidth: '75', sortable: false },
-  { prop: 'processName', label: '宸ヨ壓娴佺▼', minWidth: '130', sortable: false },
-  { prop: 'quantity', label: '鏁伴噺', minWidth: '100', sortable: false },
-  { prop: 'batchInfo', label: '鍒嗘壒浜や粯', minWidth: '200', sortable: false },
-  { prop: 'orderDate', label: '涓嬪崟鏃ユ湡', minWidth: '120', sortable: true },
+  { prop: 'orderNo', label: '生产单号', minWidth: '110', sortable: true },
+  { prop: 'customerName', label: '客户名称', minWidth: '90', sortable: true },
+  { prop: 'customerOrderNo', label: '客户单号', minWidth: '100', sortable: false },
+  { prop: 'productName', label: '产品名称', minWidth: '110', sortable: false },
+  { prop: 'specification', label: '规格型号', minWidth: '105', sortable: false },
+  { prop: 'productType', label: '产品类型', minWidth: '75', sortable: false },
+  { prop: 'processName', label: '工艺流程', minWidth: '130', sortable: false },
+  { prop: 'quantity', label: '数量', minWidth: '100', sortable: false },
+  { prop: 'batchInfo', label: '分批交付', minWidth: '200', sortable: false },
+  { prop: 'orderDate', label: '下单日期', minWidth: '120', sortable: true },
   { prop: 'status', label: '状态', minWidth: '100', sortable: false }
 ]
 const visibleColumns = ref(allColumns.map(c => c.prop))
@@ -461,9 +469,10 @@ const fetchList = async () => {
       tableData.value = (res.data || []).map((item: any) => ({
         ...item,
         orderNo: item.order_no,
+        customerName: item.customer_name || item.customer?.customer_name || '未知客户',
+        customerOrderNo: item.customer_order_no || '',
         productName: item.product_name,
         productType: item.product_type,
-        customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
         orderDate: dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD'),
         batchInfo: (() => {
@@ -503,11 +512,11 @@ const fetchCustomerData = async () => {
     if (res.code === 200) {
       customerOptions.value = (res.data || []).map((c: any) => ({
         id: c.customer_id || c.id,
-        name: c.customer_name || c.name // 鍏煎涓嶅悓鍚庣鐨勫瓧娈靛悕
+        name: c.customer_name || c.name // 兼容不同后端的字段名
       }))
     }
   } catch (error) {
-    console.error('鑾峰彇瀹㈡埛鍒楄〃澶辫触:', error)
+    console.error('鑾峰彇瀹㈡埛鍒楄〃失败:', error)
   }
 }
 
@@ -570,7 +579,7 @@ const fetchCustomerUnitPrice = async () => {
       }
     }
   } catch (error) {
-    console.error('鑾峰彇瀹㈡埛浠锋牸澶辫触:', error)
+    console.error('鑾峰彇瀹㈡埛获取客户价格失败:', error)
   }
 
   updatePriceFromFile()
@@ -664,13 +673,13 @@ const handleDelete = async (id: number) => {
   try {
     const res = await productionOrderDelete(id)
     if (res.code === 200) {
-      ElMessage.success('鍒犻櫎鎴愬姛')
+      ElMessage.success('删除成功')
       fetchList() // 閲嶆柊鍔犺浇鍒楄〃
     } else {
-      ElMessage.error(res.message || '鍒犻櫎澶辫触')
+      ElMessage.error(res.message || '删除失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '鍒犻櫎鎶ラ敊')
+    ElMessage.error(error.message || '删除出错')
   }
 }
 
@@ -732,7 +741,7 @@ const printTable = () => {
 
 
 .batch-date-group {
-  margin-bottom: 0; /* 璁╂坊鍔犳壒娆℃寜閽拰涓嬫柟鎿嶄綔鍖虹殑闂磋窛鏇寸揣鍑?*/
+  margin-bottom: 0; /* 璁╂坊鍔犳壒娆℃寜閽拰涓嬫柟操作鍖虹殑闂磋窛鏇寸揣鍑?*/
 }
 
 .batch-list-wrapper {
@@ -773,7 +782,7 @@ const printTable = () => {
   margin-left: 10px;
 }
 
-/* ================= 璁㈠崟鏌ヨ閮ㄥ垎鏍峰紡 ================= */
+/* ================= 订单查询閮ㄥ垎鏍峰紡 ================= */
 
 .form-actions-inline {
   display: flex;
@@ -802,3 +811,5 @@ const printTable = () => {
   margin-bottom: 10px;
 }
 </style>
+
+
