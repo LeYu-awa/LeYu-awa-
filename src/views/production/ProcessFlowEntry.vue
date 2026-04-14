@@ -101,7 +101,7 @@
       width="900px"
       top="5vh"
     >
-      <el-form :model="form" label-width="120px" class="dialog-form">
+      <el-form :model="form" label-width="150px" class="dialog-form">
         <el-row :gutter="20">
           <el-col :span="8">
             <el-form-item label="工艺编号">
@@ -265,6 +265,7 @@
       </el-form>
       <template #footer>
         <span class="dialog-footer">
+          <el-button v-if="isEditMode" type="success" plain @click="handleSaveAs">另存为</el-button>
           <el-button @click="dialogVisible = false">取消</el-button>
           <el-button type="primary" @click="handleSave">确定</el-button>
         </span>
@@ -400,6 +401,7 @@ onMounted(() => {
 // 弹窗相关
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增工艺流程')
+const originalProcessCode = ref('')
 const form = reactive({
   id: null as number | null,
   processCode: '',
@@ -430,6 +432,43 @@ const form = reactive({
   finePolishingThickness: '',
   finePolishingTolerance: ''
 })
+const isEditMode = computed(() => typeof form.id === 'number' && form.id > 0)
+
+const resetForm = () => {
+  Object.keys(form).forEach(key => (form as any)[key] = '')
+  form.id = null
+  originalProcessCode.value = ''
+}
+
+const buildPayload = () => ({
+  process_code: form.processCode,
+  material_code: form.materialCode,
+  product_name: form.productName,
+  product_type: form.productType,
+  customer: form.customer,
+  customer_material_no: form.customerMaterialNo,
+  specification: form.spec,
+  supplier: form.supplier,
+  incoming_size: form.incomingSize,
+  cutting: form.cutting,
+  cutting_tolerance: form.cuttingTolerance,
+  shaping: form.shaping,
+  shaping_tolerance: form.shapingTolerance,
+  rounding: form.rounding,
+  rounding_tolerance: form.roundingTolerance,
+  engraving: form.carving,
+  engraving_tolerance: form.carvingTolerance,
+  wire_cut_spec: form.wireCuttingSpec,
+  grinding_spec: form.grindingSpec,
+  grinding_center_thickness: form.grindingThickness,
+  grinding_tolerance: form.grindingTolerance,
+  rough_polish_spec: form.roughPolishingSpec,
+  polishing_center_thickness: form.polishingThickness,
+  rough_polish_tolerance: form.roughPolishingTolerance,
+  fine_polish_spec: form.finePolishingSpec,
+  fine_polish_center_thickness: form.finePolishingThickness,
+  fine_polish_tolerance: form.finePolishingTolerance
+})
 
 const handleSearch = () => {
   currentPage.value = 1
@@ -438,14 +477,14 @@ const handleSearch = () => {
 
 const handleAdd = () => {
   dialogTitle.value = '新增工艺流程'
-  Object.keys(form).forEach(key => (form as any)[key] = '')
-  form.id = null
+  resetForm()
   dialogVisible.value = true
 }
 
 const handleEdit = (row: any) => {
   dialogTitle.value = '编辑工艺流程'
   Object.assign(form, row)
+  originalProcessCode.value = row.processCode || ''
   dialogVisible.value = true
 }
 
@@ -528,6 +567,43 @@ const handleSave = async () => {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
+  }
+}
+
+const handleSaveAs = async () => {
+  if (!isEditMode.value) {
+    ElMessage.warning('当前只有编辑已有工艺流程时才能另存为')
+    return
+  }
+
+  if (!form.processCode || !form.materialCode) {
+    ElMessage.warning('请填写工艺编号和我司物料编码')
+    return
+  }
+
+  if (form.processCode === originalProcessCode.value) {
+    ElMessage.warning('另存为前请先修改工艺编号，避免覆盖原工艺流程')
+    return
+  }
+
+  try {
+    const payload = buildPayload()
+    const res: any = await processCreate(payload)
+    if (res.code === 200) {
+      ElMessage.success('另存成功')
+      dialogVisible.value = false
+      try {
+        const templates = buildParamTemplatesFromForm()
+        if (templates.length > 0) {
+          await paramTemplateReplace({ process_code: form.processCode, templates })
+        }
+      } catch (_) {}
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '另存失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '另存失败')
   }
 }
 
@@ -665,5 +741,13 @@ const buildParamTemplatesFromForm = () => {
 }
 :deep(.dialog-form .el-form-item) {
   margin-bottom: 18px;
+}
+:deep(.dialog-form .el-form-item__label) {
+  white-space: nowrap;
+  word-break: keep-all;
+  padding-right: 16px;
+}
+:deep(.dialog-form .el-form-item__content) {
+  min-width: 0;
 }
 </style>

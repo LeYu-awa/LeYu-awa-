@@ -23,6 +23,7 @@ type CreateProductionOrderInput struct {
 	ProductionNo  string                       `json:"production_no" binding:"required"`
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
+	CustomerOrderNo string                     `json:"customer_order_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
@@ -45,6 +46,7 @@ type UpdateProductionOrderInput struct {
 	ProductionNo  string                       `json:"production_no"`
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
+	CustomerOrderNo string                     `json:"customer_order_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name"`
 	Specification string                       `json:"specification"`
@@ -159,6 +161,7 @@ func CreateProductionOrder(c *gin.Context) {
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
 		CustomerName:  input.CustomerName,
+		CustomerOrderNo: input.CustomerOrderNo,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
@@ -276,6 +279,7 @@ func UpdateProductionOrder(c *gin.Context) {
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
 		CustomerName:  input.CustomerName,
+		CustomerOrderNo: input.CustomerOrderNo,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,

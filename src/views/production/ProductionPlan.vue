@@ -36,20 +36,14 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="生产订单号">
-                <el-select
+                <QuickCreateSelect
                   v-model="orderForm.productionOrderNo"
-                  placeholder="选择订单"
-                  style="width: 100%"
-                  filterable
+                  :options="orderSelectOptions"
+                  placeholder="选择或输入生产订单号"
+                  add-dialog-title="新增生产订单号"
+                  add-dialog-message="请输入生产订单号"
                   @change="handleOrderChange"
-                >
-                  <el-option
-                    v-for="item in orderOptions"
-                    :key="item.value"
-                    :label="item.label"
-                    :value="item.value"
-                  />
-                </el-select>
+                />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -142,9 +136,15 @@
 
       <div class="section-container">
         <div class="plan-actions">
-          <el-select v-model="currentOrderNo" placeholder="切换生产订单" style="width: 260px" @change="handleOrderChange">
-            <el-option v-for="opt in orderOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
+          <QuickCreateSelect
+            v-model="currentOrderNo"
+            :options="orderSelectOptions"
+            placeholder="切换或输入生产订单"
+            add-dialog-title="新增生产订单号"
+            add-dialog-message="请输入生产订单号"
+            style="width: 260px"
+            @change="handleOrderChange"
+          />
         </div>
 
         <div class="table-actions-bar">
@@ -317,6 +317,7 @@ import { Check, Minus, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 import { getEquipmentList } from '@/api/equipment'
 import { processStepsList } from '@/api/processRoute'
 import {
@@ -429,6 +430,7 @@ const orderForm = reactive({
 
 const currentOrderNo = ref('')
 const orderOptions = ref<Array<{ label: string; value: string; raw: any }>>([])
+const orderSelectOptions = computed(() => orderOptions.value.map(item => ({ label: item.label, value: item.value })))
 const processRoutes = ref<ProcessRouteItem[]>([])
 const displayTasks = ref<ProcessTaskRecord[]>([])
 const planTableData = ref<PlanRow[]>([])
@@ -1264,6 +1266,15 @@ async function selectOrder(
 async function handleOrderChange(orderNo: string) {
   const target = orderOptions.value.find(item => item.value === orderNo)
   if (!target) {
+    currentOrderNo.value = orderNo
+    rememberOrderNo(orderNo)
+    fillOrderForm({ production_no: orderNo })
+    clearDraftAssignments()
+    processRoutes.value = []
+    displayTasks.value = []
+    initializeMachineAllocations()
+    refreshValidationErrors()
+    rebuildPlanTable()
     return
   }
   await selectOrder(target)

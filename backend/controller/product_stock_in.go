@@ -29,6 +29,7 @@ type CreateProductStockInInput struct {
 	WarehouseLocation string  `json:"warehouse_location"`
 	Remark            string  `json:"remark"`
 	OperatorID        int     `json:"operator_id"`
+	OperatorName      string  `json:"operator_name"`
 	MinStock          int     `json:"min_stock"`
 	Price             float64 `json:"price"`
 }
@@ -47,6 +48,7 @@ type UpdateProductStockInInput struct {
 	TotalQuantity     int    `json:"total_quantity"`
 	WarehouseLocation string `json:"warehouse_location"`
 	Remark            string `json:"remark"`
+	OperatorName      string `json:"operator_name"`
 }
 
 // ListProductStockIns 获取产品入库列表
@@ -125,6 +127,7 @@ func CreateProductStockIn(c *gin.Context) {
 		WarehouseLocation: input.WarehouseLocation,
 		Remark:            input.Remark,
 		OperatorID:        input.OperatorID,
+		OperatorName:      input.OperatorName,
 		MinStock:          input.MinStock,
 		Price:             input.Price,
 	}
@@ -179,6 +182,7 @@ func UpdateProductStockIn(c *gin.Context) {
 		TotalQuantity:     input.TotalQuantity,
 		WarehouseLocation: input.WarehouseLocation,
 		Remark:            input.Remark,
+		OperatorName:      input.OperatorName,
 	}
 	if err := normalizeProductStockInUpdateInput(&serviceInput); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})

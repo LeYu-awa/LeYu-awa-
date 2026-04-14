@@ -31,6 +31,7 @@ type CreateProductStockInInput struct {
 	WarehouseLocation string  `json:"warehouse_location"`
 	Remark            string  `json:"remark"`
 	OperatorID        int     `json:"operator_id"`
+	OperatorName      string  `json:"operator_name"`
 	MinStock          int     `json:"min_stock"`
 	Price             float64 `json:"price"`
 }
@@ -49,6 +50,7 @@ type UpdateProductStockInInput struct {
 	TotalQuantity     int    `json:"total_quantity"`
 	WarehouseLocation string `json:"warehouse_location"`
 	Remark            string `json:"remark"`
+	OperatorName      string `json:"operator_name"`
 }
 
 type StockInQuery struct {
@@ -95,6 +97,7 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 		WarehouseLocation: input.WarehouseLocation,
 		Remark:            input.Remark,
 		OperatorID:        input.OperatorID,
+		OperatorName:      input.OperatorName,
 		MinStock:          input.MinStock,
 		Price:             input.Price,
 	}
@@ -151,6 +154,9 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 	}
 	if input.Remark != "" {
 		stockIn.Remark = input.Remark
+	}
+	if input.OperatorName != "" {
+		stockIn.OperatorName = input.OperatorName
 	}
 
 	err = s.repo.Update(stockIn)

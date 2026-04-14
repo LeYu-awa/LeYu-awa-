@@ -21,6 +21,7 @@ type ProcessInput struct {
 	MaterialCode              string `json:"material_code"`
 	ProductName               string `json:"product_name" binding:"required"`
 	Customer                  string `json:"customer"`
+	CustomerMaterialNo        string `json:"customer_material_no"`
 	ProductType               string `json:"product_type" binding:"required"`
 	Specification             string `json:"specification"`
 	Supplier                  string `json:"supplier"`
@@ -52,6 +53,7 @@ type ProcessVO struct {
 	MaterialCode              string `json:"material_code"`
 	ProductName               string `json:"product_name"`
 	Customer                  string `json:"customer"`
+	CustomerMaterialNo        string `json:"customer_material_no"`
 	ProductType               string `json:"product_type"`
 	Specification             string `json:"specification"`
 	Supplier                  string `json:"supplier"`
@@ -155,6 +157,7 @@ func (s *ProcessService) toParamMap(input ProcessInput) map[string]string {
 	return map[string]string{
 		"material_code":                strings.TrimSpace(input.MaterialCode),
 		"customer":                     strings.TrimSpace(input.Customer),
+		"customer_material_no":         strings.TrimSpace(input.CustomerMaterialNo),
 		"specification":                strings.TrimSpace(input.Specification),
 		"supplier":                     strings.TrimSpace(input.Supplier),
 		"incoming_size":                strings.TrimSpace(input.IncomingSize),
@@ -191,6 +194,7 @@ func (s *ProcessService) toVO(process models.Process) ProcessVO {
 		MaterialCode:              params["material_code"],
 		ProductName:               process.ProcessName,
 		Customer:                  params["customer"],
+		CustomerMaterialNo:        params["customer_material_no"],
 		ProductType:               process.ProductType,
 		Specification:             params["specification"],
 		Supplier:                  params["supplier"],

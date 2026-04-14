@@ -436,6 +436,7 @@ type ProductionOrder struct {
 	EntryTime         time.Time         `gorm:"column:entry_time;index;autoCreateTime;comment:生产单录入时间" json:"entry_time"`
 	CustomerID        int               `gorm:"not null;index;column:customer_id;comment:客户ID" json:"customer_id"`
 	CustomerName      string            `gorm:"size:100;column:customer_name;comment:客户名称快照" json:"customer_name"`
+	CustomerOrderNo   string            `gorm:"size:100;column:customer_order_no;comment:客户单号" json:"customer_order_no"`
 	Customer          *Customer         `gorm:"foreignKey:CustomerID;references:CustomerID" json:"customer,omitempty"`
 	ProductID         int               `gorm:"not null;index;column:product_id;comment:产品ID" json:"product_id"`
 	Product           *Product          `gorm:"foreignKey:ProductID;references:ProductID" json:"product,omitempty"`
@@ -517,6 +518,7 @@ type ProductStockIn struct {
 	WarehouseLocation string    `gorm:"size:50;column:warehouse_location;comment:仓库位置" json:"warehouse_location"`
 	Remark            string    `gorm:"size:500;column:remark;comment:说明" json:"remark"`
 	OperatorID        int       `gorm:"column:operator_id;comment:操作员ID" json:"operator_id"`
+	OperatorName      string    `gorm:"size:100;column:operator_name;comment:操作员名称快照" json:"operator_name"`
 	Operator          *Employee `gorm:"foreignKey:OperatorID;references:EmployeeID" json:"operator,omitempty"`
 	MinStock          int       `gorm:"not null;default:0;column:min_stock;comment:最低库存" json:"min_stock"`
 	Price             float64   `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`

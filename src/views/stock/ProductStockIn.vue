@@ -28,7 +28,7 @@
               <el-form-item label="入库单号">
                 <template #label>
                   <span>入库单号</span>
-                  <el-tooltip content="格式：RK + 年月日 + 3 位序号（如 RK20250306001）" placement="top">
+                  <el-tooltip content="格式：RK + 日期 + 3位序号，例如 RK20250306001" placement="top">
                     <el-icon class="info-icon"><QuestionFilled /></el-icon>
                   </el-tooltip>
                 </template>
@@ -43,30 +43,36 @@
           <el-row :gutter="30">
             <el-col :xs="24" :sm="8">
               <el-form-item label="生产单号" prop="orderNo">
-                <el-select
+                <QuickCreateSelect
                   v-model="stockInForm.orderNo"
-                  placeholder="请选择"
-                  style="width: 100%"
-                  filterable
+                  :options="orderNoOptions"
+                  placeholder="请选择或输入生产单号"
+                  add-dialog-title="新增生产单号"
+                  add-dialog-message="请输入新的生产单号"
                   @change="handleOrderChange"
-                >
-                  <el-option
-                    v-for="item in orderList"
-                    :key="item.orderNo"
-                    :label="`${item.orderNo} - ${item.productName}`"
-                    :value="item.orderNo"
-                  />
-                </el-select>
+                />
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="8">
               <el-form-item label="客户名称">
-                <el-input v-model="currentOrder.customerName" disabled />
+                <QuickCreateSelect
+                  v-model="currentOrder.customerName"
+                  :options="customerNameOptions"
+                  placeholder="请选择或输入客户名称"
+                  add-dialog-title="新增客户名称"
+                  add-dialog-message="请输入客户名称"
+                />
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="8">
               <el-form-item label="产品名称">
-                <el-input v-model="currentOrder.productName" disabled />
+                <QuickCreateSelect
+                  v-model="currentOrder.productName"
+                  :options="productNameOptions"
+                  placeholder="请选择或输入产品名称"
+                  add-dialog-title="新增产品名称"
+                  add-dialog-message="请输入产品名称"
+                />
               </el-form-item>
             </el-col>
           </el-row>
@@ -74,17 +80,35 @@
           <el-row :gutter="30">
             <el-col :xs="24" :sm="6">
               <el-form-item label="产品编码">
-                <el-input v-model="currentOrder.productCode" disabled />
+                <QuickCreateSelect
+                  v-model="currentOrder.productCode"
+                  :options="productCodeOptions"
+                  placeholder="请选择或输入产品编码"
+                  add-dialog-title="新增产品编码"
+                  add-dialog-message="请输入产品编码"
+                />
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="6">
               <el-form-item label="规格型号">
-                <el-input v-model="currentOrder.specification" disabled />
+                <QuickCreateSelect
+                  v-model="currentOrder.specification"
+                  :options="specificationOptions"
+                  placeholder="请选择或输入规格型号"
+                  add-dialog-title="新增规格型号"
+                  add-dialog-message="请输入规格型号"
+                />
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="6">
               <el-form-item label="单位">
-                <el-input v-model="currentOrder.unit" disabled />
+                <QuickCreateSelect
+                  v-model="currentOrder.unit"
+                  :options="unitOptions"
+                  placeholder="请选择或输入单位"
+                  add-dialog-title="新增单位"
+                  add-dialog-message="请输入单位"
+                />
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="6">
@@ -93,10 +117,10 @@
                   v-model="stockInForm.quantity"
                   :min="0"
                   style="width: 100%"
-                  :disabled="!stockInForm.orderNo || remainingQty <= 0"
+                  :disabled="!stockInForm.orderNo || (!isManualOrder && remainingQty <= 0)"
                 />
-                <div v-if="stockInForm.quantity > 0" class="qty-hint">
-                  累计已入库: {{ totalStockedQty }}
+                <div v-if="!isManualOrder && stockInForm.quantity > 0" class="qty-hint">
+                  累计已入库：{{ totalStockedQty }}
                 </div>
               </el-form-item>
             </el-col>
@@ -120,14 +144,13 @@
             </el-col>
             <el-col :xs="24" :sm="12">
               <el-form-item label="操作员" prop="operator">
-                <el-select v-model="stockInForm.operator" placeholder="请选择操作员" style="width: 100%">
-                  <el-option
-                    v-for="item in userList"
-                    :key="item.value"
-                    :label="item.label"
-                    :value="item.value"
-                  />
-                </el-select>
+                <QuickCreateSelect
+                  v-model="stockInForm.operator"
+                  :options="operatorOptions"
+                  placeholder="请选择或输入操作员"
+                  add-dialog-title="新增操作员"
+                  add-dialog-message="请输入操作员名称"
+                />
               </el-form-item>
             </el-col>
           </el-row>
@@ -150,10 +173,10 @@
 
       <div class="records-preview">
         <div class="section-title">近期入库记录</div>
-        <el-table 
-          :data="recentRecords" 
-          border 
-          stripe 
+        <el-table
+          :data="recentRecords"
+          border
+          stripe
           style="width: 100%"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
@@ -180,6 +203,7 @@ import { useRouter } from 'vue-router'
 import { productionOrderList } from '@/api/production'
 import { productStockInCreate, productStockInList } from '@/api/stock'
 import { getEmployeeList } from '@/api/employee'
+import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 
 const router = useRouter()
 const stockInFormRef = ref<FormInstance>()
@@ -192,6 +216,27 @@ interface StockInForm {
   quantity: number
   remark: string
   operator: string
+}
+
+interface OrderOption {
+  orderNo: string
+  customerCode: string
+  customerName: string
+  productId: number
+  productCode: string
+  productName: string
+  specification: string
+  unit: string
+  totalQty: number
+  stockedQty: number
+  productType: string
+  rawOrder?: any
+  isManual?: boolean
+}
+
+interface SelectOption {
+  label: string
+  value: string | number
 }
 
 const stockInForm = reactive<StockInForm>({
@@ -214,10 +259,14 @@ const currentOrder = reactive({
   unit: '',
   totalQty: 0,
   stockedQty: 0,
-  productType: ''
+  productType: '',
+  isManual: false
 })
 
+const isManualOrder = computed(() => Boolean(currentOrder.isManual))
+
 const remainingQty = computed(() => {
+  if (isManualOrder.value) return Number.MAX_SAFE_INTEGER
   return currentOrder.totalQty - currentOrder.stockedQty
 })
 
@@ -225,13 +274,83 @@ const totalStockedQty = computed(() => {
   return (currentOrder.stockedQty || 0) + (stockInForm.quantity || 0)
 })
 
+const toSelectOptions = (values: Array<string | number | undefined | null>) => {
+  const seen = new Set<string>()
+  const options: SelectOption[] = []
+  values.forEach(value => {
+    const normalized = String(value || '').trim()
+    if (!normalized || seen.has(normalized)) return
+    seen.add(normalized)
+    options.push({ label: normalized, value: normalized })
+  })
+  return options
+}
+
 const userList = ref<any[]>([])
 const recentRecords = ref<any[]>([])
-const orderList = ref<any[]>([])
+const orderList = ref<OrderOption[]>([])
+
+const orderNoOptions = computed(() => toSelectOptions(orderList.value.map(item => item.orderNo)))
+const customerNameOptions = computed(() => toSelectOptions(orderList.value.map(item => item.customerName)))
+const productNameOptions = computed(() => toSelectOptions([...orderList.value.map(item => item.productName), ...recentRecords.value.map(item => item.productName)]))
+const productCodeOptions = computed(() => toSelectOptions([...orderList.value.map(item => item.productCode), ...recentRecords.value.map(item => item.productCode)]))
+const specificationOptions = computed(() => toSelectOptions(orderList.value.map(item => item.specification)))
+const unitOptions = computed(() => toSelectOptions(orderList.value.map(item => item.unit)))
+const operatorOptions = computed<SelectOption[]>(() => {
+  const seen = new Set<string>()
+  return userList.value
+    .map(item => ({ label: String(item.label || '').trim(), value: String(item.value || '').trim() }))
+    .filter(item => {
+      if (!item.label || !item.value || seen.has(item.value)) return false
+      seen.add(item.value)
+      return true
+    })
+})
+
+const resetCurrentOrder = (overrides: Partial<OrderOption> = {}) => {
+  Object.assign(currentOrder, {
+    customerCode: '',
+    customerName: '',
+    productId: 0,
+    productCode: '',
+    productName: '',
+    specification: '',
+    unit: '',
+    totalQty: 0,
+    stockedQty: 0,
+    productType: '',
+    isManual: false,
+    ...overrides
+  })
+}
+
+const buildManualOrder = (orderNo: string): OrderOption => ({
+  orderNo,
+  customerCode: '',
+  customerName: '',
+  productId: 0,
+  productCode: '',
+  productName: '',
+  specification: '',
+  unit: '',
+  totalQty: 0,
+  stockedQty: 0,
+  productType: '',
+  isManual: true
+})
+
+const ensureOrderOption = (orderNo: string) => {
+  const normalized = String(orderNo || '').trim()
+  if (!normalized) return null
+  const existed = orderList.value.find(item => item.orderNo === normalized)
+  if (existed) return existed
+  const manualOrder = buildManualOrder(normalized)
+  orderList.value = [manualOrder, ...orderList.value]
+  return manualOrder
+}
 
 const fetchInitialData = async () => {
   try {
-    // 1. 获取操作员列表
     const userRes = await getEmployeeList()
     if (userRes.code === 200) {
       userList.value = (userRes.data || []).map((u: any) => ({
@@ -239,7 +358,7 @@ const fetchInitialData = async () => {
         value: u.id
       }))
     }
-    // 2. 获取生产单列表
+
     const orderRes = await productionOrderList()
     if (orderRes.code === 200) {
       orderList.value = (orderRes.data || []).map((o: any) => ({
@@ -247,25 +366,26 @@ const fetchInitialData = async () => {
         customerCode: o.customer?.customer_code || o.customer_code || o.customer_name || '',
         customerName: o.customer_name || o.customer?.customer_name || '',
         productId: o.product_id || o.product?.product_id || 0,
-        productCode: o.product?.product_code || '',
-        productName: o.product_name,
-        specification: o.specification,
-        productType: o.product_type,
-        unit: o.product?.unit || 'PCS',
-        totalQty: o.quantity,
+        productCode: o.product?.product_code || o.product_code || '',
+        productName: o.product_name || o.product?.product_name || '',
+        specification: o.specification || o.product?.specification || '',
+        productType: o.product_type || o.product?.product_type || '',
+        unit: o.product?.unit || o.unit || 'PCS',
+        totalQty: o.quantity || 0,
         stockedQty: o.completed_quantity || 0,
-        rawOrder: o // 保存原始数据备用
+        rawOrder: o,
+        isManual: false
       }))
     }
-    // 3. 获取近期入库记录
+
     const recordsRes = await productStockInList()
     if (recordsRes.code === 200) {
       recentRecords.value = (recordsRes.data || []).map((r: any) => ({
         stockInNo: r.stock_in_no || `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.stock_in_id || r.id || 0).padStart(3, '0')}`,
         productCode: r.product_code || r.product?.product_code || '',
-        productName: r.material_name,
-        quantity: r.stock_in_quantity,
-        operator: r.operator?.employee_name || (r.operator_id ? String(r.operator_id) : ''),
+        productName: r.material_name || '',
+        quantity: r.stock_in_quantity || 0,
+        operator: r.operator_name || r.operator?.employee_name || (r.operator_id ? String(r.operator_id) : ''),
         stockDate: dayjs(r.stock_in_date).format('YYYY-MM-DD')
       }))
     }
@@ -284,15 +404,14 @@ const handleBatchImport = () => {
 
 const rules = reactive<FormRules>({
   category: [{ required: true, message: '请选择入库类别', trigger: 'change' }],
-  orderNo: [{ required: true, message: '请选择生产单号', trigger: 'change' }],
-  stockDate: [{ required: true, message: '请选择入库日期', trigger: 'change' }],
+  orderNo: [{ required: true, message: '请选择或输入生产单号', trigger: 'change' }],
   quantity: [
     { required: true, message: '请输入入库数量', trigger: 'blur' },
     {
       validator: (_rule: any, value: number, callback: any) => {
         if (value <= 0) {
           callback(new Error('入库数量必须大于 0'))
-        } else if (value > remainingQty.value) {
+        } else if (!isManualOrder.value && value > remainingQty.value) {
           callback(new Error(`当前入库数量超出剩余可入库量 ${remainingQty.value} 件，请调整`))
         } else {
           callback()
@@ -301,7 +420,8 @@ const rules = reactive<FormRules>({
       trigger: 'blur'
     }
   ],
-  operator: [{ required: true, message: '请选择操作员', trigger: 'change' }]
+  stockDate: [{ required: true, message: '请选择入库日期', trigger: 'change' }],
+  operator: [{ required: true, message: '请选择或输入操作员', trigger: 'change' }]
 })
 
 const generateStockInNo = () => {
@@ -315,20 +435,40 @@ onMounted(() => {
   fetchInitialData()
 })
 
-const handleOrderChange = (val: string) => {
-  const order = orderList.value.find(o => o.orderNo === val)
-  if (order) {
-    currentOrder.customerCode = order.customerCode
-    currentOrder.customerName = order.customerName
-    currentOrder.productId = order.productId
-    currentOrder.productCode = order.productCode
-    currentOrder.productName = order.productName
-    currentOrder.specification = order.specification
-    currentOrder.unit = order.unit
-    currentOrder.totalQty = order.totalQty
-    currentOrder.stockedQty = order.stockedQty
-    currentOrder.productType = order.productType
+const handleOrderChange = (val: string | number) => {
+  const selectedOrderNo = String(val || '').trim()
+  if (!selectedOrderNo) {
+    resetCurrentOrder()
     stockInForm.quantity = 0
+    return
+  }
+
+  stockInForm.orderNo = selectedOrderNo
+  const order = ensureOrderOption(selectedOrderNo)
+  if (!order) return
+
+  resetCurrentOrder({
+    customerCode: order.customerCode,
+    customerName: order.customerName,
+    productId: order.productId,
+    productCode: order.productCode,
+    productName: order.productName,
+    specification: order.specification,
+    unit: order.unit,
+    totalQty: order.totalQty,
+    stockedQty: order.stockedQty,
+    productType: order.productType,
+    isManual: Boolean(order.isManual)
+  })
+  stockInForm.quantity = 0
+}
+
+const handleSubmitOperator = () => {
+  const operatorValue = String(stockInForm.operator || '').trim()
+  const existing = operatorOptions.value.find(item => String(item.value) === operatorValue)
+  return {
+    operator_id: existing ? Number(existing.value) || 0 : 0,
+    operator_name: existing ? existing.label : operatorValue
   }
 }
 
@@ -337,6 +477,24 @@ const submitForm = async (formEl: FormInstance | undefined) => {
   await formEl.validate(async (valid, fields) => {
     if (valid) {
       try {
+        const requiredTextFields = [
+          currentOrder.customerName,
+          currentOrder.productName,
+          currentOrder.productCode,
+          currentOrder.specification,
+          currentOrder.unit
+        ]
+        if (requiredTextFields.some(item => !String(item || '').trim())) {
+          ElMessage.warning('请先补充客户、产品、编码、规格和单位信息')
+          return
+        }
+
+        const operatorPayload = handleSubmitOperator()
+        if (!operatorPayload.operator_id && !operatorPayload.operator_name) {
+          ElMessage.warning('请选择或输入操作员')
+          return
+        }
+
         const payload = {
           stock_in_date: stockInForm.stockDate,
           production_no: stockInForm.orderNo,
@@ -350,16 +508,14 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           stock_in_quantity: stockInForm.quantity,
           total_quantity: currentOrder.totalQty,
           remark: stockInForm.remark,
-          operator_id: Number(stockInForm.operator)
+          operator_id: operatorPayload.operator_id,
+          operator_name: operatorPayload.operator_name
         }
 
         const res = await productStockInCreate(payload)
         if (res.code === 200) {
-          ElMessage.success('入库成功！')
-          
-          // 刷新数据
+          ElMessage.success('入库成功')
           await fetchInitialData()
-          
           stockInForm.quantity = 0
           generateStockInNo()
         } else {
@@ -425,10 +581,9 @@ const handleCancel = () => {
   border-left: 4px solid #50799e;
 }
 
-/* 统一 label 样式 */
 :deep(.el-form-item__label) {
   font-weight: bold !important;
-  font-size: 14px !important; /* 修改为 14px 保持平衡，但加粗 */
+  font-size: 14px !important;
   color: #606266;
 }
 
@@ -460,10 +615,10 @@ const handleCancel = () => {
   margin-top: 40px;
 }
 
-/* 移除滚动条 */
 :deep(.el-table__body-wrapper)::-webkit-scrollbar {
   display: none;
 }
+
 :deep(.el-table__body-wrapper) {
   -ms-overflow-style: none;
   scrollbar-width: none;

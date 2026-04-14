@@ -2,13 +2,18 @@
   <div class="process-param-config">
     <el-card>
       <div class="page-title-container">
-        <div class="page-title">工艺参数配置</div>
+        <div class="page-title">宸ヨ壓鍙傛暟閰嶇疆</div>
         <div class="header-actions">
-          <el-select v-model="selectedCode" placeholder="选择工艺编码" style="width: 220px; margin-right: 10px;" filterable allow-create default-first-option>
-            <el-option v-for="opt in codeOptions" :key="opt" :label="opt" :value="opt" />
-          </el-select>
-          <el-button type="primary" @click="handleLoad">加载</el-button>
-          <el-button type="success" class="ml-10" @click="handleSave">保存</el-button>
+          <QuickCreateSelect
+            v-model="selectedCode"
+            :options="codeSelectOptions"
+            placeholder="选择或输入工艺编码"
+            add-dialog-title="新增工艺编码"
+            add-dialog-message="请输入新的工艺编码"
+            style="width: 220px; margin-right: 10px;"
+          />
+          <el-button type="primary" @click="handleLoad">鍔犺浇</el-button>
+          <el-button type="success" class="ml-10" @click="handleSave">淇濆瓨</el-button>
         </div>
       </div>
       <el-divider />
@@ -54,9 +59,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { paramTemplateList, paramValuesList, paramValuesSave } from '@/api/processParams'
+import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
+
+const codeSelectOptions = computed(() => codeOptions.value.map(opt => ({ label: opt, value: opt })))
 
 type StepRow = { stepNo: number; stepName: string; stepGroup: string }
 type TemplateRow = { step_name: string; param_name: string; param_field: string; param_type: string; param_unit?: string; sort_order?: number; default_value?: string; options?: string }
@@ -97,12 +105,12 @@ const loadRouteSteps = (code: string): StepRow[] => {
 
 const handleLoad = () => {
   if (!selectedCode.value) {
-    ElMessage.warning('请选择工艺编码')
+    ElMessage.warning('璇烽€夋嫨宸ヨ壓缂栫爜')
     return
   }
   const steps = loadRouteSteps(selectedCode.value).map(s => s.stepName)
   if (steps.length === 0) {
-    ElMessage.info('未找到工序清单，请先在工艺路线配置中添加')
+    ElMessage.info('鏈壘鍒板伐搴忔竻鍗曪紝璇峰厛鍦ㄥ伐鑹鸿矾绾块厤缃腑娣诲姞')
     return
   }
   fetchTemplatesAndValues(steps)
@@ -110,7 +118,7 @@ const handleLoad = () => {
 
 const handleSave = () => {
   if (!selectedCode.value) {
-    ElMessage.warning('请选择工艺编码')
+    ElMessage.warning('璇烽€夋嫨宸ヨ壓缂栫爜')
     return
   }
   const values: Array<{ step_name: string; param_field: string; param_value: string; param_unit?: string }> = []
@@ -122,12 +130,12 @@ const handleSave = () => {
   })
   paramValuesSave({ process_code: selectedCode.value, values }).then((res: any) => {
     if (res.code === 200) {
-      ElMessage.success('保存成功')
+      ElMessage.success('淇濆瓨鎴愬姛')
     } else {
-      ElMessage.error(res.message || '保存失败')
+      ElMessage.error(res.message || '淇濆瓨澶辫触')
     }
   }).catch((e: any) => {
-    ElMessage.error(e.message || '保存报错')
+    ElMessage.error(e.message || '淇濆瓨鎶ラ敊')
   })
 }
 
@@ -150,29 +158,29 @@ const parseOptions = (s?: string): string[] => {
 
 const defaultTemplatesForStep = (step: string): TemplateRow[] => {
   const s = step || ''
-  if (s.includes('研磨')) {
+  if (s.includes('鐮旂（')) {
     return [
-      { step_name: step, param_name: '研磨规格', param_field: 'grinding_spec', param_type: 'text', param_unit: 'mm' },
-      { step_name: step, param_name: '中心厚度', param_field: 'grinding_center_thickness', param_type: 'number', param_unit: 'mm' },
-      { step_name: step, param_name: '研磨公差', param_field: 'grinding_tolerance', param_type: 'text', param_unit: 'mm' }
+      { step_name: step, param_name: '鐮旂（瑙勬牸', param_field: 'grinding_spec', param_type: 'text', param_unit: 'mm' },
+      { step_name: step, param_name: '涓績鍘氬害', param_field: 'grinding_center_thickness', param_type: 'number', param_unit: 'mm' },
+      { step_name: step, param_name: '鐮旂（鍏樊', param_field: 'grinding_tolerance', param_type: 'text', param_unit: 'mm' }
     ]
   }
-  if (s.includes('抛光')) {
+  if (s.includes('鎶涘厜')) {
     return [
-      { step_name: step, param_name: '粗抛规格', param_field: 'rough_polish_spec', param_type: 'text', param_unit: 'mm' },
-      { step_name: step, param_name: '精抛规格', param_field: 'fine_polish_spec', param_type: 'text', param_unit: 'mm' },
-      { step_name: step, param_name: '精抛中心厚度', param_field: 'fine_polish_center_thickness', param_type: 'number', param_unit: 'mm' },
-      { step_name: step, param_name: '精抛公差', param_field: 'fine_polish_tolerance', param_type: 'text', param_unit: 'mm' }
+      { step_name: step, param_name: '绮楁姏瑙勬牸', param_field: 'rough_polish_spec', param_type: 'text', param_unit: 'mm' },
+      { step_name: step, param_name: '绮炬姏瑙勬牸', param_field: 'fine_polish_spec', param_type: 'text', param_unit: 'mm' },
+      { step_name: step, param_name: '绮炬姏涓績鍘氬害', param_field: 'fine_polish_center_thickness', param_type: 'number', param_unit: 'mm' },
+      { step_name: step, param_name: '绮炬姏鍏樊', param_field: 'fine_polish_tolerance', param_type: 'text', param_unit: 'mm' }
     ]
   }
-  if (s.includes('清洗')) {
+  if (s.includes('娓呮礂')) {
     return [
-      { step_name: step, param_name: '清洗时间', param_field: 'cleaning_time', param_type: 'number', param_unit: '分钟' },
-      { step_name: step, param_name: '清洗温度', param_field: 'cleaning_temperature', param_type: 'number', param_unit: '°C' }
+      { step_name: step, param_name: '娓呮礂鏃堕棿', param_field: 'cleaning_time', param_type: 'number', param_unit: '鍒嗛挓' },
+      { step_name: step, param_name: '娓呮礂娓╁害', param_field: 'cleaning_temperature', param_type: 'number', param_unit: '掳C' }
     ]
   }
   return [
-    { step_name: step, param_name: '规格', param_field: 'spec', param_type: 'text', param_unit: 'mm' }
+    { step_name: step, param_name: '瑙勬牸', param_field: 'spec', param_type: 'text', param_unit: 'mm' }
   ]
 }
 
@@ -214,7 +222,7 @@ const fetchTemplatesAndValues = async (steps: string[]) => {
       })
     }
   } catch (_) {}
-  ElMessage.success('工序与参数模板已加载')
+  ElMessage.success('宸ュ簭涓庡弬鏁版ā鏉垮凡鍔犺浇')
 }
 </script>
 

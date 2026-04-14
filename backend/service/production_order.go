@@ -40,6 +40,7 @@ type CreateProductionOrderInput struct {
 	ProductionNo  string                       `json:"production_no" binding:"required"`
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
+	CustomerOrderNo string                     `json:"customer_order_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
@@ -62,6 +63,7 @@ type UpdateProductionOrderInput struct {
 	ProductionNo  string                       `json:"production_no"`
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
+	CustomerOrderNo string                     `json:"customer_order_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name"`
 	Specification string                       `json:"specification"`
@@ -193,6 +195,7 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		EntryTime:         time.Now(),
 		CustomerID:        customer.CustomerID,
 		CustomerName:      customer.CustomerName,
+		CustomerOrderNo:   strings.TrimSpace(input.CustomerOrderNo),
 		Customer:          customer,
 		ProductID:         product.ProductID,
 		Product:           product,
@@ -252,6 +255,9 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		order.CustomerID = customer.CustomerID
 		order.CustomerName = customer.CustomerName
 		order.Customer = customer
+	}
+	if strings.TrimSpace(input.CustomerOrderNo) != "" {
+		order.CustomerOrderNo = strings.TrimSpace(input.CustomerOrderNo)
 	}
 	if input.ProductID > 0 || strings.TrimSpace(input.ProductName) != "" {
 		product, resolveErr := s.resolveProduct(

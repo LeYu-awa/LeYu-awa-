@@ -101,6 +101,7 @@ func normalizeProductStockInCreateInput(input *service.CreateProductStockInInput
 	)
 	input.WarehouseLocation = strings.TrimSpace(input.WarehouseLocation)
 	input.Remark = strings.TrimSpace(input.Remark)
+	input.OperatorName = strings.TrimSpace(input.OperatorName)
 	return nil
 }
 
@@ -125,6 +126,7 @@ func normalizeProductStockInUpdateInput(input *service.UpdateProductStockInInput
 	input.TotalQuantity = totalQuantity
 	input.WarehouseLocation = strings.TrimSpace(input.WarehouseLocation)
 	input.Remark = strings.TrimSpace(input.Remark)
+	input.OperatorName = strings.TrimSpace(input.OperatorName)
 	return nil
 }
 
