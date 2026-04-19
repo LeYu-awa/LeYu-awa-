@@ -263,10 +263,10 @@ const digitToChinese = (money: number) => {
   const cnDecUnits = ['角', '分', '毫', '厘']
   const cnInteger = '整'
   const cnIntLast = '元'
-  let integerNum
-  let decimalNum
+  let integerNum = ''
+  let decimalNum = ''
   let chineseStr = ''
-  let parts
+  let parts: string[] = []
   if (money === 0) {
     return cnNums[0] + cnIntLast + cnInteger
   }
@@ -281,8 +281,8 @@ const digitToChinese = (money: number) => {
     decimalNum = ''
   } else {
     parts = moneyStr.split('.')
-    integerNum = parts[0]
-    decimalNum = parts[1].substr(0, 4)
+    integerNum = parts[0] || ''
+    decimalNum = (parts[1] || '').substring(0, 4)
   }
   if (parseInt(integerNum, 10) > 0) {
     let zeroCount = 0
@@ -299,7 +299,7 @@ const digitToChinese = (money: number) => {
           chineseStr += cnNums[0]
         }
         zeroCount = 0
-        chineseStr += cnNums[parseInt(n)] + cnIntRadix[m]
+        chineseStr += (cnNums[parseInt(n, 10)] || '') + (cnIntRadix[m] || '')
       }
       if (m === 0 && zeroCount < 4) {
         chineseStr += cnIntUnits[Math.floor(q)]
@@ -312,7 +312,7 @@ const digitToChinese = (money: number) => {
     for (let i = 0; i < decLen; i++) {
       const n = decimalNum.substr(i, 1)
       if (n !== '0') {
-        chineseStr += cnNums[parseInt(n)] + cnDecUnits[i]
+        chineseStr += (cnNums[parseInt(n, 10)] || '') + (cnDecUnits[i] || '')
       }
     }
   }

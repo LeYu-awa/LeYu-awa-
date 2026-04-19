@@ -14,7 +14,7 @@
         </el-table-column>
         <el-table-column prop="path" label="路由路径" />
         <el-table-column label="操作" width="180">
-          <template #default="scope">
+          <template #default>
             <el-button size="small" type="primary">编辑</el-button>
             <el-button size="small" type="danger">删除</el-button>
           </template>
@@ -28,8 +28,15 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
+interface MenuItem {
+  id: number
+  title: string
+  icon?: unknown
+  path: string
+}
+
 const router = useRouter()
-const menuList = ref([])
+const menuList = ref<MenuItem[]>([])
 
 const fetchMenus = () => {
   const allRoutes = router.options.routes
@@ -37,7 +44,7 @@ const fetchMenus = () => {
   if (mainRoute && mainRoute.children) {
     menuList.value = mainRoute.children.map((r, index) => ({
       id: index,
-      title: r.meta?.title || r.path,
+      title: String(r.meta?.title || r.path),
       icon: r.meta?.icon,
       path: r.path
     }))

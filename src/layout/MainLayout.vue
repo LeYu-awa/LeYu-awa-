@@ -116,17 +116,8 @@ import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
-  HomeFilled,
-  Tools,
-  Checked,
-  Box,
-  Setting,
-  Search,
-  ArrowDown,
   Expand,
   Fold,
-  Files,
-  Money,
   UserFilled
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'

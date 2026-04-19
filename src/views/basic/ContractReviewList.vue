@@ -99,9 +99,9 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search } from '@element-plus/icons-vue'
+import { Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { contractReviewList, contractReviewIssue } from '@/api/contractReview'
+import { contractReviewList } from '@/api/contractReview'
 
 const router = useRouter()
 
@@ -151,10 +151,6 @@ onMounted(() => {
 const handleSearch = () => {
   currentPage.value = 1
   fetchList()
-}
-
-const handleAdd = () => {
-  router.push('/basic/contract-review')
 }
 
 const handleEdit = (row: any) => {

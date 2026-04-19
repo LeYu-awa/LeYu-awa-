@@ -1,4 +1,4 @@
-﻿﻿<template>
+﻿<template>
   <div class="production-plan-container">
     <el-card>
       <div class="page-title-container">
@@ -1263,12 +1263,13 @@ async function selectOrder(
   await loadOrderContext(target.raw)
 }
 
-async function handleOrderChange(orderNo: string) {
-  const target = orderOptions.value.find(item => item.value === orderNo)
+async function handleOrderChange(orderNo: string | number) {
+  const normalizedOrderNo = String(orderNo)
+  const target = orderOptions.value.find(item => item.value === normalizedOrderNo)
   if (!target) {
-    currentOrderNo.value = orderNo
-    rememberOrderNo(orderNo)
-    fillOrderForm({ production_no: orderNo })
+    currentOrderNo.value = normalizedOrderNo
+    rememberOrderNo(normalizedOrderNo)
+    fillOrderForm({ production_no: normalizedOrderNo })
     clearDraftAssignments()
     processRoutes.value = []
     displayTasks.value = []

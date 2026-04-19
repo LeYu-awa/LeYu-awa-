@@ -148,8 +148,9 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { Search, Download, Printer, Refresh } from '@element-plus/icons-vue'
+import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
 import { productAvailableStock } from '@/api/stock'
 import { getCustomerList } from '@/api/customer'
 
@@ -272,10 +273,6 @@ const resetQuery = () => {
     allowEditPrice: false
   })
   handleSearch()
-}
-
-const handleFilterType = (type: string) => {
-  ElMessage.success(`已筛选${type === 'in' ? '入库' : '出库'}记录`)
 }
 
 const handleExport = () => {

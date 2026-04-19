@@ -1,4 +1,4 @@
-﻿﻿﻿﻿<template>
+﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -253,10 +253,6 @@ const confirmForm = reactive({
   dispatchQuantity: 0,
   scanCode: ''
 })
-
-function uniqueStrings(values: string[]) {
-  return Array.from(new Set(values.filter(Boolean)))
-}
 
 function resolveMachineName(machineValue: string) {
   return resolveEquipmentDisplay(machineValue, equipmentLookup.value)

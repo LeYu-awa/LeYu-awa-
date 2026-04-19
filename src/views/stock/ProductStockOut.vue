@@ -208,7 +208,6 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { Search, Printer, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productStockInList, productStockOutCreate, productStockOutList, productStockReturnCreate } from '@/api/stock'
 

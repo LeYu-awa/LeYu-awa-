@@ -65,7 +65,21 @@ import { getRoleList, createRole, updateRole, deleteRole, getPermissionList, set
 import { ElMessage, ElMessageBox, ElTree } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 
-const roleList = ref([])
+interface RoleItem {
+  role_id: number
+  role_name: string
+  description?: string
+}
+
+interface PermissionNode {
+  permission_id: number | string
+  permission_name: string
+  permission_code: string
+  description?: string
+  children?: PermissionNode[]
+}
+
+const roleList = ref<RoleItem[]>([])
 const loading = ref(false)
 const roleDialogVisible = ref(false)
 const permDialogVisible = ref(false)
@@ -85,7 +99,7 @@ const roleRules = reactive<FormRules>({
   role_name: [{ required: true, message: '请输入角色名称', trigger: 'blur' }]
 })
 
-const permissionData = ref([])
+const permissionData = ref<PermissionNode[]>([])
 const defaultProps = {
   children: 'children',
   label: (data: any) => data.description || data.permission_name

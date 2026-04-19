@@ -405,7 +405,7 @@ const fetchOptions = async () => {
 const fetchDetail = async (id: string) => {
   loading.value = true
   try {
-    const res = await contractReviewDetail(id)
+    const res = await contractReviewDetail(Number(id))
     if (res.code === 200) {
       Object.assign(form, res.data)
     }
@@ -489,7 +489,7 @@ const handleSave = async () => {
   try {
     let res
     if (reviewId.value) {
-      res = await contractReviewUpdate(reviewId.value, form)
+      res = await contractReviewUpdate(Number(reviewId.value), form)
     } else {
       res = await contractReviewCreate(form)
     }

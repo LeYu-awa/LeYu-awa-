@@ -166,6 +166,7 @@ interface DispatchTask {
   planQuantity: number
   shift: ShiftName
   machineName: string
+  operatorName?: string
   dispatchStatus: string
   dispatchNo: string
 }
@@ -512,11 +513,11 @@ async function loadData() {
 
     const pendingTasks = pendingRaw
       .map((item: any) => normalizeTask(item, orderMetaMap))
-      .filter(item => (activeOrderNo ? item.productionOrderNo === activeOrderNo : true))
+      .filter((item: DispatchTask) => (activeOrderNo ? item.productionOrderNo === activeOrderNo : true))
 
     updateOrderOptions(orderMetaMap, allTasks, pendingTasks)
     taskList.value = pendingTasks
-    processList.value = buildProcessRows(activeOrderNo ? allTasks.filter(item => item.productionOrderNo === activeOrderNo) : allTasks)
+    processList.value = buildProcessRows(activeOrderNo ? allTasks.filter((item: DispatchTask) => item.productionOrderNo === activeOrderNo) : allTasks)
   } catch (error: any) {
     ElMessage.error(error.message || '加载派工数据失败')
   } finally {
