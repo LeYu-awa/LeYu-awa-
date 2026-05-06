@@ -259,6 +259,26 @@ onMounted(() => {
   display: none;
 }
 
+/* 4. 彻底移除 Element Plus Input Number 的控制按钮 */
+:deep(.el-input-number__increase),
+:deep(.el-input-number__decrease) {
+  display: none !important;
+}
+:deep(.el-input-number .el-input__inner) {
+  padding-left: 15px !important;
+  padding-right: 15px !important;
+}
+
+/* 3. 强制隐藏数字输入框自带的上下调节按钮（滚轮） */
+:deep(input::-webkit-outer-spin-button),
+:deep(input::-webkit-inner-spin-button) {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+}
+:deep(input[type="number"]) {
+  -moz-appearance: textfield !important;
+}
+
 /* 2. 彻底隐藏 Element Plus 表格内部的滚动条 (包括横向和纵向) */
 :deep(.el-table__body-wrapper::-webkit-scrollbar),
 :deep(.el-scrollbar__wrap::-webkit-scrollbar),
