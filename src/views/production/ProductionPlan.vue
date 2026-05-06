@@ -380,7 +380,6 @@ import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
-import { getEmployeeList } from '@/api/employee'
 import { getEquipmentList } from '@/api/equipment'
 import { getProductList } from '@/api/product'
 import { processStepsList } from '@/api/processRoute'
@@ -1115,7 +1114,7 @@ function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: 
       unplanned: { text: '不派工', type: 'danger', hint: '不派工(待保存)' },
       pending: { text: '待派工', type: 'warning', hint: '待保存' },
       material_missing: { text: '待料', type: 'danger', hint: '缺料(待保存)' },
-      in_progress: { text: '进行中', type: '', hint: '进行中(待保存)' },
+      in_progress: { text: '进行中', type: 'primary', hint: '进行中(待保存)' },
       partial: { text: '部分完成', type: 'info', hint: '部分完成(待保存)' },
       done: { text: '已完成', type: 'success', hint: '已完成(待保存)' }
     }
