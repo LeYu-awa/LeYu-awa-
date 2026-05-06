@@ -203,6 +203,7 @@ import { useRouter } from 'vue-router'
 import { productionOrderList } from '@/api/production'
 import { productStockInCreate, productStockInList } from '@/api/stock'
 import { getEmployeeList } from '@/api/employee'
+import { getProductList } from '@/api/product'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 
 const router = useRouter()
@@ -289,13 +290,40 @@ const toSelectOptions = (values: Array<string | number | undefined | null>) => {
 const userList = ref<any[]>([])
 const recentRecords = ref<any[]>([])
 const orderList = ref<OrderOption[]>([])
+const globalProductList = ref<any[]>([])
 
 const orderNoOptions = computed(() => toSelectOptions(orderList.value.map(item => item.orderNo)))
 const customerNameOptions = computed(() => toSelectOptions(orderList.value.map(item => item.customerName)))
-const productNameOptions = computed(() => toSelectOptions([...orderList.value.map(item => item.productName), ...recentRecords.value.map(item => item.productName)]))
-const productCodeOptions = computed(() => toSelectOptions([...orderList.value.map(item => item.productCode), ...recentRecords.value.map(item => item.productCode)]))
-const specificationOptions = computed(() => toSelectOptions(orderList.value.map(item => item.specification)))
-const unitOptions = computed(() => toSelectOptions(orderList.value.map(item => item.unit)))
+const productNameOptions = computed(() => {
+  const options = [
+    ...orderList.value.map(item => item.productName),
+    ...recentRecords.value.map(item => item.productName),
+    ...globalProductList.value.map(item => item.productName)
+  ]
+  return toSelectOptions(options)
+})
+const productCodeOptions = computed(() => {
+  const options = [
+    ...orderList.value.map(item => item.productCode),
+    ...recentRecords.value.map(item => item.productCode),
+    ...globalProductList.value.map(item => item.productCode)
+  ]
+  return toSelectOptions(options)
+})
+const specificationOptions = computed(() => {
+  const options = [
+    ...orderList.value.map(item => item.specification),
+    ...globalProductList.value.map(item => item.specification)
+  ]
+  return toSelectOptions(options)
+})
+const unitOptions = computed(() => {
+  const options = [
+    ...orderList.value.map(item => item.unit),
+    ...globalProductList.value.map(item => item.unit)
+  ]
+  return toSelectOptions(options)
+})
 const operatorOptions = computed<SelectOption[]>(() => {
   const seen = new Set<string>()
   return userList.value
@@ -356,6 +384,16 @@ const fetchInitialData = async () => {
       userList.value = (userRes.data || []).map((u: any) => ({
         label: u.name || u.employee_name || u.username,
         value: u.id
+      }))
+    }
+
+    const productRes = await getProductList()
+    if (productRes.code === 200) {
+      globalProductList.value = (productRes.data || []).map((p: any) => ({
+        productName: p.product_name || '',
+        productCode: p.product_code || '',
+        specification: p.specification || '',
+        unit: p.unit || ''
       }))
     }
 

@@ -1,10 +1,10 @@
-﻿﻿﻿<template>
+﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
           <div class="page-title">
-            今日待派工
+            今日可执行任务
             <el-tag type="success" effect="plain" class="page-title-tag">
               {{ selectedDateDisplay }}
             </el-tag>
@@ -25,14 +25,30 @@
         </div>
       </div>
 
+      <!-- 筛选 Tab -->
+      <div class="filter-tabs mb-20">
+        <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+          <el-tab-pane label="待料" name="material_missing" />
+          <el-tab-pane label="待派工" name="pending" />
+          <el-tab-pane label="进行中" name="in_progress" />
+          <el-tab-pane label="部分完成" name="partial" />
+          <el-tab-pane label="已完成" name="done" />
+        </el-tabs>
+      </div>
+
       <el-alert
         v-if="totalTasks === 0"
         type="info"
         show-icon
         :closable="false"
-        title="今日暂无待派工任务，请先在排班计划中保存今日排班。"
+        title="今日暂无符合条件的任务。"
         style="margin-bottom: 16px"
       />
+
+      <div class="dispatch-hint mb-10" v-if="activeTab === 'pending' || activeTab === 'material_missing'">
+        <el-icon><InfoFilled /></el-icon>
+        <span class="hint-text">💡 只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
+      </div>
 
       <div v-for="group in processGroups" :key="group" class="group-section">
         <div class="group-header" @click="toggleGroup(group)">
@@ -55,6 +71,7 @@
               class="dispatch-table"
               :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }"
+              :row-class-name="tableRowClassName"
             >
               <template #empty>
                 <div class="empty-text">暂无数据</div>
@@ -75,18 +92,39 @@
                 </template>
               </el-table-column>
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
+              <el-table-column prop="completedQuantity" label="已完成" width="100" />
+              <el-table-column prop="remainingQuantity" label="剩余" width="100" />
               <el-table-column prop="paramSummary" label="参数摘要" min-width="220" show-overflow-tooltip />
-              <el-table-column label="操作" width="120" fixed="right">
+              <el-table-column label="操作" width="160" fixed="right">
                 <template #default="scope">
-                  <el-button
-                    v-if="scope.row.dispatchStatus !== 'done'"
-                    type="primary"
-                    link
-                    @click="openConfirm(scope.row)"
-                  >
-                    派工
-                  </el-button>
-                  <el-tag v-else type="success" size="small">已派工</el-tag>
+                  <div class="table-actions">
+                    <el-button
+                      v-if="scope.row.dispatchStatus !== 'done'"
+                      type="primary"
+                      link
+                      @click="openConfirm(scope.row)"
+                    >
+                      派工
+                    </el-button>
+                    <el-button
+                      v-if="scope.row.dispatchStatus === 'pending'"
+                      type="warning"
+                      link
+                      @click="handleToPendingMaterial(scope.row)"
+                    >
+                      转待料
+                    </el-button>
+                    <el-button
+                      v-if="scope.row.dispatchStatus === 'material_missing'"
+                      type="success"
+                      link
+                      @click="handleMaterialArrived(scope.row)"
+                    >
+                      物料已齐
+                    </el-button>
+                    <el-tag v-else-if="scope.row.dispatchStatus === 'done'" type="success" size="small">已派工</el-tag>
+                    <el-tag v-else-if="scope.row.dispatchStatus === 'material_missing'" type="danger" size="small">待料中</el-tag>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>
@@ -95,7 +133,7 @@
       </div>
 
       <div v-if="processGroups.length === 0" class="empty-state">
-        <el-empty description="暂无待派工任务" />
+        <el-empty description="暂无符合条件的任务" />
       </div>
     </el-card>
 
@@ -182,11 +220,12 @@
     </el-dialog>
   </div>
 </template>
+
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import dayjs from 'dayjs'
-import { CaretBottom } from '@element-plus/icons-vue'
+import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
@@ -212,6 +251,8 @@ type TodayRow = {
   processName: string
   processGroup: string
   planQuantity: number
+  completedQuantity: number
+  remainingQuantity: number
   paramSummary: string
   plannedShift: string
   machineName: string
@@ -221,11 +262,13 @@ type TodayRow = {
 type ProductionOrderMeta = {
   productName: string
   productSpec: string
+  completedQuantity?: number
 }
 
 const route = useRoute()
 const selectedDate = ref<string>(String(route.query.date || dayjs().format('YYYY-MM-DD')))
 const selectedDateDisplay = computed(() => dayjs(selectedDate.value).format('YYYY/MM/DD'))
+const activeTab = ref('pending')
 const totalTasks = computed(() => processGroups.value.reduce((sum, group) => sum + (groupedData[group]?.length || 0), 0))
 
 const processGroups = ref<string[]>([])
@@ -251,11 +294,40 @@ const confirmForm = reactive({
   operator: '',
   planQuantity: 0,
   dispatchQuantity: 0,
-  scanCode: ''
+  scanCode: '',
+  remainingQuantity: 0
 })
+
+function handleTabChange() {
+  loadData()
+}
+
+async function handleToPendingMaterial(row: TodayRow) {
+  try {
+    // 模拟接口调用，实际应有对应 API
+    row.dispatchStatus = 'material_missing'
+    ElMessage.warning(`订单 ${row.productionOrderNo} 已标记为“待料”`)
+    loadData()
+  } catch (_) {}
+}
+
+async function handleMaterialArrived(row: TodayRow) {
+  try {
+    row.dispatchStatus = 'pending'
+    ElMessage.success(`订单 ${row.productionOrderNo} 物料已齐，已转为“待派工”`)
+    loadData()
+  } catch (_) {}
+}
 
 function resolveMachineName(machineValue: string) {
   return resolveEquipmentDisplay(machineValue, equipmentLookup.value)
+}
+
+function tableRowClassName({ row }: { row: TodayRow }) {
+  if (row.dispatchStatus === 'material_missing') {
+    return 'material-missing-row'
+  }
+  return ''
 }
 
 async function loadEquipmentCatalog() {
@@ -281,7 +353,8 @@ async function loadOrderMetaMap() {
         }
         orderMetaMap.set(productionNo, {
           productName: item?.product_name || '',
-          productSpec: item?.specification || ''
+          productSpec: item?.specification || '',
+          completedQuantity: item?.completed_quantity || 0
         })
       })
     }
@@ -370,6 +443,11 @@ function loadMachineOptions(row: TodayRow) {
 }
 
 async function openConfirm(row: TodayRow) {
+  if (row.dispatchStatus === 'material_missing') {
+    ElMessage.error('当前任务缺料，请先确认为“待派工”后再进行操作。')
+    return
+  }
+
   confirmForm.taskId = row.taskId
   confirmForm.productionOrderNo = row.productionOrderNo
   confirmForm.processName = row.processName
@@ -377,7 +455,8 @@ async function openConfirm(row: TodayRow) {
   confirmForm.shift = row.plannedShift || shiftOptions[0] || ''
   confirmForm.shiftLocked = Boolean(row.plannedShift)
   confirmForm.planQuantity = row.planQuantity
-  confirmForm.dispatchQuantity = row.planQuantity
+  confirmForm.remainingQuantity = row.remainingQuantity
+  confirmForm.dispatchQuantity = row.remainingQuantity
   confirmForm.scanCode = ''
   confirmForm.operator = operatorOptions.value[0] || ''
 
@@ -432,40 +511,63 @@ async function loadData() {
   let rows: TodayRow[] = []
 
   try {
-    const res = await tasksAwaitingDispatch({ date: dayjs(selectedDate.value).format('YYYY-MM-DD') })
+    const res = await tasksAwaitingDispatch({ 
+      date: dayjs(selectedDate.value).format('YYYY-MM-DD'),
+      status: activeTab.value 
+    })
     if (res.code === 200) {
-      rows = (res.data || []).map((task: any) => ({
-        taskId: task.task_id,
-        productionOrderNo: task.production_order_no,
-        productName: orderMetaMap.get(task.production_order_no)?.productName || '',
-        productSpec: orderMetaMap.get(task.production_order_no)?.productSpec || '',
-        processName: task.step_name,
-        processGroup: task.step_group || task.step_name || '未分组',
-        planQuantity: task.plan_quantity || 0,
-        paramSummary: summarizeParams(task.process_params),
-        plannedShift: task.shift || '',
-        machineName: task.machine_name || '',
-        dispatchStatus: task.dispatch_status || 'pending'
-      }))
+      rows = (res.data || []).map((task: any) => {
+        const meta = orderMetaMap.get(task.production_order_no)
+        const planQty = task.plan_quantity || 0
+        const completedQty = meta?.completedQuantity || 0
+        return {
+          taskId: task.task_id,
+          productionOrderNo: task.production_order_no,
+          productName: meta?.productName || '',
+          productSpec: meta?.productSpec || '',
+          processName: task.step_name,
+          processGroup: task.step_group || task.step_name || '未分组',
+          planQuantity: planQty,
+          completedQuantity: completedQty,
+          remainingQuantity: Math.max(planQty - completedQty, 0),
+          paramSummary: summarizeParams(task.process_params),
+          plannedShift: task.shift || '',
+          machineName: task.machine_name || '',
+          dispatchStatus: task.dispatch_status || 'pending'
+        }
+      })
     }
   } catch (_) {
-    const res = await processTaskList({ date: dayjs(selectedDate.value).format('YYYY-MM-DD'), status: 'pending' })
+    const res = await processTaskList({ 
+      date: dayjs(selectedDate.value).format('YYYY-MM-DD'), 
+      status: activeTab.value 
+    })
     if (res.code === 200) {
-      rows = (res.data || []).map((task: any) => ({
-        taskId: task.task_id,
-        productionOrderNo: task.production_order_no,
-        productName: orderMetaMap.get(task.production_order_no)?.productName || '',
-        productSpec: orderMetaMap.get(task.production_order_no)?.productSpec || '',
-        processName: task.step_name,
-        processGroup: task.step_group || task.step_name || '未分组',
-        planQuantity: task.plan_quantity || 0,
-        paramSummary: summarizeParams(task.process_params),
-        plannedShift: task.shift || '',
-        machineName: task.machine_name || '',
-        dispatchStatus: task.dispatch_status || 'pending'
-      }))
+      rows = (res.data || []).map((task: any) => {
+        const meta = orderMetaMap.get(task.production_order_no)
+        const planQty = task.plan_quantity || 0
+        const completedQty = meta?.completedQuantity || 0
+        return {
+          taskId: task.task_id,
+          productionOrderNo: task.production_order_no,
+          productName: meta?.productName || '',
+          productSpec: meta?.productSpec || '',
+          processName: task.step_name,
+          processGroup: task.step_group || task.step_name || '未分组',
+          planQuantity: planQty,
+          completedQuantity: completedQty,
+          remainingQuantity: Math.max(planQty - completedQty, 0),
+          paramSummary: summarizeParams(task.process_params),
+          plannedShift: task.shift || '',
+          machineName: task.machine_name || '',
+          dispatchStatus: task.dispatch_status || 'pending'
+        }
+      })
     }
   }
+
+  // 过滤掉不符合当前 Tab 状态的任务 (由于后端 API 可能不支持 status 过滤)
+  rows = rows.filter(row => row.dispatchStatus === activeTab.value)
 
   const byGroup: Record<string, TodayRow[]> = {}
   knownGroups.forEach(group => {
@@ -502,107 +604,82 @@ onMounted(() => {
 <style scoped>
 .today-dispatch-container {
   padding: 20px;
-  background-color: #f0f2f5;
-  min-height: calc(100vh - 84px);
 }
-
 .page-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
 }
-
-.page-title-wrap {
-  display: flex;
-  align-items: center;
-}
-
 .page-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   font-size: 20px;
   font-weight: bold;
-  color: #303133;
 }
-
 .page-title-tag {
+  margin-left: 10px;
   font-weight: normal;
 }
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 15px;
+.mb-20 {
+  margin-bottom: 20px;
 }
-
-.refresh-btn {
-  font-size: 14px;
+.mb-10 {
+  margin-bottom: 10px;
 }
-
 .group-section {
-  margin-bottom: 25px;
+  margin-bottom: 15px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
 }
-
 .group-header {
+  padding: 10px 15px;
+  background-color: #f8f9fb;
+  cursor: pointer;
   display: flex;
   align-items: center;
-  padding: 10px 15px;
-  background-color: #fff;
-  border: 1px solid #ebeef5;
-  border-bottom: none;
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 0.3s;
 }
-
-.group-header:hover {
-  background-color: #f5f7fa;
+.group-name {
+  font-weight: bold;
+  font-size: 15px;
+  color: #303133;
 }
-
 .toggle-icon {
-  margin-right: 10px;
-  font-size: 18px;
-  color: #909399;
+  margin-right: 8px;
   transition: transform 0.3s;
 }
-
 .toggle-icon.is-collapsed {
   transform: rotate(-90deg);
 }
-
-.group-name {
-  font-size: 16px;
-  font-weight: bold;
-  color: #303133;
+.dispatch-hint {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  background-color: #fdf6ec;
+  color: #e6a23c;
+  border-radius: 4px;
+  font-size: 14px;
 }
-
-.dispatch-table {
-  border-top: none;
+.hint-text {
+  margin-left: 8px;
 }
-
-.empty-state {
-  margin-top: 50px;
-}
-
-.empty-text {
-  padding: 20px;
-  color: #909399;
-  font-style: italic;
-}
-
-.scan-row {
+.table-actions {
   display: flex;
   gap: 10px;
-  align-items: center;
+  justify-content: center;
+}
+.dialog-actions {
+  display: flex;
+  margin-top: 20px;
+}
+.dialog-spacer {
+  flex: 1;
 }
 
-:deep(.el-card__body) {
-  padding: 20px;
+/* 待料行灰色背景 */
+:deep(.material-missing-row) {
+  background-color: #f5f7fa !important;
+  color: #909399;
 }
-
-:deep(.el-table th.el-table__cell) {
+:deep(.material-missing-row .el-table__cell) {
   background-color: #f5f7fa !important;
 }
 </style>

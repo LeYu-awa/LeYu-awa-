@@ -92,7 +92,7 @@ func main() {
 	controller.InitProductionOrderService(productionOrderService)
 
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)
-	productStockInService := service.NewProductStockInService(productStockInRepo)
+	productStockInService := service.NewProductStockInService(productStockInRepo, productService)
 	controller.InitProductStockInService(productStockInService)
 
 	productStockOutRepo := repository.NewProductStockOutRepository(global.DB)

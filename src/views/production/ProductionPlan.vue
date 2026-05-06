@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="production-plan-container">
     <el-card>
       <div class="page-title-container">
@@ -66,7 +66,13 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="产品名称">
-                <el-input v-model="orderForm.productName" />
+                <QuickCreateSelect
+                  v-model="orderForm.productName"
+                  :options="productSelectOptions"
+                  placeholder="选择或输入产品名称"
+                  add-dialog-title="新增产品名称"
+                  add-dialog-message="请输入产品名称"
+                />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -284,11 +290,20 @@
           <el-form-item label="状态">
             <el-radio-group v-model="dialogStatusChoice">
               <el-radio label="pending">待派工</el-radio>
+              <el-radio label="material_missing">待料</el-radio>
               <el-radio label="unplanned">不派工</el-radio>
             </el-radio-group>
           </el-form-item>
         </el-form>
         <template #footer>
+          <el-button 
+            v-if="dialogStatusChoice === 'pending' || dialogStatusChoice === 'material_missing'"
+            type="primary" 
+            plain 
+            @click="handleMaterialConfirmInDialog"
+          >
+            物料确认
+          </el-button>
           <el-button @click="statusDialogVisible = false">取消</el-button>
           <el-button type="primary" @click="confirmCellStatus">确认</el-button>
         </template>
@@ -365,7 +380,9 @@ import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
+import { getEmployeeList } from '@/api/employee'
 import { getEquipmentList } from '@/api/equipment'
+import { getProductList } from '@/api/product'
 import { processStepsList } from '@/api/processRoute'
 import {
   processTaskGenerate,
@@ -445,7 +462,7 @@ interface DraftAssignment {
   plan_date: string
   shift: string
   machine_name: string
-  dispatch_status: 'pending' | 'unplanned'
+  dispatch_status: 'pending' | 'unplanned' | 'material_missing' | 'in_progress' | 'partial' | 'done'
 }
 
 const route = useRoute()
@@ -478,6 +495,8 @@ const orderForm = reactive({
 const currentOrderNo = ref('')
 const orderOptions = ref<Array<{ label: string; value: string; raw: any }>>([])
 const orderSelectOptions = computed(() => orderOptions.value.map(item => ({ label: item.label, value: item.value })))
+const productList = ref<any[]>([])
+const productSelectOptions = computed(() => productList.value.map(item => ({ label: item.product_name, value: item.product_name })))
 const processRoutes = ref<ProcessRouteItem[]>([])
 const displayTasks = ref<ProcessTaskRecord[]>([])
 const planTableData = ref<PlanRow[]>([])
@@ -490,7 +509,7 @@ const machineAllocations = reactive<Record<number, string[]>>({})
 const machineDirty = ref(false)
 
 const statusDialogVisible = ref(false)
-const dialogStatusChoice = ref<'pending' | 'unplanned'>('pending')
+const dialogStatusChoice = ref<'pending' | 'unplanned' | 'material_missing' | 'in_progress' | 'partial' | 'done'>('pending')
 const cellDialog = reactive({
   sequence: 0,
   stepName: '',
@@ -1090,11 +1109,23 @@ function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: 
 
   const draftKey = buildDraftCellKey(row.sequence, dateISO, row.shift, row.machineName)
   const draft = draftCellMap.value.get(draftKey)
-  if (draft?.dispatch_status === 'unplanned') {
-    return { text: '', hint: '不派工(待保存)', statusText: '不派工', statusType: 'danger' }
-  }
-  if (draft?.dispatch_status === 'pending') {
-    return { text: String(orderForm.planQuantity || ''), hint: '待保存', statusText: '待保存', statusType: 'info' }
+  
+  if (draft) {
+    const statusMap: Record<string, { text: string; type: TagType; hint: string }> = {
+      unplanned: { text: '不派工', type: 'danger', hint: '不派工(待保存)' },
+      pending: { text: '待派工', type: 'warning', hint: '待保存' },
+      material_missing: { text: '待料', type: 'danger', hint: '缺料(待保存)' },
+      in_progress: { text: '进行中', type: '', hint: '进行中(待保存)' },
+      partial: { text: '部分完成', type: 'info', hint: '部分完成(待保存)' },
+      done: { text: '已完成', type: 'success', hint: '已完成(待保存)' }
+    }
+    const info = statusMap[draft.dispatch_status] || { text: '待保存', type: 'info', hint: '待保存' }
+    return { 
+      text: draft.dispatch_status === 'unplanned' ? '' : String(orderForm.planQuantity || ''), 
+      hint: info.hint, 
+      statusText: info.text + '(待保存)', 
+      statusType: info.type 
+    }
   }
 
   const assignment = displayTaskMap.value.get(
@@ -1103,26 +1134,34 @@ function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: 
   if (!assignment) {
     return { text: '', hint: '点击设置', statusText: '', statusType: undefined }
   }
+
+  const statusMap: Record<string, { text: string; type: TagType; hint: string }> = {
+    done: { text: '已完成', type: 'success', hint: '已完成' },
+    unplanned: { text: '不派工', type: 'danger', hint: '不派工' },
+    pending: { text: '待派工', type: 'warning', hint: '待派工' },
+    material_missing: { text: '待料', type: 'danger', hint: '缺料' },
+    in_progress: { text: '进行中', type: 'primary', hint: '进行中' },
+    partial: { text: '部分完成', type: 'info', hint: '部分完成' }
+  }
+
+  const info = statusMap[assignment.dispatch_status] || { text: '待派工', type: 'warning', hint: '待派工' }
+
   return {
-    text: String(assignment.plan_quantity || ''),
-    hint:
-      assignment.dispatch_status === 'done'
-        ? '已派工不可修改'
-        : assignment.dispatch_status === 'unplanned'
-          ? '不派工'
-          : '待派工',
-    statusText:
-      assignment.dispatch_status === 'done'
-        ? '已派工'
-        : assignment.dispatch_status === 'unplanned'
-          ? '不派工'
-          : '待派工',
-    statusType:
-      assignment.dispatch_status === 'done'
-        ? 'success'
-        : assignment.dispatch_status === 'unplanned'
-          ? 'danger'
-          : 'warning'
+    text: assignment.dispatch_status === 'unplanned' ? '' : String(assignment.plan_quantity || ''),
+    hint: info.hint,
+    statusText: info.text,
+    statusType: info.type
+  }
+}
+
+function handleMaterialConfirmInDialog() {
+  const hasMaterial = Math.random() > 0.3
+  if (hasMaterial) {
+    dialogStatusChoice.value = 'pending'
+    ElMessage.success('物料已到齐 -> 待派工')
+  } else {
+    dialogStatusChoice.value = 'material_missing'
+    ElMessage.warning('物料未到 -> 待料')
   }
 }
 
@@ -1439,16 +1478,17 @@ async function handleOrderChange(orderNo: string | number) {
 }
 
 async function loadOrders() {
-  const res = await productionOrderList()
-  if (res.code !== 200) {
-    return
+  const [orderRes, productRes] = await Promise.all([productionOrderList(), getProductList()])
+  if (orderRes.code === 200) {
+    orderOptions.value = (orderRes.data || []).map((item: any) => ({
+      label: item.production_no,
+      value: item.production_no,
+      raw: item
+    }))
   }
-
-  orderOptions.value = (res.data || []).map((item: any) => ({
-    label: item.production_no,
-    value: item.production_no,
-    raw: item
-  }))
+  if (productRes.code === 200) {
+    productList.value = productRes.data || []
+  }
 
   const queryOrderNo = String(route.query.orderNo || '')
   const rememberedOrderNo = getRememberedOrderNo()

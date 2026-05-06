@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="order-entry-container">
     <el-card>
       <div class="form-wrapper">
@@ -12,21 +12,13 @@
             </el-col>
             <el-col :span="12">
               <el-form-item label="客户名称" prop="customerId">
-                <el-select 
+                <QuickCreateSelect 
                   v-model="orderForm.customerId" 
+                  :options="customerSelectOptions"
                   placeholder="请选择或输入客户名称"
-                  style="width: 100%" 
-                  filterable 
-                  allow-create 
-                  default-first-option
-                >
-                  <el-option
-                    v-for="item in customerOptions"
-                    :key="item.id"
-                    :label="item.name"
-                    :value="item.id"
-                  />
-                </el-select>
+                  add-dialog-title="新增客户"
+                  add-dialog-message="请输入客户名称"
+                />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -38,21 +30,14 @@
           <el-row :gutter="100">
             <el-col :span="12">
               <el-form-item label="产品名称" prop="productName">
-                <el-select
-                  v-model="orderForm.productId"
-                  placeholder="请选择产品资料"
-                  style="width: 100%"
-                  filterable
-                  clearable
-                  @change="handleProductChange"
-                >
-                  <el-option
-                    v-for="item in productOptions"
-                    :key="item.product_id || item.id"
-                    :label="`${item.product_name}${item.specification ? ` / ${item.specification}` : ''}`"
-                    :value="item.product_id || item.id"
-                  />
-                </el-select>
+                <QuickCreateSelect
+                  v-model="orderForm.productName"
+                  :options="productSelectOptions"
+                  placeholder="请选择或输入产品名称"
+                  add-dialog-title="新增产品"
+                  add-dialog-message="请输入产品名称"
+                  @change="handleProductNameChange"
+                />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -297,7 +282,19 @@ const orderForm = reactive<OrderForm>({
 
 const loading = ref(false)
 const customerOptions = ref<any[]>([])
+const customerSelectOptions = computed(() => {
+  return customerOptions.value.map((item: any) => ({
+    label: item.name || item.customer_name,
+    value: item.id || item.customer_id
+  }))
+})
 const productOptions = ref<any[]>([])
+const productSelectOptions = computed(() => {
+  return productOptions.value.map((item: any) => ({
+    label: `${item.product_name}${item.specification ? ` / ${item.specification}` : ''}`,
+    value: item.product_name
+  }))
+})
 const processCatalogOptions = ref<any[]>([])
 const priceDict = ref<Record<string, number>>({})
 
@@ -329,6 +326,25 @@ const fetchProductData = async () => {
     }
   } catch (error) {
     console.error('获取产品列表失败:', error)
+  }
+}
+
+const handleProductNameChange = (productName: string | number) => {
+  const name = String(productName)
+  const selectedProduct = productOptions.value.find((item: any) => item.product_name === name)
+  if (!selectedProduct) {
+    orderForm.specification = ''
+    orderForm.productType = 'double_polished'
+    orderForm.processId = ''
+    return
+  }
+
+  orderForm.productId = selectedProduct.product_id || selectedProduct.id
+  orderForm.productName = selectedProduct.product_name || ''
+  orderForm.specification = selectedProduct.specification || ''
+  orderForm.productType = selectedProduct.product_type || 'double_polished'
+  if (selectedProduct.default_process_code) {
+    orderForm.processId = selectedProduct.default_process_code
   }
 }
 

@@ -67,14 +67,20 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: 'production/today-dispatch',
         name: 'TodayDispatch',
-        component: () => import('../views/production/TodayDispatch.vue'),
-        meta: { title: '今日待派工', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+        component: () => import('../views/production/ProductionDispatch.vue'),
+        meta: { title: '今日可执行任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+      },
+      {
+        path: 'production/execution',
+        name: 'ProductionExecution',
+        component: () => import('../views/production/ProductionExecution.vue'),
+        meta: { title: '生产执行 & 报工', icon: 'VideoPlay', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
       },
       {
         path: 'production/dispatch',
         name: 'ProductionDispatch',
         component: () => import('../views/production/ProductionDispatch.vue'),
-        meta: { title: '生产派工', icon: 'Postcard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+        meta: { title: '生产派工(旧)', icon: 'Postcard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
         path: 'production/sales-query',

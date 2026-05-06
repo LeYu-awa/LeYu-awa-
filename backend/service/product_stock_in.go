@@ -8,11 +8,15 @@ import (
 )
 
 type ProductStockInService struct {
-	repo *repository.ProductStockInRepository
+	repo       *repository.ProductStockInRepository
+	productSvc *ProductService
 }
 
-func NewProductStockInService(repo *repository.ProductStockInRepository) *ProductStockInService {
-	return &ProductStockInService{repo: repo}
+func NewProductStockInService(repo *repository.ProductStockInRepository, productSvc *ProductService) *ProductStockInService {
+	return &ProductStockInService{
+		repo:       repo,
+		productSvc: productSvc,
+	}
 }
 
 type CreateProductStockInInput struct {
@@ -80,13 +84,22 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 		stockInDate = time.Now()
 	}
 
+	// 自动确保产品存在
+	productID := input.ProductID
+	if s.productSvc != nil {
+		p, err := s.productSvc.ResolveProductReference(input.ProductID, input.MaterialName, input.Specification, input.ProductType)
+		if err == nil && p != nil {
+			productID = p.ProductID
+		}
+	}
+
 	stockIn := &models.ProductStockIn{
 		StockInNo:         stockInNo,
 		StockInDate:       stockInDate,
 		ProductionNo:      input.ProductionNo,
 		PurchaseOrderNo:   input.PurchaseOrderNo,
 		CustomerCode:      input.CustomerCode,
-		ProductID:         input.ProductID,
+		ProductID:         productID,
 		ProductCode:       input.ProductCode,
 		MaterialName:      input.MaterialName,
 		ProductType:       input.ProductType,

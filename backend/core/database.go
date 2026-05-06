@@ -32,6 +32,7 @@ func InitDB(cfg *config.Database) *gorm.DB {
 	setupJoinTables()
 	AutoMigrate()
 	SeedData()
+	InitDefaultData()
 	return db
 }
 

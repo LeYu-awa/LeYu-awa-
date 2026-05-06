@@ -12,6 +12,8 @@
       class="quick-create-select__control"
       @update:modelValue="handleUpdate"
       @change="handleChange"
+      @blur="handleBlur"
+      @keyup.enter="handleEnter"
     >
       <el-option
         v-for="item in mergedOptions"
@@ -110,18 +112,44 @@ const ensureManualOption = (rawValue: string | number) => {
   return option
 }
 
-const handleUpdate = (value: string | number) => {
-  if (props.allowCreate && (typeof value === 'string' || typeof value === 'number')) {
+const handleUpdate = (value: any) => {
+  if (props.allowCreate && value) {
     ensureManualOption(value)
   }
   emit('update:modelValue', value)
 }
 
-const handleChange = (value: string | number) => {
-  if (props.allowCreate && (typeof value === 'string' || typeof value === 'number')) {
+const handleChange = (value: any) => {
+  if (props.allowCreate && value) {
     ensureManualOption(value)
   }
   emit('change', value)
+}
+
+const handleBlur = (event: any) => {
+  if (props.allowCreate) {
+    const value = event.target.value
+    if (value) {
+      const option = ensureManualOption(value)
+      if (option) {
+        emit('update:modelValue', option.value)
+        emit('change', option.value)
+      }
+    }
+  }
+}
+
+const handleEnter = (event: any) => {
+  if (props.allowCreate) {
+    const value = event.target.value
+    if (value) {
+      const option = ensureManualOption(value)
+      if (option) {
+        emit('update:modelValue', option.value)
+        emit('change', option.value)
+      }
+    }
+  }
 }
 
 const handleQuickAdd = async () => {

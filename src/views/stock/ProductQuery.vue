@@ -62,14 +62,11 @@
           <el-row :gutter="20" class="mt-20">
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="产品类型">
-                <el-select v-model="filterForm.productType" placeholder="可按产品类型筛选" clearable filterable allow-create default-first-option style="width: 100%">
-                  <el-option
-                    v-for="item in productTypeOptions"
-                    :key="item.value"
-                    :label="item.label"
-                    :value="item.value"
-                  />
-                </el-select>
+                <QuickCreateSelect 
+                  v-model="filterForm.productType" 
+                  placeholder="可按产品类型筛选" 
+                  :options="productTypeOptions"
+                />
               </el-form-item>
             </el-col>
             <el-col :xs="24" :sm="12" :md="6">

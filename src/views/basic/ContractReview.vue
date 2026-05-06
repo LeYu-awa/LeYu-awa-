@@ -19,41 +19,21 @@
           <el-row :gutter="20">
             <el-col :span="8">
               <el-form-item label="客户采购单号">
-                <el-select
+                <QuickCreateSelect
                   v-model="form.purchaseOrderNo"
-                  filterable
-                  allow-create
-                  default-first-option
                   placeholder="选择或输入采购单号"
-                  style="width: 100%"
+                  :options="orderOptions"
                   @change="handleOrderChange"
-                >
-                  <el-option
-                    v-for="item in productionOrders"
-                    :key="item.production_no"
-                    :label="item.production_no"
-                    :value="item.production_no"
-                  />
-                </el-select>
+                />
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="客户名称/代码">
-                <el-select
+                <QuickCreateSelect
                   v-model="form.customerName"
-                  filterable
-                  allow-create
-                  default-first-option
                   placeholder="选择或输入客户"
-                  style="width: 100%"
-                >
-                  <el-option
-                    v-for="item in customers"
-                    :key="item.customer_id"
-                    :label="item.customer_name"
-                    :value="item.customer_name"
-                  />
-                </el-select>
+                  :options="customerOptions"
+                />
               </el-form-item>
             </el-col>
             <el-col :span="8">
@@ -320,6 +300,7 @@ import { reactive, ref, onMounted, computed } from 'vue'
 import { Check } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
+import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 import { contractReviewCreate, contractReviewUpdate, contractReviewDetail, type ContractReviewPayload } from '@/api/contractReview'
 import { productionOrderList } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
@@ -336,7 +317,9 @@ const isViewMode = computed(() => route.query.mode === 'view')
 
 // 下拉数据
 const productionOrders = ref<any[]>([])
+const orderOptions = computed(() => productionOrders.value.map(item => ({ label: item.production_no, value: item.production_no })))
 const customers = ref<any[]>([])
+const customerOptions = computed(() => customers.value.map(item => ({ label: item.customer_name, value: item.customer_name })))
 const processCatalogs = ref<any[]>([])
 const employees = ref<any[]>([])
 const productOptions = ref<any[]>([])

@@ -62,7 +62,7 @@ const fetchData = async () => {
   loading.value = true
   try {
     const resp: any = await salesTopTenList(form)
-    updateChart(resp.data || resp || [])
+    updateChart(Array.isArray(resp.data) ? resp.data : [])
   } catch (error) {
     console.error('获取销售排行数据失败:', error)
     updateChart([])
