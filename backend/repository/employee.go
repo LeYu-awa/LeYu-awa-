@@ -15,6 +15,15 @@ func NewEmployeeRepository(db *gorm.DB) *EmployeeRepository {
 	return &EmployeeRepository{DB: db}
 }
 
+func (r *EmployeeRepository) FindAll() ([]models.Employee, error) {
+	var employees []models.Employee
+	err := r.DB.
+		Order("employee_id asc").
+		Preload("Team").
+		Find(&employees).Error
+	return employees, err
+}
+
 func (r *EmployeeRepository) FindByTeamID(teamID uint) ([]models.Employee, error) {
 	var employees []models.Employee
 	err := r.DB.
@@ -28,6 +37,15 @@ func (r *EmployeeRepository) FindByTeamID(teamID uint) ([]models.Employee, error
 func (r *EmployeeRepository) FindByNo(employeeNo string) (*models.Employee, error) {
 	var employee models.Employee
 	err := r.DB.Where("employee_no = ?", employeeNo).First(&employee).Error
+	if err != nil {
+		return nil, err
+	}
+	return &employee, nil
+}
+
+func (r *EmployeeRepository) FindByName(employeeName string) (*models.Employee, error) {
+	var employee models.Employee
+	err := r.DB.Where("employee_name = ?", employeeName).First(&employee).Error
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +71,7 @@ func (r *EmployeeRepository) Delete(id uint) error {
 
 func (r *EmployeeRepository) NextEmployeeNo() (string, error) {
 	var employee models.Employee
-	err := r.DB.Order("employee_id desc").First(&employee).Error
+	err := r.DB.Unscoped().Order("employee_id desc").First(&employee).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return "E001", nil

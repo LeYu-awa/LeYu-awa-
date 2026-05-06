@@ -10,6 +10,7 @@ func ParseTime(dateStr string) (time.Time, error) {
 		return time.Time{}, nil
 	}
 	layouts := []string{
+		time.RFC3339,
 		"2006-01-02",
 		"2006/01/02",
 		"2006-01-02 15:04:05",

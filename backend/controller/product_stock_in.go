@@ -14,25 +14,32 @@ func InitProductStockInService(svc *service.ProductStockInService) {
 }
 
 type CreateProductStockInInput struct {
-	StockInDate       string `json:"stock_in_date"`
-	ProductionNo      string `json:"production_no"`
-	PurchaseOrderNo   string `json:"purchase_order_no"`
-	CustomerCode      string `json:"customer_code"`
-	MaterialName      string `json:"material_name" binding:"required"`
-	ProductType       string `json:"product_type"`
-	Specification     string `json:"specification"`
-	Unit              string `json:"unit" binding:"required"`
-	StockInQuantity   int    `json:"stock_in_quantity" binding:"required,min=1"`
-	TotalQuantity     int    `json:"total_quantity"`
-	WarehouseLocation string `json:"warehouse_location"`
-	Remark            string `json:"remark"`
-	OperatorID        int    `json:"operator_id"`
+	StockInDate       string  `json:"stock_in_date"`
+	ProductionNo      string  `json:"production_no"`
+	PurchaseOrderNo   string  `json:"purchase_order_no"`
+	CustomerCode      string  `json:"customer_code"`
+	ProductID         int     `json:"product_id"`
+	ProductCode       string  `json:"product_code"`
+	MaterialName      string  `json:"material_name" binding:"required"`
+	ProductType       string  `json:"product_type"`
+	Specification     string  `json:"specification"`
+	Unit              string  `json:"unit" binding:"required"`
+	StockInQuantity   int     `json:"stock_in_quantity" binding:"required,min=1"`
+	TotalQuantity     int     `json:"total_quantity"`
+	WarehouseLocation string  `json:"warehouse_location"`
+	Remark            string  `json:"remark"`
+	OperatorID        int     `json:"operator_id"`
+	OperatorName      string  `json:"operator_name"`
+	MinStock          int     `json:"min_stock"`
+	Price             float64 `json:"price"`
 }
 
 type UpdateProductStockInInput struct {
 	ProductionNo      string `json:"production_no"`
 	PurchaseOrderNo   string `json:"purchase_order_no"`
 	CustomerCode      string `json:"customer_code"`
+	ProductID         int    `json:"product_id"`
+	ProductCode       string `json:"product_code"`
 	MaterialName      string `json:"material_name"`
 	ProductType       string `json:"product_type"`
 	Specification     string `json:"specification"`
@@ -41,6 +48,7 @@ type UpdateProductStockInInput struct {
 	TotalQuantity     int    `json:"total_quantity"`
 	WarehouseLocation string `json:"warehouse_location"`
 	Remark            string `json:"remark"`
+	OperatorName      string `json:"operator_name"`
 }
 
 // ListProductStockIns 获取产品入库列表
@@ -77,7 +85,7 @@ func GetProductStockInByID(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	stockIn, err := productStockInService.GetStockInByID(uint(id))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "Stock in record not found"})
@@ -102,12 +110,14 @@ func CreateProductStockIn(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.CreateProductStockInInput{
 		StockInDate:       input.StockInDate,
 		ProductionNo:      input.ProductionNo,
 		PurchaseOrderNo:   input.PurchaseOrderNo,
 		CustomerCode:      input.CustomerCode,
+		ProductID:         input.ProductID,
+		ProductCode:       input.ProductCode,
 		MaterialName:      input.MaterialName,
 		ProductType:       input.ProductType,
 		Specification:     input.Specification,
@@ -117,8 +127,15 @@ func CreateProductStockIn(c *gin.Context) {
 		WarehouseLocation: input.WarehouseLocation,
 		Remark:            input.Remark,
 		OperatorID:        input.OperatorID,
+		OperatorName:      input.OperatorName,
+		MinStock:          input.MinStock,
+		Price:             input.Price,
 	}
-	
+	if err := normalizeProductStockInCreateInput(&serviceInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
 	stockIn, err := productStockInService.CreateStockIn(serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -144,17 +161,19 @@ func UpdateProductStockIn(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	var input UpdateProductStockInInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	
+
 	serviceInput := service.UpdateProductStockInInput{
 		ProductionNo:      input.ProductionNo,
 		PurchaseOrderNo:   input.PurchaseOrderNo,
 		CustomerCode:      input.CustomerCode,
+		ProductID:         input.ProductID,
+		ProductCode:       input.ProductCode,
 		MaterialName:      input.MaterialName,
 		ProductType:       input.ProductType,
 		Specification:     input.Specification,
@@ -163,8 +182,13 @@ func UpdateProductStockIn(c *gin.Context) {
 		TotalQuantity:     input.TotalQuantity,
 		WarehouseLocation: input.WarehouseLocation,
 		Remark:            input.Remark,
+		OperatorName:      input.OperatorName,
 	}
-	
+	if err := normalizeProductStockInUpdateInput(&serviceInput); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
 	stockIn, err := productStockInService.UpdateStockIn(uint(id), serviceInput)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -189,7 +213,7 @@ func DeleteProductStockIn(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
 		return
 	}
-	
+
 	err = productStockInService.DeleteStockIn(uint(id))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -226,7 +250,7 @@ func QueryProductStockIns(c *gin.Context) {
 		StartDate:     c.Query("start_date"),
 		EndDate:       c.Query("end_date"),
 	}
-	
+
 	stockIns, err := productStockInService.QueryStockIns(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
@@ -265,7 +289,7 @@ func GetProductStockInSummary(c *gin.Context) {
 // @Router /api/product_stock_in/production/:production_no [get]
 func GetStockInByProductionNo(c *gin.Context) {
 	productionNo := c.Param("production_no")
-	
+
 	stockIns, err := productStockInService.GetStockInByProductionNo(productionNo)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})

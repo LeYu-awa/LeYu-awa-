@@ -1,16 +1,9 @@
 <template>
   <div class="contract-review-list-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>合同评审列表</span>
-          <div class="header-actions">
-            <el-button type="primary" @click="handleAdd">
-              <el-icon><Plus /></el-icon> 新增合同评审
-            </el-button>
-          </div>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">合同评审列表</div>
+      </div>
 
       <!-- 搜索区 -->
       <div class="search-area">
@@ -21,10 +14,16 @@
           <el-form-item label="客户名称">
             <el-input v-model="searchForm.customerName" placeholder="请输入客户名称" clearable />
           </el-form-item>
+          <el-form-item label="审核状态">
+            <el-select v-model="searchForm.isApproved" placeholder="请选择" clearable style="width: 120px">
+              <el-option label="通过" :value="true" />
+              <el-option label="未通过" :value="false" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="是否下达">
             <el-select v-model="searchForm.isIssued" placeholder="请选择" clearable style="width: 120px">
-              <el-option label="是" value="是" />
-              <el-option label="否" value="否" />
+              <el-option label="是" :value="true" />
+              <el-option label="否" :value="false" />
             </el-select>
           </el-form-item>
           <el-form-item>
@@ -54,15 +53,18 @@
         <el-table-column prop="orderQuantity" label="订单数量" width="100" />
         <el-table-column prop="price" label="单价" width="100" />
         <el-table-column prop="deliveryDate" label="交期" width="120" />
+        <el-table-column prop="isApproved" label="审核状态" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.isApproved ? 'success' : 'danger'">
+              {{ scope.row.isApproved ? '通过' : '未通过' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="isIssued" label="是否下达" width="120">
           <template #default="scope">
-            <el-switch
-              v-model="scope.row.isIssued"
-              active-text="是"
-              inactive-text="否"
-              inline-prompt
-              @change="handleStatusChange(scope.row)"
-            />
+            <el-tag :type="scope.row.isIssued ? 'primary' : 'info'">
+              {{ scope.row.isIssued ? '已下达' : '未下达' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
@@ -95,10 +97,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Search } from '@element-plus/icons-vue'
+import { Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { contractReviewList } from '@/api/contractReview'
 
 const router = useRouter()
 
@@ -106,93 +109,72 @@ const router = useRouter()
 const searchForm = reactive({
   purchaseOrderNo: '',
   customerName: '',
-  isIssued: ''
+  isApproved: undefined as boolean | undefined,
+  isIssued: undefined as boolean | undefined
 })
 
 // 分页相关
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(3)
+const total = ref(0)
+const loading = ref(false)
 
 // 表格数据
-const tableData = ref([
-  {
-    customerName: 'POOR00048769',
-    purchaseOrderNo: 'POOR00048769',
-    processCode: '01.01.025.121',
-    customerMaterialNo: 'BF33单抛片',
-    productName: '85*85*0.17',
-    productSpec: '85*85*0.4005±0.008mm单面磨砂 (粗糙度0.1-0.2um) 外形公差 ±0.3mm平行度小于等于5um',
-    qualityRequirement: '2000', // 注意：根据表格数据，这里似乎错位了，品质要求显示为2000？根据描述调整为对应字段
-    orderQuantity: 2000,
-    price: '¥18',
-    deliveryDate: '2025/1/31',
-    isIssued: true,
-    productionOrderNo: ''
-  },
-  {
-    customerName: 'POOR00048770',
-    purchaseOrderNo: 'POOR00048770',
-    processCode: '',
-    customerMaterialNo: '',
-    productName: '',
-    productSpec: '',
-    qualityRequirement: '',
-    orderQuantity: null,
-    price: '',
-    deliveryDate: '',
-    isIssued: false,
-    productionOrderNo: ''
-  },
-  {
-    customerName: 'POOR00048771',
-    purchaseOrderNo: 'POOR00048771',
-    processCode: '',
-    customerMaterialNo: '',
-    productName: '',
-    productSpec: '',
-    qualityRequirement: '',
-    orderQuantity: null,
-    price: '',
-    deliveryDate: '',
-    isIssued: false,
-    productionOrderNo: ''
-  }
-])
+const tableData = ref([])
 
-const handleSearch = () => {
-  ElMessage.success('查询成功')
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await contractReviewList({
+      purchaseOrderNo: searchForm.purchaseOrderNo || undefined,
+      customerName: searchForm.customerName || undefined,
+      isApproved: searchForm.isApproved !== undefined ? String(searchForm.isApproved) : undefined,
+      isIssued: searchForm.isIssued !== undefined ? String(searchForm.isIssued) : undefined,
+    })
+    if (res.code === 200) {
+      tableData.value = res.data || []
+      total.value = res.total || (res.data ? res.data.length : 0)
+    } else {
+      ElMessage.error(res.message || '获取列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
+  }
 }
 
-const handleAdd = () => {
-  router.push('/basic/contract-review')
+onMounted(() => {
+  fetchList()
+})
+
+const handleSearch = () => {
+  currentPage.value = 1
+  fetchList()
 }
 
 const handleEdit = (row: any) => {
-  // 实际项目中可以带上ID参数
   router.push({
     path: '/basic/contract-review',
-    query: { id: row.purchaseOrderNo }
+    query: { id: row.reviewId }
   })
 }
 
 const handleView = (row: any) => {
   router.push({
     path: '/basic/contract-review',
-    query: { id: row.purchaseOrderNo, mode: 'view' }
+    query: { id: row.reviewId, mode: 'view' }
   })
-}
-
-const handleStatusChange = (row: any) => {
-  ElMessage.success(`状态已更新为：${row.isIssued ? '是' : '否'}`)
 }
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  fetchList()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  fetchList()
 }
 </script>
 

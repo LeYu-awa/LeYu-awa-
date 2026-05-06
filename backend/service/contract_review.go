@@ -24,6 +24,8 @@ type ContractReviewInput struct {
 	ProcessCode           string  `json:"processCode"`
 	Quantity              int     `json:"quantity"`
 	CustomerMaterialNo    string  `json:"customerMaterialNo"`
+	ProductID             int     `json:"productId"`
+	ProductCode           string  `json:"productCode"`
 	ProductName           string  `json:"productName"`
 	ProductSpec           string  `json:"productSpec"`
 	ProductDesc           string  `json:"productDesc"`
@@ -54,6 +56,8 @@ type ContractReviewVO struct {
 	ProcessCode           string  `json:"processCode"`
 	Quantity              int     `json:"quantity"`
 	CustomerMaterialNo    string  `json:"customerMaterialNo"`
+	ProductID             int     `json:"productId"`
+	ProductCode           string  `json:"productCode"`
 	ProductName           string  `json:"productName"`
 	ProductSpec           string  `json:"productSpec"`
 	ProductDesc           string  `json:"productDesc"`
@@ -76,7 +80,7 @@ type ContractReviewVO struct {
 	DeliveryDate          string  `json:"deliveryDate"`
 }
 
-func (s *ContractReviewService) ListContractReviews(purchaseOrderNo, customerName, isIssuedRaw string) ([]ContractReviewVO, error) {
+func (s *ContractReviewService) ListContractReviews(purchaseOrderNo, customerName, isIssuedRaw, isApprovedRaw string) ([]ContractReviewVO, error) {
 	var isIssued *bool
 	if strings.TrimSpace(isIssuedRaw) != "" {
 		value, err := parseBoolLike(isIssuedRaw)
@@ -86,7 +90,16 @@ func (s *ContractReviewService) ListContractReviews(purchaseOrderNo, customerNam
 		isIssued = &value
 	}
 
-	list, err := s.repo.FindAll(strings.TrimSpace(purchaseOrderNo), strings.TrimSpace(customerName), isIssued)
+	var isApproved *bool
+	if strings.TrimSpace(isApprovedRaw) != "" {
+		value, err := parseBoolLike(isApprovedRaw)
+		if err != nil {
+			return nil, err
+		}
+		isApproved = &value
+	}
+
+	list, err := s.repo.FindAll(strings.TrimSpace(purchaseOrderNo), strings.TrimSpace(customerName), isIssued, isApproved)
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +234,8 @@ func (s *ContractReviewService) toModel(input ContractReviewInput) (*models.Cont
 		ProcessCode:           strings.TrimSpace(input.ProcessCode),
 		Quantity:              input.Quantity,
 		CustomerMaterialNo:    strings.TrimSpace(input.CustomerMaterialNo),
+		ProductID:             input.ProductID,
+		ProductCode:           strings.TrimSpace(input.ProductCode),
 		ProductName:           strings.TrimSpace(input.ProductName),
 		ProductSpec:           strings.TrimSpace(input.ProductSpec),
 		ProductDesc:           strings.TrimSpace(input.ProductDesc),
@@ -253,6 +268,8 @@ func toContractReviewVO(item models.ContractReview) ContractReviewVO {
 		ProcessCode:           item.ProcessCode,
 		Quantity:              item.Quantity,
 		CustomerMaterialNo:    item.CustomerMaterialNo,
+		ProductID:             item.ProductID,
+		ProductCode:           item.ProductCode,
 		ProductName:           item.ProductName,
 		ProductSpec:           item.ProductSpec,
 		ProductDesc:           item.ProductDesc,

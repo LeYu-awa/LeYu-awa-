@@ -89,7 +89,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据生产单号查询入库记录",
+                "description": "�����������Ų�ѯ����¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -99,11 +99,11 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_in"
                 ],
-                "summary": "根据生产单号获取入库记录",
+                "summary": "�����������Ż�ȡ����¼",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "生产单号",
+                        "description": "��������",
                         "name": "production_no",
                         "in": "path",
                         "required": true
@@ -127,7 +127,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据条件查询产品入库记录",
+                "description": "����������ѯ��Ʒ����¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -137,53 +137,53 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_in"
                 ],
-                "summary": "查询产品入库记录",
+                "summary": "��ѯ��Ʒ����¼",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "生产单号",
+                        "description": "��������",
                         "name": "production_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "采购单号",
+                        "description": "�ɹ�����",
                         "name": "purchase_no",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "客户编码",
+                        "description": "�ͻ�����",
                         "name": "customer_code",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "材料名称",
+                        "description": "��������",
                         "name": "material_name",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "产品类型",
+                        "description": "��Ʒ����",
                         "name": "product_type",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "规格",
+                        "description": "���",
                         "name": "specification",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "开始日期",
+                        "description": "��ʼ����",
                         "name": "start_date",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束日期",
+                        "description": "��������",
                         "name": "end_date",
                         "in": "query"
                     }
@@ -206,7 +206,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "按材料名称、产品类型、规格汇总入库数量",
+                "description": "���������ơ���Ʒ���͡��������������",
                 "consumes": [
                     "application/json"
                 ],
@@ -216,7 +216,7 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_in"
                 ],
-                "summary": "获取入库汇总",
+                "summary": "��ȡ������",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -249,7 +249,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "入库 ID",
+                        "description": "记录 ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -271,7 +271,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "更新指定产品入库记录",
+                "description": "����ָ����Ʒ����¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -281,17 +281,17 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_in"
                 ],
-                "summary": "更新产品入库记录",
+                "summary": "���²�Ʒ����¼",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "入库 ID",
+                        "description": "��� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "产品入库信息",
+                        "description": "��Ʒ�����Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -316,7 +316,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "删除指定产品入库记录",
+                "description": "ɾ��ָ����Ʒ����¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -326,11 +326,11 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_in"
                 ],
-                "summary": "删除产品入库记录",
+                "summary": "ɾ����Ʒ����¼",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "入库 ID",
+                        "description": "��� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -394,7 +394,7 @@ const docTemplate = `{
                 "summary": "创建产品出库记录",
                 "parameters": [
                     {
-                        "description": "产品出库信息",
+                        "description": "��Ʒ������Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -421,7 +421,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "管理员审批出库单",
+                "description": "����Ա�������ⵥ",
                 "consumes": [
                     "application/json"
                 ],
@@ -431,17 +431,17 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_out"
                 ],
-                "summary": "审批出库单",
+                "summary": "�������ⵥ",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "出库 ID",
+                        "description": "���� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "审批信息",
+                        "description": "������Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -468,7 +468,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "确认出库完成",
+                "description": "ȷ�ϳ������",
                 "consumes": [
                     "application/json"
                 ],
@@ -478,11 +478,11 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_out"
                 ],
-                "summary": "完成出库",
+                "summary": "��ɳ���",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "出库 ID",
+                        "description": "���� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -506,7 +506,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据规格、材料名称、产品类型获取可用库存",
+                "description": "���ݹ�񡢲������ơ���Ʒ���ͻ�ȡ���ÿ��",
                 "consumes": [
                     "application/json"
                 ],
@@ -516,23 +516,23 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_out"
                 ],
-                "summary": "获取可用库存",
+                "summary": "��ȡ���ÿ��",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "规格",
+                        "description": "���",
                         "name": "specification",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "材料名称",
+                        "description": "��������",
                         "name": "material_name",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "产品类型",
+                        "description": "��Ʒ����",
                         "name": "product_type",
                         "in": "query"
                     }
@@ -555,7 +555,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据条件查询产品出库记录",
+                "description": "����������ѯ��Ʒ�����¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -565,29 +565,29 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_out"
                 ],
-                "summary": "查询产品出库记录",
+                "summary": "��ѯ��Ʒ�����¼",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "规格",
+                        "description": "���",
                         "name": "specification",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "材料名称",
+                        "description": "��������",
                         "name": "material_name",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "产品类型",
+                        "description": "��Ʒ����",
                         "name": "product_type",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "生产单号",
+                        "description": "��������",
                         "name": "production_no",
                         "in": "query"
                     }
@@ -610,7 +610,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "创建新的产品退库记录",
+                "description": "�����µĲ�Ʒ�˿��¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -620,10 +620,10 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_out"
                 ],
-                "summary": "创建产品退库记录",
+                "summary": "������Ʒ�˿��¼",
                 "parameters": [
                     {
-                        "description": "产品退库信息",
+                        "description": "��Ʒ�˿���Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -650,7 +650,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据出库 ID 获取退库记录",
+                "description": "���ݳ��� ID ��ȡ�˿��¼",
                 "consumes": [
                     "application/json"
                 ],
@@ -660,11 +660,11 @@ const docTemplate = `{
                 "tags": [
                     "product_stock_out"
                 ],
-                "summary": "获取出库退库记录",
+                "summary": "��ȡ�����˿��¼",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "出库 ID",
+                        "description": "���� ID",
                         "name": "stock_out_id",
                         "in": "path",
                         "required": true
@@ -702,7 +702,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "出库 ID",
+                        "description": "记录 ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -726,7 +726,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取所有生产订单列表",
+                "description": "��ȡ�������������б�",
                 "consumes": [
                     "application/json"
                 ],
@@ -736,7 +736,7 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "获取生产订单列表",
+                "summary": "��ȡ���������б�",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -753,7 +753,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "创建新的生产订单",
+                "description": "�����µ���������",
                 "consumes": [
                     "application/json"
                 ],
@@ -763,10 +763,10 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "创建生产订单",
+                "summary": "������������",
                 "parameters": [
                     {
-                        "description": "生产订单信息",
+                        "description": "����������Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -793,7 +793,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据条件查询生产订单",
+                "description": "����������ѯ��������",
                 "consumes": [
                     "application/json"
                 ],
@@ -803,29 +803,29 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "查询生产订单",
+                "summary": "��ѯ��������",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "开始日期",
+                        "description": "��ʼ����",
                         "name": "start_date",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "结束日期",
+                        "description": "��������",
                         "name": "end_date",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "客户名称",
+                        "description": "�ͻ�����",
                         "name": "customer_name",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "生产单号",
+                        "description": "��������",
                         "name": "production_no",
                         "in": "query"
                     }
@@ -848,7 +848,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取所有未完成的生产订单列表",
+                "description": "��ȡ����δ��ɵ����������б�",
                 "consumes": [
                     "application/json"
                 ],
@@ -858,7 +858,7 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "获取未完成订单列表",
+                "summary": "��ȡδ��ɶ����б�",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -877,7 +877,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "根据 ID 获取生产订单详情",
+                "description": "���� ID ��ȡ������������",
                 "consumes": [
                     "application/json"
                 ],
@@ -887,11 +887,11 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "根据 ID 获取生产订单",
+                "summary": "���� ID ��ȡ��������",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "生产订单 ID",
+                        "description": "�������� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -913,7 +913,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "更新指定生产订单信息",
+                "description": "����ָ������������Ϣ",
                 "consumes": [
                     "application/json"
                 ],
@@ -923,17 +923,17 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "更新生产订单",
+                "summary": "������������",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "生产订单 ID",
+                        "description": "�������� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "生产订单信息",
+                        "description": "����������Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -958,7 +958,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "删除指定生产订单",
+                "description": "ɾ��ָ����������",
                 "consumes": [
                     "application/json"
                 ],
@@ -968,11 +968,11 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "删除生产订单",
+                "summary": "ɾ����������",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "生产订单 ID",
+                        "description": "�������� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -996,7 +996,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "将指定生产订单标记为完成",
+                "description": "��ָ�������������Ϊ���",
                 "consumes": [
                     "application/json"
                 ],
@@ -1006,11 +1006,11 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "完成生产订单",
+                "summary": "�����������",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "生产订单 ID",
+                        "description": "�������� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1034,7 +1034,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "更新生产订单的已完成数量",
+                "description": "�����������������������",
                 "consumes": [
                     "application/json"
                 ],
@@ -1044,17 +1044,17 @@ const docTemplate = `{
                 "tags": [
                     "production_order"
                 ],
-                "summary": "更新已完成数量",
+                "summary": "�������������",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "生产订单 ID",
+                        "description": "�������� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "已完成数量",
+                        "description": "���������",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -1148,7 +1148,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取所有待审批的采购申请列表",
+                "description": "��ȡ���д������Ĳɹ������б�",
                 "consumes": [
                     "application/json"
                 ],
@@ -1158,7 +1158,7 @@ const docTemplate = `{
                 "tags": [
                     "purchase_request"
                 ],
-                "summary": "获取待审批的采购申请",
+                "summary": "��ȡ�������Ĳɹ�����",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1213,7 +1213,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "更新指定采购申请信息",
+                "description": "����ָ���ɹ�������Ϣ",
                 "consumes": [
                     "application/json"
                 ],
@@ -1223,17 +1223,17 @@ const docTemplate = `{
                 "tags": [
                     "purchase_request"
                 ],
-                "summary": "更新采购申请",
+                "summary": "���²ɹ�����",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "采购申请 ID",
+                        "description": "�ɹ����� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "采购申请信息",
+                        "description": "�ɹ�������Ϣ",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -1258,7 +1258,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "删除指定采购申请",
+                "description": "ɾ��ָ���ɹ�����",
                 "consumes": [
                     "application/json"
                 ],
@@ -1268,11 +1268,11 @@ const docTemplate = `{
                 "tags": [
                     "purchase_request"
                 ],
-                "summary": "删除采购申请",
+                "summary": "ɾ���ɹ�����",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "采购申请 ID",
+                        "description": "�ɹ����� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1296,7 +1296,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "审批通过指定采购申请",
+                "description": "����ͨ��ָ���ɹ�����",
                 "consumes": [
                     "application/json"
                 ],
@@ -1306,11 +1306,11 @@ const docTemplate = `{
                 "tags": [
                     "purchase_request"
                 ],
-                "summary": "审批通过采购申请",
+                "summary": "����ͨ���ɹ�����",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "采购申请 ID",
+                        "description": "�ɹ����� ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -1334,7 +1334,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "拒绝指定采购申请",
+                "description": "�ܾ�ָ���ɹ�����",
                 "consumes": [
                     "application/json"
                 ],
@@ -1344,11 +1344,11 @@ const docTemplate = `{
                 "tags": [
                     "purchase_request"
                 ],
-                "summary": "拒绝采购申请",
+                "summary": "�ܾ��ɹ�����",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "采购申请 ID",
+                        "description": "�ɹ����� ID",
                         "name": "id",
                         "in": "path",
                         "required": true

@@ -1,129 +1,104 @@
 <template>
   <div class="product-query-container">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>产品查询</span>
+    <el-card class="styled-card">
+      <div class="page-title-container">
+        <div class="page-title">产品查询</div>
+        <div class="header-actions">
+          <el-button type="success" @click="handleExport">
+            <el-icon><Download /></el-icon> 导出 EXCEL
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <!-- 顶部查询条件区 -->
-      <div class="query-area">
-        <!-- 第一行 -->
-        <el-form :inline="true" :model="queryForm" class="demo-form-inline">
+      <div class="query-section">
+        <el-form :model="queryForm" label-width="80px" label-position="right">
           <el-row :gutter="20">
-            <el-col :span="8">
-              <el-form-item label="起">
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="起始日期">
                 <el-date-picker
                   v-model="queryForm.startDate"
                   type="date"
                   placeholder="开始日期"
                   style="width: 100%"
+                  value-format="YYYY-MM-DD"
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="止">
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="截止日期">
                 <el-date-picker
                   v-model="queryForm.endDate"
                   type="date"
                   placeholder="结束日期"
                   style="width: 100%"
+                  value-format="YYYY-MM-DD"
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-tag>日期</el-tag>
-            </el-col>
-          </el-row>
-
-          <!-- 第二行 -->
-          <el-row :gutter="20">
-            <el-col :span="6">
-              <el-form-item label="按">
-                <el-select v-model="queryForm.queryType" placeholder="查询类型" style="width: 100%">
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="查询类型">
+                <el-select v-model="queryForm.queryType" placeholder="查询类型" style="width: 100%" clearable>
                   <el-option label="按产品" value="product" />
                   <el-option label="按入库单" value="inbound" />
                   <el-option label="按出库单" value="outbound" />
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="12">
-              <el-button type="primary" plain @click="handleFilterType('out')">出库</el-button>
-              <el-button plain @click="handlePrint('statement')">对账单打印</el-button>
-              <el-select v-model="queryForm.printTemplate1" placeholder="模板：1.2.3" style="width: 120px; margin-left: 10px;">
-                <el-option label="模板1" value="1" />
-                <el-option label="模板2" value="2" />
-                <el-option label="模板3" value="3" />
-              </el-select>
-            </el-col>
-            <el-col :span="6">
-              <el-button type="success" plain @click="handleExport">
-                <el-icon><Download /></el-icon> EXCLS，导出
-              </el-button>
-            </el-col>
-          </el-row>
-
-          <!-- 第三行 -->
-          <el-row :gutter="20">
-            <el-col :span="6">
-              <el-form-item label="按客户">
-                <el-select v-model="queryForm.customer" placeholder="请选择客户" style="width: 100%">
-                  <el-option label="深圳鑫振华" value="深圳鑫振华" />
-                  <el-option label="上海高施" value="上海高施" />
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="对应客户">
+                <el-select v-model="queryForm.customer" placeholder="可按客户筛选" style="width: 100%" clearable filterable>
+                  <el-option
+                    v-for="item in customerOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
                 </el-select>
               </el-form-item>
             </el-col>
-            <el-col :span="12">
-              <el-button type="primary" plain @click="handleFilterType('in')">入库</el-button>
-              <el-button plain @click="handlePrint('query')">查询打印</el-button>
-              <el-select v-model="queryForm.printTemplate2" placeholder="模板：1.2.3" style="width: 120px; margin-left: 10px;">
-                <el-option label="模板1" value="1" />
-                <el-option label="模板2" value="2" />
-                <el-option label="模板3" value="3" />
-              </el-select>
+          </el-row>
+
+          <el-row :gutter="20" class="mt-20">
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="产品类型">
+                <el-select v-model="filterForm.productType" placeholder="可按产品类型筛选" clearable filterable allow-create default-first-option style="width: 100%">
+                  <el-option
+                    v-for="item in productTypeOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </el-select>
+              </el-form-item>
             </el-col>
-            <el-col :span="6">
-              <el-button type="primary" @click="handleSearch">
-                <el-icon><Search /></el-icon> 查询
-              </el-button>
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="规格(mm)">
+                <el-input v-model="filterForm.spec" placeholder="请输入规格" clearable />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12" :md="6">
+              <el-form-item label="材料名称">
+                <el-input v-model="filterForm.materialName" placeholder="请输入名称" clearable />
+              </el-form-item>
+            </el-col>
+            <el-col :xs="24" :sm="12" :md="6" class="flex-end mobile-mt-20">
+              <el-button type="primary" icon="Search" @click="handleSearch" class="mobile-full-width">查询</el-button>
+              <el-button icon="Refresh" @click="resetQuery" class="mobile-full-width">重置</el-button>
             </el-col>
           </el-row>
         </el-form>
       </div>
 
-      <!-- 中间快捷筛选区 -->
-      <div class="filter-area">
-        <el-form :inline="true" :model="filterForm" class="demo-form-inline">
-          <el-form-item label="产品类型">
-            <el-select v-model="filterForm.productType" placeholder="请选择" clearable style="width: 150px">
-              <el-option label="BF33单抛片" value="BF33单抛片" />
-              <el-option label="BF33双抛片" value="BF33双抛片" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="规格(mm)">
-            <el-input v-model="filterForm.spec" placeholder="请输入" clearable style="width: 150px" />
-          </el-form-item>
-          <el-form-item label="材料名称">
-            <el-input v-model="filterForm.materialName" placeholder="请输入" clearable style="width: 150px" />
-          </el-form-item>
-          <el-form-item label="客户编码">
-            <el-input v-model="filterForm.customerCode" placeholder="请输入" clearable style="width: 150px" />
-          </el-form-item>
-          <el-form-item>
-            <el-checkbox v-model="filterForm.allowEditPrice">权限修改价格</el-checkbox>
-          </el-form-item>
-        </el-form>
-      </div>
-
-      <!-- 底部表格展示区 -->
-      <div class="table-area">
+      <!-- 表格展示区 -->
+      <div class="table-section">
         <el-table
+          v-loading="loading"
           :data="tableData"
           border
           stripe
           style="width: 100%"
-          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center', fontWeight: 'bold' }"
           :cell-style="{ textAlign: 'center' }"
         >
           <el-table-column prop="productionOrderNo" label="生产单号" width="140" fixed />
@@ -135,27 +110,24 @@
           <el-table-column prop="unit" label="单位" width="60" />
           <el-table-column prop="inboundQty" label="入库数量" width="100" />
           <el-table-column prop="outboundQty" label="出库数量(PCS)" width="120" />
-          <el-table-column prop="balanceQty" label="结存数量" width="100" />
+          <el-table-column prop="balanceQty" label="结存数量" width="100">
+            <template #default="{ row }">
+              <span :class="{ 'low-stock': row.balanceQty < 100 }">{{ row.balanceQty }}</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="customer" label="客户" width="120" />
-          <el-table-column prop="price" label="价格" width="100">
+          <el-table-column prop="price" label="价格" width="100" v-if="filterForm.allowEditPrice">
             <template #default="scope">
-              <span v-if="filterForm.allowEditPrice">
-                <el-input v-model="scope.row.price" size="small" />
-              </span>
-              <span v-else>{{ scope.row.price }}</span>
+              <el-input v-model="scope.row.price" size="small" />
             </template>
           </el-table-column>
-          <el-table-column prop="receiver" label="领用人" width="100" />
-          <el-table-column prop="outboundOperator" label="出库人" width="100" />
           <el-table-column prop="receiveDate" label="领用日期" width="120" />
-          <el-table-column prop="returnStatus" label="退库" width="80">
+          <el-table-column prop="returnStatus" label="状态" width="100">
             <template #default="scope">
-              <el-tag v-if="scope.row.returnStatus" type="danger" size="small">退库</el-tag>
+              <el-tag v-if="scope.row.returnStatus" type="danger">已退库</el-tag>
+              <el-tag v-else type="success">正常</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="returnQty" label="退库数量" width="100" />
-          <el-table-column prop="returnOperator" label="退库人" width="100" />
-          <el-table-column prop="returnDate" label="退库日期" width="120" />
         </el-table>
 
         <div class="pagination-container">
@@ -175,16 +147,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { Search, Download } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
+import { productAvailableStock } from '@/api/stock'
+import { getCustomerList } from '@/api/customer'
 
 // 查询表单
 const queryForm = reactive({
   startDate: '',
   endDate: '',
   queryType: 'product',
-  customer: '深圳鑫振华',
+  customer: '',
   printTemplate1: '1',
   printTemplate2: '1'
 })
@@ -201,123 +176,103 @@ const filterForm = reactive({
 // 分页
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(2)
+const total = ref(0)
+const loading = ref(false)
+const customerOptions = ref<{ label: string; value: string }[]>([])
 
 // 表格数据
-const tableData = ref([
-  {
-    productionOrderNo: 'P0260306001',
-    inboundOrderNo: 'RKZ20260306001',
-    materialCode: 'G01.BF33.085.S018',
-    materialName: '肖特BF33',
-    productType: '85*85*0.18', // 注意：示例中产品类型列填的是规格，这里按示例
-    spec: '片', // 示例中规格列填的是单位
-    unit: '550', // 示例中单位列填的是库存数量
-    inboundQty: 50,
-    outboundQty: 500,
-    balanceQty: 0,
-    customer: '深圳鑫振华',
-    price: '引用价格',
-    receiver: '曾凡林',
-    outboundOperator: '詹越',
-    receiveDate: '2026/3/6',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
-  },
-  {
-    productionOrderNo: 'P0260306002',
-    inboundOrderNo: 'RKZ20260306002',
-    materialCode: 'G01.BF33.085.D040',
-    materialName: '肖特BF33',
-    productType: '85*85*0.4005',
-    spec: '片',
-    unit: '1200',
-    inboundQty: 1000,
-    outboundQty: 200,
-    balanceQty: 800,
-    customer: '曾凡林', // 示例数据这里的客户列填的是人名，可能列错位，暂按示例
-    price: '引用价格',
-    receiver: '詹越',
-    outboundOperator: '2026/3/6', // 示例错位
-    receiveDate: '退库',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
-  }
-])
+const tableData = ref<any[]>([])
 
-// 修正数据映射 (根据列名重新调整，使其更合理)
-const fixedTableData = ref([
-  {
-    productionOrderNo: 'P0260306001',
-    inboundOrderNo: 'RKZ20260306001',
-    materialCode: 'G01.BF33.085.S018',
-    materialName: '肖特BF33',
-    productType: '单抛片',
-    spec: '85*85*0.18',
-    unit: '片',
-    inboundQty: 550,
-    outboundQty: 50,
-    balanceQty: 500,
-    customer: '深圳鑫振华',
-    price: '引用价格',
-    receiver: '曾凡林',
-    outboundOperator: '詹越',
-    receiveDate: '2026/3/6',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
-  },
-  {
-    productionOrderNo: 'P0260306002',
-    inboundOrderNo: 'RKZ20260306002',
-    materialCode: 'G01.BF33.085.D040',
-    materialName: '肖特BF33',
-    productType: '双抛片',
-    spec: '85*85*0.4005',
-    unit: '片',
-    inboundQty: 1200,
-    outboundQty: 1000,
-    balanceQty: 200,
-    customer: '深圳鑫振华',
-    price: '引用价格',
-    receiver: '曾凡林',
-    outboundOperator: '詹越',
-    receiveDate: '2026/3/6',
-    returnStatus: true,
-    returnQty: 2,
-    returnOperator: '詹越',
-    returnDate: '2026/3/6'
+const buildOptions = (values: string[]) => {
+  return Array.from(new Set(values.map(value => String(value || '').trim()).filter(Boolean))).map(value => ({
+    label: value,
+    value
+  }))
+}
+
+const productTypeOptions = computed(() => buildOptions(tableData.value.map(item => item.productType)))
+
+const fetchCustomers = async () => {
+  try {
+    const res = await getCustomerList()
+    if (res.code === 200) {
+      customerOptions.value = (res.data || []).map((item: any) => ({
+        label: String(item.customer_name || item.name || '').trim(),
+        value: String(item.customer_code || item.customer_name || item.name || '').trim()
+      })).filter((item: { label: string; value: string }) => item.value)
+    }
+  } catch (error) {
+    console.error('获取客户列表失败', error)
   }
-])
+}
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const params: Record<string, string> = {}
+    if (queryForm.startDate) params.start_date = queryForm.startDate
+    if (queryForm.endDate) params.end_date = queryForm.endDate
+    if (queryForm.customer) params.customer_code = queryForm.customer
+    if (filterForm.productType) params.product_type = filterForm.productType
+    if (filterForm.spec) params.specification = filterForm.spec
+    if (filterForm.materialName) params.material_name = filterForm.materialName
+
+    const res = await productAvailableStock(params)
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        productionOrderNo: item.production_no || '',
+        inboundOrderNo: item.stock_in_no || '',
+        materialCode: item.material_code || '',
+        materialName: item.material_name || '',
+        productType: item.product_type || '',
+        spec: item.specification || '',
+        unit: item.unit || 'PCS',
+        inboundQty: item.stock_in_quantity || 0,
+        outboundQty: item.out_quantity || 0,
+        balanceQty: item.stock_quantity || 0,
+        customer: item.customer_code || '',
+        price: '0.00',
+        receiveDate: item.stock_in_date ? dayjs(item.stock_in_date).format('YYYY-MM-DD') : '',
+        returnStatus: false
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
+  }
+}
 
 onMounted(() => {
-  // 初始化日期
-  const now = new Date()
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
-  
-  queryForm.startDate = firstDay.toISOString()
-  queryForm.endDate = lastDay.toISOString()
-  
-  // 使用修正后的数据
-  tableData.value = fixedTableData.value
+  fetchCustomers()
+  fetchList()
 })
 
 const handleSearch = () => {
-  ElMessage.success('查询成功')
+  currentPage.value = 1
+  fetchList()
 }
 
-const handleFilterType = (type: string) => {
-  ElMessage.success(`已筛选${type === 'in' ? '入库' : '出库'}记录`)
-}
-
-const handlePrint = (type: string) => {
-  ElMessage.success(`正在打印${type === 'statement' ? '对账单' : '查询结果'}...`)
+const resetQuery = () => {
+  Object.assign(queryForm, {
+    startDate: '',
+    endDate: '',
+    queryType: 'product',
+    customer: '',
+    printTemplate1: '1',
+    printTemplate2: '1'
+  })
+  Object.assign(filterForm, {
+    productType: '',
+    spec: '',
+    materialName: '',
+    customerCode: '',
+    allowEditPrice: false
+  })
+  handleSearch()
 }
 
 const handleExport = () => {
@@ -326,39 +281,108 @@ const handleExport = () => {
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  handleSearch()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  handleSearch()
 }
 </script>
 
 <style scoped>
 .product-query-container {
   padding: 20px;
-}
-.query-area {
   background-color: #f5f7fa;
-  padding: 15px;
+  min-height: calc(100vh - 64px);
+}
+
+.styled-card {
+  box-shadow: 0 2px 12px 0 rgba(0, 21, 41, 0.08);
+  border-radius: 8px;
+}
+
+.page-title-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.query-section {
+  margin-bottom: 25px;
+  padding: 20px;
+  background-color: #fff;
   border-radius: 4px;
-  margin-bottom: 20px;
+  border: 1px solid #ebeef5;
 }
-.filter-area {
-  margin-bottom: 20px;
-}
-.pagination-container {
+
+.table-section {
   margin-top: 20px;
+}
+
+/* 统一 label 样式 */
+:deep(.el-form-item__label) {
+  font-weight: bold !important;
+  color: #606266;
+}
+
+.mt-20 {
+  margin-top: 20px;
+}
+
+.flex-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+@media screen and (max-width: 768px) {
+  .mobile-mt-20 {
+    margin-top: 10px;
+  }
+  .mobile-full-width {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-top: 10px;
+  }
+  .flex-end {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.low-stock {
+  color: #f56c6c;
+  font-weight: bold;
+}
+
+.pagination-container {
+  margin-top: 25px;
   display: flex;
   justify-content: flex-end;
 }
-:deep(.el-form-item) {
-  margin-bottom: 0;
-  margin-right: 10px;
+
+/* 移除表格滚动条 */
+:deep(.el-table__body-wrapper)::-webkit-scrollbar {
+  display: none;
 }
-.el-row {
-  margin-bottom: 15px;
-}
-.el-row:last-child {
-  margin-bottom: 0;
+:deep(.el-table__body-wrapper) {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 </style>

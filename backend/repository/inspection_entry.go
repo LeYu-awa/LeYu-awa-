@@ -23,14 +23,32 @@ func (r *InspectionEntryRepository) FindByDispatchNo(dispatchNo string) (*models
 	return &item, nil
 }
 
-func (r *InspectionEntryRepository) FindAll(dispatchNo string) ([]models.InspectionEntry, error) {
+func (r *InspectionEntryRepository) FindAll(dispatchNo, orderNo string) ([]models.InspectionEntry, error) {
 	var list []models.InspectionEntry
 	tx := r.DB.Model(&models.InspectionEntry{}).Order("inspection_id desc")
 	if dispatchNo != "" {
 		tx = tx.Where("dispatch_no = ?", dispatchNo)
 	}
+	if orderNo != "" {
+		tx = tx.Where("order_no = ?", orderNo)
+	}
 	err := tx.Find(&list).Error
 	return list, err
+}
+
+func (r *InspectionEntryRepository) ListByOrderNo(orderNo string) ([]models.InspectionEntry, error) {
+	var list []models.InspectionEntry
+	err := r.DB.Where("order_no = ?", orderNo).Order("inspection_id desc").Find(&list).Error
+	return list, err
+}
+
+func (r *InspectionEntryRepository) SumQualifiedByOrderNo(orderNo string) (int, error) {
+	var total int
+	err := r.DB.Model(&models.InspectionEntry{}).
+		Where("order_no = ?", orderNo).
+		Select("COALESCE(SUM(qualified_qty), 0)").
+		Scan(&total).Error
+	return total, err
 }
 
 func (r *InspectionEntryRepository) FindByID(id uint) (*models.InspectionEntry, error) {

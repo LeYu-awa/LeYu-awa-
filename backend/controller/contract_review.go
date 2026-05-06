@@ -18,8 +18,9 @@ func ListContractReview(c *gin.Context) {
 	purchaseOrderNo := c.Query("purchaseOrderNo")
 	customerName := c.Query("customerName")
 	isIssued := c.Query("isIssued")
+	isApproved := c.Query("isApproved")
 
-	list, err := contractReviewService.ListContractReviews(purchaseOrderNo, customerName, isIssued)
+	list, err := contractReviewService.ListContractReviews(purchaseOrderNo, customerName, isIssued, isApproved)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -45,6 +46,10 @@ func CreateContractReview(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
+	if err := normalizeContractReviewInput(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
 
 	item, err := contractReviewService.CreateContractReview(input)
 	if err != nil {
@@ -59,6 +64,10 @@ func UpdateContractReview(c *gin.Context) {
 	id := c.Param("id")
 	var input service.ContractReviewInput
 	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	if err := normalizeContractReviewInput(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}

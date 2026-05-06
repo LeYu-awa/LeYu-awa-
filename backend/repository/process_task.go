@@ -1,0 +1,309 @@
+package repository
+
+import (
+	"erp-new/backend/models"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+type ProcessTaskRepository struct {
+	DB *gorm.DB
+}
+
+type ProcessTaskListQuery struct {
+	Date              *time.Time
+	StartDate         *time.Time
+	EndDate           *time.Time
+	Status            string
+	ProductionOrderNo string
+}
+
+func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
+	return &ProcessTaskRepository{DB: db}
+}
+
+func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, planQty int, taskDate time.Time, routes []models.ProcessRoute, params map[string]string) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		var existing []models.ProcessTask
+		if err := tx.Where("production_order_no = ? AND process_code = ?", orderNo, processCode).Order("task_id asc").Find(&existing).Error; err != nil {
+			return err
+		}
+
+		routeBySequence := make(map[int]models.ProcessRoute, len(routes))
+		for _, rt := range routes {
+			routeBySequence[rt.Sequence] = rt
+		}
+
+		existingBySequence := make(map[int]models.ProcessTask, len(existing))
+		for _, task := range existing {
+			if _, ok := routeBySequence[task.Sequence]; !ok {
+				if task.DispatchStatus == "unplanned" || task.DispatchStatus == "pending" {
+					if err := tx.Where("task_id = ?", task.TaskID).Delete(&models.ProcessTask{}).Error; err != nil {
+						return err
+					}
+				}
+				continue
+			}
+
+			if prev, exists := existingBySequence[task.Sequence]; exists {
+				keep := prev
+				remove := task
+				if prev.DispatchStatus != "done" && task.DispatchStatus == "done" {
+					keep = task
+					remove = prev
+				}
+				existingBySequence[task.Sequence] = keep
+
+				if remove.DispatchStatus == "unplanned" || remove.DispatchStatus == "pending" {
+					if err := tx.Where("task_id = ?", remove.TaskID).Delete(&models.ProcessTask{}).Error; err != nil {
+						return err
+					}
+				}
+				continue
+			}
+
+			existingBySequence[task.Sequence] = task
+		}
+
+		for _, rt := range routes {
+			if current, ok := existingBySequence[rt.Sequence]; ok {
+				updates := map[string]interface{}{
+					"step_name":      rt.StepName,
+					"step_group":     rt.StepGroup,
+					"process_params": params[rt.StepName],
+				}
+				if current.DispatchStatus == "unplanned" || current.DispatchStatus == "pending" {
+					updates["plan_quantity"] = planQty
+				}
+				if current.TaskDate.IsZero() && !taskDate.IsZero() {
+					updates["task_date"] = taskDate
+					updates["dispatch_status"] = "pending"
+				}
+				if err := tx.Model(&models.ProcessTask{}).
+					Where("task_id = ?", current.TaskID).
+					Updates(updates).Error; err != nil {
+					return err
+				}
+				continue
+			}
+
+			storedTaskDate := taskDate
+			if storedTaskDate.IsZero() {
+				storedTaskDate = time.Now()
+			}
+
+			task := models.ProcessTask{
+				ProductionOrderNo: orderNo,
+				ProcessCode:       processCode,
+				Sequence:          rt.Sequence,
+				StepName:          rt.StepName,
+				StepGroup:         rt.StepGroup,
+				PlanQuantity:      planQty,
+				TaskDate:          storedTaskDate,
+				ProcessParams:     params[rt.StepName],
+				DispatchStatus: func() string {
+					if taskDate.IsZero() {
+						return "unplanned"
+					}
+					return "pending"
+				}(),
+			}
+			if err := tx.Create(&task).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (r *ProcessTaskRepository) ScheduleOrderTasks(orderNo string, date time.Time) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").
+		Updates(map[string]interface{}{
+			"task_date":       date,
+			"dispatch_status": "pending",
+			"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
+			"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
+		}).Error
+}
+
+func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.ProcessTask, error) {
+	var tasks []models.ProcessTask
+	tx := r.DB.Model(&models.ProcessTask{})
+	if query.ProductionOrderNo != "" {
+		tx = tx.Where("production_order_no = ?", query.ProductionOrderNo)
+	}
+	if query.Date != nil {
+		tx = tx.Where("task_date = ?", *query.Date)
+	} else {
+		if query.StartDate != nil {
+			tx = tx.Where("task_date >= ?", *query.StartDate)
+		}
+		if query.EndDate != nil {
+			tx = tx.Where("task_date <= ?", *query.EndDate)
+		}
+	}
+	if query.Status != "" {
+		tx = tx.Where("dispatch_status = ?", query.Status)
+	}
+	err := tx.Order("task_date asc").Order("sequence asc").Order("machine_name asc").Find(&tasks).Error
+	return tasks, err
+}
+
+func (r *ProcessTaskRepository) UpdateDispatch(id int, dispatchNo, shift, machine, operator string, when time.Time) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("task_id = ?", id).
+		Updates(map[string]interface{}{
+			"dispatch_status": "done",
+			"dispatch_no":     dispatchNo,
+			"dispatch_shift":  shift,
+			"machine_name":    machine,
+			"operator_name":   operator,
+			"dispatch_time":   when,
+		}).Error
+}
+
+func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.ProcessTask, error) {
+	var task models.ProcessTask
+	err := r.DB.Where("dispatch_no = ?", dispatchNo).First(&task).Error
+	return &task, err
+}
+
+func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, status string) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("dispatch_no = ?", dispatchNo).
+		Update("dispatch_status", status).Error
+}
+
+func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	updates := map[string]interface{}{}
+	if dispatchStatus == "unplanned" {
+		updates["dispatch_status"] = "unplanned"
+		if !planDate.IsZero() {
+			updates["task_date"] = planDate
+		}
+		if shift != "" {
+			updates["shift"] = shift
+		}
+		if machine != "" {
+			updates["machine_name"] = machine
+		}
+	} else {
+		if dispatchStatus == "pending" {
+			updates["dispatch_status"] = "pending"
+		}
+		if !planDate.IsZero() {
+			updates["task_date"] = planDate
+			updates["dispatch_status"] = "pending"
+		}
+		if shift != "" {
+			updates["shift"] = shift
+		}
+		if machine != "" {
+			updates["machine_name"] = machine
+		}
+	}
+	if planQty > 0 {
+		updates["plan_quantity"] = planQty
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("task_id = ?", id).
+		Updates(updates).Error
+}
+
+func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	var src models.ProcessTask
+	if err := r.DB.Where("task_id = ?", id).First(&src).Error; err != nil {
+		return err
+	}
+
+	clone := src
+	clone.TaskID = 0
+	clone.DispatchNo = ""
+	clone.DispatchShift = ""
+	clone.OperatorName = ""
+	clone.DispatchTime = nil
+
+	if planQty > 0 {
+		clone.PlanQuantity = planQty
+	}
+
+	if dispatchStatus == "unplanned" {
+		clone.DispatchStatus = "unplanned"
+		if !planDate.IsZero() {
+			clone.TaskDate = planDate
+		}
+		if shift != "" {
+			clone.Shift = shift
+		}
+		if machine != "" {
+			clone.MachineName = machine
+		}
+	} else {
+		clone.DispatchStatus = "pending"
+		if !planDate.IsZero() {
+			clone.TaskDate = planDate
+		}
+		if shift != "" {
+			clone.Shift = shift
+		}
+		if machine != "" {
+			clone.MachineName = machine
+		}
+	}
+
+	return r.DB.Create(&clone).Error
+}
+
+func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	var src models.ProcessTask
+	if err := r.DB.Where("task_id = ?", id).First(&src).Error; err != nil {
+		return err
+	}
+
+	if !planDate.IsZero() && shift != "" && machine != "" {
+		var matched models.ProcessTask
+		err := r.DB.
+			Where("production_order_no = ? AND sequence = ? AND task_date = ? AND shift = ? AND machine_name = ? AND dispatch_status <> ?",
+				src.ProductionOrderNo, src.Sequence, planDate, shift, machine, "done").
+			Order("task_id asc").
+			First(&matched).Error
+		if err == nil {
+			return r.UpdateTaskSchedule(matched.TaskID, planDate, planQty, shift, machine, dispatchStatus)
+		}
+		if err != nil && err != gorm.ErrRecordNotFound {
+			return err
+		}
+	}
+
+	return r.CloneTaskWithSchedule(id, planDate, planQty, shift, machine, dispatchStatus)
+}
+
+func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) error {
+	if orderNo != "" {
+		r.DB.Model(&models.ProcessTask{}).
+			Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").
+			Updates(map[string]interface{}{
+				"task_date":       date,
+				"dispatch_status": "pending",
+				"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
+				"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
+			})
+	}
+
+	tx := r.DB.Model(&models.ProcessTask{}).
+		Where("task_date = ?", date).
+		Where("dispatch_status <> ?", "done")
+	if orderNo != "" {
+		tx = tx.Where("production_order_no = ?", orderNo)
+	}
+	return tx.Updates(map[string]interface{}{
+		"dispatch_status": "pending",
+		"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
+		"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
+	}).Error
+}

@@ -9,20 +9,28 @@
       <div class="login-tabs">
         <div 
           class="tab-item" 
-          :class="{ active: loginMode === 'admin' }"
-          @click="loginMode = 'admin'"
+          :class="{ active: loginMode === 'admin' && !isRegister }"
+          @click="loginMode = 'admin'; isRegister = false"
         >
           管理员登录
         </div>
         <div 
           class="tab-item" 
-          :class="{ active: loginMode === 'user' }"
-          @click="loginMode = 'user'"
+          :class="{ active: loginMode === 'user' && !isRegister }"
+          @click="loginMode = 'user'; isRegister = false"
         >
           用户登录
         </div>
+        <div 
+          class="tab-item" 
+          :class="{ active: isRegister }"
+          @click="isRegister = true; loginMode = 'user'"
+        >
+          用户注册
+        </div>
       </div>
-      <el-form ref="loginFormRef" :model="loginForm" :rules="rules" class="login-form">
+      
+      <el-form v-if="!isRegister" ref="loginFormRef" :model="loginForm" :rules="rules" class="login-form">
         <el-form-item prop="username">
           <el-input 
             v-model="loginForm.username" 
@@ -45,6 +53,53 @@
         <div class="btn-group">
           <el-button type="primary" size="large" class="btn-login" :loading="loading" @click="handleLogin">
             {{ loginMode === 'admin' ? '管理员登录' : '用户登录' }}
+          </el-button>
+        </div>
+      </el-form>
+
+      <!-- 注册表单 -->
+      <el-form v-else ref="registerFormRef" :model="registerForm" :rules="registerRules" class="login-form">
+        <el-form-item prop="username">
+          <el-input 
+            v-model="registerForm.username" 
+            placeholder="请输入用户名"
+            size="large"
+            :prefix-icon="User"
+          />
+        </el-form-item>
+        <el-form-item prop="password">
+          <el-input 
+            v-model="registerForm.password" 
+            type="password" 
+            placeholder="请输入密码"
+            size="large"
+            show-password
+            :prefix-icon="Lock"
+          />
+        </el-form-item>
+        <el-form-item prop="confirmPassword">
+          <el-input 
+            v-model="registerForm.confirmPassword" 
+            type="password" 
+            placeholder="请确认密码"
+            size="large"
+            show-password
+            :prefix-icon="Lock"
+          />
+        </el-form-item>
+        <el-form-item prop="teamId">
+          <el-select v-model="registerForm.teamId" placeholder="请选择所属身份/组别" size="large" style="width: 100%" @focus="fetchTeams">
+            <el-option
+              v-for="team in teams"
+              :key="team.team_id"
+              :label="team.team_name"
+              :value="team.team_id"
+            />
+          </el-select>
+        </el-form-item>
+        <div class="btn-group">
+          <el-button type="success" size="large" class="btn-login" :loading="loading" @click="handleRegister">
+            立即注册
           </el-button>
         </div>
       </el-form>
@@ -71,24 +126,65 @@ import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '../../stores/user'
+import { register, getPublicTeamList } from '@/api/user'
 
 const router = useRouter()
 const { locale } = useI18n()
 const userStore = useUserStore()
 const loginFormRef = ref<FormInstance>()
+const registerFormRef = ref<FormInstance>()
 const loading = ref(false)
 const currentLocale = ref(localStorage.getItem('language') || 'zh-CN')
 const loginMode = ref('admin') // 'admin' | 'user'
+const isRegister = ref(false)
+const teams = ref<any[]>([])
 
 const loginForm = reactive({
   username: '',
   password: ''
 })
 
+const registerForm = reactive({
+  username: '',
+  password: '',
+  confirmPassword: '',
+  teamId: '' as number | string
+})
+
 const rules = reactive<FormRules>({
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 })
+
+const registerRules = reactive<FormRules>({
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  confirmPassword: [
+    { required: true, message: '请确认密码', trigger: 'blur' },
+    {
+      validator: (_rule: any, value: string, callback: any) => {
+        if (value !== registerForm.password) {
+          callback(new Error('两次输入密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
+  ],
+  teamId: [{ required: true, message: '请选择身份/组别', trigger: 'change' }]
+})
+
+const fetchTeams = async () => {
+  try {
+    const res = await getPublicTeamList()
+    if (res.code === 200) {
+      teams.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取班组失败', error)
+  }
+}
 
 const changeLanguage = () => {
   locale.value = currentLocale.value
@@ -111,9 +207,10 @@ const updateRules = () => {
 onMounted(() => {
   if (userStore.token) {
     userStore.getUserInfo()
-    router.push('/')
+    router.push('/home')
   }
   updateRules()
+  fetchTeams()
 })
 
 const handleLogin = async () => {
@@ -123,19 +220,40 @@ const handleLogin = async () => {
     if (valid) {
       loading.value = true
       try {
-        // 在实际项目中，这里可以将 loginMode 传递给后端
-        // 目前为了演示，我们在控制台打印当前登录模式
-        console.log('Current Login Mode:', loginMode.value)
-        
-        await userStore.login({
-          ...loginForm,
-          // 如果后端支持 login_type 参数，可以解开下面这行
-          // login_type: loginMode.value
-        })
+        await userStore.login(loginForm)
         ElMessage.success(`${loginMode.value === 'admin' ? '管理员' : '用户'}登录成功`)
-        router.push('/')
+        router.push('/home')
       } catch (error: any) {
         ElMessage.error(error.message || '登录失败')
+      } finally {
+        loading.value = false
+      }
+    }
+  })
+}
+
+const handleRegister = async () => {
+  if (!registerFormRef.value) return
+  await registerFormRef.value.validate(async (valid) => {
+    if (valid) {
+      loading.value = true
+      try {
+        const payload = {
+          username: registerForm.username,
+          password: registerForm.password,
+          team_id: Number(registerForm.teamId)
+        }
+        const res = await register(payload)
+        if (res.code === 200) {
+          ElMessage.success('注册成功，请登录')
+          isRegister.value = false
+          loginForm.username = registerForm.username
+          loginForm.password = ''
+        } else {
+          ElMessage.error(res.message || '注册失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '注册报错')
       } finally {
         loading.value = false
       }
@@ -148,8 +266,36 @@ const handleLogin = async () => {
 .login-container {
   height: 100vh;
   width: 100%;
-  background: url('https://pic2.zhimg.com/v2-8a3f4e5b9c1d2e3f4a5b6c7d8e9f0a1.jpg') center/cover no-repeat;
   position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(64, 128, 191, 0.32) 0, rgba(64, 128, 191, 0) 24%),
+    radial-gradient(circle at 82% 14%, rgba(37, 99, 235, 0.25) 0, rgba(37, 99, 235, 0) 26%),
+    linear-gradient(135deg, #0f172a 0%, #173a63 40%, #e9f1fb 40%, #f8fbff 100%);
+}
+
+.login-container::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 42%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.04) 0,
+      rgba(255, 255, 255, 0.04) 12px,
+      transparent 12px,
+      transparent 26px
+    );
+  pointer-events: none;
+}
+
+.login-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.1) 34%, transparent 52%);
+  pointer-events: none;
 }
 
 .login-box {
@@ -162,6 +308,7 @@ const handleLogin = async () => {
   padding: 40px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   backdrop-filter: blur(10px);
+  z-index: 1;
 }
 
 .login-tabs {
@@ -280,5 +427,29 @@ const handleLogin = async () => {
   margin-top: 15px;
   font-size: 12px;
   color: #d1d5db;
+}
+
+@media (max-width: 768px) {
+  .login-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(circle at top, rgba(64, 128, 191, 0.3), transparent 42%),
+      linear-gradient(180deg, #102038 0%, #173a63 45%, #edf3fb 100%);
+  }
+
+  .login-container::after {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.2) 0%, transparent 40%);
+  }
+
+  .login-box {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(100%, 420px);
+    padding: 28px 24px;
+  }
 }
 </style>

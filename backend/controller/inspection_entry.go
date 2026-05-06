@@ -10,8 +10,15 @@ import (
 
 var inspectionEntryService *service.InspectionEntryService
 
-func InitInspectionEntryService(repo *repository.InspectionEntryRepository) {
-	inspectionEntryService = service.NewInspectionEntryService(repo)
+func InitInspectionEntryService(
+	repo *repository.InspectionEntryRepository,
+	taskRepo *repository.ProcessTaskRepository,
+	orderRepo *repository.ProductionOrderRepository,
+	stockInRepo *repository.ProductStockInRepository,
+	dispatchRepo *repository.DispatchRepository,
+	employeeRepo *repository.EmployeeRepository,
+) {
+	inspectionEntryService = service.NewInspectionEntryService(repo, taskRepo, orderRepo, stockInRepo, dispatchRepo, employeeRepo)
 }
 
 func GetInspectionDispatch(c *gin.Context) {
@@ -26,7 +33,8 @@ func GetInspectionDispatch(c *gin.Context) {
 
 func ListInspectionEntries(c *gin.Context) {
 	dispatchNo := c.Query("dispatchNo")
-	list, err := inspectionEntryService.List(dispatchNo)
+	orderNo := c.Query("orderNo")
+	list, err := inspectionEntryService.List(dispatchNo, orderNo)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

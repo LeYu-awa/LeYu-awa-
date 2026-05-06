@@ -7,11 +7,28 @@ interface UserInfo {
   username: string
   role_id: number
   role_name?: string
+  role?: {
+    role_id: number
+    role_name: string
+    description: string
+  }
+}
+
+const readStoredUserInfo = (): UserInfo | null => {
+  const raw = localStorage.getItem('userInfo')
+  if (!raw) return null
+
+  try {
+    return JSON.parse(raw) as UserInfo
+  } catch {
+    localStorage.removeItem('userInfo')
+    return null
+  }
 }
 
 export const useUserStore = defineStore('user', () => {
   const token = ref(localStorage.getItem('token') || '')
-  const userInfo = ref<UserInfo | null>(JSON.parse(localStorage.getItem('userInfo') || 'null'))
+  const userInfo = ref<UserInfo | null>(readStoredUserInfo())
 
   const login = async (loginData: { username: string; password: string }) => {
     // 调用真实接口
@@ -36,10 +53,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   const getUserInfo = () => {
-    const info = localStorage.getItem('userInfo')
-    if (info) {
-      userInfo.value = JSON.parse(info)
-    }
+    userInfo.value = readStoredUserInfo()
   }
 
   return {

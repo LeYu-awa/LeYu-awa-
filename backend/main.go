@@ -37,10 +37,18 @@ func main() {
 	userService := service.NewUserService(userRepo)
 	controller.InitUserService(userService)
 
+	roleRepo := repository.NewRoleRepository(global.DB)
+	permissionRepo := repository.NewPermissionRepository(global.DB)
+	controller.InitRoleService(roleRepo, permissionRepo)
+
 	customerRepo := repository.NewCustomerRepository(global.DB)
 	customerService := service.NewCustomerService(customerRepo)
 	controller.InitCustomerService(customerRepo)
 	_ = customerService
+
+	productRepo := repository.NewProductRepository(global.DB)
+	productService := service.NewProductService(productRepo)
+	controller.InitProductService(productRepo)
 
 	teamRepo := repository.NewTeamRepository(global.DB)
 	controller.InitTeamService(teamRepo)
@@ -57,6 +65,20 @@ func main() {
 	dispatchRepo := repository.NewDispatchRepository(global.DB)
 	controller.InitDispatchService(dispatchRepo)
 
+	processRouteRepo := repository.NewProcessRouteRepository(global.DB)
+	controller.InitProcessRouteService(processRouteRepo)
+
+	processTaskRepo := repository.NewProcessTaskRepository(global.DB)
+	processParamRepo := repository.NewProcessParamRepository(global.DB)
+	processScheduleMachineRepo := repository.NewProcessScheduleMachineRepository(global.DB)
+	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
+	controller.InitProcessScheduleService(processTaskRepo, processScheduleMachineRepo)
+
+	processCatalogRepo := repository.NewProcessCatalogRepository(global.DB)
+	controller.InitProcessCatalogService(processCatalogRepo)
+
+	controller.InitProcessParamService(processParamRepo)
+
 	statisticRepo := repository.NewStatisticRepository(global.DB)
 	controller.InitStatisticService(statisticRepo)
 
@@ -66,7 +88,7 @@ func main() {
 
 	productionOrderRepo := repository.NewProductionOrderRepository(global.DB)
 	inspectionEntryRepo := repository.NewInspectionEntryRepository(global.DB)
-	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo)
+	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, customerService, productService)
 	controller.InitProductionOrderService(productionOrderService)
 
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)
@@ -80,13 +102,23 @@ func main() {
 	contractReviewRepo := repository.NewContractReviewRepository(global.DB)
 	controller.InitContractReviewService(contractReviewRepo)
 
-	controller.InitInspectionEntryService(inspectionEntryRepo)
+	controller.InitInspectionEntryService(inspectionEntryRepo, processTaskRepo, productionOrderRepo, productStockInRepo, dispatchRepo, employeeRepo)
 
-	materialRecordRepo := repository.NewMaterialRecordRepository(global.DB)
-	controller.InitMaterialRecordService(materialRecordRepo)
+	materialInventoryRepo := repository.NewMaterialInventoryRepository(global.DB)
+	materialInventoryService := service.NewMaterialInventoryService(materialInventoryRepo)
+	controller.InitMaterialInventoryService(materialInventoryService)
 
 	salesStatementRepo := repository.NewSalesStatementRepository(global.DB)
 	controller.InitSalesStatementService(salesStatementRepo)
+
+	customerPriceRepo := repository.NewCustomerPriceRepository(global.DB)
+	controller.InitCustomerPriceService(customerPriceRepo)
+
+	supplierRepo := repository.NewSupplierRepository(global.DB)
+	controller.InitSupplierService(supplierRepo)
+
+	equipmentRepo := repository.NewEquipmentRepository(global.DB)
+	controller.InitEquipmentService(equipmentRepo)
 
 	r := gin.Default()
 	routes.InitRoutes(r)

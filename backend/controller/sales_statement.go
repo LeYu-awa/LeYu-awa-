@@ -27,3 +27,25 @@ func ListSalesStatement(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
 }
+
+type SummaryStatementInput struct {
+	CustomerName string `json:"customerName" binding:"required"`
+	StartDate    string `json:"startDate" binding:"required"`
+	EndDate      string `json:"endDate" binding:"required"`
+}
+
+func SummarySalesStatement(c *gin.Context) {
+	var input SummaryStatementInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "参数错误: " + err.Error()})
+		return
+	}
+
+	err := salesStatementService.GenerateSummary(input.CustomerName, input.StartDate, input.EndDate)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "汇总失败: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "汇总成功"})
+}

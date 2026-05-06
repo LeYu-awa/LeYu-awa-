@@ -7,6 +7,8 @@ export interface ContractReviewPayload {
   processCode: string
   quantity: number
   customerMaterialNo: string
+  productId: number
+  productCode: string
   productName: string
   productSpec: string
   productDesc: string
@@ -29,7 +31,7 @@ export interface ContractReviewPayload {
   deliveryDate: string
 }
 
-export function contractReviewList(params: { purchaseOrderNo?: string; customerName?: string; isIssued?: string }) {
+export function contractReviewList(params: { purchaseOrderNo?: string; customerName?: string; isIssued?: string; isApproved?: string }) {
   return request({
     url: '/api/contract_review',
     method: 'get',

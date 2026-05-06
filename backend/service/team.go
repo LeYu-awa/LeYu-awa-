@@ -43,3 +43,7 @@ func (s *TeamService) CreateTeam(input CreateTeamInput) (*models.Team, error) {
 	}
 	return team, nil
 }
+
+func (s *TeamService) DeleteTeam(id uint) error {
+	return s.repo.Delete(id)
+}

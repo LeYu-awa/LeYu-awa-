@@ -1,0 +1,127 @@
+package service
+
+import (
+	"erp-new/backend/repository"
+	"time"
+)
+
+func parseDateOnly(value string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02", value, time.Local)
+}
+
+type ProcessTaskService struct {
+	repo      *repository.ProcessTaskRepository
+	routeRepo *repository.ProcessRouteRepository
+	paramRepo *repository.ProcessParamRepository
+}
+
+func NewProcessTaskService(repo *repository.ProcessTaskRepository, routeRepo *repository.ProcessRouteRepository, paramRepo *repository.ProcessParamRepository) *ProcessTaskService {
+	return &ProcessTaskService{repo: repo, routeRepo: routeRepo, paramRepo: paramRepo}
+}
+
+type GenerateTaskInput struct {
+	ProductionOrderNo string `json:"production_order_no"`
+	ProcessCode       string `json:"process_code"`
+	PlanQuantity      int    `json:"plan_quantity"`
+	TaskDate          string `json:"task_date"`
+}
+
+func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
+	routes, err := s.routeRepo.ListByProcessCode(input.ProcessCode)
+	if err != nil {
+		return err
+	}
+
+	paramsMap := map[string]string{}
+	values, _ := s.paramRepo.ListValues(input.ProcessCode)
+	byStep := map[string]map[string]string{}
+	for _, v := range values {
+		if _, ok := byStep[v.StepName]; !ok {
+			byStep[v.StepName] = map[string]string{}
+		}
+		byStep[v.StepName][v.ParamField] = v.ParamValue
+	}
+	for step, kv := range byStep {
+		buf := "{"
+		i := 0
+		for k, val := range kv {
+			if i > 0 {
+				buf += ","
+			}
+			buf += `"` + k + `":"` + val + `"`
+			i++
+		}
+		buf += "}"
+		paramsMap[step] = buf
+	}
+
+	var d time.Time
+	if input.TaskDate != "" {
+		t, parseErr := parseDateOnly(input.TaskDate)
+		if parseErr == nil {
+			d = t
+		}
+	}
+	return s.repo.GenerateFromRoutes(input.ProductionOrderNo, input.ProcessCode, input.PlanQuantity, d, routes, paramsMap)
+}
+
+type ProcessTaskQuery struct {
+	Date              string
+	StartDate         string
+	EndDate           string
+	Status            string
+	ProductionOrderNo string
+}
+
+func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
+	repoQuery := repository.ProcessTaskListQuery{
+		Status:            query.Status,
+		ProductionOrderNo: query.ProductionOrderNo,
+	}
+
+	if query.Date != "" {
+		if t, err := parseDateOnly(query.Date); err == nil {
+			repoQuery.Date = &t
+		}
+		return s.repo.List(repoQuery)
+	}
+
+	if query.StartDate != "" {
+		if t, err := parseDateOnly(query.StartDate); err == nil {
+			repoQuery.StartDate = &t
+		}
+	}
+	if query.EndDate != "" {
+		if t, err := parseDateOnly(query.EndDate); err == nil {
+			repoQuery.EndDate = &t
+		}
+	}
+
+	return s.repo.List(repoQuery)
+}
+
+func (s *ProcessTaskService) Dispatch(id int, dispatchNo, shift, machine, operator string) error {
+	return s.repo.UpdateDispatch(id, dispatchNo, shift, machine, operator, time.Now())
+}
+
+func (s *ProcessTaskService) Save(items []struct {
+	TaskID         int
+	PlanDate       string
+	Quantity       int
+	Shift          string
+	MachineName    string
+	DispatchStatus string
+}) error {
+	for _, it := range items {
+		var d time.Time
+		if it.PlanDate != "" {
+			if t, err := parseDateOnly(it.PlanDate); err == nil {
+				d = t
+			}
+		}
+		if err := s.repo.UpdateTaskSchedule(it.TaskID, d, it.Quantity, it.Shift, it.MachineName, it.DispatchStatus); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -2,8 +2,11 @@ package middleware
 
 import (
 	"erp-new/backend/core"
-	"github.com/gin-gonic/gin"
+	"fmt"
 	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
 )
 
 func JWTAuth() gin.HandlerFunc {
@@ -30,5 +33,82 @@ func JWTAuth() gin.HandlerFunc {
 		c.Set("username", claims.Username)
 		c.Set("role_id", claims.RoleID)
 		c.Next()
+	}
+}
+
+func AdminOnly() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		roleID, exists := c.Get("role_id")
+		normalizedRoleID, ok := normalizeRoleID(roleID)
+		if !exists || !ok || normalizedRoleID != 1 {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Admin access required"})
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func normalizeRoleID(value any) (uint, bool) {
+	switch v := value.(type) {
+	case uint:
+		return v, true
+	case uint8:
+		return uint(v), true
+	case uint16:
+		return uint(v), true
+	case uint32:
+		return uint(v), true
+	case uint64:
+		return uint(v), true
+	case int:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case int8:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case int16:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case int32:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case int64:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case float32:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case float64:
+		if v < 0 {
+			return 0, false
+		}
+		return uint(v), true
+	case string:
+		parsed, err := strconv.ParseUint(v, 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		return uint(parsed), true
+	case fmt.Stringer:
+		parsed, err := strconv.ParseUint(v.String(), 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		return uint(parsed), true
+	default:
+		return 0, false
 	}
 }

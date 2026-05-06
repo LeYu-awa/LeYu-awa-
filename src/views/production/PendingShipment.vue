@@ -2,14 +2,12 @@
   <div class="pending-shipment-container">
     <!-- 上半部分：待发货明细（延期未交货） -->
     <el-card class="mb-20">
-      <template #header>
-        <div class="card-header">
-          <div class="header-left">
-            <span class="title">待发货明细</span>
-            <el-tag type="danger" effect="plain" class="ml-10">显示延期未交货的产品</el-tag>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">
+          待发货明细
+          <el-tag type="danger" effect="plain" style="margin-left: 10px; font-weight: normal;">显示所有未完成订单明细</el-tag>
         </div>
-      </template>
+      </div>
       
       <el-table 
         :data="overdueList" 
@@ -20,7 +18,7 @@
       >
         <el-table-column prop="deliveryDate" label="交货日期" width="150" sortable>
           <template #default="scope">
-            <span class="text-danger">{{ scope.row.deliveryDate }}</span>
+            <span :class="{ 'text-danger': isOverdue(scope.row.deliveryDate) }">{{ scope.row.deliveryDate }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="customerName" label="客户名称" width="180" />
@@ -43,14 +41,16 @@
 
     <!-- 下半部分：今日交货明细 -->
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <div class="header-left">
-            <span class="title">今日交货明细</span>
-            <el-tag type="success" effect="plain" class="ml-10">{{ currentDate }}</el-tag>
-          </div>
+      <div class="page-title-container">
+        <div class="page-title">
+          今日交货明细
+          <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ selectedDateDisplay }}</el-tag>
         </div>
-      </template>
+        <div style="margin: 10px 0;">
+          <el-date-picker v-model="selectedDate" type="date" placeholder="选择交期" format="YYYY/MM/DD" value-format="YYYY-MM-DD" style="margin-right: 10px;" />
+          <el-button type="primary" @click="fetchList(selectedDate)">查询</el-button>
+        </div>
+      </div>
 
       <el-table 
         :data="todayList" 
@@ -81,57 +81,84 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { pendingShipment, markShipment } from '@/api/production'
+import dayjs from 'dayjs'
 
 const router = useRouter()
-const currentDate = new Date().toLocaleDateString()
 
-// 延期未交货数据
-const overdueList = ref([
-  {
-    deliveryDate: '2025-01-31',
-    customerName: 'POOR00048769',
-    productionOrderNo: 'PN25010001',
-    contractNo: 'CON2025001',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17',
-    quantity: 2000
-  },
-  {
-    deliveryDate: '2025-02-15',
-    customerName: 'POOR00048770',
-    productionOrderNo: 'PN25020002',
-    contractNo: 'CON2025002',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17',
-    quantity: 1000
-  }
-])
+const overdueList = ref<any[]>([])
+const todayList = ref<any[]>([])
+const loading = ref(false)
+const selectedDate = ref<string | undefined>(dayjs().format('YYYY-MM-DD'))
+const selectedDateDisplay = computed(() => selectedDate.value ? dayjs(selectedDate.value).format('YYYY/MM/DD') : '')
 
-// 今日交货数据
-const todayList = ref([
-  {
-    deliveryDate: currentDate, // 动态显示今天
-    customerName: '上海高施',
-    productionOrderNo: 'PN26030001',
-    contractNo: 'CON2026001',
-    productName: 'BF33单抛片',
-    productSpec: '85*85*0.17'
+const isOverdue = (dateStr: string) => {
+  if (!dateStr) return false
+  return dayjs(dateStr).isBefore(dayjs(), 'day')
+}
+
+const fetchList = async (date?: string) => {
+  loading.value = true
+  try {
+    const res = await pendingShipment(date)
+    if (res.code === 200) {
+      const data = res.data || {}
+      
+      overdueList.value = (data.overdueList || []).map((item: any) => ({
+        deliveryDate: item.deliveryDate || '',
+        customerName: item.customerName || '未知客户',
+        productionOrderNo: item.productionOrderNo || '',
+        contractNo: item.contractNo || '',
+        productName: item.productName || '',
+        productSpec: item.productSpec || '',
+        quantity: item.quantity || 0
+      }))
+
+      todayList.value = (data.todayList || []).map((item: any) => ({
+        deliveryDate: item.deliveryDate || '',
+        customerName: item.customerName || '未知客户',
+        productionOrderNo: item.productionOrderNo || '',
+        contractNo: item.contractNo || '',
+        productName: item.productName || '',
+        productSpec: item.productSpec || '',
+        quantity: item.quantity || 0
+      }))
+    } else {
+      ElMessage.error(res.message || '获取待发货数据失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取待发货数据报错')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+onMounted(() => {
+  fetchList(selectedDate.value)
+})
 
 const handleOrderClick = (row: any) => {
-  // 跳转到生产排程计划页面查看详情
   router.push({
     path: '/production/plan',
     query: { orderNo: row.productionOrderNo }
   })
 }
 
-const handleShip = (row: any) => {
-  ElMessage.success(`订单 ${row.productionOrderNo} 已标记为发货`)
+const handleShip = async (row: any) => {
+  try {
+    const res = await markShipment({ productionOrderNo: row.productionOrderNo })
+    if (res.code === 200) {
+      ElMessage.success(`订单 ${row.productionOrderNo} 已标记为发货`)
+      fetchList(selectedDate.value) // 刷新列表，保持当前选择的交期
+    } else {
+      ElMessage.error(res.message || '发货标记失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '发货操作报错')
+  }
 }
 </script>
 

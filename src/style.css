@@ -16,9 +16,64 @@ body {
   width: 100%;
   height: 100vh;
   overflow: hidden; /* MainLayout handles scrolling */
+  background-color: #fff; /* 确保最底层 body 也是纯白 */
 }
 
 #app {
   width: 100%;
   height: 100%;
+  background-color: #fff; /* 确保 app 层也是纯白 */
+}
+
+/* 全局覆盖 el-card 样式，实现无缝平铺效果 */
+.el-main > div > .el-card,
+.el-main > .el-card,
+.el-main .el-card {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+/* 全局覆盖各个页面的 container 的内边距，实现真正的平铺 */
+.el-main > div[class$="-container"] {
+  padding: 0px 20px 20px 20px !important; /* 取消顶部内边距，让标题紧贴顶部横线 */
+  margin: 0 !important;
+  background-color: #fff !important; /* 强制背景为白色，消除双色问题 */
+  min-height: 100%;
+  height: auto; /* 允许高度随内容自动撑开，避免超长内容超出白色背景 */
+  box-sizing: border-box; /* 确保 padding 不会撑破宽度 */
+}
+
+/* 顶部无缝连接后的标题间距调整 */
+.el-main > div[class$="-container"] > .el-card > div:first-child > .page-title,
+.el-main > div[class$="-container"] > .el-card > .form-wrapper > .page-title,
+.el-main > div[class$="-container"] > .el-card > .page-title-container {
+  margin-top: 15px !important;
+}
+
+/* 全局页面标题样式（带蓝色竖线） */
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
+  margin-top: 15px;
+  margin-bottom: 25px;
+  padding-left: 12px;
+  border-left: 5px solid #409EFF;
+  line-height: 1.2;
+}
+
+/* 如果标题行有操作按钮，使用这个容器包裹 */
+.page-title-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 15px;
+  margin-bottom: 25px;
+}
+
+.page-title-container .page-title {
+  margin-top: 0;
+  margin-bottom: 0;
 }

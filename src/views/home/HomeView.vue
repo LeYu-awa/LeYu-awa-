@@ -1,37 +1,25 @@
 <template>
   <div class="home-container">
     <el-row :gutter="8">
-      <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
-          <template #header>
-            <div class="card-header">
-              <span>今日销售额</span>
-            </div>
-          </template>
+      <el-col :xs="24" :sm="8">
+        <el-card shadow="always" class="stat-card box-shadow">
+          <div class="page-title">今日销售额</div>
           <div class="stat-value">
             {{ item.sales_amount || 0 }}
           </div>
         </el-card>
       </el-col>
-      <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
-          <template #header>
-            <div class="card-header">
-              <span>今日销售笔数</span>
-            </div>
-          </template>
+      <el-col :xs="12" :sm="8" class="mobile-mt-8">
+        <el-card shadow="always" class="stat-card box-shadow">
+          <div class="page-title">今日销售笔数</div>
           <div class="stat-value">
             {{ item.sales_count || 0 }}
           </div>
         </el-card>
       </el-col>
-      <el-col :span="8">
-        <el-card shadow="hover" class="stat-card">
-          <template #header>
-            <div class="card-header">
-              <span>今日采购笔数</span>
-            </div>
-          </template>
+      <el-col :xs="12" :sm="8" class="mobile-mt-8">
+        <el-card shadow="always" class="stat-card box-shadow">
+          <div class="page-title">今日采购笔数</div>
           <div class="stat-value">
             {{ item.purchase_count || 0 }}
           </div>
@@ -39,12 +27,8 @@
       </el-col>
 
       <el-col :span="24" style="margin-top: 8px;">
-        <el-card shadow="hover" class="todo-card">
-          <template #header>
-            <div class="card-header">
-              <span>待办事项</span>
-            </div>
-          </template>
+        <el-card shadow="always" class="todo-card box-shadow">
+          <div class="page-title">待办事项</div>
           <div class="todo-grid">
             <div class="todo-item" @click="navigateTo('/stock/product_stock_in')">
               <el-statistic title="待入库" :value="item.stock_in_task_count || 0" />
@@ -65,11 +49,11 @@
         </el-card>
       </el-col>
 
-      <el-col :span="12" style="margin-top: 8px;">
+      <el-col :xs="24" :sm="12" style="margin-top: 8px;">
         <SalesTrend />
       </el-col>
 
-      <el-col :span="12" style="margin-top: 8px;">
+      <el-col :xs="24" :sm="12" style="margin-top: 8px;">
         <SalesGoods />
       </el-col>
     </el-row>
@@ -90,8 +74,8 @@ const item = ref<any>({})
 const list = async () => {
   loading.value = true
   try {
-    const data = await homeOverview()
-    item.value = data || {}
+    const resp = await homeOverview()
+    item.value = resp.data || resp || {}
   } catch (error) {
     console.error(error)
     // Mock data just in case API fails, to prevent empty ugly boxes if user just wants UI
@@ -126,7 +110,34 @@ onMounted(() => {
   --el-color-primary-light-8: #d3e5f8;
   --el-color-primary-light-9: #e6f1fc;
   --el-color-primary-dark-2: #3a5c7a;
+  overflow-y: auto;
+  height: 100%;
 }
+
+/* 隐藏滚动条线条 */
+.home-container::-webkit-scrollbar,
+.home-container :deep(.el-card__body)::-webkit-scrollbar,
+.home-container :deep(.el-scrollbar__wrap)::-webkit-scrollbar {
+  width: 0px !important;
+  height: 0px !important;
+  background: transparent !important;
+}
+
+.home-container {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.box-shadow {
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08) !important;
+  border: 1px solid #ebeef5 !important;
+  transition: all 0.3s;
+}
+
+.box-shadow:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+
 .stat-card {
   /* height: 100%; */
 }
@@ -149,6 +160,22 @@ onMounted(() => {
   border-right: 1px solid #f0f0f0;
   box-sizing: border-box;
   transition: all 0.3s;
+}
+
+@media screen and (max-width: 768px) {
+  .todo-item {
+    width: 33.33%;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .todo-item:nth-child(3n) {
+    border-right: none;
+  }
+  .mobile-mt-8 {
+    margin-top: 8px;
+  }
+  .stat-value {
+    font-size: 24px;
+  }
 }
 .todo-item:last-child {
   border-right: none;

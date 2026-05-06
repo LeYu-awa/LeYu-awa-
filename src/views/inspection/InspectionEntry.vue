@@ -1,179 +1,1184 @@
 <template>
-  <div class="inspection-entry-container">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>检验录入</span>
-          <el-button @click="router.back()">返回</el-button>
+  <div class="inspection-page">
+    <!-- 左侧主内容区 -->
+    <div class="main-content">
+      <div class="page-header">
+        <div class="header-left">
+          <div class="page-title">检测录入</div>
+          <div v-if="currentOrderNo" class="current-order">
+            当前订单：<el-tag type="primary">{{ currentOrderNo }}</el-tag>
+          </div>
         </div>
-      </template>
-
-      <div class="search-area mb-4">
-        <el-input
-          v-model="searchDispatchNo"
-          placeholder="请输入或扫描派工单号"
-          style="width: 300px; margin-right: 10px"
-          @keyup.enter="handleSearch"
-        >
-          <template #append>
-            <el-button :icon="Search" @click="handleSearch" />
-          </template>
-        </el-input>
+        <div class="header-right">
+          <el-button class="manual-entry-btn" icon="Plus" @click="showManualEntry">手动录入</el-button>
+        </div>
       </div>
 
-      <el-descriptions title="订单及派工信息" border v-if="currentDispatch" class="mb-4">
-        <el-descriptions-item label="派工单号">{{ currentDispatch.dispatchNo }}</el-descriptions-item>
-        <el-descriptions-item label="生产单号">{{ currentDispatch.orderNo }}</el-descriptions-item>
-        <el-descriptions-item label="产品名称">{{ currentDispatch.productName }}</el-descriptions-item>
-        <el-descriptions-item label="规格型号">{{ currentDispatch.specification }}</el-descriptions-item>
-        <el-descriptions-item label="派工数量">{{ currentDispatch.dispatchQuantity }}</el-descriptions-item>
-        <el-descriptions-item label="班组/人员">{{ currentDispatch.teamName }} / {{ currentDispatch.operatorName }}</el-descriptions-item>
-      </el-descriptions>
+      <!-- 派工任务选择 (当选中订单后显示) -->
+      <div v-if="currentOrderNo && orderTasks.length > 0" class="task-selector">
+        <div class="section-label">选择待检工序：</div>
+        <div class="task-tags">
+          <el-check-tag
+            v-for="task in orderTasks"
+            :key="task.dispatch_no"
+            :checked="currentDispatchNo === task.dispatch_no"
+            @change="selectTask(task)"
+            class="task-tag"
+          >
+            {{ task.step_name }} ({{ task.dispatch_no }})
+          </el-check-tag>
+        </div>
+      </div>
 
-      <el-divider v-if="currentDispatch" />
+      <!-- 报工单报表 UI (按照图片原型设计) -->
+      <div class="report-container" v-if="isInfoLoaded">
+        <div class="report-table">
+          <!-- 标题行 -->
+          <div class="report-row title-row">
+            <div class="report-cell full-width center">铜陵智芯半导体有限公司</div>
+          </div>
+          <!-- 第一行：工序与操作人 -->
+          <div class="report-row">
+            <div class="report-cell label">{{ dispatchInfo.processName }}</div>
+            <div class="report-cell label">操作人</div>
+            <div class="report-cell value">{{ dispatchInfo.operatorName }}</div>
+          </div>
+          <!-- 第二行：派工日期 -->
+          <div class="report-row">
+            <div class="report-cell label">派工日期</div>
+            <div class="report-cell value full-width">{{ dispatchInfo.dispatchDate }}</div>
+          </div>
+          <!-- 第三行：派工单号 -->
+          <div class="report-row">
+            <div class="report-cell label">派工单号</div>
+            <div class="report-cell value full-width">{{ dispatchInfo.dispatchNo }}</div>
+          </div>
+          <!-- 第四行：加工厚度 -->
+          <div class="report-row">
+            <div class="report-cell label">加工厚度</div>
+            <div class="report-cell value center">{{ dispatchInfo.thickness }}</div>
+            <div class="report-cell unit">mm</div>
+          </div>
+          <!-- 第五行：加工公差 -->
+          <div class="report-row">
+            <div class="report-cell label">加工公差</div>
+            <div class="report-cell value center">{{ dispatchInfo.tolerance }}</div>
+            <div class="report-cell unit">mm</div>
+          </div>
+          <!-- 第六行：扫描报工区 -->
+          <div class="report-row scan-row">
+            <div class="report-cell label">报工</div>
+            <div class="report-cell value full-width scan-cell">
+              <el-input
+                v-model="scanDispatchNo"
+                placeholder="扫描派工单号"
+                @keyup.enter="handleScan"
+                class="report-scan-input"
+              >
+                <template #prefix><el-icon><Search /></el-icon></template>
+              </el-input>
+            </div>
+          </div>
+          <!-- 第七行：检验数据表头 -->
+          <div class="report-row header-row">
+            <div class="report-cell">检验员</div>
+            <div class="report-cell">检验数量</div>
+            <div class="report-cell">合格数</div>
+            <div class="report-cell">合格率</div>
+            <div class="report-cell">不良品</div>
+          </div>
+          <!-- 第八行：检验数据录入 -->
+          <div class="report-row input-row">
+            <div class="report-cell">
+              <el-input v-model="entryForm.inspector" placeholder="姓名" class="no-border-input" />
+            </div>
+            <div class="report-cell">
+              <el-input-number v-model="entryForm.totalQty" :min="0" controls-position="right" class="report-number" @change="handleQtyChange" />
+            </div>
+            <div class="report-cell">
+              <el-input-number v-model="entryForm.qualifiedQty" :min="0" :max="entryForm.totalQty" controls-position="right" class="report-number" @change="handleQtyChange" />
+            </div>
+            <div class="report-cell">
+              <span class="pass-rate" :class="passRateStatus">{{ passRateDisplay }}</span>
+            </div>
+            <div class="report-cell">
+              <el-input v-model="entryForm.defects" placeholder="不良描述" class="no-border-input" />
+            </div>
+          </div>
+        </div>
 
-      <el-form
-        v-if="currentDispatch"
-        ref="inspectionFormRef"
-        :model="inspectionForm"
-        :rules="rules"
-        label-width="120px"
-        class="inspection-form"
-      >
-        <el-form-item label="检验结果" prop="result">
-          <el-radio-group v-model="inspectionForm.result">
-            <el-radio label="qualified">合格</el-radio>
-            <el-radio label="unqualified">不合格</el-radio>
-          </el-radio-group>
-        </el-form-item>
+        <div class="report-actions">
+          <el-button type="primary" size="large" @click="submitEntry" :loading="submitLoading">确认提交报工</el-button>
+          <el-button size="large" @click="resetForm">重置</el-button>
+        </div>
+      </div>
 
+      <div v-else-if="!currentOrderNo" class="empty-guide">
+        <el-empty description="请从右侧选择生产单号，或直接扫描派工单" />
+      </div>
+
+      <!-- 历史记录列表 -->
+      <div class="history-section" v-if="currentOrderNo">
+        <div class="section-title">
+          <el-icon><Clock /></el-icon>
+          <span>最近检验记录</span>
+        </div>
+        <el-table 
+          :data="historyList" 
+          border 
+          stripe 
+          size="large" 
+          class="history-table"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
+          :cell-style="{ textAlign: 'center' }"
+        >
+          <el-table-column prop="inspection_date" label="派工时间" width="110" />
+          <el-table-column prop="dispatch_no" label="派工单号" width="120" />
+          <el-table-column label="加工厚度" width="105">
+            <template #default="scope">
+              {{ extractParam(scope.row.process_params, '厚度') || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="加工公差" width="105">
+            <template #default="scope">
+              {{ extractParam(scope.row.process_params, '公差') || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="operator_name" label="检测员" width="87" />
+          <el-table-column label="检验数量" width="110">
+            <template #default="scope">
+              {{ (scope.row.qualified_qty || 0) + (scope.row.unqualified_qty || 0) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="qualified_qty" label="合格数" width="87" />
+          <el-table-column label="合格率" width="87">
+            <template #default="scope">
+              <span :class="getRateClass(scope.row.qualified_qty, (scope.row.qualified_qty || 0) + (scope.row.unqualified_qty || 0))">
+                {{ calculateRate(scope.row.qualified_qty, (scope.row.qualified_qty || 0) + (scope.row.unqualified_qty || 0)) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="不良率" width="90">
+            <template #default="scope">
+              <span class="text-danger">
+                {{ calculateDefectRate(scope.row.qualified_qty, (scope.row.qualified_qty || 0) + (scope.row.unqualified_qty || 0)) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="备注" min-width="87" show-overflow-tooltip />
+        </el-table>
+      </div>
+    </div>
+
+    <!-- 手动录入对话框 -->
+    <el-dialog
+      v-model="manualDialogVisible"
+      title="手动录入检测记录"
+      width="800px"
+      destroy-on-close
+    >
+      <el-form :model="manualForm" label-width="120px" :rules="manualRules" ref="manualFormRef">
+        <el-divider content-position="left">最近检验记录同款字段</el-divider>
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="合格数量" prop="qualifiedQty">
-              <el-input-number v-model="inspectionForm.qualifiedQty" :min="0" :max="currentDispatch.dispatchQuantity" style="width: 100%" />
+            <el-form-item label="派工时间" prop="inspectionDate">
+              <el-date-picker v-model="manualForm.inspectionDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="不合格数量" prop="unqualifiedQty">
-              <el-input-number v-model="inspectionForm.unqualifiedQty" :min="0" :max="currentDispatch.dispatchQuantity" style="width: 100%" />
+            <el-form-item label="派工单号" prop="dispatchNo">
+              <el-input v-model="manualForm.dispatchNo" placeholder="请输入派工单号" />
             </el-form-item>
           </el-col>
         </el-row>
 
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="inspectionForm.remark" type="textarea" placeholder="请输入检验备注" />
-        </el-form-item>
+        <el-divider content-position="left">工艺参数</el-divider>
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="加工厚度" prop="thickness">
+              <el-input v-model="manualForm.thickness" placeholder="mm">
+                <template #append>mm</template>
+              </el-input>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="加工公差" prop="tolerance">
+              <el-input v-model="manualForm.tolerance" placeholder="mm">
+                <template #append>mm</template>
+              </el-input>
+            </el-form-item>
+          </el-col>
+        </el-row>
 
-        <el-form-item>
-          <el-button type="primary" @click="submitForm(inspectionFormRef)">提交检验结果</el-button>
-          <el-button @click="resetForm">重置</el-button>
+        <el-divider content-position="left">检验结果</el-divider>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="检验员" prop="inspector">
+              <el-input v-model="manualForm.inspector" placeholder="必填" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="检验数量" prop="totalQty">
+              <el-input-number v-model="manualForm.totalQty" :min="0" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="合格数量" prop="qualifiedQty">
+              <el-input-number v-model="manualForm.qualifiedQty" :min="0" :max="manualForm.totalQty" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="不合格数">
+              <span class="text-danger" style="font-weight: bold; font-size: 18px">{{ manualUnqualifiedQty }}</span>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="合格率">
+              <span :class="manualPassRateStatus" style="font-weight: bold; font-size: 18px">{{ manualPassRateDisplay }}</span>
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="不良率">
+              <span class="text-danger" style="font-weight: bold; font-size: 18px">{{ manualDefectRateDisplay }}</span>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item label="备注(不合格原因)">
+          <el-checkbox-group v-model="manualForm.defectReasons" class="defect-reason-group">
+            <el-checkbox
+              v-for="reason in defectReasonOptions"
+              :key="reason"
+              :label="reason"
+              border
+              class="defect-reason-option"
+            >
+              {{ reason }}
+            </el-checkbox>
+          </el-checkbox-group>
         </el-form-item>
       </el-form>
+      <template #footer>
+        <el-button @click="manualDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitManualEntry" :loading="submitLoading">提交记录</el-button>
+      </template>
+    </el-dialog>
 
-      <el-empty v-else description="请先查询派工单号" />
-    </el-card>
+    <!-- 右侧侧边栏：生产单号列表 -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="search-title">生产单号检索</div>
+        <el-input
+          v-model="orderSearch"
+          placeholder="请输入生产单号查询..."
+          prefix-icon="Search"
+          clearable
+          class="sidebar-search-input"
+        />
+      </div>
+      <div class="order-list" v-loading="orderLoading">
+        <div
+          v-for="order in orderList"
+          :key="order.production_no"
+          class="order-item"
+          :class="{ active: currentOrderNo === order.production_no }"
+          @click="selectOrder(order.production_no)"
+        >
+          <div class="order-no">{{ order.production_no }}</div>
+          <div class="order-info">
+            <span class="product-name">{{ order.product_name }}</span>
+            <span class="qty-tag">数量: {{ order.quantity }}</span>
+          </div>
+        </div>
+        <el-empty v-if="!orderLoading && orderList.length === 0" description="暂无匹配订单" :image-size="80" />
+      </div>
+      <div v-if="orderTotal > 0" class="sidebar-pagination">
+        <div class="sidebar-pagination-summary">
+          <el-input
+            v-model="orderJumpPageInput"
+            size="small"
+            class="sidebar-page-input"
+            placeholder="页码"
+            @keyup.enter="jumpToOrderPage"
+            @blur="syncOrderJumpPageInput"
+          />
+          <span>/{{ orderPageCount }} 页</span>
+          <el-button size="small" type="primary" plain @click="jumpToOrderPage">跳转</el-button>
+        </div>
+        <div v-if="orderPageCount > 1" class="sidebar-pagination-actions">
+          <el-button size="small" text :disabled="orderPage <= 1" @click="orderPage -= 1">上一页</el-button>
+          <el-button size="small" text :disabled="orderPage >= orderPageCount" @click="orderPage += 1">下一页</el-button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import type { FormInstance, FormRules } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { Search, Clock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { inspectionDispatch, inspectionCreate, inspectionList } from '@/api/inspection'
+import { productionOrderList } from '@/api/production'
+import { processTaskList } from '@/api/processTask'
+import dayjs from 'dayjs'
 
-const router = useRouter()
-const searchDispatchNo = ref('')
-const inspectionFormRef = ref<FormInstance>()
+const loading = ref(false)
+const orderLoading = ref(false)
+const submitLoading = ref(false)
+const scanDispatchNo = ref('')
+const isInfoLoaded = ref(false)
 
-// 模拟派工单数据
-const mockDispatchData: Record<string, any> = {
-  'PG202310-001': {
-    dispatchNo: 'PG202310-001',
-    orderNo: 'PO20231001001',
-    productName: '晶圆 A',
-    specification: '4英寸',
-    dispatchQuantity: 100,
-    teamName: '研磨班',
-    operatorName: '张三'
-  },
-  'PG202310-002': {
-    dispatchNo: 'PG202310-002',
-    orderNo: 'PO20231001002',
-    productName: '晶圆 B',
-    specification: '6英寸',
-    dispatchQuantity: 200,
-    teamName: '抛光班',
-    operatorName: '王五'
-  }
-}
+const orderSearch = ref('')
+const orderList = ref<any[]>([])
+const orderPage = ref(1)
+const orderPageSize = 30
+const orderTotal = ref(0)
+const currentOrderNo = ref('')
+const currentDispatchNo = ref('')
+const orderTasks = ref<any[]>([])
+const orderPageCount = computed(() => Math.max(1, Math.ceil(orderTotal.value / orderPageSize)))
+const orderJumpPageInput = ref('1')
 
-const currentDispatch = ref<any>(null)
-
-const inspectionForm = reactive({
-  result: 'qualified',
+// 手动录入相关
+const manualDialogVisible = ref(false)
+const manualFormRef = ref()
+const defectReasonOptions = ['缺角', '划伤', '裂纹', '破损', '其它']
+const manualForm = reactive({
+  orderNo: '',
+  dispatchNo: '',
+  inspectionDate: '',
+  thickness: '',
+  tolerance: '',
+  inspector: '',
+  totalQty: 0,
   qualifiedQty: 0,
-  unqualifiedQty: 0,
-  remark: ''
+  defectReasons: [] as string[]
 })
 
-const rules = reactive<FormRules>({
-  result: [{ required: true, message: '请选择检验结果', trigger: 'change' }],
-  qualifiedQty: [{ required: true, message: '请输入合格数量', trigger: 'blur' }],
-  unqualifiedQty: [{ required: true, message: '请输入不合格数量', trigger: 'blur' }]
-})
-
-const handleSearch = () => {
-  if (!searchDispatchNo.value) {
-    ElMessage.warning('请输入派工单号')
+const validateTotalQty = (_rule: any, value: number, callback: (error?: Error) => void) => {
+  if (value > 0) {
+    callback()
     return
   }
-  const data = mockDispatchData[searchDispatchNo.value]
-  if (data) {
-    currentDispatch.value = data
-    inspectionForm.qualifiedQty = data.dispatchQuantity
-    inspectionForm.unqualifiedQty = 0
-    ElMessage.success('查询成功')
-  } else {
-    currentDispatch.value = null
-    ElMessage.error('未找到该派工单')
-  }
+  callback(new Error('检验数量必须大于0'))
 }
 
-// 自动计算不合格数量
-watch(() => inspectionForm.qualifiedQty, (val) => {
-  if (currentDispatch.value) {
-    inspectionForm.unqualifiedQty = currentDispatch.value.dispatchQuantity - val
+const validateQualifiedQty = (_rule: any, value: number, callback: (error?: Error) => void) => {
+  if (value < 0) {
+    callback(new Error('合格数量不能小于0'))
+    return
   }
+  if (value > manualForm.totalQty) {
+    callback(new Error('合格数量不能大于检验数量'))
+    return
+  }
+  callback()
+}
+
+const manualRules = {
+  dispatchNo: [{ required: true, message: '请输入派工单号', trigger: 'blur' }],
+  inspectionDate: [{ required: true, message: '请选择派工时间', trigger: 'change' }],
+  inspector: [{ required: true, message: '请输入检验员', trigger: 'blur' }],
+  totalQty: [{ validator: validateTotalQty, trigger: 'change' }],
+  qualifiedQty: [{ validator: validateQualifiedQty, trigger: 'change' }]
+}
+
+const manualPassRateDisplay = computed(() => {
+  if (manualForm.totalQty === 0) return '0%'
+  const rate = (manualForm.qualifiedQty / manualForm.totalQty) * 100
+  return rate.toFixed(2) + '%'
 })
 
-const submitForm = async (formEl: FormInstance | undefined) => {
-  if (!formEl) return
-  await formEl.validate((valid, fields) => {
+const manualPassRateStatus = computed(() => {
+  if (manualForm.totalQty === 0) return ''
+  const rate = (manualForm.qualifiedQty / manualForm.totalQty) * 100
+  return rate >= 98 ? 'text-success' : 'text-danger'
+})
+
+const manualUnqualifiedQty = computed(() => {
+  const diff = manualForm.totalQty - manualForm.qualifiedQty
+  return diff > 0 ? diff : 0
+})
+
+const manualDefectRateDisplay = computed(() => {
+  if (manualForm.totalQty === 0) return '0%'
+  return ((manualUnqualifiedQty.value / manualForm.totalQty) * 100).toFixed(2) + '%'
+})
+
+const showManualEntry = () => {
+  Object.assign(manualForm, {
+    orderNo: currentOrderNo.value || '',
+    dispatchNo: '',
+    inspectionDate: dayjs().format('YYYY-MM-DD'),
+    thickness: '',
+    tolerance: '',
+    inspector: '',
+    totalQty: 0,
+    qualifiedQty: 0,
+    defectReasons: []
+  })
+  manualDialogVisible.value = true
+}
+
+const submitManualEntry = async () => {
+  if (!manualFormRef.value) return
+  await manualFormRef.value.validate(async (valid: boolean) => {
     if (valid) {
-      if (inspectionForm.qualifiedQty + inspectionForm.unqualifiedQty !== currentDispatch.value.dispatchQuantity) {
-         ElMessage.warning('合格数量 + 不合格数量必须等于派工数量')
-         return
+      submitLoading.value = true
+      try {
+        if (!manualForm.orderNo && currentOrderNo.value) {
+          manualForm.orderNo = currentOrderNo.value
+        }
+        if (!manualForm.orderNo) {
+          try {
+            const dispatchRes = await inspectionDispatch(manualForm.dispatchNo)
+            if (dispatchRes.code === 200 && dispatchRes.data?.order_no) {
+              manualForm.orderNo = dispatchRes.data.order_no
+            }
+          } catch (e) {}
+        }
+        if (!manualForm.orderNo) {
+          ElMessage.warning('请先在右侧选择当前订单，或输入有效派工单号')
+          return
+        }
+
+        const params = {
+          厚度: manualForm.thickness,
+          公差: manualForm.tolerance
+        }
+        const normalizedTotalQty = Math.max(manualForm.totalQty, manualForm.qualifiedQty)
+        const payload = {
+          dispatchNo: manualForm.dispatchNo,
+          orderNo: manualForm.orderNo,
+          productName: '',
+          specification: '',
+          dispatchQuantity: normalizedTotalQty,
+          teamName: '',
+          operatorName: manualForm.inspector,
+          result: parseFloat(manualPassRateDisplay.value) >= 98 ? '合格' : '不合格',
+          qualifiedQty: manualForm.qualifiedQty,
+          unqualifiedQty: normalizedTotalQty - manualForm.qualifiedQty,
+          processParams: JSON.stringify(params),
+          remark: manualForm.defectReasons.join('、'),
+          inspectionDate: manualForm.inspectionDate
+        }
+
+        const res = await inspectionCreate(payload)
+        if (res.code === 200) {
+          ElMessage.success('手动录入提交成功')
+          manualDialogVisible.value = false
+          fetchHistory(manualForm.orderNo || currentOrderNo.value)
+        } else {
+          ElMessage.error(res.message || '提交失败')
+        }
+      } catch (error: any) {
+        const backendMsg = error?.response?.data?.message
+        ElMessage.error(backendMsg || ('提交报错: ' + error.message))
+      } finally {
+        submitLoading.value = false
       }
-      console.log('submit!', { ...inspectionForm, dispatchNo: currentDispatch.value.dispatchNo })
-      ElMessage.success('检验结果提交成功！')
-      // 提交后重置
-      resetForm()
-      searchDispatchNo.value = ''
-      currentDispatch.value = null
-    } else {
-      console.log('error submit!', fields)
     }
   })
 }
 
-const resetForm = () => {
-  if (inspectionFormRef.value) {
-    inspectionFormRef.value.resetFields()
-  }
-  if (currentDispatch.value) {
-    inspectionForm.qualifiedQty = currentDispatch.value.dispatchQuantity
-    inspectionForm.unqualifiedQty = 0
+// 派工信息展示
+const dispatchInfo = reactive({
+  dispatchNo: '',
+  orderNo: '',
+  processName: '',
+  operatorName: '',
+  dispatchDate: '',
+  productName: '',
+  specification: '',
+  dispatchQuantity: 0,
+  thickness: '',
+  tolerance: ''
+})
+
+// 录入表单
+const entryForm = reactive({
+  inspector: '',
+  totalQty: 0,
+  qualifiedQty: 0,
+  defects: '',
+  remark: ''
+})
+
+const historyList = ref([])
+
+const passRateDisplay = computed(() => {
+  if (entryForm.totalQty === 0) return '0%'
+  const rate = (entryForm.qualifiedQty / entryForm.totalQty) * 100
+  return rate.toFixed(2) + '%'
+})
+
+const passRateStatus = computed(() => {
+  if (entryForm.totalQty === 0) return ''
+  const rate = (entryForm.qualifiedQty / entryForm.totalQty) * 100
+  return rate >= 98 ? 'text-success' : 'text-danger'
+})
+
+const fetchOrders = async () => {
+  orderLoading.value = true
+  try {
+    const res = await productionOrderList({
+      page: orderPage.value,
+      page_size: orderPageSize,
+      production_no: orderSearch.value.trim() || undefined
+    })
+    if (res.code === 200) {
+      orderList.value = res.data || []
+      orderTotal.value = Number(res.total ?? orderList.value.length)
+      if (orderPage.value > 1 && orderList.value.length === 0 && orderTotal.value > 0) {
+        orderPage.value = Math.max(1, Math.ceil(orderTotal.value / orderPageSize))
+      }
+    }
+  } finally {
+    orderLoading.value = false
   }
 }
+
+const parseOrderJumpPageInput = () => {
+  const parsed = Number(orderJumpPageInput.value)
+  if (!Number.isFinite(parsed)) {
+    return null
+  }
+  return Math.min(orderPageCount.value, Math.max(1, Math.trunc(parsed)))
+}
+
+const syncOrderJumpPageInput = () => {
+  const targetPage = parseOrderJumpPageInput()
+  orderJumpPageInput.value = String(targetPage ?? orderPage.value)
+}
+
+const jumpToOrderPage = () => {
+  const targetPage = parseOrderJumpPageInput()
+  if (targetPage == null) {
+    syncOrderJumpPageInput()
+    ElMessage.warning('请输入有效页码')
+    return
+  }
+
+  orderJumpPageInput.value = String(targetPage)
+  if (targetPage !== orderPage.value) {
+    orderPage.value = targetPage
+  }
+}
+
+const selectOrder = async (orderNo: string) => {
+  currentOrderNo.value = orderNo
+  currentDispatchNo.value = ''
+  isInfoLoaded.value = false
+  fetchHistory(orderNo)
+  
+  try {
+    // 获取该订单下的派工任务
+    const res = await processTaskList({ production_order_no: orderNo, status: 'done' })
+    if (res.code === 200) {
+      orderTasks.value = res.data || []
+    }
+  } catch (e) {
+    ElMessage.error('获取订单任务失败')
+  }
+}
+
+const selectTask = (task: any) => {
+  currentDispatchNo.value = task.dispatch_no
+  scanDispatchNo.value = task.dispatch_no
+  handleScan()
+}
+
+const handleQtyChange = () => {
+  // 逻辑在 computed 中处理
+}
+
+const handleScan = async () => {
+  if (!scanDispatchNo.value) {
+    ElMessage.warning('请输入或扫描派工单号')
+    return
+  }
+
+  loading.value = true
+  try {
+    const res = await inspectionDispatch(scanDispatchNo.value)
+    if (res.code === 200 && res.data) {
+      const data = res.data
+      Object.assign(dispatchInfo, {
+        dispatchNo: data.dispatch_no,
+        orderNo: data.order_no,
+        processName: data.process_name || data.step_name,
+        operatorName: data.operator_name || data.operator,
+        dispatchDate: data.dispatch_date ? dayjs(data.dispatch_date).format('YYYY-MM-DD') : '-',
+        productName: data.product_name,
+        specification: data.specification,
+        dispatchQuantity: data.dispatch_quantity || 0,
+        thickness: extractParam(data.process_params, '厚度') || '-',
+        tolerance: extractParam(data.process_params, '公差') || '-'
+      })
+      
+      entryForm.totalQty = dispatchInfo.dispatchQuantity
+      entryForm.qualifiedQty = dispatchInfo.dispatchQuantity
+      isInfoLoaded.value = true
+      
+      // 如果扫描的单号不在当前列表，尝试定位订单
+      if (dispatchInfo.orderNo && currentOrderNo.value !== dispatchInfo.orderNo) {
+        currentOrderNo.value = dispatchInfo.orderNo
+        fetchOrderTasks(dispatchInfo.orderNo)
+      }
+      fetchHistory(dispatchInfo.orderNo)
+      currentDispatchNo.value = data.dispatch_no
+      
+      ElMessage.success('数据加载成功')
+    } else {
+      ElMessage.error(res.message || '未找到派工信息')
+      isInfoLoaded.value = false
+    }
+  } catch (error: any) {
+    ElMessage.error('查询失败: ' + error.message)
+    isInfoLoaded.value = false
+  } finally {
+    loading.value = false
+  }
+}
+
+const fetchOrderTasks = async (orderNo: string) => {
+  try {
+    const res = await processTaskList({ production_order_no: orderNo, status: 'done' })
+    if (res.code === 200) {
+      orderTasks.value = res.data || []
+    }
+  } catch (e) {}
+}
+
+const extractParam = (paramsJson: any, key: string) => {
+  if (!paramsJson) return ''
+  try {
+    const params = typeof paramsJson === 'string' ? JSON.parse(paramsJson) : paramsJson
+    for (let k in params) {
+      if (k.includes(key)) return params[k]
+    }
+  } catch (e) {}
+  return ''
+}
+
+const submitEntry = async () => {
+  if (!dispatchInfo.dispatchNo) {
+    ElMessage.warning('请先扫描或选择派工单号')
+    return
+  }
+  if (!entryForm.inspector) {
+    ElMessage.warning('请输入检验员姓名')
+    return
+  }
+  if (entryForm.totalQty <= 0) {
+    ElMessage.warning('检验数量必须大于0')
+    return
+  }
+
+  submitLoading.value = true
+  try {
+    const unqualifiedQty = Math.max(entryForm.totalQty - entryForm.qualifiedQty, 0)
+    const payload = {
+      dispatchNo: dispatchInfo.dispatchNo,
+      orderNo: dispatchInfo.orderNo,
+      productName: dispatchInfo.productName,
+      specification: dispatchInfo.specification,
+      dispatchQuantity: dispatchInfo.dispatchQuantity,
+      teamName: dispatchInfo.processName,
+      operatorName: entryForm.inspector,
+      result: parseFloat(passRateDisplay.value) >= 98 ? '合格' : '不合格',
+      qualifiedQty: entryForm.qualifiedQty,
+      unqualifiedQty: unqualifiedQty,
+      remark: entryForm.defects,
+      inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
+    }
+
+    const res = await inspectionCreate(payload)
+    if (res.code === 200) {
+      ElMessage.success('提交成功')
+      resetForm()
+      fetchHistory(dispatchInfo.orderNo || currentOrderNo.value)
+    } else {
+      ElMessage.error(res.message || '提交失败')
+    }
+  } catch (error: any) {
+    ElMessage.error('系统错误: ' + error.message)
+  } finally {
+    submitLoading.value = false
+  }
+}
+
+const resetForm = () => {
+  scanDispatchNo.value = ''
+  isInfoLoaded.value = false
+  Object.assign(dispatchInfo, {
+    dispatchNo: '',
+    orderNo: '',
+    processName: '',
+    operatorName: '',
+    dispatchDate: '',
+    productName: '',
+    specification: '',
+    dispatchQuantity: 0,
+    thickness: '',
+    tolerance: ''
+  })
+  Object.assign(entryForm, {
+    inspector: '',
+    totalQty: 0,
+    qualifiedQty: 0,
+    defects: '',
+    remark: ''
+  })
+}
+
+const fetchHistory = async (orderNo?: string) => {
+  try {
+    const targetOrderNo = orderNo || currentOrderNo.value
+    const res = await inspectionList(targetOrderNo ? { orderNo: targetOrderNo } : undefined)
+    if (res.code === 200) {
+      historyList.value = res.data || []
+    }
+  } catch (e) {}
+}
+
+const calculateRate = (q: number, t: number) => {
+  if (!t) return '0%'
+  return ((q / t) * 100).toFixed(1) + '%'
+}
+
+const calculateDefectRate = (q: number, t: number) => {
+  if (!t) return '0%'
+  const defectQty = t - q
+  return ((defectQty / t) * 100).toFixed(1) + '%'
+}
+
+const getRateClass = (q: number, t: number) => {
+  if (!t) return ''
+  return (q / t) * 100 >= 98 ? 'text-success' : 'text-danger'
+}
+
+onMounted(() => {
+  fetchOrders()
+})
+
+watch(orderSearch, () => {
+  if (orderPage.value !== 1) {
+    orderPage.value = 1
+    return
+  }
+  fetchOrders()
+})
+
+watch(orderPage, () => {
+  orderJumpPageInput.value = String(orderPage.value)
+  fetchOrders()
+})
 </script>
+
+<style scoped>
+.inspection-page {
+  display: flex;
+  height: calc(100vh - 40px);
+  background-color: #fff; /* 背景纯白 */
+  overflow: hidden;
+}
+
+/* 侧边栏样式 - 移至右侧并放大 */
+.sidebar {
+  width: 400px; /* 从 350px 进一步放大 */
+  background-color: #fff;
+  border-left: 1px solid #dcdfe6;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-header {
+  padding: 25px; /* 增加边距 */
+  border-bottom: 1px solid #f2f2f2;
+}
+
+.search-title {
+  font-size: 18px; /* 字号调大 */
+  font-weight: bold;
+  color: #303133;
+  margin-bottom: 15px;
+}
+
+.sidebar-search-input :deep(.el-input__wrapper) {
+  height: 50px; /* 从 40px 调大 */
+  font-size: 16px;
+}
+
+.order-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 0;
+  background-color: #fff; /* 确保背景白 */
+}
+
+.sidebar-pagination {
+  padding: 14px 18px 18px;
+  border-top: 1px solid #f2f2f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+}
+
+.sidebar-pagination-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #606266;
+  font-weight: 600;
+}
+
+.sidebar-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-page-input {
+  width: 92px;
+}
+
+.sidebar-page-input :deep(.el-input__wrapper) {
+  min-height: 30px;
+}
+
+.order-item {
+  padding: 18px 25px; /* 增加点击区域 */
+  cursor: pointer;
+  transition: all 0.3s;
+  border-right: 5px solid transparent;
+}
+
+.order-item:hover {
+  background-color: #f9f9f9;
+}
+
+.order-item.active {
+  background-color: #f0f7ff;
+  border-right-color: #409eff;
+}
+
+.order-no {
+  font-weight: bold;
+  font-size: 16px; /* 调大 */
+  color: #303133;
+  margin-bottom: 8px;
+}
+
+.order-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  color: #909399; /* 恢复原颜色 */
+}
+
+.product-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qty-tag {
+  background: #f4f4f5; /* 恢复原背景色 */
+  padding: 3px 10px;
+  border-radius: 4px;
+}
+
+/* 主内容区样式 */
+.main-content {
+  flex: 1;
+  padding: 30px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  background-color: #fff;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.header-right {
+  display: flex;
+  gap: 10px;
+}
+
+.manual-entry-btn {
+  background-color: #50799E !important;
+  border-color: #50799E !important;
+  color: #fff !important;
+}
+
+.manual-entry-btn:hover {
+  background-color: #608eb3 !important;
+  border-color: #608eb3 !important;
+  color: #fff !important;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: bold;
+}
+
+/* 工序选择器 */
+.task-selector {
+  background: #fff; /* 改为纯白 */
+  padding: 20px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.section-label {
+  font-size: 16px;
+  font-weight: bold;
+  color: #606266; /* 恢复原颜色 */
+  white-space: nowrap;
+}
+
+.task-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.task-tag {
+  cursor: pointer;
+  font-size: 14px;
+  padding: 8px 15px;
+}
+
+/* 报表 UI */
+.report-container {
+  background: #fff;
+  padding: 40px; /* 增加内边距使表格更显大方 */
+  border-radius: 8px;
+  border: 1px solid #ebeef5;
+  box-shadow: 0 4px 16px 0 rgba(0,0,0,0.04);
+}
+
+.report-table {
+  border: 1px solid #000;
+  max-width: 1000px; /* 保持大尺寸 */
+  margin: 0 auto;
+}
+
+.report-row {
+  display: flex;
+  border-bottom: 1px solid #000;
+}
+
+.report-row:last-child {
+  border-bottom: none;
+}
+
+.report-cell {
+  padding: 12px 20px; /* 增加内边距 */
+  display: flex;
+  align-items: center;
+  font-size: 20px; /* 从 16px 调大 */
+  color: #000;
+  min-height: 60px; /* 从 45px 调大 */
+}
+
+.report-cell.label {
+  width: 160px; /* 标签宽度适当增加 */
+  font-weight: bold;
+  border-right: 1px solid #000;
+  background-color: #f5f7fa; /* 统一使用生产查询页面的表头颜色 */
+  color: #606266;
+}
+
+.report-cell.value {
+  flex: 1;
+  border-right: 1px solid #000;
+}
+
+.report-cell.value:last-child {
+  border-right: none;
+}
+
+.report-cell.full-width {
+  flex: 1;
+  border-right: none;
+}
+
+.report-cell.center {
+  justify-content: center;
+}
+
+.report-cell.unit {
+  width: 80px; /* 单位格适当增加 */
+  justify-content: center;
+}
+
+.title-row .report-cell {
+  font-size: 32px; /* 从 22px 调大 */
+  font-weight: bold;
+  height: 80px; /* 从 60px 调大 */
+}
+
+.scan-cell {
+  padding: 8px 20px;
+}
+
+.report-scan-input :deep(.el-input__wrapper) {
+  box-shadow: none !important;
+  font-size: 20px; /* 从 16px 调大 */
+  height: 50px;
+}
+
+.header-row {
+  background-color: #f5f7fa;
+  color: #606266;
+  font-weight: bold;
+}
+
+.header-row .report-cell {
+  flex: 1;
+  justify-content: center;
+  border-right: 1px solid #000;
+  font-size: 18px; /* 表头字号适当调整 */
+}
+
+.header-row .report-cell:last-child {
+  border-right: none;
+}
+
+.input-row .report-cell {
+  flex: 1;
+  padding: 0;
+  border-right: 1px solid #000;
+  height: 60px;
+}
+
+.input-row .report-cell:last-child {
+  border-right: none;
+}
+
+.no-border-input :deep(.el-input__wrapper) {
+  box-shadow: none !important;
+}
+
+.no-border-input :deep(.el-input__inner) {
+  font-size: 18px; /* 输入内容字号 */
+}
+
+.report-number {
+  width: 100%;
+}
+
+.report-number :deep(.el-input__wrapper) {
+  box-shadow: none !important;
+  height: 58px;
+}
+
+.report-number :deep(.el-input__inner) {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.pass-rate {
+  width: 100%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 24px; /* 从 18px 调大 */
+}
+
+.defect-reason-group {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.defect-reason-option {
+  margin-right: 0;
+  width: 100%;
+}
+
+.defect-reason-option :deep(.el-checkbox__label) {
+  width: 100%;
+  text-align: center;
+}
+
+.text-success { color: #67c23a; }
+.text-danger { color: #f56c6c; }
+
+.report-actions {
+  margin-top: 30px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+/* 历史记录 */
+.history-section {
+  background: #fff;
+  padding: 20px;
+  border-radius: 4px;
+}
+
+:deep(.history-table .el-table__cell) {
+  font-size: 18px; /* 调大表格内字号 */
+  padding: 15px 0; /* 增加行高 */
+}
+
+:deep(.history-table .el-table__header .cell) {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+  margin-bottom: 15px;
+  color: #409eff;
+}
+
+.empty-guide {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 4px;
+}
+
+@media (max-width: 900px) {
+  .defect-reason-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
+
+
+
+

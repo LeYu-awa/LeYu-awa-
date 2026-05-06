@@ -1,12 +1,17 @@
 <template>
   <div class="comprehensive-query-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>综合查询</span>
-          <el-button @click="showColumnSetting = true">表格设置</el-button>
+      <div class="page-title-container">
+        <div class="page-title">综合查询</div>
+        <div>
+          <el-button type="success" plain @click="showColumnSetting = true">
+            <el-icon><Setting /></el-icon> 选择打印列
+          </el-button>
+          <el-button type="primary" plain @click="printTable">
+            <el-icon><Printer /></el-icon> 打印当前列
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <!-- 多维度查询表单 -->
       <el-form :inline="true" :model="queryForm" class="demo-form-inline">
@@ -34,13 +39,14 @@
       </el-form>
 
       <!-- 结果表格 -->
-      <el-table :data="tableData" border style="width: 100%" v-if="refreshTable">
+      <el-table :data="tableData" border style="width: 100%" height="100%" v-if="refreshTable">
         <template v-for="col in columns" :key="col.prop">
           <el-table-column
             v-if="col.visible"
             :prop="col.prop"
             :label="col.label"
             :width="col.width"
+            :min-width="col.minWidth"
             :sortable="col.sortable"
           >
              <template v-if="col.prop === 'status'" #default="scope">
@@ -74,9 +80,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from 'vue'
-import { Search, Printer } from '@element-plus/icons-vue'
+import { ref, reactive, watch, computed, onMounted } from 'vue'
+import { Search, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { productionOrderList } from '@/api/production'
+import dayjs from 'dayjs'
+import printJS from 'print-js'
 
 const queryForm = reactive({
   orderNo: '',
@@ -87,16 +96,17 @@ const queryForm = reactive({
 
 const currentPage = ref(1)
 const pageSize = ref(10)
-const total = ref(50)
+const total = ref(0)
 const showColumnSetting = ref(false)
 const refreshTable = ref(true)
+const loading = ref(false)
 
 // 所有可用列定义
 const allColumns = [
   { prop: 'orderNo', label: '生产单号', width: '160', sortable: true },
-  { prop: 'customerName', label: '客户名称', width: '150', sortable: true },
-  { prop: 'productName', label: '产品名称', width: '120', sortable: false },
-  { prop: 'specification', label: '规格型号', width: '100', sortable: false },
+  { prop: 'customerName', label: '客户名称', minWidth: '150', sortable: true },
+  { prop: 'productName', label: '产品名称', minWidth: '150', sortable: false },
+  { prop: 'specification', label: '规格型号', minWidth: '120', sortable: false },
   { prop: 'productType', label: '产品类型', width: '100', sortable: false },
   { prop: 'processName', label: '工艺流程', width: '140', sortable: false },
   { prop: 'quantity', label: '订单数量', width: '100', sortable: true },
@@ -118,28 +128,54 @@ const columns = computed(() => {
   }))
 })
 
-// 模拟数据
-const tableData = ref(Array.from({ length: 10 }).map((_, i) => ({
-  orderNo: `PO20231001${String(i + 1).padStart(3, '0')}`,
-  customerName: `客户 ${String.fromCharCode(65 + i)}`,
-  productName: '晶圆 X',
-  specification: '4英寸',
-  productType: '双抛片',
-  processName: '标准流程',
-  quantity: 1000 + i * 100,
-  dispatchedQty: 500 + i * 50,
-  stockedQty: 200 + i * 20,
-  orderDate: '2023-10-01',
-  deliveryDate: '2023-10-20',
-  status: i % 2 === 0 ? '生产中' : '已完成'
-})))
+// 数据
+const tableData = ref<any[]>([])
+
+const fetchList = async () => {
+  loading.value = true
+  try {
+    const res = await productionOrderList({
+      orderNo: queryForm.orderNo,
+      customerName: queryForm.customerName,
+      productName: queryForm.productName,
+      status: queryForm.status
+    })
+    if (res.code === 200) {
+      tableData.value = (res.data || []).map((item: any) => ({
+        orderNo: item.production_no || item.order_no || '',
+        customerName: item.customer_name || item.customer?.customer_name || '未知客户',
+        productName: item.product_name || '',
+        specification: item.specification || '',
+        productType: item.product_type || '',
+        processName: item.process?.process_name || '暂无工艺',
+        quantity: item.quantity || 0,
+        dispatchedQty: item.dispatched_quantity || 0,
+        stockedQty: item.completed_quantity || 0,
+        orderDate: (item.entry_time || item.CreatedAt) ? dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD') : '',
+        deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
+        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+      }))
+      total.value = tableData.value.length
+    } else {
+      ElMessage.error(res.message || '查询失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '查询报错')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchList()
+})
 
 const getStatusType = (status: string) => {
   return status === '已完成' ? 'success' : 'primary'
 }
 
 const handleQuery = () => {
-  ElMessage.success('查询已执行')
+  fetchList()
 }
 
 const resetQuery = () => {
@@ -147,10 +183,44 @@ const resetQuery = () => {
   queryForm.customerName = ''
   queryForm.productName = ''
   queryForm.status = ''
+  fetchList()
 }
 
 const printTable = () => {
-  window.print()
+  // 获取当前表格中可见的列
+  const properties = columns.value.filter(col => col.visible).map(col => ({
+    field: col.prop,
+    displayName: col.label
+  }))
+
+  if (properties.length === 0) {
+    ElMessage.warning('请至少选择一列进行打印')
+    return
+  }
+
+  // 构造要打印的数据
+  const printData = tableData.value.map(row => {
+    const newRow: any = {}
+    properties.forEach(prop => {
+      newRow[prop.field] = row[prop.field]
+    })
+    return newRow
+  })
+
+  // 使用 print-js 打印 JSON 数据
+  printJS({
+    printable: printData,
+    properties: properties,
+    type: 'json',
+    header: '<h2 style="text-align:center;">生产订单综合查询表</h2>',
+    style: `
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+      th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+      th { background-color: #f5f7fa; color: #333; font-weight: bold; }
+    `,
+    gridHeaderStyle: 'font-weight: bold; border: 1px solid #ddd; text-align: center;',
+    gridStyle: 'border: 1px solid #ddd; text-align: center;'
+  })
 }
 
 // 监听列变化，强制刷新表格以解决某些渲染问题
@@ -163,10 +233,32 @@ watch(visibleColumns, () => {
 </script>
 
 <style scoped>
+.comprehensive-query-container {
+  padding: 20px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.comprehensive-query-container :deep(.el-card) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.comprehensive-query-container :deep(.el-card__body) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  overflow: hidden;
+}
+.demo-form-inline {
+  flex-shrink: 0;
+}
 .pagination-container {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 .column-checkbox {
   margin-bottom: 10px;

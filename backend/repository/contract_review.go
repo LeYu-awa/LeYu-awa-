@@ -14,9 +14,9 @@ func NewContractReviewRepository(db *gorm.DB) *ContractReviewRepository {
 	return &ContractReviewRepository{DB: db}
 }
 
-func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string, isIssued *bool) ([]models.ContractReview, error) {
+func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string, isIssued, isApproved *bool) ([]models.ContractReview, error) {
 	var list []models.ContractReview
-	tx := r.DB.Model(&models.ContractReview{}).Order("review_id desc")
+	tx := r.DB.Model(&models.ContractReview{}).Preload("Product").Order("review_id desc")
 
 	if purchaseOrderNo != "" {
 		tx = tx.Where("purchase_order_no LIKE ?", "%"+purchaseOrderNo+"%")
@@ -27,6 +27,9 @@ func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string,
 	if isIssued != nil {
 		tx = tx.Where("is_issued = ?", *isIssued)
 	}
+	if isApproved != nil {
+		tx = tx.Where("is_approved = ?", *isApproved)
+	}
 
 	err := tx.Find(&list).Error
 	return list, err
@@ -34,7 +37,7 @@ func (r *ContractReviewRepository) FindAll(purchaseOrderNo, customerName string,
 
 func (r *ContractReviewRepository) FindByID(id uint) (*models.ContractReview, error) {
 	var item models.ContractReview
-	err := r.DB.First(&item, "review_id = ?", id).Error
+	err := r.DB.Preload("Product").First(&item, "review_id = ?", id).Error
 	if err != nil {
 		return nil, err
 	}

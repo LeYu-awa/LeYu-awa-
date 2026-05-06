@@ -11,6 +11,7 @@ export interface InspectionPayload {
   result: string
   qualifiedQty: number
   unqualifiedQty: number
+  processParams?: string
   remark: string
   inspectionDate?: string
 }
@@ -30,7 +31,7 @@ export function inspectionCreate(data: InspectionPayload) {
   })
 }
 
-export function inspectionList(params?: { dispatchNo?: string }) {
+export function inspectionList(params?: { dispatchNo?: string; orderNo?: string }) {
   return request({
     url: '/api/inspection',
     method: 'get',

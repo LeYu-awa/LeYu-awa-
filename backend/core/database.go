@@ -9,8 +9,11 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 	"os"
+	"strings"
+	"time"
 )
 
 func InitDB(cfg *config.Database) *gorm.DB {
@@ -26,8 +29,80 @@ func InitDB(cfg *config.Database) *gorm.DB {
 	}
 
 	global.DB = db
+	setupJoinTables()
 	AutoMigrate()
+	SeedData()
 	return db
+}
+
+func SeedData() {
+	if global.DB == nil {
+		return
+	}
+
+	// 1. 初始化权限
+	permissions := []models.Permission{
+		{PermissionName: "系统管理", PermissionCode: "system", Description: "系统管理总权限"},
+		{PermissionName: "用户管理", PermissionCode: "system:user", Description: "查看和编辑用户信息"},
+		{PermissionName: "角色管理", PermissionCode: "system:role", Description: "查看和编辑角色及权限"},
+		{PermissionName: "生产管理", PermissionCode: "production", Description: "生产管理总权限"},
+		{PermissionName: "生产排程", PermissionCode: "production:plan", Description: "查看和编辑生产排程"},
+		{PermissionName: "生产任务", PermissionCode: "production:task", Description: "查看和执行生产任务"},
+		{PermissionName: "基础信息", PermissionCode: "basic", Description: "基础信息管理总权限"},
+		{PermissionName: "客户管理", PermissionCode: "basic:customer", Description: "维护客户资料"},
+		{PermissionName: "产品管理", PermissionCode: "basic:product", Description: "维护产品及规格"},
+		{PermissionName: "班组人员", PermissionCode: "basic:team", Description: "管理班组及人员"},
+		{PermissionName: "质量管理", PermissionCode: "quality", Description: "质量检测及处理权限"},
+		{PermissionName: "库存管理", PermissionCode: "inventory", Description: "入库出库及库存查询"},
+		{PermissionName: "对账单管理", PermissionCode: "sales:statement", Description: "销售对账单管理"},
+		{PermissionName: "供应商管理", PermissionCode: "basic:supplier", Description: "维护供应商资料"},
+		{PermissionName: "设备管理", PermissionCode: "basic:equipment", Description: "维护生产设备/机台"},
+	}
+
+	for _, p := range permissions {
+		var count int64
+		global.DB.Model(&models.Permission{}).Where("permission_code = ?", p.PermissionCode).Count(&count)
+		if count == 0 {
+			global.DB.Create(&p)
+		}
+	}
+
+	// 2. 初始化角色
+	roles := []models.Role{
+		{RoleID: 1, RoleName: "admin", Description: "超级管理员，拥有所有权限"},
+		{RoleID: 2, RoleName: "user", Description: "普通用户，拥有受限权限"},
+	}
+
+	for _, r := range roles {
+		var count int64
+		global.DB.Model(&models.Role{}).Where("role_id = ?", r.RoleID).Count(&count)
+		if count == 0 {
+			global.DB.Create(&r)
+		}
+	}
+
+	// 3. 为管理员关联所有权限
+	var adminRole models.Role
+	global.DB.Where("role_id = ?", 1).First(&adminRole)
+	var allPermissions []models.Permission
+	global.DB.Find(&allPermissions)
+	global.DB.Model(&adminRole).Association("Permissions").Replace(allPermissions)
+
+	// 4. 为普通用户关联受限权限 (例如只能看生产和基础信息)
+	var userRole models.Role
+	global.DB.Where("role_id = ?", 2).First(&userRole)
+	var limitedPermissions []models.Permission
+	global.DB.Where("permission_code LIKE ?", "production%").Or("permission_code LIKE ?", "basic%").Find(&limitedPermissions)
+	global.DB.Model(&userRole).Association("Permissions").Replace(limitedPermissions)
+}
+
+func setupJoinTables() {
+	if err := global.DB.SetupJoinTable(&models.Role{}, "Permissions", &models.RolePermission{}); err != nil {
+		panic(fmt.Sprintf("failed to setup role_permissions join table for role.permissions: %v", err))
+	}
+	if err := global.DB.SetupJoinTable(&models.Permission{}, "Roles", &models.RolePermission{}); err != nil {
+		panic(fmt.Sprintf("failed to setup role_permissions join table for permission.roles: %v", err))
+	}
 }
 
 func AutoMigrate() {
@@ -38,6 +113,12 @@ func AutoMigrate() {
 	// 简单的创建表逻辑，依赖 DisableForeignKeyConstraintWhenMigrating: true 解决依赖问题
 	// 为了彻底避免 Error 1215，我们临时关闭外键检查
 	global.DB.Exec("SET FOREIGN_KEY_CHECKS = 0")
+	if err := repairLegacyForeignKeys(); err != nil {
+		panic(fmt.Sprintf("failed to repair legacy foreign keys: %v", err))
+	}
+	if err := repairRolePermissionTable(); err != nil {
+		panic(fmt.Sprintf("failed to repair role_permissions table: %v", err))
+	}
 	err := global.DB.Set("gorm:table_options", "ENGINE=InnoDB").AutoMigrate(
 		&models.Role{},
 		&models.Permission{},
@@ -49,6 +130,9 @@ func AutoMigrate() {
 		&models.Team{},
 		&models.Process{},
 		&models.ProcessParameter{},
+		&models.ProcessRoute{},
+		&models.ProcessTask{},
+		&models.ProcessScheduleMachine{},
 		&models.WorkOrder{},
 		&models.WorkOrderExec{},
 		&models.Dispatch{},
@@ -61,8 +145,6 @@ func AutoMigrate() {
 		&models.Inventory{},
 		&models.StockIn{},
 		&models.StockOut{},
-		&models.PurchaseRequest{},
-		&models.PurchaseRequestItem{},
 		&models.ProductionOrder{},
 		&models.ProductionBatch{},
 		&models.ProductionDispatch{},
@@ -71,9 +153,19 @@ func AutoMigrate() {
 		&models.ProductStockReturn{},
 		&models.ContractReview{},
 		&models.InspectionEntry{},
-		&models.MaterialRecord{},
+		&models.Supplier{},
+		&models.PurchaseRequest{},
+		&models.PurchaseRequestItem{},
+		&models.Material{},
+		&models.MaterialInbound{},
+		&models.MaterialOutbound{},
 		&models.SalesStatementItem{},
+		&models.CustomerPrice{},
+		&models.Equipment{},
 		&models.UserRole{},
+		&models.ProcessCatalog{},
+		&models.ProcessParamTemplate{},
+		&models.ProcessParamValue{},
 	)
 
 	global.DB.Exec("SET FOREIGN_KEY_CHECKS = 1")
@@ -81,8 +173,182 @@ func AutoMigrate() {
 	if err != nil {
 		panic(fmt.Sprintf("failed to migrate tables: %v", err))
 	}
+	if err := backfillProductionOrderCustomerNames(); err != nil {
+		panic(fmt.Sprintf("failed to backfill production order customer names: %v", err))
+	}
+	if err := backfillProductionOrderEntryTimes(); err != nil {
+		panic(fmt.Sprintf("failed to backfill production order entry times: %v", err))
+	}
 
 	InitDefaultData()
+	SeedContractReviews()
+}
+
+func SeedContractReviews() {
+	if global.DB == nil {
+		return
+	}
+
+	var count int64
+	global.DB.Model(&models.ContractReview{}).Count(&count)
+	if count > 0 {
+		return
+	}
+
+	now := time.Now()
+	testData := []models.ContractReview{
+		{
+			PurchaseOrderNo:       "PO-2026-001",
+			CustomerName:          "测试客户A",
+			Remark:                "首单测试",
+			ProcessCode:           "PROC-001",
+			Quantity:              1000,
+			OrderQuantity:         1000,
+			Price:                 2.5,
+			DeliveryDate:          &now,
+			ProductName:           "不锈钢螺母",
+			ProductSpec:           "M8",
+			ProductionConfirmUser: "张三",
+			ReceiveDate:           &now,
+			IsApproved:            true,
+			IsIssued:              false,
+		},
+		{
+			PurchaseOrderNo:       "PO-2026-002",
+			CustomerName:          "测试客户B",
+			Remark:                "加急订单",
+			ProcessCode:           "PROC-002",
+			Quantity:              500,
+			OrderQuantity:         500,
+			Price:                 15.8,
+			DeliveryDate:          &now,
+			ProductName:           "精密垫片",
+			ProductSpec:           "D10",
+			ProductionConfirmUser: "李四",
+			ReceiveDate:           &now,
+			IsApproved:            false,
+			IsIssued:              false,
+		},
+	}
+
+	global.DB.Create(&testData)
+}
+
+func repairLegacyForeignKeys() error {
+	type foreignKeyRow struct {
+		TableName      string `gorm:"column:TABLE_NAME"`
+		ConstraintName string `gorm:"column:CONSTRAINT_NAME"`
+	}
+
+	var rows []foreignKeyRow
+	if err := global.DB.Raw(`
+SELECT DISTINCT TABLE_NAME, CONSTRAINT_NAME
+FROM information_schema.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = DATABASE()
+  AND REFERENCED_TABLE_NAME IS NOT NULL
+ORDER BY TABLE_NAME, CONSTRAINT_NAME
+`).Scan(&rows).Error; err != nil {
+		return err
+	}
+
+	for _, row := range rows {
+		stmt := fmt.Sprintf(
+			"ALTER TABLE %s DROP FOREIGN KEY %s",
+			quoteIdentifier(row.TableName),
+			quoteIdentifier(row.ConstraintName),
+		)
+		if err := global.DB.Exec(stmt).Error; err != nil {
+			return fmt.Errorf("drop foreign key %s on %s: %w", row.ConstraintName, row.TableName, err)
+		}
+	}
+
+	return nil
+}
+
+func repairRolePermissionTable() error {
+	if !global.DB.Migrator().HasTable(&models.RolePermission{}) {
+		return nil
+	}
+
+	hasLegacyPermissionFK := global.DB.Migrator().HasColumn(&models.RolePermission{}, "permission_permission_id")
+	hasLegacyRoleFK := global.DB.Migrator().HasColumn(&models.RolePermission{}, "role_role_id")
+	if !hasLegacyPermissionFK && !hasLegacyRoleFK {
+		return nil
+	}
+
+	type legacyRolePermission struct {
+		RoleID       int `gorm:"column:role_id"`
+		PermissionID int `gorm:"column:permission_id"`
+	}
+
+	var rows []legacyRolePermission
+	if global.DB.Migrator().HasColumn(&models.RolePermission{}, "role_id") &&
+		global.DB.Migrator().HasColumn(&models.RolePermission{}, "permission_id") {
+		if err := global.DB.Table("role_permissions").
+			Select("role_id", "permission_id").
+			Where("role_id IS NOT NULL AND permission_id IS NOT NULL").
+			Scan(&rows).Error; err != nil {
+			return err
+		}
+	}
+
+	if err := global.DB.Migrator().DropTable(&models.RolePermission{}); err != nil {
+		return err
+	}
+
+	if err := global.DB.Set("gorm:table_options", "ENGINE=InnoDB").AutoMigrate(&models.RolePermission{}); err != nil {
+		return err
+	}
+
+	if len(rows) == 0 {
+		return nil
+	}
+
+	rolePermissions := make([]models.RolePermission, 0, len(rows))
+	for _, row := range rows {
+		rolePermissions = append(rolePermissions, models.RolePermission{
+			RoleID:       row.RoleID,
+			PermissionID: row.PermissionID,
+		})
+	}
+
+	return global.DB.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "role_id"}, {Name: "permission_id"}},
+		DoNothing: true,
+	}).Create(&rolePermissions).Error
+}
+
+func backfillProductionOrderCustomerNames() error {
+	if !global.DB.Migrator().HasTable(&models.ProductionOrder{}) {
+		return nil
+	}
+
+	return global.DB.Exec(`
+UPDATE production_orders po
+JOIN customers c ON c.customer_id = po.customer_id
+SET po.customer_name = c.customer_name
+WHERE (po.customer_name IS NULL OR po.customer_name = '')
+  AND po.customer_id > 0
+`).Error
+}
+
+func backfillProductionOrderEntryTimes() error {
+	if !global.DB.Migrator().HasTable(&models.ProductionOrder{}) {
+		return nil
+	}
+	if !global.DB.Migrator().HasColumn(&models.ProductionOrder{}, "entry_time") {
+		return nil
+	}
+
+	return global.DB.Exec(`
+UPDATE production_orders
+SET entry_time = COALESCE(created_at, NOW())
+WHERE entry_time IS NULL
+`).Error
+}
+
+func quoteIdentifier(name string) string {
+	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
 
 func InitDefaultData() {
@@ -146,7 +412,20 @@ func ensureDefaultRolesAndPermissions() (int, error) {
 	if err = global.DB.Where("permission_code IN ?", []string{"user:list", "user:create", "user:update", "user:delete"}).Find(&permRows).Error; err != nil {
 		return 0, err
 	}
-	if err = global.DB.Model(&adminRole).Association("Permissions").Replace(&permRows); err != nil {
+	rolePermissions := make([]models.RolePermission, 0, len(permRows))
+	for _, perm := range permRows {
+		rolePermissions = append(rolePermissions, models.RolePermission{
+			RoleID:       adminRole.RoleID,
+			PermissionID: perm.PermissionID,
+		})
+	}
+	if len(rolePermissions) > 0 {
+		err = global.DB.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "role_id"}, {Name: "permission_id"}},
+			DoNothing: true,
+		}).Create(&rolePermissions).Error
+	}
+	if err != nil {
 		return 0, err
 	}
 

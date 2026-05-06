@@ -1,12 +1,10 @@
 <template>
   <div class="customer-management-container">
     <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>客户信息管理</span>
-          <el-button type="primary" @click="handleAdd">新增客户</el-button>
-        </div>
-      </template>
+      <div class="page-title-container">
+        <div class="page-title">客户信息管理</div>
+        <el-button type="primary" @click="handleAdd">新增客户</el-button>
+      </div>
 
       <!-- 搜索栏 -->
       <div class="search-bar">
@@ -108,6 +106,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
+import { getCustomerList, createCustomer, updateCustomer, deleteCustomer } from '@/api/customer'
 
 // --- 数据定义 ---
 interface Customer {
@@ -126,15 +125,9 @@ const total = ref(0)
 const dialogVisible = ref(false)
 const dialogType = ref<'add' | 'edit'>('add')
 const customerFormRef = ref<FormInstance>()
+const loading = ref(false)
 
-// 模拟初始数据
-const allCustomers = ref<Customer[]>([
-  { id: 1, code: 'HD-TZKJ-001', name: '铜陵智芯科技', region: 'HD', contact: '张三', phone: '13800138000' },
-  { id: 2, code: 'HN-HW-002', name: '华为技术有限公司', region: 'HN', contact: '李四', phone: '13900139000' },
-  { id: 3, code: 'HB-BYD-003', name: '比亚迪电子', region: 'HB', contact: '王五', phone: '13700137000' },
-  { id: 4, code: 'OV-TSLA-004', name: 'Tesla Inc.', region: 'OV', contact: 'Elon', phone: '+1 123456789' },
-  { id: 5, code: 'HD-SMIC-005', name: '中芯国际', region: 'HD', contact: '赵六', phone: '13600136000' },
-])
+const allCustomers = ref<Customer[]>([])
 
 const customerForm = reactive({
   id: 0,
@@ -153,36 +146,23 @@ const rules = reactive<FormRules>({
 })
 
 // --- 计算属性 ---
-const filteredTableData = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  
-  let result = allCustomers.value
-  
-  if (searchKeyword.value) {
-    const keyword = searchKeyword.value.toLowerCase()
-    result = result.filter(item => 
-      item.name.toLowerCase().includes(keyword) || 
-      item.code.toLowerCase().includes(keyword)
-    )
-  }
-  
-  total.value = result.length
-  return result.slice(start, end)
-})
+const filteredTableData = computed(() => allCustomers.value)
 
 // --- 方法 ---
 
 const handleSearch = () => {
-  currentPage.value = 1 // 重置到第一页
+  currentPage.value = 1
+  fetchCustomerList()
 }
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  fetchCustomerList()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  fetchCustomerList()
 }
 
 const handleAdd = () => {
@@ -217,12 +197,17 @@ const handleDelete = (row: Customer) => {
       type: 'warning',
     }
   )
-    .then(() => {
-      // 模拟删除 API 调用
-      const index = allCustomers.value.findIndex(c => c.id === row.id)
-      if (index !== -1) {
-        allCustomers.value.splice(index, 1)
-        ElMessage.success('删除成功')
+    .then(async () => {
+      try {
+        const res = await deleteCustomer(row.id)
+        if (res.code === 200) {
+          ElMessage.success('删除成功')
+          fetchCustomerList()
+        } else {
+          ElMessage.error(res.message || '删除失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '删除报错')
       }
     })
     .catch(() => {
@@ -236,8 +221,6 @@ const generateCode = () => {
   if (!customerForm.region || !customerForm.name) return
 
   const regionCode = customerForm.region
-  // 模拟获取公司简称首字母，实际需调用 API 或复杂逻辑
-  // 这里简化为：取名称前两个字对应的大写字母（硬编码模拟）
   let nameCode = 'XX'
   if (customerForm.name.includes('智芯')) nameCode = 'ZX'
   else if (customerForm.name.includes('华为')) nameCode = 'HW'
@@ -245,7 +228,7 @@ const generateCode = () => {
   else if (customerForm.name.includes('Tesla')) nameCode = 'TSLA'
   else nameCode = 'NEW'
 
-  // 序号模拟 (总数 + 1)
+  // 序号模拟
   const seq = String(allCustomers.value.length + 1).padStart(3, '0')
   
   customerForm.code = `${regionCode}-${nameCode}-${seq}`
@@ -256,45 +239,64 @@ const handleRegionChange = () => {
 }
 
 const handleNameInput = () => {
-  // 简单的防抖可以在这里加
   generateCode()
 }
 
 const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
-  await formEl.validate((valid, fields) => {
+  await formEl.validate(async (valid) => {
     if (valid) {
-      if (dialogType.value === 'add') {
-        // 模拟新增 API
-        const newCustomer: Customer = {
-          ...customerForm,
-          id: allCustomers.value.length + 1
+      loading.value = true
+      try {
+        if (dialogType.value === 'add') {
+          const res = await createCustomer(customerForm)
+          if (res.code === 200) {
+            ElMessage.success('新增客户成功')
+            dialogVisible.value = false
+            fetchCustomerList()
+          } else {
+            ElMessage.error(res.message || '新增失败')
+          }
+        } else {
+          const res = await updateCustomer(customerForm.id, customerForm)
+          if (res.code === 200) {
+            ElMessage.success('更新客户成功')
+            dialogVisible.value = false
+            fetchCustomerList()
+          } else {
+            ElMessage.error(res.message || '更新失败')
+          }
         }
-        allCustomers.value.push(newCustomer)
-        ElMessage.success('新增客户成功')
-      } else {
-        // 模拟编辑 API
-        const index = allCustomers.value.findIndex(c => c.id === customerForm.id)
-        if (index !== -1) {
-          allCustomers.value[index] = { ...customerForm }
-          ElMessage.success('更新客户成功')
-        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '提交报错')
+      } finally {
+        loading.value = false
       }
-      dialogVisible.value = false
-    } else {
-      console.log('error submit!', fields)
     }
   })
 }
 
-// 模拟 API: 获取客户列表 (预留接口)
-const getCustomerList = () => {
-  // axios.get('/api/customer/list').then(...)
-  console.log('Fetching customer list from API...')
+const fetchCustomerList = async () => {
+  loading.value = true
+  try {
+    const res = await getCustomerList({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      keyword: searchKeyword.value
+    })
+    if (res.code === 200) {
+      allCustomers.value = res.data || []
+      total.value = res.total || allCustomers.value.length
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取列表报错')
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
-  getCustomerList()
+  fetchCustomerList()
 })
 </script>
 

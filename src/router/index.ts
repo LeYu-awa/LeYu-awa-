@@ -16,128 +16,221 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
     component: MainLayout,
-    redirect: '/',
     meta: { requiresAuth: true },
     children: [
       {
         path: '',
+        redirect: '/home'
+      },
+      {
+        path: 'home',
         name: 'Home',
-        component: () => import('../views/home/HomeView.vue')
+        component: () => import('../views/home/HomeView.vue'),
+        meta: { title: '系统首页', icon: 'House', roles: ['admin', 'user'] }
       },
       {
         path: 'order/entry',
         name: 'OrderEntry',
-        component: () => import('../views/order/OrderEntry.vue')
-      },
-      {
-        path: 'order/query',
-        name: 'OrderQuery',
-        component: () => import('../views/order/OrderQuery.vue')
+        component: () => import('../views/order/OrderEntry.vue'),
+        meta: { title: '订单录入', icon: 'Plus', parentTitle: '订单管理', parentIcon: 'ShoppingCart', roles: ['admin'] }
       },
       {
         path: 'sales/statement',
         name: 'Statement',
-        component: () => import('../views/sales/Statement.vue')
+        component: () => import('../views/sales/Statement.vue'),
+        meta: { title: '对账单管理', icon: 'Document', parentTitle: '销售财务', parentIcon: 'Money', roles: ['admin'] }
       },
       {
-        path: 'production/dispatch',
-        name: 'ProductionDispatch',
-        component: () => import('../views/production/ProductionDispatch.vue')
+        path: 'sales/customer-price',
+        name: 'CustomerPrice',
+        component: () => import('../views/sales/CustomerPriceList.vue'),
+        meta: { title: '客户单价表', icon: 'PriceTag', parentTitle: '销售财务', parentIcon: 'Money', roles: ['admin'] }
       },
       {
-        path: 'production/plan',
-        name: 'ProductionPlan',
-        component: () => import('../views/production/ProductionPlan.vue')
+        path: 'purchase/request',
+        name: 'PurchaseRequest',
+        component: () => import('../views/purchase/PurchaseRequest.vue'),
+        meta: { title: '采购申请', icon: 'ShoppingCart', parentTitle: '采购管理', parentIcon: 'Goods', roles: ['admin'] }
       },
       {
         path: 'production/pending-shipment',
         name: 'PendingShipment',
-        component: () => import('../views/production/PendingShipment.vue')
+        component: () => import('../views/production/PendingShipment.vue'),
+        meta: { title: '待发货明细', icon: 'Ship', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
-        path: 'production/query',
-        name: 'ProductionQuery',
-        component: () => import('../views/production/ProductionQuery.vue')
+        path: 'production/plan',
+        name: 'ProductionPlan',
+        component: () => import('../views/production/ProductionPlan.vue'),
+        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+      },
+      {
+        path: 'production/today-dispatch',
+        name: 'TodayDispatch',
+        component: () => import('../views/production/TodayDispatch.vue'),
+        meta: { title: '今日待派工', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+      },
+      {
+        path: 'production/dispatch',
+        name: 'ProductionDispatch',
+        component: () => import('../views/production/ProductionDispatch.vue'),
+        meta: { title: '生产派工', icon: 'Postcard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+      },
+      {
+        path: 'production/sales-query',
+        name: 'SalesOrderQuery',
+        component: () => import('../views/production/SalesOrderQuery.vue'),
+        meta: { title: '销售订单查询', icon: 'Files', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+      },
+      {
+        path: 'production/task-query',
+        name: 'ProductionTaskQuery',
+        component: () => import('../views/production/ProductionTaskQuery.vue'),
+        meta: { title: '生产任务查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
         path: 'production/process-flow-entry',
         name: 'ProcessFlowEntry',
-        component: () => import('../views/production/ProcessFlowEntry.vue')
+        component: () => import('../views/production/ProcessFlowEntry.vue'),
+        meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+      },
+      {
+        path: 'production/process-route',
+        name: 'ProcessRouteConfig',
+        component: () => import('../views/production/ProcessRouteConfig.vue'),
+        meta: { title: '工艺路线配置', icon: 'Setting', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+      },
+      {
+        path: 'production/process-params',
+        name: 'ProcessParamConfig',
+        component: () => import('../views/production/ProcessParamConfig.vue'),
+        meta: { title: '工艺参数配置', icon: 'Tools', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
         path: 'inspection/entry',
         name: 'InspectionEntry',
-        component: () => import('../views/inspection/InspectionEntry.vue')
+        component: () => import('../views/inspection/InspectionEntry.vue'),
+        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'user'] }
+      },
+      {
+        path: 'stock/stock',
+        name: 'ProductStock',
+        component: () => import('../views/stock/ProductStock.vue'),
+        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/in',
         name: 'ProductStockIn',
-        component: () => import('../views/stock/ProductStockIn.vue')
+        component: () => import('../views/stock/ProductStockIn.vue'),
+        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/out',
         name: 'ProductStockOut',
-        component: () => import('../views/stock/ProductStockOut.vue')
+        component: () => import('../views/stock/ProductStockOut.vue'),
+        meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/query',
         name: 'ProductQuery',
-        component: () => import('../views/stock/ProductQuery.vue')
+        component: () => import('../views/stock/ProductQuery.vue'),
+        meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'material/stock',
         name: 'MaterialStock',
-        component: () => import('../views/material/MaterialStock.vue')
+        component: () => import('../views/material/MaterialStock.vue'),
+        meta: { title: '材料库存', icon: 'List', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'material/in',
         name: 'MaterialIn',
-        component: () => import('../views/material/MaterialIn.vue')
+        component: () => import('../views/material/MaterialIn.vue'),
+        meta: { title: '材料入库', icon: 'Download', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'material/out',
         name: 'MaterialOut',
-        component: () => import('../views/material/MaterialOut.vue')
+        component: () => import('../views/material/MaterialOut.vue'),
+        meta: { title: '材料领用', icon: 'Upload', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'material/alarm',
         name: 'StockAlarm',
-        component: () => import('../views/material/StockAlarm.vue')
+        component: () => import('../views/material/StockAlarm.vue'),
+        meta: { title: '库存报警', icon: 'Warning', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'material/query',
         name: 'MaterialQuery',
-        component: () => import('../views/material/MaterialQuery.vue')
+        component: () => import('../views/material/MaterialQuery.vue'),
+        meta: { title: '原辅材料查询', icon: 'Search', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
         path: 'basic/customer',
         name: 'CustomerManagement',
-        component: () => import('../views/basic/CustomerManagement.vue')
+        component: () => import('../views/basic/CustomerManagement.vue'),
+        meta: { title: '客户管理', icon: 'User', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
+        path: 'basic/product',
+        name: 'ProductManagement',
+        component: () => import('../views/basic/ProductManagement.vue'),
+        meta: { title: '产品资料', icon: 'Box', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
+        path: 'basic/equipment',
+        name: 'EquipmentManagement',
+        component: () => import('../views/basic/EquipmentManagement.vue'),
+        meta: { title: '设备机台管理', icon: 'Cpu', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/team',
         name: 'TeamManagement',
-        component: () => import('../views/basic/TeamManagement.vue')
+        component: () => import('../views/basic/TeamManagement.vue'),
+        meta: { title: '班组人员', icon: 'Avatar', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/process',
         name: 'ProcessManagement',
-        component: () => import('../views/basic/ProcessManagement.vue')
+        component: () => import('../views/basic/ProcessManagement.vue'),
+        meta: { title: '工艺流程', icon: 'Operation', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/contract-review',
         name: 'ContractReview',
-        component: () => import('../views/basic/ContractReview.vue')
+        component: () => import('../views/basic/ContractReview.vue'),
+        meta: { title: '合同评审表', icon: 'DocumentChecked', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/contract-review-list',
         name: 'ContractReviewList',
-        component: () => import('../views/basic/ContractReviewList.vue')
+        component: () => import('../views/basic/ContractReviewList.vue'),
+        meta: { title: '合同评审', icon: 'Collection', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'query/comprehensive',
         name: 'ComprehensiveQuery',
-        component: () => import('../views/query/ComprehensiveQuery.vue')
+        component: () => import('../views/query/ComprehensiveQuery.vue'),
+        meta: { title: '综合查询', icon: 'Search', parentTitle: '综合查询', parentIcon: 'Search', roles: ['admin'] }
+      },
+      {
+        path: 'system/user',
+        name: 'UserManagement',
+        component: () => import('../views/system/UserManagement.vue'),
+        meta: { title: '用户管理', icon: 'User', parentTitle: '系统管理', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
+        path: 'system/role',
+        name: 'RoleManagement',
+        component: () => import('../views/system/RoleManagement.vue'),
+        meta: { title: '角色管理', icon: 'Avatar', parentTitle: '系统管理', parentIcon: 'Setting', roles: ['admin'] }
+      },
+      {
+        path: 'system/menu',
+        name: 'MenuManagement',
+        component: () => import('../views/system/MenuManagement.vue'),
+        meta: { title: '菜单管理', icon: 'Menu', parentTitle: '系统管理', parentIcon: 'Setting', roles: ['admin'] }
       }
     ]
   }
@@ -150,11 +243,11 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token = localStorage.getItem('token')
-  
+
   if (to.meta.requiresAuth && !token) {
     return '/login'
   } else if (to.path === '/login' && token) {
-    return '/'
+    return '/home'
   } else {
     return true
   }

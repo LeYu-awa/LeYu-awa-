@@ -1,43 +1,68 @@
 import request from '@/utils/request'
 
-export interface MaterialRecordPayload {
-  date?: string
-  inboundDate?: string
+export interface MaterialInboundPayload {
   inboundNo?: string
-  refOrderNo?: string
-  materialCode?: string
+  lineNo?: number
+  inboundType?: string
+  inboundDate?: string
+  inboundBy?: string
+  supplierId?: number
   supplierCode?: string
+  supplierName?: string
   manufacturer?: string
-  materialName?: string
+  materialId?: number
+  materialCode?: string
   materialCategory?: string
-  materialType?: string
-  materialType1?: string
-  materialType2?: string
   productType?: string
-  productName?: string
+  materialName?: string
+  specification?: string
   spec?: string
   unit?: string
-  location?: string
-  sourceType?: string
-  inboundQty?: number
   receivedQty?: number
-  stockQty?: number
-  minStock?: number
-  outboundQty?: number
-  returnQty?: number
-  orderedQty?: number
+  inboundQty?: number
+  unitPrice?: number
   price?: number
+  amount?: number
+  warehouseLocation?: string
+  location?: string
+  returnQty?: number
+  returnDate?: string
   description?: string
   remark?: string
+  minStock?: number
   operator?: string
+  sourceType?: string
+}
+
+export interface MaterialUsePayload {
+  recordId?: number
+  materialId?: number
+  materialCode?: string
+  sourceInboundId?: number
+  outboundNo?: string
+  lineNo?: number
+  outboundType?: string
+  outboundQty: number
+  receiverName?: string
   receiver?: string
+  receiverDepartment?: string
+  outboundBy?: string
+  operator?: string
   outboundPerson?: string
-  returnOperator?: string
   outboundDate?: string
+  remark?: string
+}
+
+export interface MaterialReturnPayload {
+  recordId?: number
+  outboundId?: number
+  returnQty: number
+  returnBy?: string
+  returnOperator?: string
   returnDate?: string
 }
 
-export function materialInList(params?: { materialCode?: string; manufacturer?: string }) {
+export function materialInList(params?: any) {
   return request({
     url: '/api/material/in',
     method: 'get',
@@ -45,7 +70,7 @@ export function materialInList(params?: { materialCode?: string; manufacturer?: 
   })
 }
 
-export function materialInCreate(data: MaterialRecordPayload) {
+export function materialInCreate(data: MaterialInboundPayload) {
   return request({
     url: '/api/material/in',
     method: 'post',
@@ -53,7 +78,7 @@ export function materialInCreate(data: MaterialRecordPayload) {
   })
 }
 
-export function materialInUpdate(id: number, data: MaterialRecordPayload) {
+export function materialInUpdate(id: number, data: MaterialInboundPayload) {
   return request({
     url: `/api/material/in/${id}`,
     method: 'put',
@@ -68,7 +93,7 @@ export function materialInDelete(id: number) {
   })
 }
 
-export function materialOutList(params?: { materialName?: string; materialType?: string; spec?: string }) {
+export function materialOutList(params?: any) {
   return request({
     url: '/api/material/out',
     method: 'get',
@@ -76,7 +101,7 @@ export function materialOutList(params?: { materialName?: string; materialType?:
   })
 }
 
-export function materialUse(data: { recordId: number; outboundQty: number; receiver?: string; operator?: string; outboundDate?: string; outboundPerson?: string }) {
+export function materialUse(data: MaterialUsePayload) {
   return request({
     url: '/api/material/out/use',
     method: 'post',
@@ -84,7 +109,7 @@ export function materialUse(data: { recordId: number; outboundQty: number; recei
   })
 }
 
-export function materialReturn(data: { recordId: number; returnQty: number; returnOperator?: string; returnDate?: string }) {
+export function materialReturn(data: MaterialReturnPayload) {
   return request({
     url: '/api/material/out/return',
     method: 'post',
@@ -92,10 +117,11 @@ export function materialReturn(data: { recordId: number; returnQty: number; retu
   })
 }
 
-export function materialStockList() {
+export function materialStockList(params?: any) {
   return request({
     url: '/api/material/stock',
-    method: 'get'
+    method: 'get',
+    params
   })
 }
 
@@ -115,9 +141,10 @@ export function materialQueryList(params?: {
   })
 }
 
-export function materialAlarmList() {
+export function materialAlarmList(params?: any) {
   return request({
     url: '/api/material/alarm',
-    method: 'get'
+    method: 'get',
+    params
   })
 }

@@ -69,3 +69,42 @@ export function productionDashboardQuery(params: {
     params
   })
 }
+
+export function productionOrderList(params?: any) {
+  return request({
+    url: '/api/production_order',
+    method: 'get',
+    params
+  })
+}
+
+export function productionOrderCreate(data: any) {
+  return request({
+    url: '/api/production_order',
+    method: 'post',
+    data
+  })
+}
+
+export function productionOrderUpdate(id: number, data: any) {
+  return request({
+    url: `/api/production_order/${id}`,
+    method: 'put',
+    data
+  })
+}
+
+export function productionOrderDelete(id: number) {
+  return request({
+    url: `/api/production_order/${id}`,
+    method: 'delete'
+  })
+}
+
+export function productionOrderQuery(params?: any) {
+  return request({
+    url: '/api/production_order/query',
+    method: 'get',
+    params
+  })
+}

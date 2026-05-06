@@ -1,11 +1,15 @@
 package controller
 
 import (
+	"erp-new/backend/global"
+	"erp-new/backend/models"
 	"erp-new/backend/service"
 	"erp-new/backend/utils"
 	"github.com/gin-gonic/gin"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 )
 
 var productionOrderService *service.ProductionOrderService
@@ -17,8 +21,10 @@ func InitProductionOrderService(svc *service.ProductionOrderService) {
 type CreateProductionOrderInput struct {
 	OrderNo       string                       `json:"order_no" binding:"required"`
 	ProductionNo  string                       `json:"production_no" binding:"required"`
-	CustomerID    int                          `json:"customer_id" binding:"required"`
-	ProductID     int                          `json:"product_id" binding:"required"`
+	CustomerID    int                          `json:"customer_id"`
+	CustomerName  string                       `json:"customer_name"`
+	CustomerOrderNo string                     `json:"customer_order_no"`
+	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
 	Quantity      int                          `json:"quantity" binding:"required,min=1"`
@@ -39,6 +45,8 @@ type UpdateProductionOrderInput struct {
 	OrderNo       string                       `json:"order_no"`
 	ProductionNo  string                       `json:"production_no"`
 	CustomerID    int                          `json:"customer_id"`
+	CustomerName  string                       `json:"customer_name"`
+	CustomerOrderNo string                     `json:"customer_order_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name"`
 	Specification string                       `json:"specification"`
@@ -60,12 +68,44 @@ type UpdateProductionOrderInput struct {
 // @Success 200 {object} map[string]interface{}
 // @Router /api/production_order [get]
 func ListProductionOrders(c *gin.Context) {
-	orders, err := productionOrderService.GetAllOrders()
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "0"))
+	pageSizeText := strings.TrimSpace(c.Query("page_size"))
+	if pageSizeText == "" {
+		pageSizeText = strings.TrimSpace(c.Query("pageSize"))
+	}
+	pageSize, _ := strconv.Atoi(pageSizeText)
+
+	orderNo := strings.TrimSpace(c.Query("order_no"))
+	if orderNo == "" {
+		orderNo = strings.TrimSpace(c.Query("orderNo"))
+	}
+	productionNo := strings.TrimSpace(c.Query("production_no"))
+	if productionNo == "" {
+		productionNo = strings.TrimSpace(c.Query("productionNo"))
+	}
+	customerName := strings.TrimSpace(c.Query("customer_name"))
+	if customerName == "" {
+		customerName = strings.TrimSpace(c.Query("customerName"))
+	}
+
+	orders, total, err := productionOrderService.ListOrders(service.OrderListQuery{
+		Page:         page,
+		PageSize:     pageSize,
+		OrderNo:      orderNo,
+		ProductionNo: productionNo,
+		CustomerName: customerName,
+	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": orders})
+	c.JSON(http.StatusOK, gin.H{
+		"code":      200,
+		"data":      orders,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 // GetProductionOrderByID ���� ID ��ȡ��������
@@ -120,6 +160,8 @@ func CreateProductionOrder(c *gin.Context) {
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
+		CustomerName:  input.CustomerName,
+		CustomerOrderNo: input.CustomerOrderNo,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
@@ -145,10 +187,67 @@ func CreateProductionOrder(c *gin.Context) {
 
 	order, err := productionOrderService.CreateOrder(serviceInput)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order created", "data": order})
+
+	autoWarning := ""
+	planDate := resolveAutoPlanDate(order)
+	processCode := resolveProcessCodeByCatalogID(order.ProcessID)
+	if processCode != "" && processTaskService != nil {
+		if err := processTaskService.Generate(service.GenerateTaskInput{
+			ProductionOrderNo: order.ProductionNo,
+			ProcessCode:       processCode,
+			PlanQuantity:      order.Quantity,
+			TaskDate:          planDate,
+		}); err != nil {
+			autoWarning = "订单已创建，但自动生成生产任务失败：" + err.Error()
+		} else if processScheduleService != nil {
+			if err := processScheduleService.GenerateToday(order.ProductionNo, planDate); err != nil {
+				autoWarning = "订单已创建，但自动生成排程失败：" + err.Error()
+			}
+		}
+	}
+
+	resp := gin.H{"code": 200, "message": "Production order created", "data": order}
+	if autoWarning != "" {
+		resp["warning"] = autoWarning
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+func resolveProcessCodeByCatalogID(processID int) string {
+	if processID <= 0 || global.DB == nil {
+		return ""
+	}
+
+	var catalog models.ProcessCatalog
+	if err := global.DB.Select("process_code").Where("catalog_id = ?", processID).First(&catalog).Error; err != nil {
+		return ""
+	}
+	return strings.TrimSpace(catalog.ProcessCode)
+}
+
+func resolveAutoPlanDate(order *models.ProductionOrder) string {
+	if order == nil {
+		return ""
+	}
+
+	target := order.DeliveryDate
+	for i := range order.BatchDates {
+		d := order.BatchDates[i].BatchDate
+		if d.IsZero() {
+			continue
+		}
+		if target.IsZero() || d.Before(target) {
+			target = d
+		}
+	}
+
+	if target.IsZero() {
+		target = time.Now()
+	}
+	return target.Format("2006-01-02")
 }
 
 // UpdateProductionOrder ������������
@@ -179,6 +278,8 @@ func UpdateProductionOrder(c *gin.Context) {
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
+		CustomerName:  input.CustomerName,
+		CustomerOrderNo: input.CustomerOrderNo,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
@@ -211,7 +312,7 @@ func UpdateProductionOrder(c *gin.Context) {
 
 	order, err := productionOrderService.UpdateOrder(uint(id), serviceInput)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order updated", "data": order})

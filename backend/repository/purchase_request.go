@@ -13,9 +13,16 @@ func NewPurchaseRequestRepository(db *gorm.DB) *PurchaseRequestRepository {
 	return &PurchaseRequestRepository{DB: db}
 }
 
-func (r *PurchaseRequestRepository) FindAll() ([]models.PurchaseRequest, error) {
+func (r *PurchaseRequestRepository) FindAll(requestNo, department string) ([]models.PurchaseRequest, error) {
 	var requests []models.PurchaseRequest
-	err := r.DB.Preload("Applicant").Preload("Items").Find(&requests).Error
+	db := r.DB.Preload("Applicant").Preload("Items")
+	if requestNo != "" {
+		db = db.Where("request_no LIKE ?", "%"+requestNo+"%")
+	}
+	if department != "" {
+		db = db.Where("department LIKE ?", "%"+department+"%")
+	}
+	err := db.Find(&requests).Error
 	return requests, err
 }
 
@@ -42,15 +49,7 @@ func (r *PurchaseRequestRepository) Create(request *models.PurchaseRequest) erro
 }
 
 func (r *PurchaseRequestRepository) CreateWithItems(request *models.PurchaseRequest) error {
-	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(request).Error; err != nil {
-			return err
-		}
-		for i := range request.Items {
-			request.Items[i].RequestID = request.RequestID
-		}
-		return tx.Create(&request.Items).Error
-	})
+	return r.DB.Create(request).Error
 }
 
 func (r *PurchaseRequestRepository) Update(request *models.PurchaseRequest) error {
@@ -59,16 +58,23 @@ func (r *PurchaseRequestRepository) Update(request *models.PurchaseRequest) erro
 
 func (r *PurchaseRequestRepository) UpdateWithItems(request *models.PurchaseRequest) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
+		// 1. 更新主表
 		if err := tx.Save(request).Error; err != nil {
 			return err
 		}
+		// 2. 删除旧的明细
 		if err := tx.Where("request_id = ?", request.RequestID).Delete(&models.PurchaseRequestItem{}).Error; err != nil {
 			return err
 		}
+		// 3. 重新创建明细 (确保 Items 中的 RequestID 正确)
 		for i := range request.Items {
 			request.Items[i].RequestID = request.RequestID
+			request.Items[i].ItemID = 0 // 重置 ID 确保是新增
 		}
-		return tx.Create(&request.Items).Error
+		if len(request.Items) > 0 {
+			return tx.Create(&request.Items).Error
+		}
+		return nil
 	})
 }
 

@@ -4,25 +4,31 @@
       <!-- 左侧：班组人员列表 -->
       <el-col :span="16">
         <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>班组人员列表</span>
+          <div class="page-title-container">
+            <div class="page-title">班组人员列表</div>
+            <div class="header-actions">
+              <el-button type="danger" size="small" :disabled="!activeTeam" @click="handleDeleteTeam">删除当前班组</el-button>
+              <el-button type="success" size="small" @click="openAddTeamDialog">新增班组</el-button>
               <el-button type="primary" size="small" @click="openAddDialog">新增人员</el-button>
             </div>
-          </template>
+          </div>
 
           <el-tabs v-model="activeTeam" @tab-click="handleTabClick" type="card">
             <el-tab-pane
               v-for="team in teams"
-              :key="team.id"
-              :label="team.name"
-              :name="team.id"
+              :key="team.team_id"
+              :label="team.team_name"
+              :name="team.team_id"
             >
               <el-table :data="currentTeamMembers" border style="width: 100%" height="500">
                 <el-table-column type="index" label="序号" width="80" align="center" />
                 <el-table-column prop="name" label="姓名" min-width="120" />
                 <el-table-column prop="employeeId" label="工号" width="120" />
-                <el-table-column prop="teamName" label="所属班组" width="120" />
+                <el-table-column label="所属班组" width="120">
+                  <template #default="scope">
+                    {{ scope.row.teamName || team.team_name }}
+                  </template>
+                </el-table-column>
                 <el-table-column label="操作" width="100" fixed="right" align="center">
                   <template #default="scope">
                     <el-button
@@ -43,19 +49,15 @@
       <!-- 右侧：批量添加组件 -->
       <el-col :span="8">
         <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>批量添加人员</span>
-            </div>
-          </template>
+          <div class="page-title">批量添加人员</div>
           <el-form :model="addForm" ref="addFormRef" :rules="addRules" label-position="top">
             <el-form-item label="选择班组" prop="teamId">
               <el-select v-model="addForm.teamId" placeholder="请选择班组" style="width: 100%">
                 <el-option
                   v-for="team in teams"
-                  :key="team.id"
-                  :label="team.name"
-                  :value="team.id"
+                  :key="team.team_id"
+                  :label="team.team_name"
+                  :value="team.team_id"
                 />
               </el-select>
             </el-form-item>
@@ -82,16 +84,31 @@
       </el-col>
     </el-row>
 
-    <!-- 弹窗 (用于列表页的新增按钮，复用右侧逻辑，为了方便手机端或单一视图，这里也可以直接引导去右侧，但为了完整性，这里也可以做一个简单的单条添加弹窗) -->
+    <!-- 新增班组弹窗 -->
+    <el-dialog v-model="teamDialogVisible" title="新增班组" width="400px">
+      <el-form :model="teamForm" label-width="80px" @submit.prevent>
+        <el-form-item label="班组名称">
+          <el-input v-model="teamForm.teamName" placeholder="例如：研磨、抛光等" @keyup.enter="submitAddTeam" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="teamDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="submitAddTeam">确认</el-button>
+        </span>
+      </template>
+    </el-dialog>
+
+    <!-- 弹窗 (用于列表页的新增人员) -->
     <el-dialog v-model="dialogVisible" title="新增人员" width="400px">
       <el-form :model="dialogForm" label-width="80px">
         <el-form-item label="班组">
-          <el-select v-model="dialogForm.teamId" placeholder="请选择班组" style="width: 100%" disabled>
+          <el-select v-model="dialogForm.teamId" placeholder="请选择班组" style="width: 100%">
              <el-option
                   v-for="team in teams"
-                  :key="team.id"
-                  :label="team.name"
-                  :value="team.id"
+                  :key="team.team_id"
+                  :label="team.team_name"
+                  :value="team.team_id"
                 />
           </el-select>
         </el-form-item>
@@ -114,46 +131,32 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { Delete, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
+import { getTeamList, getTeamMembers, createEmployee, batchCreateEmployee, deleteEmployee, createTeam, deleteTeam } from '@/api/team'
 
 // --- 数据定义 ---
 interface Team {
-  id: string
-  name: string
+  team_id: number
+  team_name: string
 }
 
 interface Member {
   id: number
-  name: string
   employeeId: string
-  teamId: string
-  teamName: string
+  name: string
+  teamId: number
+  teamName?: string
+  position?: string
 }
 
-// 6个班组
-const teams = ref<Team[]>([
-  { id: 'slicing', name: '切片组' },
-  { id: 'grinding', name: '研磨组' },
-  { id: 'polishing', name: '抛光组' },
-  { id: 'cleaning', name: '清洗组' },
-  { id: 'inspection', name: '检验组' },
-  { id: 'packaging', name: '包装组' }
-])
-
-const activeTeam = ref('slicing')
-
-// 模拟人员数据
-const allMembers = ref<Member[]>([
-  { id: 1, name: '张三', employeeId: 'E001', teamId: 'slicing', teamName: '切片组' },
-  { id: 2, name: '李四', employeeId: 'E002', teamId: 'slicing', teamName: '切片组' },
-  { id: 3, name: '王五', employeeId: 'E003', teamId: 'grinding', teamName: '研磨组' },
-  { id: 4, name: '赵六', employeeId: 'E004', teamId: 'polishing', teamName: '抛光组' },
-  { id: 5, name: '孙七', employeeId: 'E005', teamId: 'cleaning', teamName: '清洗组' },
-])
+const teams = ref<Team[]>([])
+const activeTeam = ref<number | string>('')
+const allMembers = ref<Member[]>([])
+const loading = ref(false)
 
 // 右侧批量添加表单
 const addFormRef = ref<FormInstance>()
 const addForm = reactive({
-  teamId: '',
+  teamId: '' as number | string,
   names: ''
 })
 
@@ -165,19 +168,58 @@ const addRules = reactive<FormRules>({
 // 弹窗表单
 const dialogVisible = ref(false)
 const dialogForm = reactive({
-  teamId: '',
+  teamId: '' as number | string,
   name: ''
+})
+
+// 新增班组表单
+const teamDialogVisible = ref(false)
+const teamForm = reactive({
+  teamName: ''
 })
 
 // --- 计算属性 ---
 const currentTeamMembers = computed(() => {
-  return allMembers.value.filter(m => m.teamId === activeTeam.value)
+  return allMembers.value // 因为现在每次点击都会调接口获取当前组人员，所以这里直接返回
 })
 
 // --- 方法 ---
+
+const fetchTeams = async () => {
+  try {
+    const res = await getTeamList()
+    if (res.code === 200) {
+      teams.value = res.data || []
+      if (teams.value.length > 0 && !activeTeam.value) {
+        activeTeam.value = teams.value[0]?.team_id ?? ''
+        addForm.teamId = activeTeam.value
+        fetchMembers(activeTeam.value as number)
+      }
+    }
+  } catch (error) {
+    ElMessage.error('获取班组失败')
+  }
+}
+
+const fetchMembers = async (teamId: number) => {
+  loading.value = true
+  try {
+    const res = await getTeamMembers(teamId)
+    if (res.code === 200) {
+      allMembers.value = res.data || []
+    }
+  } catch (error) {
+    ElMessage.error('获取组员失败')
+  } finally {
+    loading.value = false
+  }
+}
+
 const handleTabClick = (tab: any) => {
-  // 切换 tab 时，同步更新右侧表单的默认班组
-  addForm.teamId = tab.props.name
+  const tId = Number(tab.props.name)
+  activeTeam.value = tId
+  addForm.teamId = tId
+  fetchMembers(tId)
 }
 
 const handleDelete = (row: Member) => {
@@ -190,11 +232,47 @@ const handleDelete = (row: Member) => {
       type: 'warning',
     }
   )
-    .then(() => {
-      const index = allMembers.value.findIndex(m => m.id === row.id)
-      if (index !== -1) {
-        allMembers.value.splice(index, 1)
-        ElMessage.success('删除成功')
+    .then(async () => {
+      try {
+        const res = await deleteEmployee(row.id)
+        if (res.code === 200) {
+          ElMessage.success('删除成功')
+          fetchMembers(activeTeam.value as number)
+        } else {
+          ElMessage.error(res.message || '删除失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '删除报错')
+      }
+    })
+    .catch(() => {})
+}
+
+const handleDeleteTeam = () => {
+  const team = teams.value.find(t => t.team_id === activeTeam.value)
+  if (!team) return
+
+  ElMessageBox.confirm(
+    `确定要删除班组 "${team.team_name}" 吗？删除后该班组的人员可能无法正确显示。`,
+    '警告',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  )
+    .then(async () => {
+      try {
+        const res = await deleteTeam(team.team_id)
+        if (res.code === 200) {
+          ElMessage.success('班组删除成功')
+          activeTeam.value = ''
+          await fetchTeams()
+        } else {
+          ElMessage.error(res.message || '班组删除失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '班组删除报错')
       }
     })
     .catch(() => {})
@@ -202,7 +280,7 @@ const handleDelete = (row: Member) => {
 
 const submitAdd = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
-  await formEl.validate((valid) => {
+  await formEl.validate(async (valid) => {
     if (valid) {
       const nameList = addForm.names.split(/[\n,，\s]+/).filter(n => n.trim())
       if (nameList.length === 0) {
@@ -210,61 +288,103 @@ const submitAdd = async (formEl: FormInstance | undefined) => {
         return
       }
 
-      const team = teams.value.find(t => t.id === addForm.teamId)
-      if (!team) return
-
-      let count = 0
-      nameList.forEach(name => {
-        const newId = allMembers.value.length + 1 + count
-        const newMember: Member = {
-          id: newId,
-          name: name.trim(),
-          employeeId: `E${String(newId).padStart(3, '0')}`, // 模拟工号
-          teamId: team.id,
-          teamName: team.name
+      try {
+        const payload = {
+          team_id: Number(addForm.teamId),
+          names: nameList
         }
-        allMembers.value.push(newMember)
-        count++
-      })
-
-      ElMessage.success(`成功添加 ${count} 名人员到 ${team.name}`)
-      addForm.names = '' // 清空输入
-      // 如果当前不在该班组 Tab，自动切换过去查看
-      activeTeam.value = addForm.teamId
+        const res = await batchCreateEmployee(payload)
+        if (res.code === 200) {
+          ElMessage.success(`成功添加 ${nameList.length} 名人员`)
+          addForm.names = ''
+          if (activeTeam.value === addForm.teamId) {
+            fetchMembers(activeTeam.value as number)
+          } else {
+            activeTeam.value = addForm.teamId
+            fetchMembers(Number(addForm.teamId))
+          }
+        } else {
+          ElMessage.error(res.message || '批量添加失败')
+        }
+      } catch (error: any) {
+        ElMessage.error(error.message || '批量添加报错')
+      }
     }
   })
 }
 
 const openAddDialog = () => {
-  dialogForm.teamId = activeTeam.value
+  if (teams.value.length === 0) {
+    ElMessage.warning('请先新增班组')
+    return
+  }
+  dialogForm.teamId = Number(activeTeam.value) || ''
   dialogForm.name = ''
   dialogVisible.value = true
 }
 
-const submitDialogAdd = () => {
+const openAddTeamDialog = () => {
+  teamForm.teamName = ''
+  teamDialogVisible.value = true
+}
+
+const submitAddTeam = async () => {
+  if (!teamForm.teamName.trim()) {
+    ElMessage.warning('请输入班组名称')
+    return
+  }
+  try {
+    const res = await createTeam({ team_name: teamForm.teamName.trim() })
+    if (res.code === 200) {
+      ElMessage.success('班组创建成功')
+      teamDialogVisible.value = false
+      await fetchTeams()
+    } else {
+      ElMessage.error(res.message || '班组创建失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '班组创建报错')
+  }
+}
+
+const submitDialogAdd = async () => {
+  if (!dialogForm.teamId) {
+    ElMessage.warning('请选择班组')
+    return
+  }
   if (!dialogForm.name) {
     ElMessage.warning('请输入姓名')
     return
   }
-  const team = teams.value.find(t => t.id === dialogForm.teamId)
-  if (!team) return
-
-  const newId = allMembers.value.length + 1
-  const newMember: Member = {
-    id: newId,
-    name: dialogForm.name,
-    employeeId: `E${String(newId).padStart(3, '0')}`,
-    teamId: team.id,
-    teamName: team.name
+  
+  try {
+    const payload = {
+      employee_name: dialogForm.name,
+      team_id: Number(dialogForm.teamId),
+      employee_no: '', // 传空字符串以匹配后端结构
+      position: '' // 传空字符串以匹配后端结构
+    }
+    const res = await createEmployee(payload)
+    if (res.code === 200) {
+      ElMessage.success('添加成功')
+      dialogVisible.value = false
+      if (Number(activeTeam.value) === dialogForm.teamId) {
+        fetchMembers(Number(activeTeam.value))
+      } else {
+        activeTeam.value = dialogForm.teamId
+        fetchMembers(Number(dialogForm.teamId))
+      }
+    } else {
+      ElMessage.error(res.message || '添加失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '添加报错')
   }
-  allMembers.value.push(newMember)
-  ElMessage.success('添加成功')
-  dialogVisible.value = false
 }
 
 // 初始化
 onMounted(() => {
-  addForm.teamId = activeTeam.value
+  fetchTeams()
 })
 </script>
 

@@ -18,6 +18,7 @@ type UpdateUserInput struct {
 	Email  string `json:"email"`
 	Phone  string `json:"phone"`
 	RoleID uint   `json:"role_id"`
+	TeamID *int   `json:"team_id"`
 	Status int    `json:"status"`
 }
 
@@ -27,6 +28,7 @@ type CreateUserInput struct {
 	Email    string `json:"email"`
 	Phone    string `json:"phone"`
 	RoleID   uint   `json:"role_id"`
+	TeamID   *int   `json:"team_id"`
 }
 
 type LoginInput struct {
@@ -76,12 +78,44 @@ func CreateUser(c *gin.Context) {
 		Email:    input.Email,
 		Phone:    input.Phone,
 		RoleID:   input.RoleID,
+		TeamID:   input.TeamID,
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "User created", "data": user})
+}
+
+// @Summary 注册用户
+// @Description 公开注册接口
+func RegisterUser(c *gin.Context) {
+	var input CreateUserInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if input.RoleID == 0 {
+		input.RoleID = 2 // 默认普通用户角色
+	}
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
+	input.Password = string(hash)
+
+	user, err := userService.CreateUser(service.CreateUserInput{
+		Username: input.Username,
+		Password: input.Password,
+		Email:    input.Email,
+		Phone:    input.Phone,
+		RoleID:   input.RoleID,
+		TeamID:   input.TeamID,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "注册失败: " + err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "注册成功", "data": user})
 }
 
 // @Summary 更新用户
@@ -103,6 +137,7 @@ func UpdateUser(c *gin.Context) {
 		Email:  input.Email,
 		Phone:  input.Phone,
 		RoleID: input.RoleID,
+		TeamID: input.TeamID,
 		Status: input.Status,
 	})
 	if err != nil {

@@ -14,6 +14,8 @@ import (
 	"erp-new/backend/global"
 	"erp-new/backend/middleware"
 	"erp-new/backend/models"
+	"fmt"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -23,8 +25,14 @@ type LoginRequest struct {
 }
 
 func InitRoutes(r *gin.Engine) {
+	fmt.Println("Initializing Routes...")
 	// 全局应用CORS中间件
 	r.Use(middleware.Cors())
+
+	// 测试路由
+	r.GET("/api/ping", func(c *gin.Context) {
+		c.JSON(200, gin.H{"message": "pong"})
+	})
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
@@ -42,6 +50,8 @@ func InitRoutes(r *gin.Engine) {
 	})
 
 	r.POST("/api/login", controller.Login)
+	r.POST("/api/register", controller.RegisterUser)
+	r.GET("/api/public/team", controller.ListTeam) // 允许未登录获取组别
 
 	// @Summary List users
 	// @Tags users
@@ -56,6 +66,22 @@ func InitRoutes(r *gin.Engine) {
 		userGroup.PUT("/:id", controller.UpdateUser)
 		userGroup.DELETE("/:id", controller.DeleteUser)
 		userGroup.POST("/set_password", controller.SetPassword) // 增加修改密码接口
+	}
+
+	roleGroup := r.Group("/api/role")
+	roleGroup.Use(middleware.JWTAuth())
+	{
+		roleGroup.GET("", controller.ListRole)
+		roleGroup.POST("", controller.CreateRole)
+		roleGroup.PUT("/:id", controller.UpdateRole)
+		roleGroup.DELETE("/:id", controller.DeleteRole)
+		roleGroup.POST("/:id/permissions", controller.SetRolePermissions)
+	}
+
+	permissionGroup := r.Group("/api/permission")
+	permissionGroup.Use(middleware.JWTAuth())
+	{
+		permissionGroup.GET("", controller.ListPermission)
 	}
 
 	statisticGroup := r.Group("/api/statistic")
@@ -80,17 +106,30 @@ func InitRoutes(r *gin.Engine) {
 		customerGroup.DELETE("/:id", controller.DeleteCustomer)
 	}
 
+	productGroup := r.Group("/api/product")
+	productGroup.Use(middleware.JWTAuth())
+	{
+		productGroup.GET("", controller.ListProduct)
+		productGroup.GET("/options", controller.ListProductOptions)
+		productGroup.GET("/:id", controller.GetProductByID)
+		productGroup.POST("", controller.CreateProduct)
+		productGroup.PUT("/:id", controller.UpdateProduct)
+		productGroup.DELETE("/:id", controller.DeleteProduct)
+	}
+
 	teamGroup := r.Group("/api/team")
 	teamGroup.Use(middleware.JWTAuth())
 	{
 		teamGroup.GET("", controller.ListTeam)
 		teamGroup.POST("", controller.CreateTeam)
+		teamGroup.DELETE("/:id", controller.DeleteTeam)
 		teamGroup.GET("/:id/members", controller.ListTeamMembers)
 	}
 
 	employeeGroup := r.Group("/api/employee")
 	employeeGroup.Use(middleware.JWTAuth())
 	{
+		employeeGroup.GET("", controller.ListEmployees)
 		employeeGroup.POST("", controller.CreateEmployee)
 		employeeGroup.POST("/batch", controller.BatchCreateEmployee)
 		employeeGroup.DELETE("/:id", controller.DeleteEmployee)
@@ -104,6 +143,71 @@ func InitRoutes(r *gin.Engine) {
 		processGroup.POST("", controller.CreateProcess)
 		processGroup.PUT("/:id", controller.UpdateProcess)
 		processGroup.DELETE("/:id", controller.DeleteProcess)
+	}
+
+	// 兼容工艺路线配置的路径
+	processStepsGroup := r.Group("/api/process")
+	processStepsGroup.Use(middleware.JWTAuth())
+	{
+		processStepsGroup.GET("/steps/:code", controller.ListProcessRouteByCode)
+		processStepsGroup.POST("/steps", controller.ReplaceProcessRoute)
+	}
+
+	processRouteGroup := r.Group("/api/process_route")
+	processRouteGroup.Use(middleware.JWTAuth())
+	{
+		processRouteGroup.GET("", controller.ListProcessRoute)
+		processRouteGroup.POST("", controller.ReplaceProcessRoute)
+	}
+
+	processCatalogGroup := r.Group("/api/process_catalog")
+	processCatalogGroup.Use(middleware.JWTAuth())
+	{
+		processCatalogGroup.GET("", controller.ListProcessCatalog)
+		processCatalogGroup.POST("", controller.CreateProcessCatalog)
+		processCatalogGroup.PUT("/:id", controller.UpdateProcessCatalog)
+		processCatalogGroup.DELETE("/:id", controller.DeleteProcessCatalog)
+	}
+
+	processTaskGroup := r.Group("/api/process_task")
+	processTaskGroup.Use(middleware.JWTAuth())
+	{
+		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
+		processTaskGroup.GET("", controller.ListProcessTasks)
+		processTaskGroup.PUT("/:id/dispatch", controller.DispatchProcessTask)
+	}
+
+	// 兼容任务与排程路径
+	tasksGroup := r.Group("/api/tasks")
+	tasksGroup.Use(middleware.JWTAuth())
+	{
+		tasksGroup.GET("/unscheduled", controller.ListUnscheduledTasks)
+		tasksGroup.GET("/awaiting-dispatch", controller.ListAwaitingDispatch)
+		tasksGroup.POST("/dispatch", controller.DispatchTasks)
+	}
+
+	processScheduleGroup := r.Group("/api/process_schedule")
+	processScheduleGroup.Use(middleware.JWTAuth())
+	{
+		processScheduleGroup.POST("/generate", controller.GenerateProcessSchedule)
+	}
+
+	processParamGroup := r.Group("/api/process_param")
+	processParamGroup.Use(middleware.JWTAuth())
+	{
+		processParamGroup.GET("/template", controller.ListProcessParamTemplates)
+		processParamGroup.POST("/template", controller.ReplaceProcessParamTemplates)
+		processParamGroup.GET("/values", controller.ListProcessParamValues)
+		processParamGroup.POST("/values", controller.SaveProcessParamValues)
+	}
+
+	scheduleGroup := r.Group("/api/schedule")
+	scheduleGroup.Use(middleware.JWTAuth())
+	{
+		scheduleGroup.GET("/machines", controller.ListScheduleMachines)
+		scheduleGroup.POST("/machines", controller.SaveScheduleMachines)
+		scheduleGroup.POST("/save", controller.SaveSchedule)
+		scheduleGroup.POST("/generate-today", controller.GenerateToday)
 	}
 
 	stockGroup := r.Group("/api/stock")
@@ -131,12 +235,13 @@ func InitRoutes(r *gin.Engine) {
 	{
 		purchaseRequestGroup.GET("", controller.ListPurchaseRequests)
 		purchaseRequestGroup.GET("/:id", controller.GetPurchaseRequestByID)
-		purchaseRequestGroup.POST("", controller.CreatePurchaseRequest)
-		purchaseRequestGroup.PUT("/:id", controller.UpdatePurchaseRequest)
-		purchaseRequestGroup.DELETE("/:id", controller.DeletePurchaseRequest)
 		purchaseRequestGroup.GET("/pending", controller.GetPendingRequests)
-		purchaseRequestGroup.POST("/:id/approve", controller.ApprovePurchaseRequest)
-		purchaseRequestGroup.POST("/:id/reject", controller.RejectPurchaseRequest)
+
+		purchaseRequestGroup.POST("", middleware.AdminOnly(), controller.CreatePurchaseRequest)
+		purchaseRequestGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdatePurchaseRequest)
+		purchaseRequestGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeletePurchaseRequest)
+		purchaseRequestGroup.POST("/:id/approve", middleware.AdminOnly(), controller.ApprovePurchaseRequest)
+		purchaseRequestGroup.POST("/:id/reject", middleware.AdminOnly(), controller.RejectPurchaseRequest)
 	}
 
 	productionOrderGroup := r.Group("/api/production_order")
@@ -248,5 +353,35 @@ func InitRoutes(r *gin.Engine) {
 	salesStatementGroup.Use(middleware.JWTAuth())
 	{
 		salesStatementGroup.GET("", controller.ListSalesStatement)
+		salesStatementGroup.POST("/summary", controller.SummarySalesStatement)
+	}
+
+	customerPriceGroup := r.Group("/api/customer_price")
+	customerPriceGroup.Use(middleware.JWTAuth())
+	{
+		customerPriceGroup.GET("", controller.ListCustomerPrices)
+		customerPriceGroup.POST("", controller.CreateCustomerPrice)
+		customerPriceGroup.PUT("/:id", controller.UpdateCustomerPrice)
+		customerPriceGroup.DELETE("/:id", controller.DeleteCustomerPrice)
+	}
+
+	supplierGroup := r.Group("/api/supplier")
+	supplierGroup.Use(middleware.JWTAuth())
+	{
+		supplierGroup.GET("", controller.ListSupplier)
+		supplierGroup.GET("/:id", controller.GetSupplierByID)
+		supplierGroup.POST("", middleware.AdminOnly(), controller.CreateSupplier)
+		supplierGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdateSupplier)
+		supplierGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeleteSupplier)
+	}
+
+	equipmentGroup := r.Group("/api/equipment")
+	equipmentGroup.Use(middleware.JWTAuth())
+	{
+		equipmentGroup.GET("", controller.ListEquipment)
+		equipmentGroup.GET("/:id", controller.GetEquipmentByID)
+		equipmentGroup.POST("", middleware.AdminOnly(), controller.CreateEquipment)
+		equipmentGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdateEquipment)
+		equipmentGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeleteEquipment)
 	}
 }

@@ -8,8 +8,8 @@ import (
 )
 
 type ProductStockOutService struct {
-	repo          *repository.ProductStockOutRepository
-	stockInRepo   *repository.ProductStockInRepository
+	repo        *repository.ProductStockOutRepository
+	stockInRepo *repository.ProductStockInRepository
 }
 
 func NewProductStockOutService(repo *repository.ProductStockOutRepository, stockInRepo *repository.ProductStockInRepository) *ProductStockOutService {
@@ -25,6 +25,8 @@ type CreateProductStockOutInput struct {
 	StockInNo       string  `json:"stock_in_no"`
 	PurchaseOrderNo string  `json:"purchase_order_no"`
 	CustomerCode    string  `json:"customer_code"`
+	ProductID       int     `json:"product_id"`
+	ProductCode     string  `json:"product_code"`
 	MaterialCode    string  `json:"material_code"`
 	MaterialName    string  `json:"material_name" binding:"required"`
 	ProductType     string  `json:"product_type"`
@@ -41,8 +43,8 @@ type CreateProductStockOutInput struct {
 }
 
 type ApproveStockOutInput struct {
-	ApproverID int  `json:"approver_id" binding:"required"`
-	Approved   bool `json:"approved" binding:"required"`
+	ApproverID int    `json:"approver_id" binding:"required"`
+	Approved   bool   `json:"approved" binding:"required"`
 	Remark     string `json:"remark"`
 }
 
@@ -71,40 +73,47 @@ func (s *ProductStockOutService) GetStockOutByID(id uint) (*models.ProductStockO
 
 func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput) (*models.ProductStockOut, error) {
 	stockOutNo := s.generateStockOutNo()
-	
+
 	outDate, err := time.Parse("2006-01-02", input.OutDate)
 	if err != nil {
 		outDate = time.Now()
 	}
-	
-	stockOut := &models.ProductStockOut{
-		StockOutNo:    stockOutNo,
-		StockInID:     input.StockInID,
-		ProductionNo:  input.ProductionNo,
-		StockInNo:     input.StockInNo,
-		PurchaseOrderNo: input.PurchaseOrderNo,
-		CustomerCode:  input.CustomerCode,
-		MaterialCode:  input.MaterialCode,
-		MaterialName:  input.MaterialName,
-		ProductType:   input.ProductType,
-		Specification: input.Specification,
-		Unit:          input.Unit,
-		StockQuantity: input.StockQuantity,
-		OutQuantity:   input.OutQuantity,
-		Customer:      input.Customer,
-		Price:         input.Price,
-		RecipientID:   input.RecipientID,
-		OutPersonID:   input.OutPersonID,
-		OutDate:       outDate,
-		OutStatus:     "pending",
-		Remark:        input.Remark,
+
+	stockIn, err := s.stockInRepo.FindByID(uint(input.StockInID))
+	if err != nil {
+		return nil, err
 	}
-	
+
+	stockOut := &models.ProductStockOut{
+		StockOutNo:      stockOutNo,
+		StockInID:       input.StockInID,
+		ProductionNo:    pickStockOutString(input.ProductionNo, stockIn.ProductionNo),
+		StockInNo:       pickStockOutString(input.StockInNo, stockIn.StockInNo),
+		PurchaseOrderNo: pickStockOutString(input.PurchaseOrderNo, stockIn.PurchaseOrderNo),
+		CustomerCode:    pickStockOutString(input.CustomerCode, stockIn.CustomerCode),
+		ProductID:       pickStockOutInt(input.ProductID, stockIn.ProductID),
+		ProductCode:     pickStockOutString(input.ProductCode, stockIn.ProductCode),
+		MaterialCode:    input.MaterialCode,
+		MaterialName:    pickStockOutString(input.MaterialName, stockIn.MaterialName),
+		ProductType:     pickStockOutString(input.ProductType, stockIn.ProductType),
+		Specification:   pickStockOutString(input.Specification, stockIn.Specification),
+		Unit:            pickStockOutString(input.Unit, stockIn.Unit),
+		StockQuantity:   pickStockOutInt(input.StockQuantity, stockIn.StockInQuantity),
+		OutQuantity:     input.OutQuantity,
+		Customer:        input.Customer,
+		Price:           pickStockOutFloat(input.Price, stockIn.Price),
+		RecipientID:     input.RecipientID,
+		OutPersonID:     input.OutPersonID,
+		OutDate:         outDate,
+		OutStatus:       "pending",
+		Remark:          input.Remark,
+	}
+
 	err = s.repo.Create(stockOut)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return stockOut, nil
 }
 
@@ -113,11 +122,11 @@ func (s *ProductStockOutService) ApproveStockOut(id uint, input ApproveStockOutI
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if stockOut.OutStatus != "pending" {
 		return nil, fmt.Errorf("当前出库单状态为%s，无法审批", stockOut.OutStatus)
 	}
-	
+
 	if input.Approved {
 		stockOut.OutStatus = "approved"
 		stockOut.ApproverID = input.ApproverID
@@ -128,12 +137,12 @@ func (s *ProductStockOutService) ApproveStockOut(id uint, input ApproveStockOutI
 		stockOut.ApproveTime = time.Now()
 		stockOut.Remark = input.Remark
 	}
-	
+
 	err = s.repo.Update(stockOut)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return stockOut, nil
 }
 
@@ -142,17 +151,17 @@ func (s *ProductStockOutService) CompleteStockOut(id uint) (*models.ProductStock
 	if err != nil {
 		return nil, err
 	}
-	
+
 	if stockOut.OutStatus != "approved" {
 		return nil, fmt.Errorf("只有已审批的出库单才能完成出库")
 	}
-	
+
 	stockOut.OutStatus = "completed"
 	err = s.repo.Update(stockOut)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return stockOut, nil
 }
 
@@ -161,7 +170,7 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 	if err != nil {
 		returnDate = time.Now()
 	}
-	
+
 	stockReturn := &models.ProductStockReturn{
 		StockOutID:     input.StockOutID,
 		ReturnQuantity: input.ReturnQuantity,
@@ -169,23 +178,25 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 		ReturnDate:     returnDate,
 		Remark:         input.Remark,
 	}
-	
+
 	err = s.repo.CreateReturn(stockReturn)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	stockOut, err := s.repo.FindByID(uint(input.StockOutID))
 	if err != nil {
 		return nil, err
 	}
-	
+
 	stockIn := &models.ProductStockIn{
 		StockInDate:       returnDate,
 		StockInNo:         fmt.Sprintf("RKZ%s%04d", time.Now().Format("20060102"), time.Now().UnixNano()%10000),
 		ProductionNo:      stockOut.ProductionNo,
 		PurchaseOrderNo:   stockOut.PurchaseOrderNo,
 		CustomerCode:      stockOut.CustomerCode,
+		ProductID:         stockOut.ProductID,
+		ProductCode:       stockOut.ProductCode,
 		MaterialName:      stockOut.MaterialName,
 		ProductType:       stockOut.ProductType,
 		Specification:     stockOut.Specification,
@@ -196,29 +207,29 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 		Remark:            fmt.Sprintf("退库，原出库单号：%s", stockOut.StockOutNo),
 		OperatorID:        input.ReturnPersonID,
 	}
-	
+
 	err = s.stockInRepo.Create(stockIn)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return stockReturn, nil
 }
 
 func (s *ProductStockOutService) QueryStockOuts(query StockOutQuery) ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
 	var err error
-	
+
 	if query.ProductionNo != "" {
 		stockOuts, err = s.repo.ListByProductionNo(query.ProductionNo)
 	} else {
 		stockOuts, err = s.repo.FindAll()
 	}
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	filtered := make([]models.ProductStockOut, 0)
 	for _, stockOut := range stockOuts {
 		if query.Specification != "" && stockOut.Specification != query.Specification {
@@ -232,12 +243,53 @@ func (s *ProductStockOutService) QueryStockOuts(query StockOutQuery) ([]models.P
 		}
 		filtered = append(filtered, stockOut)
 	}
-	
+
 	return filtered, nil
 }
 
-func (s *ProductStockOutService) GetAvailableStock(specification, materialName, productType string) ([]models.ProductStockIn, error) {
-	return s.repo.GetAvailableStock(specification, materialName, productType)
+func (s *ProductStockOutService) GetAvailableStock(specification, materialName, productType, customerCode, productionNo, startDate, endDate string) ([]map[string]interface{}, error) {
+	stockIns, err := s.repo.GetAvailableStock(specification, materialName, productType, customerCode, productionNo, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+
+	// 按产品维度汇总库存
+	summary := make(map[string]map[string]interface{})
+	for _, si := range stockIns {
+		key := fmt.Sprintf("%d|%s|%s|%s", si.ProductID, si.CustomerCode, si.MaterialName, si.Specification)
+		if existing, ok := summary[key]; ok {
+			existing["stock_quantity"] = existing["stock_quantity"].(int) + si.StockInQuantity
+			// 可以在这里累加更多字段，或者取最新记录的属性
+		} else {
+			summary[key] = map[string]interface{}{
+				"stock_in_id":    si.StockInID,
+				"stock_in_no":    si.StockInNo,
+				"customer_code":  si.CustomerCode,
+				"production_no":  si.ProductionNo,
+				"product_id":     si.ProductID,
+				"product_code":   si.ProductCode,
+				"material_name":  si.MaterialName,
+				"product_type":   si.ProductType,
+				"specification":  si.Specification,
+				"unit":           si.Unit,
+				"stock_quantity": si.StockInQuantity,
+				"min_stock":      si.MinStock,
+				"price":          si.Price,
+				"remark":         si.Remark,
+			}
+		}
+	}
+
+	// 转换为切片返回
+	result := make([]map[string]interface{}, 0, len(summary))
+	for _, v := range summary {
+		// 这里可以进一步扣减已出库数量（如果有 ProductStockOut 记录的话）
+		// 为了简化，目前假设 ProductStockIn 的 StockInQuantity 就是当前可用数
+		// 实际业务中应从 Inventory 表读取或计算 StockIn - StockOut
+		result = append(result, v)
+	}
+
+	return result, nil
 }
 
 func (s *ProductStockOutService) GetStockOutReturns(stockOutID uint) ([]models.ProductStockReturn, error) {
@@ -247,4 +299,31 @@ func (s *ProductStockOutService) GetStockOutReturns(stockOutID uint) ([]models.P
 func (s *ProductStockOutService) generateStockOutNo() string {
 	timestamp := time.Now().Format("20060102")
 	return fmt.Sprintf("XS%s%04d", timestamp, time.Now().UnixNano()%10000)
+}
+
+func pickStockOutString(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func pickStockOutInt(values ...int) int {
+	for _, value := range values {
+		if value > 0 {
+			return value
+		}
+	}
+	return 0
+}
+
+func pickStockOutFloat(values ...float64) float64 {
+	for _, value := range values {
+		if value > 0 {
+			return value
+		}
+	}
+	return 0
 }
