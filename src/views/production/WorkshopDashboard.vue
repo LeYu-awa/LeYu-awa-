@@ -16,7 +16,6 @@
             <div class="metric-label">今日应生产</div>
             <div class="metric-value">{{ stats.total }}</div>
           </div>
-          <el-icon class="metric-icon blue"><Calendar /></el-icon>
         </el-card>
       </el-col>
       <el-col :span="6">
@@ -25,7 +24,6 @@
             <div class="metric-label">今日已报工</div>
             <div class="metric-value success">{{ stats.completed }}</div>
           </div>
-          <el-icon class="metric-icon green"><Finished /></el-icon>
         </el-card>
       </el-col>
       <el-col :span="6">
@@ -34,7 +32,6 @@
             <div class="metric-label">今日剩余</div>
             <div class="metric-value warning">{{ stats.remaining }}</div>
           </div>
-          <el-icon class="metric-icon orange"><Timer /></el-icon>
         </el-card>
       </el-col>
       <el-col :span="6">
@@ -43,7 +40,6 @@
             <div class="metric-label">缺料任务数</div>
             <div class="metric-value danger">{{ stats.materialMissing }}</div>
           </div>
-          <el-icon class="metric-icon red"><Warning /></el-icon>
         </el-card>
       </el-col>
     </el-row>
@@ -130,10 +126,6 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { 
-  Calendar, 
-  Finished, 
-  Timer, 
-  Warning, 
   WarningFilled, 
   List, 
   VideoPlay 
@@ -259,6 +251,17 @@ onMounted(() => {
   padding: 20px;
   background-color: #f0f2f5;
   min-height: calc(100vh - 100px);
+  overflow-y: hidden; /* 隐藏竖向滚动条 */
+}
+
+/* 隐藏整个页面的滚动条 (针对 Chrome, Safari, Edge) */
+.workshop-dashboard-container::-webkit-scrollbar {
+  display: none;
+}
+
+/* 针对 Firefox */
+.workshop-dashboard-container {
+  scrollbar-width: none;
 }
 
 .page-header {
@@ -287,9 +290,10 @@ onMounted(() => {
 .metric-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center; /* 居中显示 */
   height: 100px;
   border: none;
+  text-align: center;
 }
 
 .metric-card.highlight {
@@ -298,17 +302,17 @@ onMounted(() => {
 }
 
 .metric-content {
-  flex: 1;
+  width: 100%;
 }
 
 .metric-label {
-  font-size: 14px;
+  font-size: 16px; /* 稍微调大一点文字 */
   color: #606266;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .metric-value {
-  font-size: 28px;
+  font-size: 32px; /* 稍微调大一点数字 */
   font-weight: bold;
   line-height: 1;
 }
@@ -317,15 +321,8 @@ onMounted(() => {
 .metric-value.warning { color: #e6a23c; }
 .metric-value.danger { color: #f56c6c; }
 
-.metric-icon {
-  font-size: 40px;
-  opacity: 0.2;
-}
-
-.metric-icon.blue { color: #409eff; }
-.metric-icon.green { color: #67c23a; }
-.metric-icon.orange { color: #e6a23c; }
-.metric-icon.red { color: #f56c6c; }
+/* 移除不再使用的图标样式 */
+/* .metric-icon { ... } */
 
 .card-header {
   display: flex;

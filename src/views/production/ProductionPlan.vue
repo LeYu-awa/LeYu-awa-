@@ -6,7 +6,7 @@
           <div class="page-title">生产排程计划</div>
           <div class="plan-hint ml-20">
             <el-icon><InfoFilled /></el-icon>
-            <span>📌 今天要干的事请去 <el-button link type="primary" @click="$router.push({name: 'TodayTask'})">【今日任务】</el-button></span>
+            <span>今天要干的事请去 <el-button link type="primary" @click="$router.push({name: 'TodayTask'})">【今日任务】</el-button></span>
           </div>
         </div>
         <div class="header-right">
