@@ -1154,17 +1154,6 @@ function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: 
   }
 }
 
-function handleMaterialConfirmInDialog() {
-  const hasMaterial = Math.random() > 0.3
-  if (hasMaterial) {
-    dialogStatusChoice.value = 'pending'
-    ElMessage.success('物料已到齐 -> 待派工')
-  } else {
-    dialogStatusChoice.value = 'material_missing'
-    ElMessage.warning('物料未到 -> 待料')
-  }
-}
-
 function validatePlanContext(showMessage = false) {
   refreshValidationErrors()
   if (validationErrors.value.length > 0) {
@@ -1194,20 +1183,37 @@ function handleCellClick(row: PlanRow, dateISO: string) {
     ElMessage.warning('请先为当前工序配置机台。')
     return
   }
-  const existingAssignment = displayTaskMap.value.get(
+
+  const assignment = displayTaskMap.value.get(
     buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
   )
-  if (existingAssignment?.dispatch_status === 'done') {
-    ElMessage.warning('该工序已经派工完成，不能再修改排班。')
+  if (assignment && assignment.dispatch_status === 'done') {
+    ElMessage.warning('该排班已正式派工，不可修改。')
     return
   }
+
   cellDialog.sequence = row.sequence
   cellDialog.stepName = row.stepName
   cellDialog.machineName = row.machineName
   cellDialog.shift = row.shift
   cellDialog.dateISO = dateISO
-  dialogStatusChoice.value = 'pending'
+
+  const currentStatus = assignment?.dispatch_status || 'unplanned'
+  dialogStatusChoice.value = (currentStatus as any) || 'pending'
+
   statusDialogVisible.value = true
+}
+
+function handleMaterialConfirmInDialog() {
+  // 模拟物料确认逻辑
+  const hasMaterial = Math.random() > 0.3 // 模拟70%几率有物料
+  if (hasMaterial) {
+    dialogStatusChoice.value = 'pending'
+    ElMessage.success('物料已到齐 -> 待派工')
+  } else {
+    dialogStatusChoice.value = 'material_missing'
+    ElMessage.warning('物料未到 -> 待料')
+  }
 }
 
 function confirmCellStatus() {
