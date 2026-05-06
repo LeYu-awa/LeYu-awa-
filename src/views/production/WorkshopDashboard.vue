@@ -251,17 +251,27 @@ onMounted(() => {
   padding: 20px;
   background-color: #f0f2f5;
   min-height: calc(100vh - 100px);
-  overflow-y: hidden; /* 隐藏竖向滚动条 */
+  overflow: hidden; /* 禁止外层滚动 */
 }
 
-/* 隐藏整个页面的滚动条 (针对 Chrome, Safari, Edge) */
+/* 1. 隐藏页面整体滚动条 */
 .workshop-dashboard-container::-webkit-scrollbar {
   display: none;
 }
 
+/* 2. 彻底隐藏 Element Plus 表格内部的滚动条 (包括横向和纵向) */
+:deep(.el-table__body-wrapper::-webkit-scrollbar),
+:deep(.el-scrollbar__wrap::-webkit-scrollbar),
+:deep(.el-scrollbar__bar) {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* 针对 Firefox */
-.workshop-dashboard-container {
-  scrollbar-width: none;
+.workshop-dashboard-container,
+:deep(.el-scrollbar__wrap) {
+  scrollbar-width: none !important;
 }
 
 .page-header {
