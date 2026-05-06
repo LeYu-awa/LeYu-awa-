@@ -11,36 +11,36 @@
     <!-- 第一行：今日关键指标 -->
     <el-row :gutter="20" class="mb-20">
       <el-col :span="6">
-        <el-card shadow="hover" class="metric-card">
+        <div class="metric-card">
           <div class="metric-content">
             <div class="metric-label">今日应生产</div>
             <div class="metric-value">{{ stats.total }}</div>
           </div>
-        </el-card>
+        </div>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="metric-card">
+        <div class="metric-card">
           <div class="metric-content">
             <div class="metric-label">今日已报工</div>
             <div class="metric-value success">{{ stats.completed }}</div>
           </div>
-        </el-card>
+        </div>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="metric-card">
+        <div class="metric-card">
           <div class="metric-content">
             <div class="metric-label">今日剩余</div>
             <div class="metric-value warning">{{ stats.remaining }}</div>
           </div>
-        </el-card>
+        </div>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="metric-card highlight">
+        <div class="metric-card highlight">
           <div class="metric-content">
             <div class="metric-label">缺料任务数</div>
             <div class="metric-value danger">{{ stats.materialMissing }}</div>
           </div>
-        </el-card>
+        </div>
       </el-col>
     </el-row>
 
@@ -320,10 +320,13 @@ onMounted(() => {
 .metric-card {
   display: flex;
   align-items: center;
-  justify-content: center; /* 居中显示 */
+  justify-content: center;
   height: 100px;
-  border: none;
+  background-color: #fff;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
   text-align: center;
+  overflow: hidden !important; /* 强制删除任何溢出导致的滚动条 */
 }
 
 .metric-card.highlight {
@@ -333,6 +336,9 @@ onMounted(() => {
 
 .metric-content {
   width: 100%;
+  padding: 0;
+  margin: 0;
+  overflow: hidden !important;
 }
 
 .metric-label {
