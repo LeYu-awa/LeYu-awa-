@@ -10,8 +10,8 @@
             </el-tag>
           </div>
           <div class="today-summary ml-20">
-            <el-tag type="success" effect="dark" class="mr-10">✅ 今天可干：{{ pendingCount }} 个任务</el-tag>
-            <el-tag type="danger" effect="dark">⚠️ 缺料卡住：{{ materialMissingCount }} 个</el-tag>
+            <el-tag type="success" effect="dark" class="mr-10">今天可干：{{ pendingCount }} 个任务</el-tag>
+            <el-tag type="danger" effect="dark">缺料卡住：{{ materialMissingCount }} 个</el-tag>
           </div>
         </div>
         <div class="header-right">
