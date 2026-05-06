@@ -184,10 +184,31 @@
             v-for="(date, index) in dateColumns" 
             :key="index" 
             :label="date" 
-            width="100"
+            width="120"
           >
             <template #default="scope">
-              <el-input v-model="scope.row.schedule[date]" size="small" />
+              <div class="schedule-cell">
+                <el-input 
+                  v-model="scope.row.schedule[date].quantity" 
+                  size="small" 
+                  placeholder="数量"
+                  @change="(val) => handleQuantityChange(scope.row, date, val)"
+                />
+                <div v-if="scope.row.schedule[date].quantity" class="status-tag-container">
+                  <el-tag :type="getStatusType(scope.row.schedule[date].status)" size="small">
+                    {{ scope.row.schedule[date].status || '待派工' }}
+                  </el-tag>
+                </div>
+                <el-button 
+                  v-if="scope.row.schedule[date].quantity"
+                  type="primary" 
+                  link 
+                  size="small" 
+                  @click="handleMaterialConfirm(scope.row, date)"
+                >
+                  物料确认
+                </el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -195,6 +216,19 @@
     </el-card>
   </div>
 </template>
+
+<style scoped>
+.schedule-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.status-tag-container {
+  margin: 2px 0;
+}
+</style>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
@@ -320,6 +354,12 @@ const generateInitialData = (orderNo: string): PlanRow[] => {
   const rows: PlanRow[] = []
   const shifts = ['白班', '中班', '夜班']
   
+  // 初始化日期列的数据结构
+  const emptySchedule: Record<string, { quantity: string; status: string }> = {}
+  dateColumns.value.forEach(date => {
+    emptySchedule[date] = { quantity: '', status: '' }
+  })
+  
   if (orderNo === 'PN26030001') {
     // 研磨组
     const grindingMachines = ['1#', '2#']
@@ -331,7 +371,7 @@ const generateInitialData = (orderNo: string): PlanRow[] => {
                 processName: '研磨组',
                 machineName: mach,
                 shift: shift,
-                schedule: {},
+                schedule: JSON.parse(JSON.stringify(emptySchedule)),
                 isFirstInOrder: false,
                 orderRowSpan: 0,
                 isFirstInProcess: false,
@@ -353,7 +393,7 @@ const generateInitialData = (orderNo: string): PlanRow[] => {
                 processName: '抛光组',
                 machineName: mach,
                 shift: shift,
-                schedule: {},
+                schedule: JSON.parse(JSON.stringify(emptySchedule)),
                 isFirstInOrder: false,
                 orderRowSpan: 0,
                 isFirstInProcess: false,
@@ -374,7 +414,7 @@ const generateInitialData = (orderNo: string): PlanRow[] => {
             processName: '默认工序',
             machineName: machs[0],
             shift: shift,
-            schedule: {},
+            schedule: JSON.parse(JSON.stringify(emptySchedule)),
             isFirstInOrder: false,
             orderRowSpan: 0,
             isFirstInProcess: false,
@@ -391,6 +431,35 @@ const generateInitialData = (orderNo: string): PlanRow[] => {
 }
 
 const planTableData = ref<PlanRow[]>(generateInitialData('PN26030001'))
+
+const getStatusType = (status: string) => {
+  switch (status) {
+    case '待料': return 'danger'
+    case '待派工': return 'warning'
+    case '进行中': return ''
+    case '部分完成': return 'info'
+    case '已完成': return 'success'
+    default: return 'warning'
+  }
+}
+
+const handleQuantityChange = (row: PlanRow, date: string, val: string) => {
+  if (val && !row.schedule[date].status) {
+    row.schedule[date].status = '待派工'
+  }
+}
+
+const handleMaterialConfirm = (row: PlanRow, date: string) => {
+  // 模拟物料确认逻辑
+  const hasMaterial = Math.random() > 0.3 // 模拟70%几率有物料
+  if (hasMaterial) {
+    row.schedule[date].status = '待派工'
+    ElMessage.success(`${date} 物料已到齐 -> 待派工`)
+  } else {
+    row.schedule[date].status = '待料'
+    ElMessage.warning(`${date} 物料未到 -> 待料`)
+  }
+}
 
 // 合并单元格方法
 const objectSpanMethod = ({ row, column, rowIndex, columnIndex }: any) => {
@@ -487,18 +556,18 @@ const getSummaries = (param: { columns: TableColumnCtx<PlanRow>[]; data: PlanRow
     // 计算日期列的总和
     // column.label 是日期字符串，对应 schedule 中的 key
     const dateKey = column.label
-    const values = data.map(item => Number(item.schedule[dateKey]))
+    const values = data.map(item => Number(item.schedule[dateKey]?.quantity || 0))
     
     if (!values.every(value => Number.isNaN(value))) {
       const sum = values.reduce((prev, curr) => {
         const value = Number(curr)
         if (!Number.isNaN(value)) {
-          return prev + curr
+          return prev + value
         } else {
           return prev
         }
       }, 0)
-      sums[index] = sum > 0 ? sum.toString() : ''
+      sums[index] = sum.toString()
     } else {
       sums[index] = ''
     }

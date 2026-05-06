@@ -3,34 +3,71 @@
     <el-card class="mb-20">
       <template #header>
         <div class="card-header">
-          <span>生产任务派工</span>
-          <span class="header-tip">今日待派 / {{ currentDate }}</span>
+          <span>今日可执行任务</span>
+          <span class="header-tip">日期 / {{ currentDate }}</span>
         </div>
       </template>
+
+      <!-- 筛选 Tab -->
+      <div class="filter-tabs mb-20">
+        <el-tabs v-model="activeTab" @tab-click="handleTabClick">
+          <el-tab-pane label="待料" name="待料" />
+          <el-tab-pane label="待派工" name="待派工" />
+          <el-tab-pane label="进行中" name="进行中" />
+          <el-tab-pane label="部分完成" name="部分完成" />
+          <el-tab-pane label="已完成" name="已完成" />
+        </el-tabs>
+      </div>
 
       <!-- 区块一：生产任务明细 -->
       <div class="section-container mb-20">
         <div class="section-title">生产任务明细</div>
         <el-table 
-          :data="taskList" 
+          :data="filteredTaskList" 
           border 
           style="width: 100%"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
         >
           <el-table-column prop="status" label="状态" width="100">
-            <template #default>
-              <el-tag type="warning">延期待派</el-tag>
+            <template #default="scope">
+              <el-tag :type="getStatusType(scope.row.status)">{{ scope.row.status }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
           <el-table-column prop="customerName" label="客户名称" width="150" />
-          <el-table-column prop="contractNo" label="合同号" width="150" />
           <el-table-column prop="productName" label="产品名称" width="150" />
           <el-table-column prop="productSpec" label="产品规格" width="150" />
           <el-table-column prop="planQuantity" label="计划数量" width="100" />
+          <el-table-column prop="completedQuantity" label="已完成数量" width="100" />
+          <el-table-column prop="remainingQuantity" label="剩余数量" width="100" />
+          <el-table-column label="操作" width="200">
+            <template #default="scope">
+              <el-button type="primary" size="small" @click="handleDispatch(scope.row)">派工</el-button>
+              <el-button type="warning" size="small" @click="handleToPendingMaterial(scope.row)">转为待料</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </div>
+
+      <!-- 派工弹窗 -->
+      <el-dialog v-model="dispatchDialogVisible" title="生产派工" width="400px">
+        <el-form :model="dispatchForm" label-width="100px">
+          <el-form-item label="生产单号">
+            <el-input v-model="dispatchForm.productionOrderNo" readonly />
+          </el-form-item>
+          <el-form-item label="可派数量">
+            <el-input v-model="dispatchForm.remainingQuantity" readonly />
+          </el-form-item>
+          <el-form-item label="派工数量">
+            <el-input-number v-model="dispatchForm.dispatchQuantity" :min="1" :max="dispatchForm.remainingQuantity" style="width: 100%" />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="dispatchDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmDispatch">确认派工</el-button>
+        </template>
+      </el-dialog>
 
       <!-- 区块二：生产工序待派工明细 -->
       <div class="section-container mb-20">
@@ -144,9 +181,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const currentDate = ref(new Date().toLocaleDateString())
+const activeTab = ref('待派工')
 
 // 生产任务明细数据
 const taskList = ref([
@@ -156,9 +195,83 @@ const taskList = ref([
     contractNo: 'CON2025001',
     productName: 'BF33单抛片',
     productSpec: '85*85*0.17',
-    planQuantity: 2000
+    planQuantity: 2000,
+    completedQuantity: 400,
+    remainingQuantity: 1600,
+    status: '待派工'
+  },
+  {
+    productionOrderNo: 'PN26030002',
+    customerName: '某客户',
+    contractNo: 'CON2025002',
+    productName: 'BF33单抛片',
+    productSpec: '85*85*0.17',
+    planQuantity: 1000,
+    completedQuantity: 0,
+    remainingQuantity: 1000,
+    status: '待料'
   }
 ])
+
+const filteredTaskList = computed(() => {
+  return taskList.value.filter(task => task.status === activeTab.value)
+})
+
+const getStatusType = (status: string) => {
+  switch (status) {
+    case '待料': return 'danger'
+    case '待派工': return 'warning'
+    case '进行中': return ''
+    case '部分完成': return 'info'
+    case '已完成': return 'success'
+    default: return 'info'
+  }
+}
+
+const handleTabClick = () => {
+  // 切换 tab 逻辑
+}
+
+// 派工相关
+const dispatchDialogVisible = ref(false)
+const dispatchForm = reactive({
+  productionOrderNo: '',
+  remainingQuantity: 0,
+  dispatchQuantity: 0
+})
+
+const handleDispatch = (row: any) => {
+  if (row.status === '待料') {
+    ElMessageBox.confirm('当前任务处于“待料”状态，是否先确认为“待派工”？', '提示', {
+      confirmButtonText: '转待派工',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).then(() => {
+      row.status = '待派工'
+      ElMessage.success('已转为待派工')
+    }).catch(() => {})
+    return
+  }
+  
+  dispatchForm.productionOrderNo = row.productionOrderNo
+  dispatchForm.remainingQuantity = row.remainingQuantity
+  dispatchForm.dispatchQuantity = row.remainingQuantity
+  dispatchDialogVisible.value = true
+}
+
+const confirmDispatch = () => {
+  const task = taskList.value.find(t => t.productionOrderNo === dispatchForm.productionOrderNo)
+  if (task) {
+    task.status = '进行中'
+    ElMessage.success(`订单 ${task.productionOrderNo} 已成功派工 ${dispatchForm.dispatchQuantity}`)
+    dispatchDialogVisible.value = false
+  }
+}
+
+const handleToPendingMaterial = (row: any) => {
+  row.status = '待料'
+  ElMessage.warning(`订单 ${row.productionOrderNo} 已挂起为“待料”`)
+}
 
 // 工序待派工明细数据
 const processList = ref([
