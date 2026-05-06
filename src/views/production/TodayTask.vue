@@ -1,13 +1,17 @@
-﻿﻿<template>
+﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
           <div class="page-title">
-            今日可执行任务
+            今日任务
             <el-tag type="success" effect="plain" class="page-title-tag">
               {{ selectedDateDisplay }}
             </el-tag>
+          </div>
+          <div class="today-summary ml-20">
+            <el-tag type="success" effect="dark" class="mr-10">✅ 今天可干：{{ pendingCount }} 个任务</el-tag>
+            <el-tag type="danger" effect="dark">⚠️ 缺料卡住：{{ materialMissingCount }} 个</el-tag>
           </div>
         </div>
         <div class="header-right">
@@ -270,6 +274,10 @@ const selectedDate = ref<string>(String(route.query.date || dayjs().format('YYYY
 const selectedDateDisplay = computed(() => dayjs(selectedDate.value).format('YYYY/MM/DD'))
 const activeTab = ref('pending')
 const totalTasks = computed(() => processGroups.value.reduce((sum, group) => sum + (groupedData[group]?.length || 0), 0))
+
+// 统计各状态任务数
+const pendingCount = ref(0)
+const materialMissingCount = ref(0)
 
 const processGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
@@ -567,7 +575,12 @@ async function loadData() {
   }
 
   // 过滤掉不符合当前 Tab 状态的任务 (由于后端 API 可能不支持 status 过滤)
-  rows = rows.filter(row => row.dispatchStatus === activeTab.value)
+  const allRows = rows; // 保留所有行用于统计
+  rows = allRows.filter(row => row.dispatchStatus === activeTab.value)
+
+  // 更新统计数据
+  pendingCount.value = allRows.filter(r => r.dispatchStatus === 'pending').length
+  materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
 
   const byGroup: Record<string, TodayRow[]> = {}
   knownGroups.forEach(group => {
@@ -618,6 +631,16 @@ onMounted(() => {
 .page-title-tag {
   margin-left: 10px;
   font-weight: normal;
+}
+.today-summary {
+  display: flex;
+  align-items: center;
+}
+.ml-20 {
+  margin-left: 20px;
+}
+.mr-10 {
+  margin-right: 10px;
 }
 .mb-20 {
   margin-bottom: 20px;

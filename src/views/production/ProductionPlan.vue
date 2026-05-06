@@ -1,9 +1,15 @@
 <template>
   <div class="production-plan-container">
     <el-card>
-      <div class="page-title-container">
-        <div class="page-title">生产排程计划</div>
-        <div class="header-actions">
+      <div class="page-header">
+        <div class="page-title-wrap">
+          <div class="page-title">生产排程计划</div>
+          <div class="plan-hint ml-20">
+            <el-icon><InfoFilled /></el-icon>
+            <span>📌 今天要干的事请去 <el-button link type="primary" @click="$router.push({name: 'TodayTask'})">【今日任务】</el-button></span>
+          </div>
+        </div>
+        <div class="header-right">
           <el-button type="primary" @click="handleSave">
             <el-icon><Check /></el-icon>
             保存排程
@@ -375,7 +381,7 @@
 </style>
 
 <script setup lang="ts">
-import { Check, Minus, Plus } from '@element-plus/icons-vue'
+import { Check, InfoFilled, Minus, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1430,7 +1436,7 @@ async function generateTodayTasks() {
         return
       }
     }
-    router.push({ path: '/production/today-dispatch', query: { date: todayISO } })
+    router.push({ name: 'TodayTask', query: { date: todayISO } })
   } catch (error: any) {
     ElMessage.error(error.message || '生成今日任务报错')
   }
@@ -1569,6 +1575,39 @@ onMounted(async () => {
 <style scoped>
 .production-plan-container {
   padding: 20px;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.page-title-wrap {
+  display: flex;
+  align-items: center;
+}
+.page-title {
+  font-size: 20px;
+  font-weight: bold;
+}
+.plan-hint {
+  display: flex;
+  align-items: center;
+  padding: 4px 12px;
+  background-color: #fdf6ec;
+  color: #e6a23c;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.plan-hint .el-icon {
+  margin-right: 4px;
+}
+.ml-20 {
+  margin-left: 20px;
+}
+.header-right {
+  display: flex;
+  align-items: center;
 }
 
 .table-actions-bar {

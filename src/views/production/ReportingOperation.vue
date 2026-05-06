@@ -3,7 +3,7 @@
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
-          <div class="page-title">生产执行 & 报工</div>
+          <div class="page-title">报工操作</div>
         </div>
         <div class="header-right">
           <el-button type="primary" @click="handleScan">
