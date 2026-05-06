@@ -3,8 +3,11 @@
     <div class="page-header">
       <div class="page-title">车间今日看板</div>
       <div class="header-right">
-        <el-button link type="primary" @click="loadAllData">刷新数据</el-button>
-        <span class="update-time">更新时间：{{ updateTime }}</span>
+        <div class="update-time-box">
+          <span class="update-time-label">📅 数据截止：</span>
+          <span class="update-time-value">{{ updateTime }}</span>
+        </div>
+        <el-button type="primary" size="small" @click="loadAllData">手动刷新</el-button>
       </div>
     </div>
 
@@ -13,8 +16,9 @@
       <el-col :span="6">
         <div class="metric-card">
           <div class="metric-content">
-            <div class="metric-label">今日应生产</div>
+            <div class="metric-label">今日计划投入</div>
             <div class="metric-value">{{ stats.total }}</div>
+            <div class="metric-sub-label">📋 待派工: {{ pendingTasks.length }} | 🏭 进行中: {{ ongoingTasks.length }}</div>
           </div>
         </div>
       </el-col>
@@ -45,14 +49,18 @@
     </el-row>
 
     <!-- 第二行：缺料预警区 -->
-    <el-card class="mb-20 warning-card" shadow="never">
+    <el-card class="mb-20 warning-card" :class="{ 'is-empty': materialMissingTasks.length === 0 }" shadow="never">
       <template #header>
         <div class="card-header danger">
           <el-icon><WarningFilled /></el-icon>
           <span>缺料预警区（需协调物料）</span>
         </div>
       </template>
-      <el-table :data="materialMissingTasks" border stripe style="width: 100%">
+      <div v-if="materialMissingTasks.length === 0" class="empty-material-placeholder">
+        <el-icon class="success-icon"><CircleCheckFilled /></el-icon>
+        <span>✅ 暂无缺料任务，物料状态正常</span>
+      </div>
+      <el-table v-else :data="materialMissingTasks" border stripe style="width: 100%">
         <el-table-column prop="processName" label="工序" width="120" />
         <el-table-column prop="machineName" label="机台" width="120" />
         <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
@@ -81,13 +89,21 @@
               <el-button link type="primary" @click="goToPage('TodayTask')">更多</el-button>
             </div>
           </template>
-          <el-table :data="pendingTasks" border stripe style="width: 100%" height="300">
-            <el-table-column prop="processName" label="工序" width="100" />
-            <el-table-column prop="machineName" label="机台" width="100" />
-            <el-table-column prop="remainingQuantity" label="数量" width="80" />
-            <el-table-column label="操作" width="80" fixed="right">
+          <el-table 
+            :data="pendingTasks" 
+            border 
+            stripe 
+            style="width: 100%" 
+            height="300"
+            empty-text="暂无待派工任务，请先在生产排程计划中设置排班"
+          >
+            <el-table-column prop="processName" label="工序" min-width="120" />
+            <el-table-column prop="machineName" label="机台" min-width="120" />
+            <el-table-column prop="remainingQuantity" label="数量" width="100" />
+            <el-table-column label="操作" width="150" fixed="right">
               <template #default="scope">
                 <el-button type="primary" link @click="goToDispatch(scope.row)">派工</el-button>
+                <el-button type="info" link @click="showTaskDetails(scope.row)">详情</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -104,20 +120,55 @@
               <el-button link type="success" @click="goToPage('ReportingOperation')">更多</el-button>
             </div>
           </template>
-          <el-table :data="ongoingTasks" border stripe style="width: 100%" height="300">
-            <el-table-column prop="processName" label="工序" width="100" />
-            <el-table-column prop="machineName" label="机台" width="100" />
-            <el-table-column prop="remainingQuantity" label="待报工" width="80" />
-            <el-table-column label="操作" width="120" fixed="right">
+          <el-table 
+            :data="ongoingTasks" 
+            border 
+            stripe 
+            style="width: 100%" 
+            height="300"
+            empty-text="暂无进行中任务，请先在今日任务中派工"
+          >
+            <el-table-column prop="processName" label="工序" min-width="120" />
+            <el-table-column prop="machineName" label="机台" min-width="120" />
+            <el-table-column prop="remainingQuantity" label="待报工" width="100" />
+            <el-table-column label="操作" width="180" fixed="right">
               <template #default="scope">
                 <el-button type="primary" link @click="goToReport(scope.row)">报工</el-button>
                 <el-button type="warning" link @click="handlePause(scope.row)">暂停</el-button>
+                <el-button type="info" link @click="showTaskDetails(scope.row)">详情</el-button>
               </template>
             </el-table-column>
           </el-table>
         </el-card>
       </el-col>
     </el-row>
+
+    <!-- 任务详情与日志弹窗 -->
+    <el-dialog v-model="detailsDialogVisible" title="任务执行明细与日志" width="650px">
+      <el-descriptions title="基础信息" :column="2" border class="mb-20">
+        <el-descriptions-item label="生产单号">{{ selectedTask.productionOrderNo }}</el-descriptions-item>
+        <el-descriptions-item label="当前工序">{{ selectedTask.processName }}</el-descriptions-item>
+        <el-descriptions-item label="分配机台">{{ selectedTask.machineName }}</el-descriptions-item>
+        <el-descriptions-item label="计划数量">{{ selectedTask.remainingQuantity }}</el-descriptions-item>
+      </el-descriptions>
+
+      <div class="log-timeline-title">📋 状态流转与执行记录</div>
+      <el-timeline class="mt-20">
+        <el-timeline-item
+          v-for="(activity, index) in taskLogs"
+          :key="index"
+          :timestamp="activity.timestamp"
+          :type="activity.type"
+          :color="activity.color"
+        >
+          <div class="log-content">
+            <div class="log-title">{{ activity.content }}</div>
+            <div class="log-operator" v-if="activity.operator">操作人：{{ activity.operator }}</div>
+          </div>
+        </el-timeline-item>
+      </el-timeline>
+      <div v-if="taskLogs.length === 0" class="empty-log">暂无执行记录</div>
+    </el-dialog>
   </div>
 </template>
 
@@ -128,7 +179,9 @@ import { ElMessage } from 'element-plus'
 import { 
   WarningFilled, 
   List, 
-  VideoPlay 
+  VideoPlay,
+  CircleCheckFilled,
+  Document
 } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import { tasksAwaitingDispatch, processTaskList } from '@/api/processTask'
@@ -147,6 +200,23 @@ const stats = reactive({
 const materialMissingTasks = ref<any[]>([])
 const pendingTasks = ref<any[]>([])
 const ongoingTasks = ref<any[]>([])
+
+// 任务详情与日志逻辑
+const detailsDialogVisible = ref(false)
+const selectedTask = ref<any>({})
+const taskLogs = ref<any[]>([])
+
+const showTaskDetails = (row: any) => {
+  selectedTask.value = row
+  // 模拟日志数据
+  taskLogs.value = [
+    { timestamp: '2026-05-01 08:30:00', content: '主管 设置排程：待派工', type: 'primary', operator: '车间主管' },
+    { timestamp: '2026-05-01 09:15:00', content: '标记为 待料(缺料)', color: '#f56c6c', operator: '仓管员' },
+    { timestamp: '2026-05-01 10:00:00', content: '物料到齐，快速确认', type: 'success', operator: '车间主管' },
+    { timestamp: '2026-05-01 10:05:00', content: '正式派工至 机台 ' + (row.machineName || 'M001'), type: 'success', operator: '系统自动' }
+  ]
+  detailsDialogVisible.value = true
+}
 
 const loadAllData = async () => {
   updateTime.value = dayjs().format('HH:mm:ss')
@@ -307,10 +377,24 @@ onMounted(() => {
   color: #303133;
 }
 
-.update-time {
+.update-time-box {
+  display: flex;
+  align-items: center;
+  background-color: #e4e7ed;
+  padding: 4px 12px;
+  border-radius: 4px;
+  margin-right: 12px;
+}
+
+.update-time-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.update-time-value {
   font-size: 14px;
-  color: #909399;
-  margin-left: 15px;
+  font-weight: bold;
+  color: #303133;
 }
 
 .mb-20 {
@@ -321,7 +405,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100px;
+  height: 120px;
   background-color: #fff;
   border-radius: 4px;
   box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
@@ -344,13 +428,19 @@ onMounted(() => {
 .metric-label {
   font-size: 16px; /* 稍微调大一点文字 */
   color: #606266;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .metric-value {
   font-size: 32px; /* 稍微调大一点数字 */
   font-weight: bold;
   line-height: 1;
+}
+
+.metric-sub-label {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #909399;
 }
 
 .metric-value.success { color: #67c23a; }
@@ -377,5 +467,68 @@ onMounted(() => {
 
 .warning-card {
   border: 2px solid #f56c6c;
+}
+
+.warning-card.is-empty {
+  border: 1px solid #e4e7ed;
+  animation: none;
+}
+
+.empty-material-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+  color: #67c23a;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.empty-material-placeholder .success-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+}
+
+.log-timeline-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #303133;
+  margin-bottom: 15px;
+  padding-left: 5px;
+  border-left: 4px solid #409eff;
+}
+
+.log-content {
+  padding-left: 10px;
+}
+
+.log-title {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.log-operator {
+  font-size: 12px;
+  color: #909399;
+}
+
+.empty-log {
+  text-align: center;
+  color: #909399;
+  padding: 20px 0;
+}
+
+.mt-20 { margin-top: 20px; }
+
+.warning-card:not(.is-empty) {
+  animation: border-blink 2s infinite;
+}
+
+@keyframes border-blink {
+  0% { border-color: #f56c6c; box-shadow: 0 0 5px #f56c6c; }
+  50% { border-color: #ffccc7; box-shadow: 0 0 15px #ffccc7; }
+  100% { border-color: #f56c6c; box-shadow: 0 0 5px #f56c6c; }
 }
 </style>

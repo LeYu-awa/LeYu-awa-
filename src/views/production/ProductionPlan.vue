@@ -40,7 +40,7 @@
 
         <el-form :model="orderForm" label-width="120px" class="order-form">
           <el-row :gutter="20">
-            <el-col :span="6">
+            <el-col :span="8">
               <el-form-item label="生产订单号">
                 <QuickCreateSelect
                   v-model="orderForm.productionOrderNo"
@@ -52,25 +52,20 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :span="8">
               <el-form-item label="客户名称">
                 <el-input v-model="orderForm.customerName" />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :span="8">
               <el-form-item label="采购单号">
                 <el-input v-model="orderForm.purchaseOrderNo" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="客户物料号">
-                <el-input v-model="orderForm.customerMaterialNo" />
               </el-form-item>
             </el-col>
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="6">
+            <el-col :span="8">
               <el-form-item label="产品名称">
                 <QuickCreateSelect
                   v-model="orderForm.productName"
@@ -81,27 +76,22 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :span="8">
               <el-form-item label="产品规格">
                 <el-input v-model="orderForm.productSpec" />
               </el-form-item>
             </el-col>
-            <el-col :span="12">
-              <el-form-item label="品质要求">
-                <el-input v-model="orderForm.qualityRequirement" />
+            <el-col :span="8">
+              <el-form-item label="客户物料号">
+                <el-input v-model="orderForm.customerMaterialNo" />
               </el-form-item>
             </el-col>
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="6">
-              <el-form-item label="订单数量">
-                <el-input v-model.number="orderForm.orderQuantity" type="number" @input="calculatePlanInput" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="单价">
-                <el-input v-model="orderForm.price" />
+            <el-col :span="12">
+              <el-form-item label="品质要求">
+                <el-input v-model="orderForm.qualityRequirement" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -118,8 +108,18 @@
 
           <el-row :gutter="20">
             <el-col :span="6">
+              <el-form-item label="订单数量">
+                <el-input v-model.number="orderForm.orderQuantity" type="number" @input="calculatePlanInput" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
               <el-form-item label="良率(%)">
                 <el-input v-model.number="orderForm.yieldRate" type="number" @input="calculatePlanInput" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="单价">
+                <el-input v-model="orderForm.price" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -127,6 +127,9 @@
                 <el-input v-model="orderForm.planInputQuantity" readonly />
               </el-form-item>
             </el-col>
+          </el-row>
+
+          <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="计划数量">
                 <el-input-number v-model="orderForm.planQuantity" :min="0" style="width: 100%" />
@@ -219,39 +222,6 @@
               </div>
             </template>
           </el-table-column>
-<<<<<<< HEAD
-          <el-table-column prop="shift" label="班次" width="80" fixed />
-          
-          <!-- 动态日期列：展示未来15天 -->
-          <el-table-column 
-            v-for="(date, index) in dateColumns" 
-            :key="index" 
-            :label="date" 
-            width="120"
-          >
-            <template #default="scope">
-              <div class="schedule-cell">
-                <el-input 
-                  v-model="scope.row.schedule[date].quantity" 
-                  size="small" 
-                  placeholder="数量"
-                  @change="(val) => handleQuantityChange(scope.row, date, val)"
-                />
-                <div v-if="scope.row.schedule[date].quantity" class="status-tag-container">
-                  <el-tag :type="getStatusType(scope.row.schedule[date].status)" size="small">
-                    {{ scope.row.schedule[date].status || '待派工' }}
-                  </el-tag>
-                </div>
-                <el-button 
-                  v-if="scope.row.schedule[date].quantity"
-                  type="primary" 
-                  link 
-                  size="small" 
-                  @click="handleMaterialConfirm(scope.row, date)"
-                >
-                  物料确认
-                </el-button>
-=======
 
           <el-table-column prop="shift" label="班次" width="90" fixed />
 
@@ -268,22 +238,60 @@
               >
                 <div class="task-text">{{ resolveCellInfo(scope.row, date.iso).text }}</div>
                 <div class="task-hint">{{ resolveCellInfo(scope.row, date.iso).hint || '' }}</div>
+                
+                <div class="cell-actions-overlay" v-if="resolveCellInfo(scope.row, date.iso).statusText">
+                  <el-tooltip content="调整日期" placement="top">
+                    <el-icon class="action-icon" @click.stop="handleReschedule(scope.row, date.iso)"><Calendar /></el-icon>
+                  </el-tooltip>
+                  <el-tooltip content="任务日志" placement="top">
+                    <el-icon class="action-icon" @click.stop="showTaskLog(scope.row, date.iso)"><Document /></el-icon>
+                  </el-tooltip>
+                </div>
+
                 <el-tag
                   v-if="resolveCellInfo(scope.row, date.iso).statusText"
                   :type="resolveCellInfo(scope.row, date.iso).statusType"
                   size="small"
                 >
-                  {{ resolveCellInfo(scope.row, date.iso).statusText }}
+                  {{ resolveCellInfo(scope.row, date.iso).statusText.includes('待料') ? '待料(缺料)' : resolveCellInfo(scope.row, date.iso).statusText }}
                 </el-tag>
->>>>>>> 1bba7c5638a9a779c7b6cdd15a2e5d3fd45f6154
+                <!-- 方案A：如果缺料，直接在单元格显示显眼的确认按钮，并隐藏状态标签以防混乱 -->
+                <el-button
+                  v-if="resolveCellInfo(scope.row, date.iso).statusText.includes('待料')"
+                  type="danger"
+                  size="small"
+                  class="mt-5"
+                  @click.stop="handleQuickMaterialConfirm(scope.row, date.iso)"
+                >
+                  物料已齐
+                </el-button>
               </div>
             </template>
           </el-table-column>
         </el-table>
       </div>
 
-      <el-dialog v-model="statusDialogVisible" title="设置排班状态" width="420px" destroy-on-close>
-        <el-form label-width="90px">
+      <el-dialog v-model="statusDialogVisible" title="设置排班状态" width="450px" destroy-on-close>
+        <!-- 方案C：弹窗顶部强化缺料提示与确认 -->
+        <div v-if="dialogStatusChoice === 'material_missing'" class="material-alert-box">
+          <el-alert
+            title="⚠️ 当前任务物料未到齐"
+            type="error"
+            description="请确认生产现场物料是否已经准备就绪，否则将无法进行正常派工。"
+            :closable="false"
+            show-icon
+          >
+            <template #default>
+              <div class="mt-10">
+                <el-button type="success" size="small" @click="handleMaterialConfirmInDialog">
+                  我已确认物料到齐
+                </el-button>
+              </div>
+            </template>
+          </el-alert>
+        </div>
+
+        <el-form label-width="90px" class="mt-20">
           <el-form-item label="工序">
             <div>{{ cellDialog.stepName }} / 序号 {{ cellDialog.sequence }}</div>
           </el-form-item>
@@ -293,26 +301,68 @@
           <el-form-item label="计划日期">
             <div>{{ cellDialog.dateISO }}</div>
           </el-form-item>
-          <el-form-item label="状态">
+          <el-form-item label="状态设置">
             <el-radio-group v-model="dialogStatusChoice">
               <el-radio label="pending">待派工</el-radio>
-              <el-radio label="material_missing">待料</el-radio>
-              <el-radio label="unplanned">不派工</el-radio>
+              <el-radio label="material_missing">待料(缺料)</el-radio>
+              <el-radio label="unplanned">不排班</el-radio>
             </el-radio-group>
           </el-form-item>
         </el-form>
         <template #footer>
-          <el-button 
-            v-if="dialogStatusChoice === 'pending' || dialogStatusChoice === 'material_missing'"
-            type="primary" 
-            plain 
-            @click="handleMaterialConfirmInDialog"
-          >
-            物料确认
-          </el-button>
           <el-button @click="statusDialogVisible = false">取消</el-button>
           <el-button type="primary" @click="confirmCellStatus">确认</el-button>
         </template>
+      </el-dialog>
+
+      <!-- 调整日期弹窗 -->
+      <el-dialog v-model="rescheduleDialogVisible" title="调整计划日期" width="400px" destroy-on-close>
+        <el-form label-width="90px">
+          <el-form-item label="当前工序">
+            <div>{{ rescheduleForm.stepName }}</div>
+          </el-form-item>
+          <el-form-item label="当前日期">
+            <el-tag type="info">{{ rescheduleForm.oldDate }}</el-tag>
+          </el-form-item>
+          <el-form-item label="目标日期">
+            <el-date-picker
+              v-model="rescheduleForm.newDate"
+              type="date"
+              placeholder="选择新日期"
+              style="width: 100%"
+              value-format="YYYY-MM-DD"
+            />
+          </el-form-item>
+          <el-alert
+            title="提示：调整日期将该任务从原日期挪动至新日期。"
+            type="info"
+            :closable="false"
+            show-icon
+          />
+        </el-form>
+        <template #footer>
+          <el-button @click="rescheduleDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmReschedule">确认挪动</el-button>
+        </template>
+      </el-dialog>
+
+      <!-- 任务日志弹窗 -->
+      <el-dialog v-model="taskLogDialogVisible" title="任务执行日志" width="600px">
+        <el-timeline>
+          <el-timeline-item
+            v-for="(activity, index) in taskLogs"
+            :key="index"
+            :timestamp="activity.timestamp"
+            :type="activity.type"
+            :color="activity.color"
+          >
+            <div class="log-content">
+              <div class="log-title">{{ activity.content }}</div>
+              <div class="log-operator" v-if="activity.operator">操作人：{{ activity.operator }}</div>
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+        <div v-if="taskLogs.length === 0" class="empty-log">暂无执行记录</div>
       </el-dialog>
 
       <el-dialog v-model="machineDialogVisible" title="配置工序机台" width="560px" destroy-on-close>
@@ -381,7 +431,7 @@
 </style>
 
 <script setup lang="ts">
-import { Check, InfoFilled, Minus, Plus } from '@element-plus/icons-vue'
+import { Check, InfoFilled, Minus, Plus, Calendar, Document } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -530,6 +580,65 @@ const machineDialog = reactive({
   stepGroup: '',
   selectedMachines: [] as string[]
 })
+
+// 调整日期逻辑
+const rescheduleDialogVisible = ref(false)
+const rescheduleForm = reactive({
+  oldDate: '',
+  newDate: '',
+  stepName: '',
+  row: null as any
+})
+
+const handleReschedule = (row: PlanRow, dateISO: string) => {
+  rescheduleForm.oldDate = dateISO
+  rescheduleForm.newDate = ''
+  rescheduleForm.stepName = row.stepName
+  rescheduleForm.row = row
+  rescheduleDialogVisible.value = true
+}
+
+const confirmReschedule = () => {
+  if (!rescheduleForm.newDate) {
+    ElMessage.warning('请选择目标日期')
+    return
+  }
+  
+  const row = rescheduleForm.row
+  const oldKey = buildDraftCellKey(row.sequence, rescheduleForm.oldDate, row.shift, row.machineName)
+  const newKey = buildDraftCellKey(row.sequence, rescheduleForm.newDate, row.shift, row.machineName)
+  
+  // 模拟挪动：先取旧状态，再删旧设新
+  const oldStatus = draftAssignments[oldKey]?.dispatch_status || 'pending'
+  
+  delete draftAssignments[oldKey]
+  draftAssignments[newKey] = {
+    key: newKey,
+    sequence: row.sequence,
+    plan_date: rescheduleForm.newDate,
+    shift: row.shift,
+    machine_name: row.machineName,
+    dispatch_status: oldStatus as any
+  }
+  
+  rescheduleDialogVisible.value = false
+  ElMessage.success(`任务已成功挪动至 ${rescheduleForm.newDate}`)
+}
+
+// 任务日志逻辑
+const taskLogDialogVisible = ref(false)
+const taskLogs = ref<any[]>([])
+
+const showTaskLog = (row: PlanRow, dateISO: string) => {
+  // 模拟日志数据
+  taskLogs.value = [
+    { timestamp: '2026-05-01 08:30:00', content: '主管 设置排程：待派工', type: 'primary', operator: '车间主管' },
+    { timestamp: '2026-05-01 09:15:00', content: '标记为 待料(缺料)', color: '#f56c6c', operator: '仓管员' },
+    { timestamp: '2026-05-01 10:00:00', content: '物料到齐，快速确认', type: 'success', operator: '车间主管' },
+    { timestamp: '2026-05-01 10:05:00', content: '正式派工至 机台 M001', type: 'success', operator: '系统自动' }
+  ]
+  taskLogDialogVisible.value = true
+}
 
 const equipmentList = ref<EquipmentRecord[]>([])
 const equipmentLookup = computed(() => buildEquipmentLookup(equipmentList.value))
@@ -891,78 +1000,6 @@ function calculateSpans(rows: PlanRow[]) {
 function rebuildPlanTable() {
   const orderNo = orderForm.productionOrderNo
   const rows: PlanRow[] = []
-<<<<<<< HEAD
-  const shifts = ['白班', '中班', '夜班']
-  
-  // 初始化日期列的数据结构
-  const emptySchedule: Record<string, { quantity: string; status: string }> = {}
-  dateColumns.value.forEach(date => {
-    emptySchedule[date] = { quantity: '', status: '' }
-  })
-  
-  if (orderNo === 'PN26030001') {
-    // 研磨组
-    const grindingMachines = ['1#', '2#']
-    grindingMachines.forEach(mach => {
-        shifts.forEach((shift, shiftIndex) => {
-            rows.push({
-                id: `${orderNo}-研磨组-${mach}-${shift}`,
-                productionOrderNo: orderNo,
-                processName: '研磨组',
-                machineName: mach,
-                shift: shift,
-                schedule: JSON.parse(JSON.stringify(emptySchedule)),
-                isFirstInOrder: false,
-                orderRowSpan: 0,
-                isFirstInProcess: false,
-                processRowSpan: 0,
-                isFirstInMachine: shiftIndex === 0,
-                machineRowSpan: 3,
-                isLastMachine: false
-            })
-        })
-    })
-
-    // 抛光组
-    const polishingMachines = ['1#-3#', '4#-6#']
-    polishingMachines.forEach(mach => {
-        shifts.forEach((shift, shiftIndex) => {
-            rows.push({
-                id: `${orderNo}-抛光组-${mach}-${shift}`,
-                productionOrderNo: orderNo,
-                processName: '抛光组',
-                machineName: mach,
-                shift: shift,
-                schedule: JSON.parse(JSON.stringify(emptySchedule)),
-                isFirstInOrder: false,
-                orderRowSpan: 0,
-                isFirstInProcess: false,
-                processRowSpan: 0,
-                isFirstInMachine: shiftIndex === 0,
-                machineRowSpan: 3,
-                isLastMachine: false
-            })
-        })
-    })
-  } else {
-    // 默认空数据或另一组数据
-     const machs = ['1#']
-     shifts.forEach((shift, shiftIndex) => {
-        rows.push({
-            id: `${orderNo}-默认工序-${machs[0]}-${shift}`,
-            productionOrderNo: orderNo,
-            processName: '默认工序',
-            machineName: machs[0],
-            shift: shift,
-            schedule: JSON.parse(JSON.stringify(emptySchedule)),
-            isFirstInOrder: false,
-            orderRowSpan: 0,
-            isFirstInProcess: false,
-            processRowSpan: 0,
-            isFirstInMachine: shiftIndex === 0,
-            machineRowSpan: 3,
-            isLastMachine: false
-=======
 
   processRoutes.value.forEach(step => {
     const configuredMachines = uniqueStrings(machineAllocations[step.sequence] || [])
@@ -983,7 +1020,6 @@ function rebuildPlanTable() {
           processRowSpan: 0,
           isFirstInMachine: false,
           machineRowSpan: 0
->>>>>>> 1bba7c5638a9a779c7b6cdd15a2e5d3fd45f6154
         })
       })
     })
@@ -1000,42 +1036,6 @@ const dateColumns = computed(() =>
   })
 )
 
-<<<<<<< HEAD
-const getStatusType = (status: string) => {
-  switch (status) {
-    case '待料': return 'danger'
-    case '待派工': return 'warning'
-    case '进行中': return ''
-    case '部分完成': return 'info'
-    case '已完成': return 'success'
-    default: return 'warning'
-  }
-}
-
-const handleQuantityChange = (row: PlanRow, date: string, val: string) => {
-  if (val && !row.schedule[date].status) {
-    row.schedule[date].status = '待派工'
-  }
-}
-
-const handleMaterialConfirm = (row: PlanRow, date: string) => {
-  // 模拟物料确认逻辑
-  const hasMaterial = Math.random() > 0.3 // 模拟70%几率有物料
-  if (hasMaterial) {
-    row.schedule[date].status = '待派工'
-    ElMessage.success(`${date} 物料已到齐 -> 待派工`)
-  } else {
-    row.schedule[date].status = '待料'
-    ElMessage.warning(`${date} 物料未到 -> 待料`)
-  }
-}
-
-// 合并单元格方法
-const objectSpanMethod = ({ row, column, rowIndex, columnIndex }: any) => {
-  if (columnIndex === 0) { // 生产订单号
-    if (row.isFirstInOrder) {
-      return { rowspan: row.orderRowSpan, colspan: 1 }
-=======
 const validationMessage = computed(() => validationErrors.value.join('；'))
 
 const taskLookupBySequence = computed(() => {
@@ -1210,15 +1210,26 @@ function handleCellClick(row: PlanRow, dateISO: string) {
 }
 
 function handleMaterialConfirmInDialog() {
-  // 模拟物料确认逻辑
-  const hasMaterial = Math.random() > 0.3 // 模拟70%几率有物料
-  if (hasMaterial) {
-    dialogStatusChoice.value = 'pending'
-    ElMessage.success('物料已到齐 -> 待派工')
-  } else {
-    dialogStatusChoice.value = 'material_missing'
-    ElMessage.warning('物料未到 -> 待料')
+  dialogStatusChoice.value = 'pending'
+  ElMessage.success('物料已确认到齐 -> 状态已切换为待派工')
+}
+
+// 方案A：单元格快速确认物料
+function handleQuickMaterialConfirm(row: PlanRow, dateISO: string) {
+  const sequence = row.sequence
+  const cellKey = buildDraftCellKey(sequence, dateISO, row.shift, row.machineName)
+  
+  // 更新草稿状态为待派工
+  draftAssignments[cellKey] = {
+    key: cellKey,
+    sequence,
+    plan_date: dateISO,
+    shift: row.shift,
+    machine_name: row.machineName,
+    dispatch_status: 'pending'
   }
+  
+  ElMessage.success(`订单 ${row.productionOrderNo} 物料已确认到齐`)
 }
 
 function confirmCellStatus() {
@@ -1427,7 +1438,6 @@ async function generateTodayTasks() {
         return
       }
       clearDraftAssignments()
->>>>>>> 1bba7c5638a9a779c7b6cdd15a2e5d3fd45f6154
     } else {
       await ensureProcessTasks()
       const res = await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: todayISO })
@@ -1534,28 +1544,6 @@ watch(
     if (!newCode || newCode === oldCode || syncingOrderContext.value) {
       return
     }
-<<<<<<< HEAD
-    
-    // 计算日期列的总和
-    // column.label 是日期字符串，对应 schedule 中的 key
-    const dateKey = column.label
-    const values = data.map(item => Number(item.schedule[dateKey]?.quantity || 0))
-    
-    if (!values.every(value => Number.isNaN(value))) {
-      const sum = values.reduce((prev, curr) => {
-        const value = Number(curr)
-        if (!Number.isNaN(value)) {
-          return prev + value
-        } else {
-          return prev
-        }
-      }, 0)
-      sums[index] = sum.toString()
-    } else {
-      sums[index] = ''
-    }
-  })
-=======
     clearDraftAssignments()
     await fetchProcessRoutes(newCode)
     const savedMachineMap = await fetchSavedMachines()
@@ -1564,7 +1552,6 @@ watch(
     rebuildPlanTable()
   }
 )
->>>>>>> 1bba7c5638a9a779c7b6cdd15a2e5d3fd45f6154
 
 onMounted(async () => {
   await loadEquipmentCatalog()
@@ -1688,6 +1675,65 @@ onMounted(async () => {
 .task-hint {
   font-size: 12px;
   color: #909399;
+}
+
+.mt-5 { margin-top: 5px; }
+.mt-10 { margin-top: 10px; }
+.mt-20 { margin-top: 20px; }
+
+.material-alert-box {
+  border: 1px solid #fde2e2;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.cell-actions-overlay {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: rgba(255, 255, 255, 0.8);
+  padding: 2px 4px;
+  border-radius: 4px;
+  z-index: 10;
+}
+
+.schedule-cell:hover .cell-actions-overlay {
+  opacity: 1;
+}
+
+.action-icon {
+  font-size: 14px;
+  color: #409eff;
+  cursor: pointer;
+}
+
+.action-icon:hover {
+  color: #66b1ff;
+}
+
+.log-content {
+  padding-left: 10px;
+}
+
+.log-title {
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.log-operator {
+  font-size: 12px;
+  color: #909399;
+}
+
+.empty-log {
+  text-align: center;
+  color: #909399;
+  padding: 20px 0;
 }
 
 :deep(.el-divider--horizontal) {

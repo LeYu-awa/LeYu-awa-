@@ -49,6 +49,7 @@
               style="width: 100%"
               :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }"
+              empty-text="今日暂无报工记录"
             >
               <el-table-column prop="reportTime" label="报工时间" width="160" />
               <el-table-column prop="productionOrderNo" label="生产单号" width="150" />
