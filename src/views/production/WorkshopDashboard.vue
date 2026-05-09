@@ -4,7 +4,7 @@
       <div class="page-title">车间今日看板</div>
       <div class="header-right">
         <div class="update-time-box">
-          <span class="update-time-label">📅 数据截止：</span>
+          <span class="update-time-label">数据截止：</span>
           <span class="update-time-value">{{ updateTime }}</span>
         </div>
         <el-button type="primary" size="small" @click="loadAllData">手动刷新</el-button>
@@ -18,7 +18,7 @@
           <div class="metric-content">
             <div class="metric-label">今日计划投入</div>
             <div class="metric-value">{{ stats.total }}</div>
-            <div class="metric-sub-label">📋 待派工: {{ pendingTasks.length }} | 🏭 进行中: {{ ongoingTasks.length }}</div>
+            <div class="metric-sub-label">待派工: {{ pendingTasks.length }} | 进行中: {{ ongoingTasks.length }}</div>
           </div>
         </div>
       </el-col>
@@ -39,7 +39,7 @@
         </div>
       </el-col>
       <el-col :span="6">
-        <div class="metric-card highlight">
+        <div class="metric-card">
           <div class="metric-content">
             <div class="metric-label">缺料任务数</div>
             <div class="metric-value danger">{{ stats.materialMissing }}</div>
@@ -58,7 +58,7 @@
       </template>
       <div v-if="materialMissingTasks.length === 0" class="empty-material-placeholder">
         <el-icon class="success-icon"><CircleCheckFilled /></el-icon>
-        <span>✅ 暂无缺料任务，物料状态正常</span>
+        <span>暂无缺料任务，物料状态正常</span>
       </div>
       <el-table v-else :data="materialMissingTasks" border stripe style="width: 100%">
         <el-table-column prop="processName" label="工序" width="120" />
@@ -152,7 +152,7 @@
         <el-descriptions-item label="计划数量">{{ selectedTask.remainingQuantity }}</el-descriptions-item>
       </el-descriptions>
 
-      <div class="log-timeline-title">📋 状态流转与执行记录</div>
+      <div class="log-timeline-title">状态流转与执行记录</div>
       <el-timeline class="mt-20">
         <el-timeline-item
           v-for="(activity, index) in taskLogs"
@@ -321,7 +321,8 @@ onMounted(() => {
   padding: 20px;
   background-color: #f0f2f5;
   min-height: calc(100vh - 100px);
-  overflow: hidden; /* 禁止外层滚动 */
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 /* 1. 隐藏页面整体滚动条 */
@@ -411,11 +412,6 @@ onMounted(() => {
   box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
   text-align: center;
   overflow: hidden !important; /* 强制删除任何溢出导致的滚动条 */
-}
-
-.metric-card.highlight {
-  background-color: #fff1f0;
-  border: 1px solid #ffa39e;
 }
 
 .metric-content {
@@ -521,6 +517,10 @@ onMounted(() => {
 }
 
 .mt-20 { margin-top: 20px; }
+
+:deep(.el-table__empty-block) {
+  border-bottom: 1px solid #ebeef5;
+}
 
 .warning-card:not(.is-empty) {
   animation: border-blink 2s infinite;

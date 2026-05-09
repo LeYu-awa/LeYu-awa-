@@ -328,21 +328,35 @@ const handleExportExcel = async () => {
   try {
     const workbook = new ExcelJS.Workbook()
     const worksheet = workbook.addWorksheet('1型对账单', {
-      pageSetup: { paperSize: 9, orientation: 'landscape' }
+      pageSetup: {
+        paperSize: 9,
+        orientation: 'landscape',
+        fitToPage: false,
+        scale: 95,
+        horizontalCentered: true,
+        verticalCentered: true,
+        margins: {
+          left: 0.1,
+          right: 0.1,
+          top: 0.75,
+          bottom: 0.75,
+          header: 0.3,
+          footer: 0.3
+        }
+      }
     })
 
-    // 1. 设置列宽 (共10列)
     worksheet.columns = [
-      { width: 8 },  // 序号
-      { width: 18 }, // 送货单号
-      { width: 15 }, // 送货日期
-      { width: 18 }, // 采购单号
-      { width: 25 }, // 产品名称
-      { width: 20 }, // 规格
-      { width: 8 },  // 单位
-      { width: 10 }, // 数量
-      { width: 12 }, // 单价
-      { width: 15 }  // 金额
+      { width: 6 },  // 序号
+      { width: 12 },   // 送货单号
+      { width: 10 },   // 送货日期
+      { width: 12 },   // 采购单号
+      { width: 19 },   // 产品名称
+      { width: 15 },   // 规格
+      { width: 6 },    // 单位
+      { width: 9 },    // 数量
+      { width: 10 },   // 单价
+      { width: 12 }    // 金额
     ]
 
     // 2. 公司名称 (合并10列)
@@ -358,7 +372,7 @@ const handleExportExcel = async () => {
         bottom: { style: 'thin' }
       }
       if (i === 1) {
-        cell.font = { name: '宋体', size: 24, bold: true }
+        cell.font = { name: '宋体', size: 20, bold: true }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
       }
     }
@@ -376,27 +390,27 @@ const handleExportExcel = async () => {
         bottom: { style: 'thin' }
       }
       if (i === 1) {
-        cell.font = { name: '宋体', size: 20, bold: true }
+        cell.font = { name: '宋体', size: 18, bold: true }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
       }
     }
 
-    // 4. 客户信息行 (合并前6列和后4列)
+    // 4. 客户信息行 (合并前5列和后5列)
     const infoRow = worksheet.addRow([
-      `客户名称：${statementInfo.customerName || '未选择'}`, '', '', '', '', '',
-      `对账时间：${statementInfo.startDate} --- ${statementInfo.endDate}`
+      `客户名称：${statementInfo.customerName || '未选择'}`, '', '', '', '',
+      `对账时间：${statementInfo.startDate} ~ ${statementInfo.endDate}`, '', '', '', ''
     ])
-    worksheet.mergeCells(`A${infoRow.number}:F${infoRow.number}`)
-    worksheet.mergeCells(`G${infoRow.number}:J${infoRow.number}`)
+    worksheet.mergeCells(`A${infoRow.number}:E${infoRow.number}`)
+    worksheet.mergeCells(`F${infoRow.number}:J${infoRow.number}`)
     infoRow.height = 30
     
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= 5; i++) {
       const cell = infoRow.getCell(i)
       cell.border = {
         top: { style: 'thin' },
         left: i === 1 ? { style: 'medium' } : undefined,
         bottom: { style: 'thin' },
-        right: i === 6 ? { style: 'thin' } : undefined
+        right: i === 5 ? { style: 'thin' } : undefined
       }
       if (i === 1) {
         cell.font = { name: '宋体', size: 12, bold: true }
@@ -404,15 +418,15 @@ const handleExportExcel = async () => {
       }
     }
 
-    for (let i = 7; i <= 10; i++) {
+    for (let i = 6; i <= 10; i++) {
       const cell = infoRow.getCell(i)
       cell.border = {
         top: { style: 'thin' },
-        left: i === 7 ? { style: 'thin' } : undefined,
+        left: i === 6 ? { style: 'thin' } : undefined,
         bottom: { style: 'thin' },
         right: i === 10 ? { style: 'medium' } : undefined
       }
-      if (i === 7) {
+      if (i === 6) {
         cell.font = { name: '宋体', size: 12, bold: true }
         cell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 }
       }
@@ -424,8 +438,8 @@ const handleExportExcel = async () => {
     ])
     headerRow.height = 25
     headerRow.eachCell((cell, colNumber) => {
-      cell.font = { name: '宋体', size: 11, bold: true }
-      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      cell.font = { name: '宋体', size: 9, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
       cell.fill = {
         type: 'pattern',
         pattern: 'solid',
@@ -433,7 +447,7 @@ const handleExportExcel = async () => {
       }
       cell.border = {
         top: { style: 'thin' },
-        left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+        left: { style: 'thin' },
         right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
         bottom: { style: 'thin' }
       }
@@ -453,32 +467,37 @@ const handleExportExcel = async () => {
         item.price,
         item.amount
       ])
-      row.height = 25
+      const productNameLines = Math.ceil((item.productName || '').length / 12)
+      const specLines = Math.ceil((item.spec || '').length / 10)
+      const maxLines = Math.max(productNameLines, specLines, 1)
+      row.height = Math.max(28, maxLines * 14)
       row.eachCell((cell, colNumber) => {
-        cell.font = { name: '宋体', size: 10 }
+        cell.font = { name: '宋体', size: 8.5 }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
-        if (colNumber === 5 || colNumber === 6) cell.alignment.horizontal = 'left'
+        if (colNumber === 5 || colNumber === 6) {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+        }
         if (colNumber === 9 || colNumber === 10) {
           cell.alignment.horizontal = 'right'
           cell.numFmt = '¥#,##0.00'
         }
         cell.border = {
           top: { style: 'thin' },
-          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          left: { style: 'thin' },
           right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
           bottom: { style: 'thin' }
         }
       })
     })
 
-    const emptyRowsCount = Math.max(0, 10 - tableData.value.length)
+    const emptyRowsCount = Math.max(0, 8 - tableData.value.length)
     for (let i = 0; i < emptyRowsCount; i++) {
       const row = worksheet.addRow(['', '', '', '', '', '', '', '', '', ''])
       row.height = 25
       row.eachCell((cell, colNumber) => {
         cell.border = {
           top: { style: 'thin' },
-          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          left: { style: 'thin' },
           right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
           bottom: { style: 'thin' }
         }
@@ -499,7 +518,7 @@ const handleExportExcel = async () => {
       }
       cell.border = {
         top: { style: 'thin' },
-        left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+        left: { style: 'thin' },
         right: colNumber === 10 ? { style: 'medium' } : { style: 'thin' },
         bottom: { style: 'thin' }
       }
@@ -509,7 +528,7 @@ const handleExportExcel = async () => {
     const signRow1 = worksheet.addRow(['送货单位（盖章）：', '', '', '', '', '收货单位（盖章）：', '', '', '', ''])
     worksheet.mergeCells(`A${signRow1.number}:E${signRow1.number}`)
     worksheet.mergeCells(`F${signRow1.number}:J${signRow1.number}`)
-    signRow1.height = 80
+    signRow1.height = 40
     
     for (let i = 1; i <= 10; i++) {
       const cell = signRow1.getCell(i)
@@ -524,7 +543,7 @@ const handleExportExcel = async () => {
     const signRow2 = worksheet.addRow(['日期：', '', '', '', '', '日期：', '', '', '', ''])
     worksheet.mergeCells(`A${signRow2.number}:E${signRow2.number}`)
     worksheet.mergeCells(`F${signRow2.number}:J${signRow2.number}`)
-    signRow2.height = 50
+    signRow2.height = 35
     
     for (let i = 1; i <= 10; i++) {
       const cell = signRow2.getCell(i)
@@ -536,6 +555,20 @@ const handleExportExcel = async () => {
         bottom: { style: 'medium' }
       }
     }
+
+    worksheet.views = [{ state: 'frozen', ySplit: 5 }]
+    worksheet.pageSetup.printTitlesRow = `${headerRow.number}:${headerRow.number}`
+
+    const lastRow = worksheet.rowCount
+    for (let rowNum = 1; rowNum <= lastRow; rowNum++) {
+      const cell = worksheet.getCell(`A${rowNum}`)
+      const existingBorder = cell.border || {}
+      cell.border = {
+        ...existingBorder,
+        left: { style: 'medium' }
+      }
+    }
+    worksheet.pageSetup.printArea = `A1:J${lastRow}`
 
     const buffer = await workbook.xlsx.writeBuffer()
     const fileName = `1型对账单_${queryForm.customerName}_${dayjs().format('YYYYMMDD')}.xlsx`
@@ -551,20 +584,34 @@ const handleExportExcelType2 = async () => {
   try {
     const workbook = new ExcelJS.Workbook()
     const worksheet = workbook.addWorksheet('2型对账单', {
-      pageSetup: { paperSize: 9, orientation: 'landscape' }
+      pageSetup: {
+        paperSize: 9,
+        orientation: 'landscape',
+        fitToPage: false,
+        scale: 95,
+        horizontalCentered: true,
+        verticalCentered: true,
+        margins: {
+          left: 0.1,
+          right: 0.1,
+          top: 0.75,
+          bottom: 0.75,
+          header: 0.3,
+          footer: 0.3
+        }
+      }
     })
 
-    // 1. 设置列宽 (2型共9列)
     worksheet.columns = [
-      { width: 15 }, // 送货单号
-      { width: 22 }, // 产品名称
-      { width: 15 }, // 订单号
-      { width: 18 }, // 规格
-      { width: 8 },  // 单位
-      { width: 10 }, // 数量
-      { width: 12 }, // 单价
-      { width: 15 }, // 金额
-      { width: 15 }  // 备注
+      { width: 13 },  // 送货单号
+      { width: 20 },  // 产品名称
+      { width: 13 },  // 订单号
+      { width: 15 },  // 规格
+      { width: 4.5 }, // 单位
+      { width: 8.5 }, // 数量
+      { width: 9.5 }, // 单价
+      { width: 12.5 },// 金额
+      { width: 10 }   // 备注
     ]
 
     // 2. 公司名称 (合并9列)
@@ -580,7 +627,7 @@ const handleExportExcelType2 = async () => {
         bottom: { style: 'thin' }
       }
       if (i === 1) {
-        cell.font = { name: '宋体', size: 24, bold: true }
+        cell.font = { name: '宋体', size: 20, bold: true }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
       }
     }
@@ -598,7 +645,7 @@ const handleExportExcelType2 = async () => {
         bottom: { style: 'thin' }
       }
       if (i === 1) {
-        cell.font = { name: '宋体', size: 20, bold: true }
+        cell.font = { name: '宋体', size: 18, bold: true }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
       }
     }
@@ -638,11 +685,11 @@ const handleExportExcelType2 = async () => {
     ])
     headerRow.height = 25
     headerRow.eachCell((cell, colNumber) => {
-      cell.font = { name: '宋体', size: 11, bold: true }
-      cell.alignment = { vertical: 'middle', horizontal: 'center' }
+      cell.font = { name: '宋体', size: 9, bold: true }
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
       cell.border = {
         top: { style: 'thin' },
-        left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+        left: { style: 'thin' },
         right: colNumber === 9 ? { style: 'medium' } : { style: 'thin' },
         bottom: { style: 'thin' }
       }
@@ -661,32 +708,37 @@ const handleExportExcelType2 = async () => {
         item.amount,
         ''
       ])
-      row.height = 25
+      const productNameLines2 = Math.ceil((item.productName || '').length / 12)
+      const specLines2 = Math.ceil((item.spec || '').length / 10)
+      const maxLines2 = Math.max(productNameLines2, specLines2, 1)
+      row.height = Math.max(28, maxLines2 * 14)
       row.eachCell((cell, colNumber) => {
-        cell.font = { name: '宋体', size: 10 }
+        cell.font = { name: '宋体', size: 8.5 }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
-        if (colNumber === 2 || colNumber === 4) cell.alignment.horizontal = 'left'
+        if (colNumber === 2 || colNumber === 4) {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true }
+        }
         if (colNumber === 7 || colNumber === 8) {
           cell.alignment.horizontal = 'right'
           cell.numFmt = '#,##0.00'
         }
         cell.border = {
           top: { style: 'thin' },
-          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          left: { style: 'thin' },
           right: colNumber === 9 ? { style: 'medium' } : { style: 'thin' },
           bottom: { style: 'thin' }
         }
       })
     })
 
-    const emptyRowsCount = Math.max(0, 10 - tableData.value.length)
+    const emptyRowsCount = Math.max(0, 8 - tableData.value.length)
     for (let i = 0; i < emptyRowsCount; i++) {
       const row = worksheet.addRow(['', '', '', '', '', '', '', '', ''])
       row.height = 25
       row.eachCell((cell, colNumber) => {
         cell.border = {
           top: { style: 'thin' },
-          left: colNumber === 1 ? { style: 'medium' } : { style: 'thin' },
+          left: { style: 'thin' },
           right: colNumber === 9 ? { style: 'medium' } : { style: 'thin' },
           bottom: { style: 'thin' }
         }
@@ -733,7 +785,7 @@ const handleExportExcelType2 = async () => {
     const lastRow = worksheet.addRow(['制表人：', '', '', '', '客户确认签字（盖章）：', '', '', '', ''])
     worksheet.mergeCells(`A${lastRow.number}:D${lastRow.number}`)
     worksheet.mergeCells(`E${lastRow.number}:I${lastRow.number}`)
-    lastRow.height = 60
+    lastRow.height = 40
     for (let i = 1; i <= 9; i++) {
       const cell = lastRow.getCell(i)
       cell.font = { name: '宋体', size: 11, bold: true }
@@ -745,6 +797,20 @@ const handleExportExcelType2 = async () => {
         bottom: { style: 'medium' }
       }
     }
+
+    worksheet.views = [{ state: 'frozen', ySplit: 5 }]
+    worksheet.pageSetup.printTitlesRow = '5:5'
+
+    const lastRow2 = worksheet.rowCount
+    for (let rowNum = 1; rowNum <= lastRow2; rowNum++) {
+      const cell = worksheet.getCell(`A${rowNum}`)
+      const existingBorder = cell.border || {}
+      cell.border = {
+        ...existingBorder,
+        left: { style: 'medium' }
+      }
+    }
+    worksheet.pageSetup.printArea = `A1:I${lastRow2}`
 
     const buffer = await workbook.xlsx.writeBuffer()
     const fileName = `2型对账单_${queryForm.customerName}_${dayjs().format('YYYYMMDD')}.xlsx`

@@ -51,7 +51,7 @@
 
       <div class="dispatch-hint mb-10" v-if="activeTab === 'pending' || activeTab === 'material_missing'">
         <el-icon><InfoFilled /></el-icon>
-        <span class="hint-text">💡 只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
+        <span class="hint-text">只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
       </div>
 
       <div v-for="group in processGroups" :key="group" class="group-section">
