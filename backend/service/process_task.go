@@ -104,6 +104,10 @@ func (s *ProcessTaskService) Dispatch(id int, dispatchNo, shift, machine, operat
 	return s.repo.UpdateDispatch(id, dispatchNo, shift, machine, operator, time.Now())
 }
 
+func (s *ProcessTaskService) UpdateStatus(id int, status string) error {
+	return s.repo.UpdateStatusByTaskID(id, status)
+}
+
 func (s *ProcessTaskService) Save(items []struct {
 	TaskID         int
 	PlanDate       string

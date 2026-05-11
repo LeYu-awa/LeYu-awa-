@@ -28,9 +28,13 @@ func ListUnscheduledTasks(c *gin.Context) {
 // 兼容路径：GET /api/tasks/awaiting-dispatch
 func ListAwaitingDispatch(c *gin.Context) {
 	dateStr := c.Query("date")
+	status := c.Query("status")
+	if status == "" {
+		status = "pending"
+	}
 	list, err := processTaskService.List(service.ProcessTaskQuery{
 		Date:   dateStr,
-		Status: "pending",
+		Status: status,
 	})
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
@@ -112,4 +116,33 @@ func DispatchProcessTask(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "dispatched"})
+}
+
+func UpdateProcessTaskStatus(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
+
+	var body struct {
+		DispatchStatus string `json:"dispatch_status"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if body.DispatchStatus != "pending" && body.DispatchStatus != "material_missing" && body.DispatchStatus != "unplanned" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid dispatch_status"})
+		return
+	}
+
+	if err := processTaskService.UpdateStatus(id, body.DispatchStatus); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "status updated"})
 }

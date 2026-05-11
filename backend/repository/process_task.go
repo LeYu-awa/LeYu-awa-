@@ -176,6 +176,12 @@ func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, stat
 		Update("dispatch_status", status).Error
 }
 
+func (r *ProcessTaskRepository) UpdateStatusByTaskID(id int, status string) error {
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("task_id = ?", id).
+		Update("dispatch_status", status).Error
+}
+
 func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
 	updates := map[string]interface{}{}
 	if dispatchStatus == "unplanned" {
@@ -190,12 +196,16 @@ func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, p
 			updates["machine_name"] = machine
 		}
 	} else {
-		if dispatchStatus == "pending" {
-			updates["dispatch_status"] = "pending"
+		if dispatchStatus == "pending" || dispatchStatus == "material_missing" {
+			updates["dispatch_status"] = dispatchStatus
 		}
 		if !planDate.IsZero() {
 			updates["task_date"] = planDate
-			updates["dispatch_status"] = "pending"
+			if dispatchStatus == "material_missing" {
+				updates["dispatch_status"] = "material_missing"
+			} else {
+				updates["dispatch_status"] = "pending"
+			}
 		}
 		if shift != "" {
 			updates["shift"] = shift
@@ -244,7 +254,11 @@ func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time
 			clone.MachineName = machine
 		}
 	} else {
-		clone.DispatchStatus = "pending"
+		if dispatchStatus == "material_missing" {
+			clone.DispatchStatus = "material_missing"
+		} else {
+			clone.DispatchStatus = "pending"
+		}
 		if !planDate.IsZero() {
 			clone.TaskDate = planDate
 		}
@@ -270,7 +284,7 @@ func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, pla
 		err := r.DB.
 			Where("production_order_no = ? AND sequence = ? AND task_date = ? AND shift = ? AND machine_name = ? AND dispatch_status <> ?",
 				src.ProductionOrderNo, src.Sequence, planDate, shift, machine, "done").
-			Order("task_id asc").
+			Order("task_id desc").
 			First(&matched).Error
 		if err == nil {
 			return r.UpdateTaskSchedule(matched.TaskID, planDate, planQty, shift, machine, dispatchStatus)
@@ -297,7 +311,8 @@ func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) er
 
 	tx := r.DB.Model(&models.ProcessTask{}).
 		Where("task_date = ?", date).
-		Where("dispatch_status <> ?", "done")
+		Where("dispatch_status <> ?", "done").
+		Where("dispatch_status <> ?", "material_missing")
 	if orderNo != "" {
 		tx = tx.Where("production_order_no = ?", orderNo)
 	}

@@ -30,6 +30,14 @@ export function processTaskDispatch(id: number, data: { dispatch_no?: string; sh
   })
 }
 
+export function processTaskStatusUpdate(id: number, data: { dispatch_status: 'pending' | 'material_missing' | 'unplanned' }) {
+  return request({
+    url: `/api/process_task/${id}/status`,
+    method: 'put',
+    data
+  })
+}
+
 // 兼容新路径
 export function tasksUnscheduled() {
   return request({
@@ -52,7 +60,7 @@ export function scheduleSave(data: Array<{
   plan_quantity?: number
   shift?: string
   machine_name?: string
-  dispatch_status?: 'pending' | 'unplanned'
+  dispatch_status?: 'pending' | 'unplanned' | 'material_missing'
 }>) {
   return request({
     url: '/api/schedule/save',

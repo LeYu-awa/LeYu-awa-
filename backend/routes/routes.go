@@ -178,6 +178,7 @@ func InitRoutes(r *gin.Engine) {
 		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
 		processTaskGroup.GET("", controller.ListProcessTasks)
 		processTaskGroup.PUT("/:id/dispatch", controller.DispatchProcessTask)
+		processTaskGroup.PUT("/:id/status", controller.UpdateProcessTaskStatus)
 	}
 
 	// 兼容任务与排程路径

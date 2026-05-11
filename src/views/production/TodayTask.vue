@@ -233,7 +233,7 @@ import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
-import { processTaskDispatch, processTaskList, tasksAwaitingDispatch } from '@/api/processTask'
+import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch } from '@/api/processTask'
 import { processCatalogList } from '@/api/processCatalog'
 import { processRouteList } from '@/api/processRoute'
 import {
@@ -312,19 +312,30 @@ function handleTabChange() {
 
 async function handleToPendingMaterial(row: TodayRow) {
   try {
-    // 模拟接口调用，实际应有对应 API
-    row.dispatchStatus = 'material_missing'
+    const res = await processTaskStatusUpdate(row.taskId, { dispatch_status: 'material_missing' })
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '标记待料失败')
+      return
+    }
     ElMessage.warning(`订单 ${row.productionOrderNo} 已标记为“待料”`)
-    loadData()
-  } catch (_) {}
+    await loadData()
+  } catch (error: any) {
+    ElMessage.error(error.message || '标记待料失败')
+  }
 }
 
 async function handleMaterialArrived(row: TodayRow) {
   try {
-    row.dispatchStatus = 'pending'
+    const res = await processTaskStatusUpdate(row.taskId, { dispatch_status: 'pending' })
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '更新待派工失败')
+      return
+    }
     ElMessage.success(`订单 ${row.productionOrderNo} 物料已齐，已转为“待派工”`)
-    loadData()
-  } catch (_) {}
+    await loadData()
+  } catch (error: any) {
+    ElMessage.error(error.message || '更新待派工失败')
+  }
 }
 
 function resolveMachineName(machineValue: string) {
