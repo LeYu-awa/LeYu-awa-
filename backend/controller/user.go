@@ -29,6 +29,7 @@ type CreateUserInput struct {
 	Phone    string `json:"phone"`
 	RoleID   uint   `json:"role_id"`
 	TeamID   *int   `json:"team_id"`
+	Module   string `json:"module"`
 }
 
 type LoginInput struct {
@@ -96,9 +97,13 @@ func RegisterUser(c *gin.Context) {
 		return
 	}
 
-	if input.RoleID == 0 {
-		input.RoleID = 2 // 默认普通用户角色
+	resolvedRoleID, resolvedTeamID, err := userService.ResolveRegisterIdentity(input.Module)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
 	}
+	input.RoleID = resolvedRoleID
+	input.TeamID = resolvedTeamID
 
 	hash, _ := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	input.Password = string(hash)
@@ -112,10 +117,10 @@ func RegisterUser(c *gin.Context) {
 		TeamID:   input.TeamID,
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "注册失败: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "??????: " + err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "注册成功", "data": user})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "??????", "data": user})
 }
 
 // @Summary 更新用户
@@ -258,7 +263,7 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	token, _ := core.GenerateToken(user.ID, user.Username, user.RoleID)
+	token, _ := core.GenerateToken(user.ID, user.Username, user.RoleID, user.Role.RoleName)
 
 	c.JSON(http.StatusOK, gin.H{
 		"code": 200,

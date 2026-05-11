@@ -357,6 +357,9 @@ func InitDefaultData() {
 	if err != nil {
 		panic(fmt.Sprintf("failed to initialize roles/permissions: %v", err))
 	}
+	if err := ensureDefaultRegisterTeams(); err != nil {
+		panic(fmt.Sprintf("failed to initialize register teams: %v", err))
+	}
 	if err := ensureDefaultAdmin(adminRoleID); err != nil {
 		panic(fmt.Sprintf("failed to initialize default admin: %v", err))
 	}
@@ -376,16 +379,21 @@ func ensureDefaultRolesAndPermissions() (int, error) {
 		}
 	}
 
-	var userRole models.Role
-	err = global.DB.Where("role_name = ?", "user").First(&userRole).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			userRole = models.Role{RoleName: "user", Description: "Regular User"}
-			if createErr := global.DB.Create(&userRole).Error; createErr != nil {
-				return 0, createErr
+	roleDefaults := []models.Role{
+		{RoleName: "production", Description: "Production User"},
+		{RoleName: "quality", Description: "Quality User"},
+	}
+	for _, roleDefault := range roleDefaults {
+		var role models.Role
+		findErr := global.DB.Where("role_name = ?", roleDefault.RoleName).First(&role).Error
+		if findErr != nil {
+			if errors.Is(findErr, gorm.ErrRecordNotFound) {
+				if createErr := global.DB.Create(&roleDefault).Error; createErr != nil {
+					return 0, createErr
+				}
+			} else {
+				return 0, findErr
 			}
-		} else {
-			return 0, err
 		}
 	}
 
@@ -465,4 +473,22 @@ func ensureDefaultAdmin(adminRoleID int) error {
 	}
 
 	return global.DB.Create(&admin).Error
+}
+
+func ensureDefaultRegisterTeams() error {
+	teamNames := []string{"???", "???"}
+	for _, teamName := range teamNames {
+		var team models.Team
+		err := global.DB.Where("team_name = ?", teamName).First(&team).Error
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if createErr := global.DB.Create(&models.Team{TeamName: teamName}).Error; createErr != nil {
+			return createErr
+		}
+	}
+	return nil
 }

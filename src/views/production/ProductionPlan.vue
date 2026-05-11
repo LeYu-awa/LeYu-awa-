@@ -89,14 +89,19 @@
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="12">
+            <el-col :span="8">
               <el-form-item label="品质要求">
                 <el-input v-model="orderForm.qualityRequirement" />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
+            <el-col :span="5">
+              <el-form-item label="开始日期">
+                <el-date-picker v-model="orderForm.startDate" type="date" placeholder="选择开始日期" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="5">
               <el-form-item label="交期">
-                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择日期" style="width: 100%" />
+                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择交期" style="width: 100%" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -169,14 +174,17 @@
           </el-button>
         </div>
 
+        <div class="plan-table-shell">
         <el-table
+          class="plan-table"
           :data="planTableData"
           border
+          stripe
           style="width: 100%"
           height="540"
           :span-method="objectSpanMethod"
-          :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
-          :cell-style="{ textAlign: 'center' }"
+          :header-cell-style="{ background: '#eef4fb', color: '#223247', textAlign: 'center', fontWeight: '700', borderColor: '#d8e3f0' }"
+          :cell-style="{ textAlign: 'center', color: '#24364d', borderColor: '#e7eef6' }"
           empty-text="当前订单暂无可排工序"
         >
           <el-table-column prop="productionOrderNo" label="生产订单号" width="140" fixed />
@@ -269,6 +277,7 @@
             </template>
           </el-table-column>
         </el-table>
+        </div>
       </div>
 
       <el-dialog v-model="statusDialogVisible" title="设置排班状态" width="450px" destroy-on-close>
@@ -538,6 +547,7 @@ const orderForm = reactive({
   qualityRequirement: '',
   orderQuantity: 0,
   price: '',
+  startDate: '',
   deliveryDate: '',
   processCode: '',
   yieldRate: 85,
@@ -693,6 +703,24 @@ function addDays(dateISO: string, offset: number) {
   return formatDateISO(nextDate)
 }
 
+function buildDateRange(startISO: string, endISO: string) {
+  if (!startISO || !endISO) {
+    return []
+  }
+
+  const rangeStart = startISO <= endISO ? startISO : endISO
+  const rangeEnd = startISO <= endISO ? endISO : startISO
+  const result: Array<{ iso: string; label: string }> = []
+  let cursor = rangeStart
+
+  while (cursor <= rangeEnd) {
+    result.push({ iso: cursor, label: formatDateLabel(cursor) })
+    cursor = addDays(cursor, 1)
+  }
+
+  return result
+}
+
 function formatDateLabel(dateISO: string) {
   const [, month, day] = dateISO.split('-')
   return `${Number(month)}月${Number(day)}日`
@@ -792,6 +820,7 @@ function fillOrderForm(order: any) {
   orderForm.qualityRequirement = ''
   orderForm.orderQuantity = order?.quantity || 0
   orderForm.price = ''
+  orderForm.startDate = order?.start_date ? String(order.start_date).slice(0, 10) : ''
   orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
   orderForm.processCode =
     order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
@@ -831,6 +860,11 @@ function normalizeTaskRecord(task: any): ProcessTaskRecord {
 }
 
 function updateDateWindowStart(taskList: ProcessTaskRecord[]) {
+  const startDateISO = formatDateISO(orderForm.startDate as any)
+  if (startDateISO) {
+    dateWindowStart.value = startDateISO
+    return
+  }
   const scheduledDates = taskList.map(task => task.taskDateISO).filter(Boolean).sort()
   dateWindowStart.value = scheduledDates[0] || getTodayISO()
 }
@@ -1030,12 +1064,20 @@ function rebuildPlanTable() {
   planTableData.value = rows
 }
 
-const dateColumns = computed(() =>
-  Array.from({ length: DATE_WINDOW_DAYS }, (_, index) => {
+const dateColumns = computed(() => {
+  const startDateISO = formatDateISO(orderForm.startDate as any)
+  const deliveryDateISO = formatDateISO(orderForm.deliveryDate as any)
+  const orderDateRange = buildDateRange(startDateISO, deliveryDateISO)
+
+  if (orderDateRange.length > 0) {
+    return orderDateRange
+  }
+
+  return Array.from({ length: DATE_WINDOW_DAYS }, (_, index) => {
     const iso = addDays(dateWindowStart.value, index)
     return { iso, label: formatDateLabel(iso) }
   })
-)
+})
 
 const validationMessage = computed(() => validationErrors.value.join('；'))
 
@@ -1605,6 +1647,14 @@ onMounted(async () => {
   justify-content: flex-start;
 }
 
+.plan-table-shell {
+  padding: 12px;
+  border: 1px solid #dbe5f0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f8fbff 0%, #f4f8fc 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
 .plan-actions {
   margin-bottom: 15px;
   display: flex;
@@ -1616,11 +1666,14 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 0 4px;
+  text-align: left;
 }
 
 .process-seq {
   font-size: 12px;
-  color: #909399;
+  color: #7a8ca5;
+  margin-top: 6px;
 }
 
 .machine-cell {
@@ -1628,10 +1681,12 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 0 6px;
+  text-align: left;
 }
 
 .machine-placeholder {
-  color: #909399;
+  color: #8ea0b8;
 }
 
 .machine-option {
@@ -1642,41 +1697,59 @@ onMounted(async () => {
 }
 
 :deep(.schedule-cell) {
-  min-height: 48px;
+  position: relative;
+  min-height: 72px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border-radius: 6px;
+  gap: 8px;
+  margin: 4px 2px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.9);
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 :deep(.schedule-cell:hover) {
-  background: #f5f7fa;
+  background: #f8fbff;
+  border-color: #b8cbe0;
+  box-shadow: 0 8px 18px rgba(80, 121, 158, 0.12);
+  transform: translateY(-1px);
 }
 
 :deep(.schedule-cell.is-active) {
-  background: #f0f9eb;
+  background: linear-gradient(180deg, #f4faee 0%, #edf7e4 100%);
+  border-color: #c8ddb2;
+  box-shadow: 0 4px 12px rgba(129, 184, 84, 0.12);
 }
 
 :deep(.schedule-cell.is-draft) {
-  background: #ecf5ff;
+  background: linear-gradient(180deg, #eff6ff 0%, #e4f0ff 100%);
+  border-color: #bfd5f6;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.12);
 }
 
 :deep(.schedule-cell.is-unscheduled) {
-  background: #fef0f0;
+  background: linear-gradient(180deg, #fff5f5 0%, #fdeaea 100%);
+  border-color: #f1c5c5;
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.1);
 }
 
 .task-text {
-  font-size: 12px;
-  color: #606266;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1f3552;
+  letter-spacing: 0.2px;
 }
 
 .task-hint {
   font-size: 12px;
-  color: #909399;
+  color: #6f85a1;
+  line-height: 1.2;
 }
 
 .mt-5 { margin-top: 5px; }
@@ -1691,15 +1764,17 @@ onMounted(async () => {
 
 .cell-actions-overlay {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 8px;
+  right: 8px;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   opacity: 0;
   transition: opacity 0.2s;
-  background: rgba(255, 255, 255, 0.8);
-  padding: 2px 4px;
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  padding: 4px 6px;
+  border: 1px solid rgba(190, 206, 224, 0.8);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(44, 62, 80, 0.08);
   z-index: 10;
 }
 
@@ -1709,12 +1784,55 @@ onMounted(async () => {
 
 .action-icon {
   font-size: 14px;
-  color: #409eff;
+  color: #50799e;
   cursor: pointer;
 }
 
 .action-icon:hover {
-  color: #66b1ff;
+  color: #2f5d88;
+}
+
+:deep(.plan-table) {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+:deep(.plan-table .el-table__inner-wrapper::before) {
+  height: 0;
+}
+
+:deep(.plan-table th.el-table__cell) {
+  height: 54px;
+  padding: 0;
+  font-size: 15px;
+}
+
+:deep(.plan-table td.el-table__cell) {
+  padding: 0;
+  background: #ffffff;
+}
+
+:deep(.plan-table .el-table__row:hover > td.el-table__cell) {
+  background: #f7fbff;
+}
+
+:deep(.plan-table .el-table__row--striped td.el-table__cell) {
+  background: #fbfdff;
+}
+
+:deep(.plan-table .el-table-fixed-column--left),
+:deep(.plan-table .el-table-fixed-column--right) {
+  background: #f9fbfe;
+}
+
+:deep(.plan-table .el-table-fixed-column--left.is-first-column) {
+  box-shadow: 6px 0 12px rgba(80, 121, 158, 0.06);
+}
+
+:deep(.plan-table .el-tag) {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
 }
 
 .log-content {

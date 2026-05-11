@@ -24,6 +24,16 @@ export const EQUIPMENT_STATUS_OPTIONS: Array<{ label: string; value: EquipmentSt
   { label: '故障', value: 'fault' }
 ]
 
+function isCorruptedEquipmentName(name: string) {
+  const trimmed = String(name || '').trim()
+  if (!trimmed) {
+    return false
+  }
+
+  const brokenChars = (trimmed.match(/[?�]/g) || []).length
+  return brokenChars > 0 && brokenChars >= Math.ceil(trimmed.length / 2)
+}
+
 export function normalizeEquipmentList(data: unknown): EquipmentRecord[] {
   if (!Array.isArray(data)) {
     return []
@@ -49,10 +59,12 @@ export function normalizeEquipmentList(data: unknown): EquipmentRecord[] {
 }
 
 export function buildEquipmentOptionLabel(item: EquipmentRecord) {
-  if (item.equipment_code && item.equipment_name) {
-    return `${item.equipment_name} (${item.equipment_code})`
+  const equipmentName = isCorruptedEquipmentName(item.equipment_name) ? '' : item.equipment_name
+
+  if (item.equipment_code && equipmentName) {
+    return `${equipmentName} (${item.equipment_code})`
   }
-  return item.equipment_name || item.equipment_code || '未命名设备'
+  return equipmentName || item.equipment_code || '未命名设备'
 }
 
 export function buildEquipmentLookup(list: EquipmentRecord[]) {

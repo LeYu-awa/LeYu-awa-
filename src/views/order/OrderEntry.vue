@@ -92,7 +92,17 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <!-- 鍒嗘壒娆℃棩鏈?-->
+              <el-form-item label="开始日期" prop="startDate">
+                <el-date-picker
+                  v-model="orderForm.startDate"
+                  type="date"
+                  placeholder="请选择开始日期"
+                  value-format="YYYY-MM-DD"
+                  style="width: 100%"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
               <el-form-item label="分批交付日期" class="batch-date-group">
                 <div class="batch-list-wrapper">
                   <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
@@ -116,7 +126,6 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <!-- 灏嗘寜閽粍鏀惧湪鍙充晶鍒?-->
               <el-form-item label=" ">
                 <div class="right-actions-wrapper">
                   <el-button type="primary" plain @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3" class="action-btn">
@@ -262,6 +271,7 @@ interface OrderForm {
   processId: string
   unitPrice?: number | undefined
   quantity: number | undefined
+  startDate: string
   batchDates: string[]
 }
 
@@ -277,6 +287,7 @@ const orderForm = reactive<OrderForm>({
   processId: '',
   unitPrice: undefined,
   quantity: undefined,
+  startDate: '',
   batchDates: ['']
 })
 
@@ -367,8 +378,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const selectedProcess = processCatalogOptions.value.find(p => p.process_code === orderForm.processId)
         const customerName = getCustomerName().trim()
         const payload = {
-          order_no: orderForm.orderNo,
-          production_no: `PROD-${Date.now()}` ,
+          order_no: orderForm.customerOrderNo || orderForm.orderNo,
+          production_no: orderForm.orderNo,
           customer_id: typeof orderForm.customerId === 'number' ? orderForm.customerId : 0,
           customer_name: customerName,
           customer_order_no: orderForm.customerOrderNo,
@@ -376,6 +387,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           product_name: orderForm.productName,
           specification: orderForm.specification,
           quantity: orderForm.quantity || 1,
+          start_date: orderForm.startDate || dayjs().format('YYYY-MM-DD'),
           delivery_date: orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
           product_type: orderForm.productType,
           process_id: selectedProcess ? selectedProcess.catalog_id : 1,
@@ -413,6 +425,7 @@ const resetForm = (formEl: FormInstance | undefined) => {
   formEl.resetFields()
   orderForm.batchDates = ['']
   orderForm.quantity = undefined
+  orderForm.startDate = ''
   orderForm.customerId = undefined
   orderForm.customerOrderNo = ''
   orderForm.productId = undefined
@@ -470,6 +483,7 @@ const fetchList = async () => {
         customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         customerOrderNo: item.customer_order_no || '',
         productName: item.product_name,
+        startDate: item.start_date ? dayjs(item.start_date).format('YYYY-MM-DD') : '',
         productType: item.product_type,
         processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
         orderDate: dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD'),

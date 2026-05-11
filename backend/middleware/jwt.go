@@ -32,6 +32,7 @@ func JWTAuth() gin.HandlerFunc {
 		c.Set("user_id", claims.UserID)
 		c.Set("username", claims.Username)
 		c.Set("role_id", claims.RoleID)
+		c.Set("role_name", claims.RoleName)
 		c.Next()
 	}
 }
@@ -42,6 +43,52 @@ func AdminOnly() gin.HandlerFunc {
 		normalizedRoleID, ok := normalizeRoleID(roleID)
 		if !exists || !ok || normalizedRoleID != 1 {
 			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Admin access required"})
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func RoleOnly(roleIDs ...uint) gin.HandlerFunc {
+	allowed := make(map[uint]struct{}, len(roleIDs))
+	for _, roleID := range roleIDs {
+		allowed[roleID] = struct{}{}
+	}
+
+	return func(c *gin.Context) {
+		roleID, exists := c.Get("role_id")
+		normalizedRoleID, ok := normalizeRoleID(roleID)
+		if !exists || !ok {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Role access required"})
+			c.Abort()
+			return
+		}
+		if _, matched := allowed[normalizedRoleID]; !matched {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Insufficient role permissions"})
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func RoleNameOnly(roleNames ...string) gin.HandlerFunc {
+	allowed := make(map[string]struct{}, len(roleNames))
+	for _, roleName := range roleNames {
+		allowed[roleName] = struct{}{}
+	}
+
+	return func(c *gin.Context) {
+		roleName, exists := c.Get("role_name")
+		normalizedRoleName := normalizeRoleName(roleName)
+		if !exists || normalizedRoleName == "" {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Role access required"})
+			c.Abort()
+			return
+		}
+		if _, matched := allowed[normalizedRoleName]; !matched {
+			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Insufficient role permissions"})
 			c.Abort()
 			return
 		}
@@ -110,5 +157,16 @@ func normalizeRoleID(value any) (uint, bool) {
 		return uint(parsed), true
 	default:
 		return 0, false
+	}
+}
+
+func normalizeRoleName(value any) string {
+	switch v := value.(type) {
+	case string:
+		return v
+	case fmt.Stringer:
+		return v.String()
+	default:
+		return ""
 	}
 }

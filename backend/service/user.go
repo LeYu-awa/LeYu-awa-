@@ -5,6 +5,7 @@ import (
 	"erp-new/backend/repository"
 	"errors"
 	"strconv"
+	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -162,6 +163,36 @@ func (s *UserService) ChangePassword(input ChangePasswordInput) error {
 
 	user.Password = string(hash)
 	return s.repo.Update(user)
+}
+
+func (s *UserService) ResolveRegisterIdentity(module string) (uint, *int, error) {
+	normalized := strings.TrimSpace(strings.ToLower(module))
+	var roleName string
+	var teamName string
+
+	switch normalized {
+	case "production":
+		roleName = "production"
+		teamName = "???"
+	case "quality":
+		roleName = "quality"
+		teamName = "???"
+	default:
+		return 0, nil, errors.New("module must be production or quality")
+	}
+
+	var role models.Role
+	if err := s.repo.DB.Where("role_name = ?", roleName).First(&role).Error; err != nil {
+		return 0, nil, err
+	}
+
+	var team models.Team
+	if err := s.repo.DB.Where("team_name = ?", teamName).First(&team).Error; err != nil {
+		return 0, nil, err
+	}
+
+	teamID := team.TeamID
+	return uint(role.RoleID), &teamID, nil
 }
 
 func verifyPassword(plainText string, stored string) bool {

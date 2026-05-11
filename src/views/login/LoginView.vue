@@ -87,13 +87,13 @@
             :prefix-icon="Lock"
           />
         </el-form-item>
-        <el-form-item prop="teamId">
-          <el-select v-model="registerForm.teamId" placeholder="请选择所属身份/组别" size="large" style="width: 100%" @focus="fetchTeams">
+        <el-form-item prop="module">
+          <el-select v-model="registerForm.module" placeholder="?????" size="large" style="width: 100%">
             <el-option
-              v-for="team in teams"
-              :key="team.team_id"
-              :label="team.team_name"
-              :value="team.team_id"
+              v-for="item in registerOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
             />
           </el-select>
         </el-form-item>
@@ -126,7 +126,7 @@ import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '../../stores/user'
-import { register, getPublicTeamList } from '@/api/user'
+import { register } from '@/api/user'
 
 const router = useRouter()
 const { locale } = useI18n()
@@ -137,7 +137,7 @@ const loading = ref(false)
 const currentLocale = ref(localStorage.getItem('language') || 'zh-CN')
 const loginMode = ref('admin') // 'admin' | 'user'
 const isRegister = ref(false)
-const teams = ref<any[]>([])
+const registerOptions = [{ label: '???', value: 'production' }, { label: '???', value: 'quality' }] as const
 
 const loginForm = reactive({
   username: '',
@@ -148,7 +148,7 @@ const registerForm = reactive({
   username: '',
   password: '',
   confirmPassword: '',
-  teamId: '' as number | string
+  module: ''
 })
 
 const rules = reactive<FormRules>({
@@ -172,19 +172,9 @@ const registerRules = reactive<FormRules>({
       trigger: 'blur'
     }
   ],
-  teamId: [{ required: true, message: '请选择身份/组别', trigger: 'change' }]
+  module: [{ required: true, message: '?????', trigger: 'change' }]
 })
 
-const fetchTeams = async () => {
-  try {
-    const res = await getPublicTeamList()
-    if (res.code === 200) {
-      teams.value = res.data || []
-    }
-  } catch (error) {
-    console.error('获取班组失败', error)
-  }
-}
 
 const changeLanguage = () => {
   locale.value = currentLocale.value
@@ -210,7 +200,6 @@ onMounted(() => {
     router.push('/home')
   }
   updateRules()
-  fetchTeams()
 })
 
 const handleLogin = async () => {
@@ -241,7 +230,7 @@ const handleRegister = async () => {
         const payload = {
           username: registerForm.username,
           password: registerForm.password,
-          team_id: Number(registerForm.teamId)
+          module: registerForm.module
         }
         const res = await register(payload)
         if (res.code === 200) {

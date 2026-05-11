@@ -26,7 +26,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'home',
         name: 'Home',
         component: () => import('../views/home/HomeView.vue'),
-        meta: { title: '系统首页', icon: 'House', roles: ['admin', 'user'] }
+        meta: { title: '系统首页', icon: 'House', roles: ['admin', 'production', 'quality'] }
       },
       {
         path: 'order/entry',
@@ -62,25 +62,25 @@ const routes: Array<RouteRecordRaw> = [
         path: 'production/dashboard',
         name: 'WorkshopDashboard',
         component: () => import('../views/production/WorkshopDashboard.vue'),
-        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
         path: 'production/plan',
         name: 'ProductionPlan',
         component: () => import('../views/production/ProductionPlan.vue'),
-        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
         path: 'production/today-task',
         name: 'TodayTask',
         component: () => import('../views/production/TodayTask.vue'),
-        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
         path: 'production/reporting',
         name: 'ReportingOperation',
         component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'user'] }
+        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
       },
       {
         path: 'production/sales-query',
@@ -116,7 +116,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'inspection/entry',
         name: 'InspectionEntry',
         component: () => import('../views/inspection/InspectionEntry.vue'),
-        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'user'] }
+        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'quality'] }
       },
       {
         path: 'stock/stock',

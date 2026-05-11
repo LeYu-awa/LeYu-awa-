@@ -11,15 +11,17 @@ type Claims struct {
 	UserID   uint   `json:"user_id"`
 	Username string `json:"username"`
 	RoleID   uint   `json:"role_id"`
+	RoleName string `json:"role_name"`
 	jwt.RegisteredClaims
 }
 
-func GenerateToken(userID uint, username string, roleID uint) (string, error) {
+func GenerateToken(userID uint, username string, roleID uint, roleName string) (string, error) {
 	expire := time.Hour * time.Duration(global.Cfg.JWT.Expire)
 	claims := Claims{
 		UserID:   userID,
 		Username: username,
 		RoleID:   roleID,
+		RoleName: roleName,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(expire)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
