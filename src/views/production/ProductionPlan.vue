@@ -181,7 +181,6 @@
           border
           stripe
           style="width: 100%"
-          height="540"
           :span-method="objectSpanMethod"
           :header-cell-style="{ background: '#eef4fb', color: '#223247', textAlign: 'center', fontWeight: '700', borderColor: '#d8e3f0' }"
           :cell-style="{ textAlign: 'center', color: '#24364d', borderColor: '#e7eef6' }"
@@ -1604,6 +1603,7 @@ onMounted(async () => {
 
 <style scoped>
 .production-plan-container {
+  min-height: calc(100vh - 64px);
   padding: 20px;
 }
 .page-header {
