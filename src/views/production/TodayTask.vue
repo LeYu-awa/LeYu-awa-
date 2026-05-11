@@ -1,4 +1,4 @@
-﻿﻿﻿﻿<template>
+﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -626,7 +626,8 @@ onMounted(() => {
 }
 .page-title {
   font-size: 20px;
-  font-weight: bold;
+  font-weight: 700;
+  color: #1d2129;
 }
 .page-title-tag {
   margin-left: 10px;
@@ -650,20 +651,25 @@ onMounted(() => {
 }
 .group-section {
   margin-bottom: 15px;
-  border: 1px solid #ebeef5;
-  border-radius: 4px;
+  border: 1px solid rgba(80, 121, 158, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: box-shadow 0.3s ease;
+}
+.group-section:hover {
+  box-shadow: 0 4px 16px rgba(80, 121, 158, 0.06);
 }
 .group-header {
-  padding: 10px 15px;
-  background-color: #f8f9fb;
+  padding: 12px 18px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
   cursor: pointer;
   display: flex;
   align-items: center;
 }
 .group-name {
-  font-weight: bold;
+  font-weight: 700;
   font-size: 15px;
-  color: #303133;
+  color: #1d2129;
 }
 .toggle-icon {
   margin-right: 8px;
@@ -675,10 +681,10 @@ onMounted(() => {
 .dispatch-hint {
   display: flex;
   align-items: center;
-  padding: 8px 16px;
+  padding: 10px 16px;
   background-color: #fdf6ec;
   color: #e6a23c;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 14px;
 }
 .hint-text {

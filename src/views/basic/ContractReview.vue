@@ -495,31 +495,28 @@ const handleSave = async () => {
 .contract-review-container {
   padding: 20px;
 }
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
 .header-actions {
   display: flex;
   gap: 10px;
 }
 .section-title {
   font-size: 16px;
-  font-weight: bold;
-  color: #303133;
+  font-weight: 700;
+  color: #1d2129;
   margin-bottom: 20px;
-  padding-left: 10px;
-  border-left: 4px solid #409EFF;
+  padding-left: 12px;
+  border-left: 4px solid #50799E;
+  letter-spacing: 0.3px;
 }
 .input-with-button {
   display: flex;
   gap: 10px;
 }
 .approval-section {
-  background-color: #f8f9fa;
-  padding: 20px;
-  border-radius: 4px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 .approval-tip {
   margin-left: 15px;

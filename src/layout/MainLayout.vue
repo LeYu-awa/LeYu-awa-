@@ -12,22 +12,25 @@
           class="el-menu-vertical"
           :collapse="isCollapse"
           router
-          background-color="#fff"
-          text-color="#6e6e6e"
-          active-text-color="#50799e"
+          background-color="transparent"
+          text-color="#b0bec5"
+          active-text-color="#ffffff"
         >
           <template v-for="menu in filteredMenus" :key="menu.title || menu.path">
             <el-menu-item v-if="menu.isSingle" :index="menu.path">
-              <el-icon><component :is="menu.icon" /></el-icon>
+              <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+              <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
               <span>{{ menu.title }}</span>
             </el-menu-item>
             <el-sub-menu v-else-if="menu.children && menu.children.length > 0" :index="menu.title">
               <template #title>
-                <el-icon><component :is="menu.icon" /></el-icon>
+                <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+                <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
                 <span>{{ menu.title }}</span>
               </template>
               <el-menu-item v-for="child in menu.children" :key="child.path" :index="child.path">
-                <el-icon><component :is="child.icon" /></el-icon>
+                <el-icon v-if="!isBase64Icon(child.icon)" :class="child.iconClass"><component :is="child.icon" /></el-icon>
+                <el-icon v-else :class="child.iconClass"><CustomIcon :src="child.icon" /></el-icon>
                 <span>{{ child.title }}</span>
               </el-menu-item>
             </el-sub-menu>
@@ -54,23 +57,26 @@
         :default-active="activeMenu"
         class="el-menu-vertical"
         router
-        background-color="#fff"
-        text-color="#6e6e6e"
-        active-text-color="#50799e"
+        background-color="transparent"
+        text-color="#b0bec5"
+        active-text-color="#ffffff"
         @select="mobileDrawerVisible = false"
       >
         <template v-for="menu in filteredMenus" :key="menu.title || menu.path">
           <el-menu-item v-if="menu.isSingle" :index="menu.path">
-            <el-icon><component :is="menu.icon" /></el-icon>
+            <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+            <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
             <span>{{ menu.title }}</span>
           </el-menu-item>
           <el-sub-menu v-else-if="menu.children && menu.children.length > 0" :index="menu.title">
             <template #title>
-              <el-icon><component :is="menu.icon" /></el-icon>
+              <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+              <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
               <span>{{ menu.title }}</span>
             </template>
             <el-menu-item v-for="child in menu.children" :key="child.path" :index="child.path">
-              <el-icon><component :is="child.icon" /></el-icon>
+              <el-icon v-if="!isBase64Icon(child.icon)" :class="child.iconClass"><component :is="child.icon" /></el-icon>
+              <el-icon v-else :class="child.iconClass"><CustomIcon :src="child.icon" /></el-icon>
               <span>{{ child.title }}</span>
             </el-menu-item>
           </el-sub-menu>
@@ -122,8 +128,28 @@ import {
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
+import CustomIcon from '../components/CustomIcon.vue'
 
 const route = useRoute()
+
+const isBase64Icon = (icon: string) => icon && (icon.startsWith('data:image') || icon.startsWith('iVBOR') || icon.startsWith('/9j/'))
+
+const menuColorClassMap: Record<string, string> = {
+  '系统首页': 'color-home',
+  '订单管理': 'color-order',
+  '销售财务': 'color-sales',
+  '采购管理': 'color-purchase',
+  '生产管理': 'color-production',
+  '质量检验': 'color-inspection',
+  '库存管理': 'color-stock',
+  '材料管理': 'color-material',
+  '基础信息': 'color-basic',
+  '综合查询': 'color-query',
+  '系统管理': 'color-system'
+}
+
+const getIconClass = (title: string) => menuColorClassMap[title] || ''
+
 const router = useRouter()
 const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
@@ -203,7 +229,8 @@ const filteredMenus = computed(() => {
         path: '/' + r.path,
         title: r.meta.title,
         icon: r.meta.icon,
-        isSingle: true // 标记为独立菜单项
+        isSingle: true,
+        iconClass: getIconClass(r.meta.title)
       })
       return
     }
@@ -213,6 +240,7 @@ const filteredMenus = computed(() => {
       parent = { 
         title: parentTitle, 
         icon: r.meta.parentIcon || 'Menu', 
+        iconClass: getIconClass(parentTitle),
         children: [] 
       }
       menus.push(parent)
@@ -221,7 +249,8 @@ const filteredMenus = computed(() => {
     parent.children.push({
       path: '/' + r.path,
       title: r.meta.title,
-      icon: r.meta.icon
+      icon: r.meta.icon,
+      iconClass: getIconClass(parentTitle)
     })
   })
 
@@ -275,8 +304,7 @@ const handleCommand = (command: string) => {
 }
 
 .aside-container {
-  background-color: #fff;
-  box-shadow: 1px 0px 10px rgba(119, 119, 119, 0.27);
+  background: linear-gradient(180deg, #1e2a3a 0%, #172030 50%, #131b28 100%);
   z-index: 10;
   display: flex;
   flex-direction: column;
@@ -298,7 +326,7 @@ const handleCommand = (command: string) => {
 
 .resizer:hover,
 .resizer:active {
-  background-color: #e4e7ed;
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
 /* 隐藏侧边栏的滚动条但保留滚动功能 */
@@ -311,66 +339,127 @@ const handleCommand = (command: string) => {
 }
 
 .logo {
-  height: 64px;
-  padding: 0 16px;
+  height: 80px;
+  padding: 0 20px;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid rgba(102, 102, 102, 0.13);
+  justify-content: center;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   cursor: pointer;
   font-weight: bold;
   overflow: hidden;
   white-space: nowrap;
   box-sizing: border-box;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(30, 42, 58, 0.9) 0%, rgba(23, 32, 48, 0.95) 100%);
+  position: relative;
+}
+
+.logo::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  right: 20%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(100, 150, 200, 0.4), transparent);
 }
 
 .logo img {
-  width: 60px;
-  margin-left: 8px;
-  margin-top: -6px;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: brightness(1.3) drop-shadow(0 2px 8px rgba(100, 150, 200, 0.3));
+  transition: transform 0.3s ease;
+}
+
+.logo:hover img {
+  transform: scale(1.05);
 }
 
 .logo span {
-  color: #50799e;
-  margin-left: 6px;
-  font-size: 14px;
-  white-space: nowrap;
+  background: linear-gradient(135deg, #ffffff 0%, #a0c4ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-shadow: 0 2px 10px rgba(100, 150, 200, 0.3);
 }
 
 .el-menu {
   border-right: none;
   flex: 1;
+  padding: 8px 0;
 }
 
 :deep(.el-menu-item), :deep(.el-sub-menu__title) {
-  height: 40px;
-  line-height: 40px;
-  color: #6e6e6e;
+  height: 42px;
+  line-height: 42px;
+  color: #b0bec5;
   font-size: 14px;
-  margin-bottom: 4px;
+  margin: 2px 8px;
+  border-radius: 8px;
+  transition: all 0.25s ease;
+  letter-spacing: 0.3px;
 }
 
 :deep(.el-menu-item.is-active) {
-  background-color: #D1DADE !important;
-  color: #50799e !important;
-  border-right: 3px solid #50799e;
+  background: linear-gradient(135deg, rgba(80, 121, 158, 0.35) 0%, rgba(80, 121, 158, 0.18) 100%) !important;
+  color: #ffffff !important;
+  border-right: none;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+:deep(.el-menu-item.is-active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  background: #50799e;
+  border-radius: 0 3px 3px 0;
 }
 
 :deep(.el-sub-menu__title:hover), :deep(.el-menu-item:hover) {
-  color: #50799e !important;
-  background-color: transparent; 
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+
+:deep(.el-sub-menu .el-menu-item) {
+  height: 38px;
+  line-height: 38px;
+  font-size: 13px;
+  padding-left: 48px !important;
 }
 
 :deep(.el-icon) {
   color: inherit;
 }
 
+/* Sub-menu 展开箭头 */
+:deep(.el-sub-menu__icon-arrow) {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+:deep(.el-sub-menu.is-opened > .el-sub-menu__title) {
+  color: #ffffff;
+}
+
+/* Header */
 .el-header {
-  background-color: #fff;
-  border-bottom: 1px solid rgba(102, 102, 102, 0.13);
+  background-color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   height: 64px;
   display: flex;
   align-items: center;
-  padding: 0 20px;
+  padding: 0 24px;
+  z-index: 5;
 }
 
 .header-content {
@@ -405,7 +494,7 @@ const handleCommand = (command: string) => {
 }
 
 .el-main {
-  background-color: #fff;
+  background-color: #f0f2f5;
   padding: 0;
   margin: 0;
   overflow-y: auto;
@@ -427,7 +516,7 @@ const handleCommand = (command: string) => {
 }
 
 .el-dropdown-link:hover {
-  background-color: #f5f7fa;
+  background-color: #f0f2f5;
 }
 
 .user-avatar {
@@ -460,5 +549,45 @@ const handleCommand = (command: string) => {
   padding: 0;
   display: flex;
   flex-direction: column;
+}
+
+:deep(.mobile-drawer) .el-drawer {
+  background: linear-gradient(180deg, #1e2a3a 0%, #131b28 100%);
+}
+
+:deep(.mobile-drawer) .logo {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+:deep(.mobile-drawer) .el-menu-vertical {
+  background: transparent;
+}
+
+/* 图标颜色 - 深色背景下提亮 */
+.color-home { color: #7fb0d4 !important; }
+.color-order { color: #f0c16c !important; }
+.color-sales { color: #95d76b !important; }
+.color-purchase { color: #f79090 !important; }
+.color-production { color: #6cb4ff !important; }
+.color-inspection { color: #b794f6 !important; }
+.color-stock { color: #4dd8e5 !important; }
+.color-material { color: #ff9670 !important; }
+.color-basic { color: #b8bcc0 !important; }
+.color-query { color: #5ecdb8 !important; }
+.color-system { color: #a0b4c0 !important; }
+
+:deep(.el-menu-item.is-active) .color-home,
+:deep(.el-menu-item.is-active) .color-order,
+:deep(.el-menu-item.is-active) .color-sales,
+:deep(.el-menu-item.is-active) .color-purchase,
+:deep(.el-menu-item.is-active) .color-production,
+:deep(.el-menu-item.is-active) .color-inspection,
+:deep(.el-menu-item.is-active) .color-stock,
+:deep(.el-menu-item.is-active) .color-material,
+:deep(.el-menu-item.is-active) .color-basic,
+:deep(.el-menu-item.is-active) .color-query,
+:deep(.el-menu-item.is-active) .color-system {
+  opacity: 1;
+  filter: brightness(1.15);
 }
 </style>

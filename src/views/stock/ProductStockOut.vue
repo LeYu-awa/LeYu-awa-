@@ -491,28 +491,8 @@ const handleCurrentChange = (val: number) => {
 <style scoped>
 .stock-out-container {
   padding: 20px;
-  background-color: #f5f7fa;
+  background-color: var(--page-bg);
   min-height: calc(100vh - 64px);
-}
-
-.styled-card {
-  box-shadow: 0 2px 12px 0 rgba(0, 21, 41, 0.08);
-  border-radius: 8px;
-}
-
-.page-title-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 25px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #ebeef5;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: bold;
-  color: #303133;
 }
 
 .header-actions {
@@ -522,21 +502,15 @@ const handleCurrentChange = (val: number) => {
 }
 
 .query-section {
-  margin-bottom: 25px;
-  padding: 20px;
-  background-color: #fff;
-  border-radius: 4px;
-  border: 1px solid #ebeef5;
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  border-radius: 10px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 
 .table-section {
   margin-top: 20px;
-}
-
-/* 统一 label 样式 */
-:deep(.el-form-item__label) {
-  font-weight: bold !important;
-  color: #606266;
 }
 
 .mt-20 {

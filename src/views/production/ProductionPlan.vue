@@ -1575,15 +1575,16 @@ onMounted(async () => {
 }
 .page-title {
   font-size: 20px;
-  font-weight: bold;
+  font-weight: 700;
+  color: #1d2129;
 }
 .plan-hint {
   display: flex;
   align-items: center;
-  padding: 4px 12px;
+  padding: 6px 14px;
   background-color: #fdf6ec;
   color: #e6a23c;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 14px;
 }
 .plan-hint .el-icon {

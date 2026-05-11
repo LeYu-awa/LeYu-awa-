@@ -32,6 +32,14 @@ export function productStockInCreate(data: any) {
   })
 }
 
+export function productStockInBatchCreate(data: any) {
+  return request({
+    url: '/api/product_stock_in/batch',
+    method: 'post',
+    data
+  })
+}
+
 export function productStockInUpdate(id: number, data: any) {
   return request({
     url: `/api/product_stock_in/${id}`,

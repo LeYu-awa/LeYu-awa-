@@ -2,6 +2,7 @@ package repository
 
 import (
 	"erp-new/backend/models"
+
 	"gorm.io/gorm"
 )
 
@@ -19,6 +20,12 @@ func (r *ProcessRouteRepository) ListByProcessCode(processCode string) ([]models
 	return routes, err
 }
 
+func (r *ProcessRouteRepository) Exists(processCode string) (bool, error) {
+	var count int64
+	err := r.DB.Model(&models.ProcessRoute{}).Where("process_code = ?", processCode).Count(&count).Error
+	return count > 0, err
+}
+
 func (r *ProcessRouteRepository) Replace(processCode string, routes []models.ProcessRoute) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("process_code = ?", processCode).Delete(&models.ProcessRoute{}).Error; err != nil {
@@ -32,4 +39,3 @@ func (r *ProcessRouteRepository) Replace(processCode string, routes []models.Pro
 		return nil
 	})
 }
-

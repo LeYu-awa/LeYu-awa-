@@ -865,9 +865,11 @@ const getSummaries = (param: { columns: TableColumnCtx<StatementItem>[]; data: S
 }
 .query-area {
   margin-bottom: 20px;
-  /* 移除底部的横线 */
   border-bottom: none;
-  padding-bottom: 10px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  border-radius: 10px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 .statement-document {
   /* 外层完全不带边框 */

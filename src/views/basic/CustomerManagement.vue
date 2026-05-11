@@ -311,6 +311,10 @@ onMounted(() => {
 }
 .search-bar {
   margin-bottom: 20px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 .pagination-container {
   margin-top: 20px;

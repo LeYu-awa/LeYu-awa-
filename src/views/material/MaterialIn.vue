@@ -416,13 +416,6 @@ onMounted(() => {
   padding: 20px;
 }
 
-.page-title-container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-
 .search-area {
   margin-bottom: 20px;
   width: 320px;

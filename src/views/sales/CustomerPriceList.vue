@@ -536,27 +536,21 @@ onMounted(() => {
   padding: 0;
 }
 
-.page-title-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
 .header-actions {
   display: flex;
   gap: 15px;
 }
 
 .query-form {
-  background-color: #f8f9fa;
-  padding: 20px;
-  border-radius: 4px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
   margin-bottom: 20px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 
 .price-text {
-  font-weight: bold;
+  font-weight: 700;
   color: #f56c6c;
 }
 
@@ -564,11 +558,5 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
-}
-
-:deep(.el-table th.el-table__cell) {
-  background-color: #f5f7fa;
-  color: #333;
-  font-weight: bold;
 }
 </style>

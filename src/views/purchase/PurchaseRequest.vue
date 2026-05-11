@@ -400,21 +400,12 @@ onMounted(() => {
 .purchase-request-container {
   padding: 20px;
 }
-.page-title-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-.page-title {
-  font-size: 20px;
-  font-weight: bold;
-}
 .search-bar {
-  background-color: #f5f7fa;
-  padding: 20px;
-  border-radius: 4px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
   margin-bottom: 20px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 .pagination-container {
   margin-top: 20px;
@@ -422,13 +413,9 @@ onMounted(() => {
   justify-content: flex-end;
 }
 .batch-list-wrapper {
-  border: 1px solid #dcdfe6;
-  padding: 10px;
-  border-radius: 4px;
-}
-
-:deep(.el-form-item__label) {
-  font-size: 16px !important;
-  font-weight: bold !important;
+  border: 1px solid rgba(80, 121, 158, 0.12);
+  padding: 12px;
+  border-radius: 8px;
+  background: #fafbfc;
 }
 </style>

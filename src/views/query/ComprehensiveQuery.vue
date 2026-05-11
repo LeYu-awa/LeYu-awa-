@@ -248,7 +248,7 @@ watch(visibleColumns, () => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 20px;
+  padding: 24px;
   overflow: hidden;
 }
 .demo-form-inline {
@@ -262,6 +262,12 @@ watch(visibleColumns, () => {
 }
 .column-checkbox {
   margin-bottom: 10px;
+  padding: 4px 0;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+.column-checkbox:hover {
+  background-color: #f5f7fa;
 }
 @media print {
   .layout-container .el-aside,

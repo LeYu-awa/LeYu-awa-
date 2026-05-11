@@ -1,19 +1,21 @@
 <template>
   <div class="process-param-config">
     <el-card>
-      <div class="page-title-container">
+      <div class="page-title-container process-param-header">
         <div class="page-title">工艺参数配置</div>
-        <div class="header-actions">
+        <div class="header-actions process-param-actions">
           <QuickCreateSelect
             v-model="selectedCode"
             :options="codeSelectOptions"
             placeholder="选择或输入工艺编码"
             add-dialog-title="新增工艺编码"
             add-dialog-message="请输入新的工艺编码"
-            style="width: 220px; margin-right: 10px;"
+            class="process-code-select"
           />
-          <el-button type="primary" @click="handleLoad">加载</el-button>
-          <el-button type="success" class="ml-10" @click="handleSave">保存</el-button>
+          <div class="action-buttons">
+            <el-button type="primary" @click="handleLoad">加载</el-button>
+            <el-button type="success" @click="handleSave">保存</el-button>
+          </div>
         </div>
       </div>
       <el-divider />
@@ -230,12 +232,59 @@ const fetchTemplatesAndValues = async (steps: string[]) => {
 .process-param-config {
   padding: 20px;
 }
+
+.process-param-header {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.process-param-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.process-code-select {
+  width: 260px;
+  flex: 0 0 260px;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.action-buttons :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .ml-10 {
   margin-left: 10px;
 }
+
 .group-title {
   font-size: 16px;
   font-weight: bold;
   margin-bottom: 8px;
+}
+
+@media (max-width: 768px) {
+  .process-param-header {
+    flex-direction: column;
+  }
+
+  .process-param-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .process-code-select {
+    width: 100%;
+    flex: 1 1 100%;
+  }
 }
 </style>

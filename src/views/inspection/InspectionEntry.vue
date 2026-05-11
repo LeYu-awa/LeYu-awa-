@@ -2,6 +2,7 @@
   <div class="inspection-page">
     <!-- 左侧主内容区 -->
     <div class="main-content">
+      <div class="content-card">
       <div class="page-header">
         <div class="header-left">
           <div class="page-title">检测录入</div>
@@ -167,6 +168,7 @@
           </el-table-column>
           <el-table-column prop="remark" label="备注" min-width="87" show-overflow-tooltip />
         </el-table>
+      </div>
       </div>
     </div>
 
@@ -782,33 +784,33 @@ watch(orderPage, () => {
 .inspection-page {
   display: flex;
   height: calc(100vh - 40px);
-  background-color: #fff; /* 背景纯白 */
+  background-color: var(--page-bg);
   overflow: hidden;
 }
 
 /* 侧边栏样式 - 移至右侧并放大 */
 .sidebar {
-  width: 400px; /* 从 350px 进一步放大 */
-  background-color: #fff;
-  border-left: 1px solid #dcdfe6;
+  width: 400px;
+  background-color: var(--card-bg);
+  border-left: 1px solid var(--border-light);
   display: flex;
   flex-direction: column;
 }
 
 .sidebar-header {
-  padding: 25px; /* 增加边距 */
-  border-bottom: 1px solid #f2f2f2;
+  padding: 25px;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .search-title {
-  font-size: 18px; /* 字号调大 */
-  font-weight: bold;
-  color: #303133;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
   margin-bottom: 15px;
 }
 
 .sidebar-search-input :deep(.el-input__wrapper) {
-  height: 50px; /* 从 40px 调大 */
+  height: 50px;
   font-size: 16px;
 }
 
@@ -816,17 +818,17 @@ watch(orderPage, () => {
   flex: 1;
   overflow-y: auto;
   padding: 10px 0;
-  background-color: #fff; /* 确保背景白 */
+  background-color: var(--card-bg);
 }
 
 .sidebar-pagination {
   padding: 14px 18px 18px;
-  border-top: 1px solid #f2f2f2;
+  border-top: 1px solid var(--border-light);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  background: #fff;
+  background: var(--card-bg);
 }
 
 .sidebar-pagination-summary {
@@ -864,14 +866,14 @@ watch(orderPage, () => {
 }
 
 .order-item.active {
-  background-color: #f0f7ff;
-  border-right-color: #409eff;
+  background-color: var(--el-color-primary-light-9);
+  border-right-color: var(--el-color-primary);
 }
 
 .order-no {
-  font-weight: bold;
-  font-size: 16px; /* 调大 */
-  color: #303133;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
@@ -880,7 +882,7 @@ watch(orderPage, () => {
   justify-content: space-between;
   align-items: center;
   font-size: 14px;
-  color: #909399; /* 恢复原颜色 */
+  color: var(--text-muted);
 }
 
 .product-name {
@@ -891,9 +893,9 @@ watch(orderPage, () => {
 }
 
 .qty-tag {
-  background: #f4f4f5; /* 恢复原背景色 */
+  background: #f4f4f5;
   padding: 3px 10px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 /* 主内容区样式 */
@@ -904,7 +906,15 @@ watch(orderPage, () => {
   display: flex;
   flex-direction: column;
   gap: 25px;
-  background-color: #fff;
+  background-color: transparent;
+}
+
+.content-card {
+  background: var(--card-bg);
+  border: 1px solid rgba(80, 121, 158, 0.08);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 28px;
 }
 
 .page-header {
@@ -912,7 +922,7 @@ watch(orderPage, () => {
   justify-content: space-between;
   align-items: center;
   padding-bottom: 20px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .header-right {
@@ -921,14 +931,14 @@ watch(orderPage, () => {
 }
 
 .manual-entry-btn {
-  background-color: #50799E !important;
-  border-color: #50799E !important;
+  background-color: var(--el-color-primary) !important;
+  border-color: var(--el-color-primary) !important;
   color: #fff !important;
 }
 
 .manual-entry-btn:hover {
-  background-color: #608eb3 !important;
-  border-color: #608eb3 !important;
+  background-color: var(--el-color-primary-dark-2) !important;
+  border-color: var(--el-color-primary-dark-2) !important;
   color: #fff !important;
 }
 
@@ -939,16 +949,20 @@ watch(orderPage, () => {
 }
 
 .page-title {
-  font-size: 24px;
-  font-weight: bold;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding-left: 14px;
+  border-left: 4px solid var(--el-color-primary);
+  line-height: 1.3;
 }
 
 /* 工序选择器 */
 .task-selector {
-  background: #fff; /* 改为纯白 */
+  background: var(--card-bg);
   padding: 20px;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--card-radius);
   display: flex;
   align-items: center;
   gap: 20px;
@@ -957,7 +971,7 @@ watch(orderPage, () => {
 .section-label {
   font-size: 16px;
   font-weight: bold;
-  color: #606266; /* 恢复原颜色 */
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
@@ -975,16 +989,14 @@ watch(orderPage, () => {
 
 /* 报表 UI */
 .report-container {
-  background: #fff;
-  padding: 40px; /* 增加内边距使表格更显大方 */
-  border-radius: 8px;
-  border: 1px solid #ebeef5;
-  box-shadow: 0 4px 16px 0 rgba(0,0,0,0.04);
+  background: var(--card-bg);
+  padding: 20px;
+  border-radius: var(--card-radius);
 }
 
 .report-table {
   border: 1px solid #000;
-  max-width: 1000px; /* 保持大尺寸 */
+  max-width: 1000px;
   margin: 0 auto;
 }
 
@@ -998,20 +1010,20 @@ watch(orderPage, () => {
 }
 
 .report-cell {
-  padding: 12px 20px; /* 增加内边距 */
+  padding: 12px 20px;
   display: flex;
   align-items: center;
-  font-size: 20px; /* 从 16px 调大 */
-  color: #000;
-  min-height: 60px; /* 从 45px 调大 */
+  font-size: 20px;
+  color: var(--text-primary);
+  min-height: 60px;
 }
 
 .report-cell.label {
-  width: 160px; /* 标签宽度适当增加 */
+  width: 160px;
   font-weight: bold;
   border-right: 1px solid #000;
-  background-color: #f5f7fa; /* 统一使用生产查询页面的表头颜色 */
-  color: #606266;
+  background-color: #f8fafc;
+  color: var(--text-secondary);
 }
 
 .report-cell.value {
@@ -1033,14 +1045,14 @@ watch(orderPage, () => {
 }
 
 .report-cell.unit {
-  width: 80px; /* 单位格适当增加 */
+  width: 80px;
   justify-content: center;
 }
 
 .title-row .report-cell {
-  font-size: 32px; /* 从 22px 调大 */
+  font-size: 32px;
   font-weight: bold;
-  height: 80px; /* 从 60px 调大 */
+  height: 80px;
 }
 
 .scan-cell {
@@ -1049,13 +1061,13 @@ watch(orderPage, () => {
 
 .report-scan-input :deep(.el-input__wrapper) {
   box-shadow: none !important;
-  font-size: 20px; /* 从 16px 调大 */
+  font-size: 20px;
   height: 50px;
 }
 
 .header-row {
-  background-color: #f5f7fa;
-  color: #606266;
+  background-color: #f8fafc;
+  color: var(--text-secondary);
   font-weight: bold;
 }
 
@@ -1063,7 +1075,7 @@ watch(orderPage, () => {
   flex: 1;
   justify-content: center;
   border-right: 1px solid #000;
-  font-size: 18px; /* 表头字号适当调整 */
+  font-size: 18px;
 }
 
 .header-row .report-cell:last-child {
@@ -1086,7 +1098,7 @@ watch(orderPage, () => {
 }
 
 .no-border-input :deep(.el-input__inner) {
-  font-size: 18px; /* 输入内容字号 */
+  font-size: 18px;
 }
 
 .report-number {
@@ -1107,7 +1119,7 @@ watch(orderPage, () => {
   width: 100%;
   text-align: center;
   font-weight: bold;
-  font-size: 24px; /* 从 18px 调大 */
+  font-size: 24px;
 }
 
 .defect-reason-group {
@@ -1139,14 +1151,13 @@ watch(orderPage, () => {
 
 /* 历史记录 */
 .history-section {
-  background: #fff;
-  padding: 20px;
-  border-radius: 4px;
+  background: transparent;
+  padding: 0;
 }
 
 :deep(.history-table .el-table__cell) {
-  font-size: 18px; /* 调大表格内字号 */
-  padding: 15px 0; /* 增加行高 */
+  font-size: 18px;
+  padding: 15px 0;
 }
 
 :deep(.history-table .el-table__header .cell) {
@@ -1158,9 +1169,9 @@ watch(orderPage, () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: bold;
+  font-weight: 700;
   margin-bottom: 15px;
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .empty-guide {
@@ -1168,8 +1179,8 @@ watch(orderPage, () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
-  border-radius: 4px;
+  background: transparent;
+  border-radius: var(--card-radius);
 }
 
 @media (max-width: 900px) {

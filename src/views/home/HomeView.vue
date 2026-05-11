@@ -129,13 +129,15 @@ onMounted(() => {
 }
 
 .box-shadow {
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08) !important;
-  border: 1px solid #ebeef5 !important;
-  transition: all 0.3s;
+  box-shadow: 0 1px 4px rgba(80, 121, 158, 0.08) !important;
+  border: 1px solid rgba(80, 121, 158, 0.08) !important;
+  transition: all 0.3s ease;
+  border-radius: 10px;
 }
 
 .box-shadow:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 4px 16px rgba(80, 121, 158, 0.12) !important;
+  border-color: rgba(80, 121, 158, 0.15) !important;
 }
 
 .stat-card {

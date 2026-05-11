@@ -1,18 +1,19 @@
 <template>
   <div class="workshop-dashboard-container">
-    <div class="page-header">
-      <div class="page-title">车间今日看板</div>
-      <div class="header-right">
-        <div class="update-time-box">
-          <span class="update-time-label">数据截止：</span>
-          <span class="update-time-value">{{ updateTime }}</span>
+    <div class="content-card">
+      <div class="page-header">
+        <div class="page-title">车间今日看板</div>
+        <div class="header-right">
+          <div class="update-time-box">
+            <span class="update-time-label">数据截止：</span>
+            <span class="update-time-value">{{ updateTime }}</span>
+          </div>
+          <el-button type="primary" size="small" @click="loadAllData">手动刷新</el-button>
         </div>
-        <el-button type="primary" size="small" @click="loadAllData">手动刷新</el-button>
       </div>
-    </div>
 
-    <!-- 第一行：今日关键指标 -->
-    <el-row :gutter="20" class="mb-20">
+      <!-- 第一行：今日关键指标 -->
+      <el-row :gutter="20" class="mb-20">
       <el-col :span="6">
         <div class="metric-card">
           <div class="metric-content">
@@ -142,6 +143,7 @@
         </el-card>
       </el-col>
     </el-row>
+    </div>
 
     <!-- 任务详情与日志弹窗 -->
     <el-dialog v-model="detailsDialogVisible" title="任务执行明细与日志" width="650px">
@@ -319,18 +321,16 @@ onMounted(() => {
 <style scoped>
 .workshop-dashboard-container {
   padding: 20px;
-  background-color: #f0f2f5;
+  background-color: var(--page-bg);
   min-height: calc(100vh - 100px);
   overflow-y: auto;
   overflow-x: hidden;
 }
 
-/* 1. 隐藏页面整体滚动条 */
 .workshop-dashboard-container::-webkit-scrollbar {
   display: none;
 }
 
-/* 4. 彻底移除 Element Plus Input Number 的控制按钮 */
 :deep(.el-input-number__increase),
 :deep(.el-input-number__decrease) {
   display: none !important;
@@ -340,7 +340,6 @@ onMounted(() => {
   padding-right: 15px !important;
 }
 
-/* 3. 强制隐藏数字输入框自带的上下调节按钮（滚轮） */
 :deep(input::-webkit-outer-spin-button),
 :deep(input::-webkit-inner-spin-button) {
   -webkit-appearance: none !important;
@@ -350,7 +349,6 @@ onMounted(() => {
   -moz-appearance: textfield !important;
 }
 
-/* 2. 彻底隐藏 Element Plus 表格内部的滚动条 (包括横向和纵向) */
 :deep(.el-table__body-wrapper::-webkit-scrollbar),
 :deep(.el-scrollbar__wrap::-webkit-scrollbar),
 :deep(.el-scrollbar__bar) {
@@ -359,10 +357,17 @@ onMounted(() => {
   height: 0 !important;
 }
 
-/* 针对 Firefox */
 .workshop-dashboard-container,
 :deep(.el-scrollbar__wrap) {
   scrollbar-width: none !important;
+}
+
+.content-card {
+  background: var(--card-bg);
+  border: 1px solid rgba(80, 121, 158, 0.08);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 28px;
 }
 
 .page-header {
@@ -373,9 +378,12 @@ onMounted(() => {
 }
 
 .page-title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #303133;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding-left: 14px;
+  border-left: 4px solid var(--el-color-primary);
+  line-height: 1.3;
 }
 
 .update-time-box {
@@ -389,13 +397,13 @@ onMounted(() => {
 
 .update-time-label {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-secondary);
 }
 
 .update-time-value {
   font-size: 14px;
   font-weight: bold;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .mb-20 {
@@ -407,11 +415,17 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   height: 120px;
-  background-color: #fff;
-  border-radius: 4px;
-  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.1);
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  border: 1px solid rgba(80, 121, 158, 0.08);
   text-align: center;
-  overflow: hidden !important; /* 强制删除任何溢出导致的滚动条 */
+  overflow: hidden !important;
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+.metric-card:hover {
+  box-shadow: 0 4px 16px rgba(80, 121, 158, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04) !important;
 }
 
 .metric-content {
@@ -422,13 +436,13 @@ onMounted(() => {
 }
 
 .metric-label {
-  font-size: 16px; /* 稍微调大一点文字 */
-  color: #606266;
+  font-size: 16px;
+  color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
 .metric-value {
-  font-size: 32px; /* 稍微调大一点数字 */
+  font-size: 32px;
   font-weight: bold;
   line-height: 1;
 }
@@ -436,7 +450,7 @@ onMounted(() => {
 .metric-sub-label {
   margin-top: 10px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .metric-value.success { color: #67c23a; }
@@ -454,7 +468,7 @@ onMounted(() => {
 }
 
 .card-header.danger { color: #f56c6c; }
-.card-header.primary { color: #409eff; }
+.card-header.primary { color: #50799E; }
 .card-header.success { color: #67c23a; }
 
 .card-header .el-button {
@@ -489,10 +503,10 @@ onMounted(() => {
 .log-timeline-title {
   font-size: 16px;
   font-weight: bold;
-  color: #303133;
+  color: var(--text-primary);
   margin-bottom: 15px;
   padding-left: 5px;
-  border-left: 4px solid #409eff;
+  border-left: 4px solid var(--el-color-primary);
 }
 
 .log-content {
@@ -503,16 +517,17 @@ onMounted(() => {
   font-size: 14px;
   font-weight: bold;
   margin-bottom: 4px;
+  color: var(--text-primary);
 }
 
 .log-operator {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .empty-log {
   text-align: center;
-  color: #909399;
+  color: var(--text-muted);
   padding: 20px 0;
 }
 

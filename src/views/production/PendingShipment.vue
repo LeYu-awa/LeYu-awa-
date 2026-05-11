@@ -177,8 +177,8 @@ const handleShip = async (row: any) => {
 }
 .title {
   font-size: 16px;
-  font-weight: bold;
-  color: #303133;
+  font-weight: 700;
+  color: #1d2129;
 }
 .mb-20 {
   margin-bottom: 20px;

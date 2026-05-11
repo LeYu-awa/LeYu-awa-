@@ -700,33 +700,16 @@ const buildParamTemplatesFromForm = () => {
   align-items: center;
   margin-bottom: 24px;
 }
-.page-title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #303133;
-  padding-left: 12px;
-  border-left: 4px solid #409EFF;
-}
 .header-actions {
   display: flex;
   gap: 12px;
 }
 .query-area {
-  background-color: #f8f9fa;
-  padding: 24px;
-  border-radius: 8px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
   margin-bottom: 24px;
-  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.05);
-}
-:deep(.el-form-item__label) {
-  font-weight: bold;
-  font-size: 15px;
-}
-:deep(.el-table) {
-  font-size: 15px;
-}
-:deep(.el-table .cell) {
-  line-height: 28px;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 .pagination-container {
   margin-top: 24px;
@@ -738,6 +721,12 @@ const buildParamTemplatesFromForm = () => {
 }
 .column-checkbox {
   margin-bottom: 10px;
+  padding: 4px 0;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+.column-checkbox:hover {
+  background-color: #f5f7fa;
 }
 :deep(.dialog-form .el-form-item) {
   margin-bottom: 18px;

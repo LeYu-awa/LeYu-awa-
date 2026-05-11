@@ -151,6 +151,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		processStepsGroup.GET("/steps/:code", controller.ListProcessRouteByCode)
 		processStepsGroup.POST("/steps", controller.ReplaceProcessRoute)
+		processStepsGroup.POST("/steps/copy", controller.CopyProcessRoute)
 	}
 
 	processRouteGroup := r.Group("/api/process_route")
@@ -158,6 +159,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		processRouteGroup.GET("", controller.ListProcessRoute)
 		processRouteGroup.POST("", controller.ReplaceProcessRoute)
+		processRouteGroup.POST("/copy", controller.CopyProcessRoute)
 	}
 
 	processCatalogGroup := r.Group("/api/process_catalog")
@@ -271,6 +273,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		productStockInGroup.GET("", controller.ListProductStockIns)
 		productStockInGroup.GET("/:id", controller.GetProductStockInByID)
+		productStockInGroup.POST("/batch", controller.BatchCreateProductStockIn)
 		productStockInGroup.POST("", controller.CreateProductStockIn)
 		productStockInGroup.PUT("/:id", controller.UpdateProductStockIn)
 		productStockInGroup.DELETE("/:id", controller.DeleteProductStockIn)

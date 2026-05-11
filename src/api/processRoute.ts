@@ -31,3 +31,11 @@ export function processStepsSave(data: { process_code: string; routes: Array<{ s
     data
   })
 }
+
+export function processStepsCopy(data: { source_process_code: string; target_process_code: string; copy_params: boolean; overwrite: boolean }) {
+  return request({
+    url: '/api/process/steps/copy',
+    method: 'post',
+    data
+  })
+}

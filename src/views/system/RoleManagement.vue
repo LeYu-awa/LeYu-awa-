@@ -281,17 +281,4 @@ onMounted(() => {
 .role-management {
   padding: 20px;
 }
-
-.page-title-container {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: bold;
-  color: #303133;
-}
 </style>

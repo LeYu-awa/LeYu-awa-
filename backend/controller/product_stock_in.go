@@ -2,9 +2,10 @@ package controller
 
 import (
 	"erp-new/backend/service"
-	"github.com/gin-gonic/gin"
 	"net/http"
 	"strconv"
+
+	"github.com/gin-gonic/gin"
 )
 
 var productStockInService *service.ProductStockInService
@@ -32,6 +33,10 @@ type CreateProductStockInInput struct {
 	OperatorName      string  `json:"operator_name"`
 	MinStock          int     `json:"min_stock"`
 	Price             float64 `json:"price"`
+}
+
+type BatchCreateProductStockInInput struct {
+	Items []CreateProductStockInInput `json:"items" binding:"required,min=1"`
 }
 
 type UpdateProductStockInInput struct {
@@ -142,6 +147,61 @@ func CreateProductStockIn(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Product stock in created", "data": stockIn})
+}
+
+// BatchCreateProductStockIn 批量创建产品入库记录
+// @Summary 批量创建产品入库记录
+// @Description 通过 Excel 导入批量创建产品入库记录
+// @Tags product_stock_in
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param request body BatchCreateProductStockInInput true "批量产品入库信息"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/product_stock_in/batch [post]
+func BatchCreateProductStockIn(c *gin.Context) {
+	var input BatchCreateProductStockInInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	serviceInputs := make([]service.CreateProductStockInInput, 0, len(input.Items))
+	for _, item := range input.Items {
+		serviceInput := service.CreateProductStockInInput{
+			StockInDate:       item.StockInDate,
+			ProductionNo:      item.ProductionNo,
+			PurchaseOrderNo:   item.PurchaseOrderNo,
+			CustomerCode:      item.CustomerCode,
+			ProductID:         item.ProductID,
+			ProductCode:       item.ProductCode,
+			MaterialName:      item.MaterialName,
+			ProductType:       item.ProductType,
+			Specification:     item.Specification,
+			Unit:              item.Unit,
+			StockInQuantity:   item.StockInQuantity,
+			TotalQuantity:     item.TotalQuantity,
+			WarehouseLocation: item.WarehouseLocation,
+			Remark:            item.Remark,
+			OperatorID:        item.OperatorID,
+			OperatorName:      item.OperatorName,
+			MinStock:          item.MinStock,
+			Price:             item.Price,
+		}
+		if err := normalizeProductStockInCreateInput(&serviceInput); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+			return
+		}
+		serviceInputs = append(serviceInputs, serviceInput)
+	}
+
+	stockIns, err := productStockInService.BatchCreateStockIn(serviceInputs)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Product stock in batch created", "data": gin.H{"count": len(stockIns), "items": stockIns}})
 }
 
 // UpdateProductStockIn ���²�Ʒ����¼

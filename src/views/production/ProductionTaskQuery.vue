@@ -272,15 +272,16 @@ onMounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 20px;
+  padding: 24px;
   overflow: hidden;
 }
 .query-area {
-  background-color: #f5f7fa;
-  padding: 12px;
-  border-radius: 4px;
+  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
+  padding: 20px 24px;
+  border-radius: 10px;
   margin-bottom: 20px;
   flex-shrink: 0;
+  border: 1px solid rgba(80, 121, 158, 0.06);
 }
 .pagination-container {
   margin-top: 20px;
@@ -296,6 +297,12 @@ onMounted(() => {
 }
 .column-checkbox {
   margin-bottom: 10px;
+  padding: 4px 0;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+.column-checkbox:hover {
+  background-color: #f5f7fa;
 }
 .header-actions {
   display: flex;

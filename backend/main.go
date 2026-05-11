@@ -66,10 +66,10 @@ func main() {
 	controller.InitDispatchService(dispatchRepo)
 
 	processRouteRepo := repository.NewProcessRouteRepository(global.DB)
-	controller.InitProcessRouteService(processRouteRepo)
 
 	processTaskRepo := repository.NewProcessTaskRepository(global.DB)
 	processParamRepo := repository.NewProcessParamRepository(global.DB)
+	controller.InitProcessRouteService(processRouteRepo, processParamRepo)
 	processScheduleMachineRepo := repository.NewProcessScheduleMachineRepository(global.DB)
 	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
 	controller.InitProcessScheduleService(processTaskRepo, processScheduleMachineRepo)

@@ -1,183 +1,266 @@
 <template>
   <div class="stock-in-container">
-    <el-card class="styled-card">
-      <div class="page-title-container">
-        <div class="page-title">产品入库</div>
-      </div>
-
-      <el-form
-        ref="stockInFormRef"
-        :model="stockInForm"
-        :rules="rules"
-        label-width="120px"
-        class="stock-in-form"
-        label-position="right"
-      >
-        <div class="form-section">
-          <div class="section-title">基础信息</div>
-          <el-row :gutter="30">
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="入库类别" prop="category">
-                <el-radio-group v-model="stockInForm.category">
-                  <el-radio label="self_made">自制</el-radio>
-                  <el-radio label="purchased">外购</el-radio>
-                </el-radio-group>
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="入库单号">
-                <template #label>
-                  <span>入库单号</span>
-                  <el-tooltip content="格式：RK + 日期 + 3位序号，例如 RK20250306001" placement="top">
-                    <el-icon class="info-icon"><QuestionFilled /></el-icon>
-                  </el-tooltip>
-                </template>
-                <el-input v-model="stockInForm.stockInNo" disabled placeholder="自动生成" />
-              </el-form-item>
-            </el-col>
-          </el-row>
+    <el-card class="stock-in-card">
+      <div class="stock-in-hero">
+        <div>
+          <div class="eyebrow">库存管理</div>
+          <div class="page-title modern-title">产品入库</div>
+          <div class="hero-desc">聚合订单、产品与仓库信息，快速完成产品入库登记。</div>
         </div>
-
-        <div class="form-section">
-          <div class="section-title">订单关联</div>
-          <el-row :gutter="30">
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="生产单号" prop="orderNo">
-                <QuickCreateSelect
-                  v-model="stockInForm.orderNo"
-                  :options="orderNoOptions"
-                  placeholder="请选择或输入生产单号"
-                  add-dialog-title="新增生产单号"
-                  add-dialog-message="请输入新的生产单号"
-                  @change="handleOrderChange"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="客户名称">
-                <QuickCreateSelect
-                  v-model="currentOrder.customerName"
-                  :options="customerNameOptions"
-                  placeholder="请选择或输入客户名称"
-                  add-dialog-title="新增客户名称"
-                  add-dialog-message="请输入客户名称"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="8">
-              <el-form-item label="产品名称">
-                <QuickCreateSelect
-                  v-model="currentOrder.productName"
-                  :options="productNameOptions"
-                  placeholder="请选择或输入产品名称"
-                  add-dialog-title="新增产品名称"
-                  add-dialog-message="请输入产品名称"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row :gutter="30">
-            <el-col :xs="24" :sm="6">
-              <el-form-item label="产品编码">
-                <QuickCreateSelect
-                  v-model="currentOrder.productCode"
-                  :options="productCodeOptions"
-                  placeholder="请选择或输入产品编码"
-                  add-dialog-title="新增产品编码"
-                  add-dialog-message="请输入产品编码"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="6">
-              <el-form-item label="规格型号">
-                <QuickCreateSelect
-                  v-model="currentOrder.specification"
-                  :options="specificationOptions"
-                  placeholder="请选择或输入规格型号"
-                  add-dialog-title="新增规格型号"
-                  add-dialog-message="请输入规格型号"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="6">
-              <el-form-item label="单位">
-                <QuickCreateSelect
-                  v-model="currentOrder.unit"
-                  :options="unitOptions"
-                  placeholder="请选择或输入单位"
-                  add-dialog-title="新增单位"
-                  add-dialog-message="请输入单位"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="6">
-              <el-form-item label="入库数量" prop="quantity">
-                <el-input-number
-                  v-model="stockInForm.quantity"
-                  :min="0"
-                  style="width: 100%"
-                  :disabled="!stockInForm.orderNo || (!isManualOrder && remainingQty <= 0)"
-                />
-                <div v-if="!isManualOrder && stockInForm.quantity > 0" class="qty-hint">
-                  累计已入库：{{ totalStockedQty }}
-                </div>
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </div>
-
-        <div class="form-section">
-          <div class="section-title">仓库详情</div>
-          <el-row :gutter="30">
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="入库日期" prop="stockDate">
-                <el-date-picker
-                  v-model="stockInForm.stockDate"
-                  type="date"
-                  placeholder="选择日期"
-                  value-format="YYYY-MM-DD"
-                  style="width: 100%"
-                  :disabled-date="disabledFutureDate"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-              <el-form-item label="操作员" prop="operator">
-                <QuickCreateSelect
-                  v-model="stockInForm.operator"
-                  :options="operatorOptions"
-                  placeholder="请选择或输入操作员"
-                  add-dialog-title="新增操作员"
-                  add-dialog-message="请输入操作员名称"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row :gutter="30">
-            <el-col :span="24">
-              <el-form-item label="备注" prop="remark">
-                <el-input v-model="stockInForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </div>
-
-        <div class="form-buttons-container">
-          <el-button @click="handleCancel">取消</el-button>
-          <el-button type="warning" plain @click="handleBatchImport">批量导入</el-button>
+        <div class="hero-actions">
+          <el-upload
+            ref="importUploadRef"
+            class="excel-import-upload"
+            accept=".xlsx,.xls"
+            :auto-upload="false"
+            :show-file-list="false"
+            :on-change="handleImportFileChange"
+          >
+            <el-button type="warning" plain :loading="importing">批量导入</el-button>
+          </el-upload>
+          <el-button type="success" plain @click="downloadImportTemplate">下载模板</el-button>
+          <el-button @click="handleCancel">返回</el-button>
           <el-button type="primary" size="large" @click="submitForm(stockInFormRef)">确认入库</el-button>
         </div>
-      </el-form>
+      </div>
+
+      <div class="stock-in-layout">
+        <el-form
+          ref="stockInFormRef"
+          :model="stockInForm"
+          :rules="rules"
+          label-width="104px"
+          class="stock-in-form"
+          label-position="right"
+        >
+          <div class="form-section primary-section">
+            <div class="section-head">
+              <div>
+                <div class="section-title">基础信息</div>
+                <div class="section-subtitle">确定入库类型与系统单号</div>
+              </div>
+            </div>
+            <el-row :gutter="18">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="入库类别" prop="category">
+                  <el-radio-group v-model="stockInForm.category" class="category-tabs">
+                    <el-radio-button label="self_made">自制</el-radio-button>
+                    <el-radio-button label="purchased">外购</el-radio-button>
+                  </el-radio-group>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="入库单号">
+                  <template #label>
+                    <span>入库单号</span>
+                    <el-tooltip content="格式：RK + 日期 + 3位序号，例如 RK20250306001" placement="top">
+                      <el-icon class="info-icon"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </template>
+                  <el-input v-model="stockInForm.stockInNo" disabled placeholder="自动生成" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
+
+          <div class="form-section">
+            <div class="section-head">
+              <div>
+                <div class="section-title">订单关联</div>
+                <div class="section-subtitle">选择生产单后自动带出产品资料，也支持手动补充</div>
+              </div>
+            </div>
+            <el-row :gutter="18">
+              <el-col :xs="24" :md="8">
+                <el-form-item label="生产单号" prop="orderNo">
+                  <QuickCreateSelect
+                    v-model="stockInForm.orderNo"
+                    :options="orderNoOptions"
+                    placeholder="请选择或输入生产单号"
+                    add-dialog-title="新增生产单号"
+                    add-dialog-message="请输入新的生产单号"
+                    @change="handleOrderChange"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="8">
+                <el-form-item label="客户名称">
+                  <QuickCreateSelect
+                    v-model="currentOrder.customerName"
+                    :options="customerNameOptions"
+                    placeholder="请选择或输入客户名称"
+                    add-dialog-title="新增客户名称"
+                    add-dialog-message="请输入客户名称"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="8">
+                <el-form-item label="产品名称">
+                  <QuickCreateSelect
+                    v-model="currentOrder.productName"
+                    :options="productNameOptions"
+                    placeholder="请选择或输入产品名称"
+                    add-dialog-title="新增产品名称"
+                    add-dialog-message="请输入产品名称"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="6">
+                <el-form-item label="产品编码">
+                  <QuickCreateSelect
+                    v-model="currentOrder.productCode"
+                    :options="productCodeOptions"
+                    placeholder="请选择或输入产品编码"
+                    add-dialog-title="新增产品编码"
+                    add-dialog-message="请输入产品编码"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="6">
+                <el-form-item label="规格型号">
+                  <QuickCreateSelect
+                    v-model="currentOrder.specification"
+                    :options="specificationOptions"
+                    placeholder="请选择或输入规格型号"
+                    add-dialog-title="新增规格型号"
+                    add-dialog-message="请输入规格型号"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="6">
+                <el-form-item label="单位">
+                  <QuickCreateSelect
+                    v-model="currentOrder.unit"
+                    :options="unitOptions"
+                    placeholder="请选择或输入单位"
+                    add-dialog-title="新增单位"
+                    add-dialog-message="请输入单位"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="6">
+                <el-form-item label="入库数量" prop="quantity">
+                  <el-input-number
+                    v-model="stockInForm.quantity"
+                    :min="0"
+                    class="full-input"
+                    :disabled="!stockInForm.orderNo || (!isManualOrder && remainingQty <= 0)"
+                  />
+                  <div v-if="!isManualOrder && stockInForm.quantity > 0" class="qty-hint">
+                    累计已入库：{{ totalStockedQty }}
+                  </div>
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
+
+          <div class="form-section">
+            <div class="section-head">
+              <div>
+                <div class="section-title">仓库详情</div>
+                <div class="section-subtitle">完善入库日期、经办人与备注信息</div>
+              </div>
+            </div>
+            <el-row :gutter="18">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="入库日期" prop="stockDate">
+                  <el-date-picker
+                    v-model="stockInForm.stockDate"
+                    type="date"
+                    placeholder="选择日期"
+                    value-format="YYYY-MM-DD"
+                    class="full-input"
+                    :disabled-date="disabledFutureDate"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="操作员" prop="operator">
+                  <QuickCreateSelect
+                    v-model="stockInForm.operator"
+                    :options="operatorOptions"
+                    placeholder="请选择或输入操作员"
+                    add-dialog-title="新增操作员"
+                    add-dialog-message="请输入操作员名称"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item label="备注" prop="remark">
+                  <el-input v-model="stockInForm.remark" type="textarea" :rows="3" placeholder="请输入备注" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
+        </el-form>
+
+        <aside class="stock-summary-panel">
+          <div class="summary-card highlight-card">
+            <div class="summary-label">本次入库数量</div>
+            <div class="summary-value">{{ stockInForm.quantity || 0 }}</div>
+            <div class="summary-meta">单位：{{ currentOrder.unit || '未选择' }}</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-card-title">订单概览</div>
+            <div class="summary-list">
+              <div class="summary-row">
+                <span>生产单号</span>
+                <strong>{{ stockInForm.orderNo || '待选择' }}</strong>
+              </div>
+              <div class="summary-row">
+                <span>客户名称</span>
+                <strong>{{ currentOrder.customerName || '待补充' }}</strong>
+              </div>
+              <div class="summary-row">
+                <span>产品名称</span>
+                <strong>{{ currentOrder.productName || '待补充' }}</strong>
+              </div>
+              <div class="summary-row">
+                <span>产品编码</span>
+                <strong>{{ currentOrder.productCode || '待补充' }}</strong>
+              </div>
+              <div class="summary-row">
+                <span>规格型号</span>
+                <strong>{{ currentOrder.specification || '待补充' }}</strong>
+              </div>
+            </div>
+          </div>
+          <div class="summary-card soft-card">
+            <div class="summary-card-title">入库进度</div>
+            <div class="progress-grid">
+              <div>
+                <span>订单数量</span>
+                <strong>{{ isManualOrder ? '手动' : currentOrder.totalQty || 0 }}</strong>
+              </div>
+              <div>
+                <span>已入库</span>
+                <strong>{{ currentOrder.stockedQty || 0 }}</strong>
+              </div>
+              <div>
+                <span>剩余可入库</span>
+                <strong>{{ isManualOrder ? '不限' : remainingQty }}</strong>
+              </div>
+              <div>
+                <span>入库日期</span>
+                <strong>{{ stockInForm.stockDate || '未选择' }}</strong>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
 
       <div class="records-preview">
-        <div class="section-title">近期入库记录</div>
+        <div class="table-header">
+          <div>
+            <div class="section-title">近期入库记录</div>
+            <div class="section-subtitle">便于核对最近录入的产品入库数据</div>
+          </div>
+        </div>
         <el-table
           :data="recentRecords"
           border
           stripe
-          style="width: 100%"
+          class="modern-table"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
         >
@@ -195,19 +278,23 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import type { FormInstance, FormRules } from 'element-plus'
-import { ElMessage } from 'element-plus'
+import type { FormInstance, FormRules, UploadInstance, UploadRawFile } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { QuestionFilled } from '@element-plus/icons-vue'
+import ExcelJS from 'exceljs'
+import { saveAs } from 'file-saver'
 import dayjs from 'dayjs'
 import { useRouter } from 'vue-router'
 import { productionOrderList } from '@/api/production'
-import { productStockInCreate, productStockInList } from '@/api/stock'
+import { productStockInBatchCreate, productStockInCreate, productStockInList } from '@/api/stock'
 import { getEmployeeList } from '@/api/employee'
 import { getProductList } from '@/api/product'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 
 const router = useRouter()
 const stockInFormRef = ref<FormInstance>()
+const importUploadRef = ref<UploadInstance>()
+const importing = ref(false)
 
 interface StockInForm {
   stockInNo: string
@@ -436,8 +523,113 @@ const disabledFutureDate = (time: Date) => {
   return time.getTime() > Date.now()
 }
 
-const handleBatchImport = () => {
-  ElMessage.info('正在开发批量导入功能...')
+const downloadImportTemplate = async () => {
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('产品入库模板')
+  sheet.columns = [
+    { header: '入库日期', key: 'stock_in_date', width: 16 },
+    { header: '生产单号', key: 'production_no', width: 22 },
+    { header: '客户编码/名称', key: 'customer_code', width: 22 },
+    { header: '产品编码', key: 'product_code', width: 18 },
+    { header: '产品名称', key: 'material_name', width: 20 },
+    { header: '产品类型', key: 'product_type', width: 16 },
+    { header: '规格型号', key: 'specification', width: 16 },
+    { header: '单位', key: 'unit', width: 12 },
+    { header: '入库数量', key: 'stock_in_quantity', width: 14 },
+    { header: '总数量', key: 'total_quantity', width: 14 },
+    { header: '备注', key: 'remark', width: 24 },
+    { header: '操作员', key: 'operator_name', width: 14 }
+  ]
+  sheet.addRow({
+    stock_in_date: dayjs().format('YYYY-MM-DD'),
+    production_no: 'SC202605110001',
+    customer_code: 'CUST001',
+    product_code: 'P001',
+    material_name: '示例产品',
+    product_type: '标准品',
+    specification: '100*200',
+    unit: 'PCS',
+    stock_in_quantity: 10,
+    total_quantity: 10,
+    remark: '示例数据',
+    operator_name: '张三'
+  })
+  sheet.getRow(1).font = { bold: true }
+  const buffer = await workbook.xlsx.writeBuffer()
+  saveAs(new Blob([buffer]), '产品入库导入模板.xlsx')
+}
+
+const normalizeImportedRows = (rows: Array<Record<string, any>>) => {
+  return rows
+    .map(row => ({
+      stock_in_date: String(row['入库日期'] || row['stock_in_date'] || '').trim(),
+      production_no: String(row['生产单号'] || row['production_no'] || '').trim(),
+      customer_code: String(row['客户编码/名称'] || row['customer_code'] || '').trim(),
+      product_code: String(row['产品编码'] || row['product_code'] || '').trim(),
+      material_name: String(row['产品名称'] || row['material_name'] || '').trim(),
+      product_type: String(row['产品类型'] || row['product_type'] || '').trim(),
+      specification: String(row['规格型号'] || row['specification'] || '').trim(),
+      unit: String(row['单位'] || row['unit'] || '').trim(),
+      stock_in_quantity: Number(row['入库数量'] || row['stock_in_quantity'] || 0),
+      total_quantity: Number(row['总数量'] || row['total_quantity'] || 0),
+      remark: String(row['备注'] || row['remark'] || '').trim(),
+      operator_name: String(row['操作员'] || row['operator_name'] || '').trim(),
+      product_id: Number(row['product_id'] || row['产品ID'] || 0) || 0,
+      operator_id: Number(row['operator_id'] || row['操作员ID'] || 0) || 0
+    }))
+    .filter(item => item.stock_in_date && item.production_no && item.material_name && item.stock_in_quantity > 0)
+}
+
+const handleImportFileChange = async (uploadFile: any) => {
+  const rawFile = uploadFile?.raw as UploadRawFile | undefined
+  if (!rawFile) return
+
+  importing.value = true
+  try {
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await rawFile.arrayBuffer())
+    const sheet = workbook.worksheets[0]
+    if (!sheet) {
+      ElMessage.warning('Excel 中未找到工作表')
+      return
+    }
+
+    const headers = sheet.getRow(1).values as Array<string | undefined>
+    const dataRows: Array<Record<string, any>> = []
+    sheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return
+      const record: Record<string, any> = {}
+      row.eachCell((cell, colNumber) => {
+        const header = String(headers[colNumber] || '').trim()
+        if (header) {
+          record[header] = cell.text || cell.value || ''
+        }
+      })
+      dataRows.push(record)
+    })
+
+    const payload = normalizeImportedRows(dataRows)
+    if (!payload.length) {
+      ElMessage.warning('未解析到有效的入库数据')
+      return
+    }
+
+    await ElMessageBox.confirm(`确认导入 ${payload.length} 条产品入库记录吗？`, '批量导入', { type: 'warning' })
+    const res = await productStockInBatchCreate({ items: payload })
+    if (res.code === 200) {
+      ElMessage.success(`导入成功 ${res.data?.count || payload.length} 条`)
+      await fetchInitialData()
+    } else {
+      ElMessage.error(res.message || '导入失败')
+    }
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(error?.message || '导入失败')
+    }
+  } finally {
+    importing.value = false
+    importUploadRef.value?.clearFiles()
+  }
 }
 
 const rules = reactive<FormRules>({
@@ -575,90 +767,353 @@ const handleCancel = () => {
 
 <style scoped>
 .stock-in-container {
-  padding: 20px;
-  background-color: #f5f7fa;
   min-height: calc(100vh - 64px);
+  padding: 24px;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(80, 121, 158, 0.12), transparent 28%),
+    linear-gradient(180deg, #f6f8fb 0%, var(--page-bg) 100%);
 }
 
-.styled-card {
-  box-shadow: 0 2px 12px 0 rgba(0, 21, 41, 0.08);
-  border-radius: 8px;
+.stock-in-card {
+  overflow: hidden;
 }
 
-.page-title-container {
-  margin-bottom: 30px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #ebeef5;
+.stock-in-card :deep(.el-card__body) {
+  padding: 0 !important;
 }
 
-.page-title {
-  font-size: 20px;
-  font-weight: bold;
-  color: #303133;
+.stock-in-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 32px;
+  border-bottom: 1px solid rgba(80, 121, 158, 0.1);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(240, 247, 253, 0.9));
+}
+
+.eyebrow {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--el-color-primary);
+  letter-spacing: 2px;
+}
+
+.modern-title {
+  margin-bottom: 8px;
+  border-left: 0;
+  padding-left: 0;
+  font-size: 26px;
+  letter-spacing: 0.8px;
+}
+
+.hero-desc {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.stock-in-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+  padding: 28px 32px 8px;
 }
 
 .stock-in-form {
-  max-width: 1200px;
-  margin: 0 auto;
+  min-width: 0;
 }
 
 .form-section {
-  margin-bottom: 30px;
-  padding: 20px;
-  background-color: #fff;
-  border-radius: 4px;
-  border: 1px solid #ebeef5;
+  margin-bottom: 18px;
+  padding: 22px 22px 4px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(80, 121, 158, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(31, 45, 61, 0.04);
+}
+
+.form-section:hover {
+  border-color: rgba(80, 121, 158, 0.18);
+}
+
+.primary-section {
+  background: linear-gradient(135deg, rgba(80, 121, 158, 0.08), rgba(255, 255, 255, 0.96));
+}
+
+.section-head,
+.table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
 }
 
 .section-title {
+  position: relative;
+  margin-bottom: 6px;
+  padding-left: 14px;
   font-size: 16px;
-  font-weight: bold;
-  color: #50799e;
-  margin-bottom: 20px;
-  padding-left: 10px;
-  border-left: 4px solid #50799e;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: 0.3px;
 }
 
-:deep(.el-form-item__label) {
-  font-weight: bold !important;
-  font-size: 14px !important;
-  color: #606266;
+.section-title::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 5px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--el-color-primary);
+  transform: translateY(-50%);
+}
+
+.section-subtitle {
+  padding-left: 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.full-input {
+  width: 100%;
+}
+
+.category-tabs {
+  width: 100%;
+}
+
+.category-tabs :deep(.el-radio-button) {
+  flex: 1;
+}
+
+.category-tabs :deep(.el-radio-button__inner) {
+  width: 100%;
+  border-color: rgba(80, 121, 158, 0.16);
+  background: rgba(255, 255, 255, 0.76);
+}
+
+.category-tabs :deep(.el-radio-button:first-child .el-radio-button__inner) {
+  border-radius: 10px 0 0 10px;
+}
+
+.category-tabs :deep(.el-radio-button:last-child .el-radio-button__inner) {
+  border-radius: 0 10px 10px 0;
+}
+
+.stock-summary-panel {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.summary-card {
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(80, 121, 158, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 34px rgba(31, 45, 61, 0.06);
+}
+
+.highlight-card {
+  color: #fff;
+  border: 0;
+  background: linear-gradient(135deg, #50799e 0%, #6d9dc5 100%);
+  box-shadow: 0 16px 36px rgba(80, 121, 158, 0.26);
+}
+
+.soft-card {
+  background: linear-gradient(135deg, #f8fafc, #eef5fb);
+}
+
+.summary-label,
+.summary-meta {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+}
+
+.summary-value {
+  margin: 8px 0 4px;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.summary-card-title {
+  margin-bottom: 16px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.summary-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(80, 121, 158, 0.14);
+}
+
+.summary-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.summary-row span,
+.progress-grid span {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.summary-row strong,
+.progress-grid strong {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-align: right;
+  word-break: break-all;
+}
+
+.progress-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.progress-grid > div {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.progress-grid span,
+.progress-grid strong {
+  display: block;
+  text-align: left;
+}
+
+.progress-grid strong {
+  margin-top: 6px;
+  font-size: 15px;
 }
 
 .qty-hint {
+  margin-top: 6px;
+  color: #e6a23c;
   font-size: 12px;
-  color: #f56c6c;
-  margin-top: 4px;
   line-height: 1.2;
 }
 
 .info-icon {
   margin-left: 4px;
   font-size: 14px;
-  color: #409eff;
+  color: var(--el-color-primary);
   cursor: help;
   vertical-align: middle;
 }
 
-.form-buttons-container {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 1px dashed #ebeef5;
-}
-
 .records-preview {
-  margin-top: 40px;
+  margin: 18px 32px 32px;
+  padding: 22px;
+  border: 1px solid rgba(80, 121, 158, 0.1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 32px rgba(31, 45, 61, 0.05);
 }
 
-:deep(.el-table__body-wrapper)::-webkit-scrollbar {
-  display: none;
+.modern-table {
+  width: 100%;
 }
 
-:deep(.el-table__body-wrapper) {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+:deep(.el-form-item) {
+  margin-bottom: 20px;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-textarea__inner) {
+  background-color: rgba(255, 255, 255, 0.88);
+}
+
+:deep(.el-input-number .el-input__wrapper) {
+  width: 100%;
+}
+
+@media screen and (max-width: 1200px) {
+  .stock-in-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .stock-summary-panel {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .stock-in-container {
+    padding: 12px;
+  }
+
+  .stock-in-hero {
+    flex-direction: column;
+    padding: 22px;
+  }
+
+  .hero-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .hero-actions .el-button {
+    flex: 1;
+    margin-left: 0;
+  }
+
+  .stock-in-layout {
+    padding: 18px 18px 0;
+  }
+
+  .form-section,
+  .records-preview {
+    padding: 18px 16px 2px;
+    border-radius: 14px;
+  }
+
+  .stock-summary-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .records-preview {
+    margin: 18px;
+    padding-bottom: 18px;
+  }
+
+  .modern-title {
+    font-size: 24px;
+  }
 }
 </style>

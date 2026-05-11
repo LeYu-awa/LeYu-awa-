@@ -6,6 +6,7 @@
         <div class="header-actions">
           <el-input v-model="currentProcessCode" placeholder="输入工艺编码" style="width: 220px; margin-right: 10px;" />
           <el-button type="primary" @click="handleLoad">加载</el-button>
+          <el-button type="warning" plain class="ml-10" @click="openCopyDialog">引用另存</el-button>
           <el-button type="success" class="ml-10" @click="handleSave">保存</el-button>
         </div>
       </div>
@@ -59,6 +60,28 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="copyDialogVisible" title="引用工艺路线另存" width="520px">
+      <el-form :model="copyForm" label-width="130px">
+        <el-form-item label="源工艺编码">
+          <el-input v-model="copyForm.sourceProcessCode" placeholder="要引用的原工艺编码" />
+        </el-form-item>
+        <el-form-item label="新工艺编码">
+          <el-input v-model="copyForm.targetProcessCode" placeholder="另存为新的工艺编码" />
+        </el-form-item>
+        <el-form-item label="复制参数模板">
+          <el-switch v-model="copyForm.copyParams" active-text="复制" inactive-text="不复制" />
+        </el-form-item>
+        <el-form-item label="已存在时覆盖">
+          <el-switch v-model="copyForm.overwrite" active-text="覆盖" inactive-text="不覆盖" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="copyDialogVisible = false">取消</el-button>
+        <el-button @click="handlePreviewCopy">仅引用加载</el-button>
+        <el-button type="primary" @click="confirmCopy">确认另存</el-button>
+      </template>
+    </el-dialog>
+
     <el-card style="margin-top: 16px;">
       <div class="page-title-container">
         <div class="page-title">工艺编码目录</div>
@@ -94,7 +117,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { processCatalogList, processCatalogCreate, processCatalogUpdate, processCatalogDelete } from '@/api/processCatalog'
-import { processStepsList, processStepsSave } from '@/api/processRoute'
+import { processStepsList, processStepsSave, processStepsCopy } from '@/api/processRoute'
 
 const currentProcessCode = ref('')
 const stepList = ref<Array<{ stepNo: number; stepName: string; stepGroup: string }>>([])
@@ -105,6 +128,23 @@ const addForm = reactive<{ stepNo: number; stepName: string; stepGroup: string }
   stepGroup: ''
 })
 const stepGroupOptions = ref<string[]>([])
+const copyDialogVisible = ref(false)
+const copyForm = reactive({
+  sourceProcessCode: '',
+  targetProcessCode: '',
+  copyParams: true,
+  overwrite: false
+})
+
+const applyRoutes = (routes: any[]) => {
+  stepList.value = routes.map((it: any) => ({
+    stepNo: it.sequence,
+    stepName: it.step_name,
+    stepGroup: it.step_group
+  }))
+  const groups = Array.from(new Set(stepList.value.map(s => s.stepGroup).filter(Boolean)))
+  groups.forEach(g => ensureGroupOption(g))
+}
 
 const handleLoad = async () => {
   if (!currentProcessCode.value) {
@@ -115,14 +155,8 @@ const handleLoad = async () => {
   try {
     const res = await processStepsList(currentProcessCode.value)
     if (res.code === 200 && res.data && res.data.length > 0) {
-      stepList.value = res.data.map((it: any) => ({
-        stepNo: it.sequence,
-        stepName: it.step_name,
-        stepGroup: it.step_group
-      }))
+      applyRoutes(res.data)
       ElMessage.success('已从服务器加载工艺路线数据')
-      const groups = Array.from(new Set(stepList.value.map(s => s.stepGroup).filter(Boolean)))
-      groups.forEach(g => ensureGroupOption(g))
       return
     }
   } catch (error) {
@@ -171,6 +205,59 @@ const handleSave = async () => {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
+  }
+}
+
+const openCopyDialog = () => {
+  copyForm.sourceProcessCode = currentProcessCode.value
+  copyForm.targetProcessCode = ''
+  copyForm.copyParams = true
+  copyForm.overwrite = false
+  copyDialogVisible.value = true
+}
+
+const handlePreviewCopy = async () => {
+  if (!copyForm.sourceProcessCode) {
+    ElMessage.warning('请输入源工艺编码')
+    return
+  }
+  try {
+    const res = await processStepsList(copyForm.sourceProcessCode)
+    if (res.code === 200 && res.data && res.data.length > 0) {
+      applyRoutes(res.data)
+      currentProcessCode.value = copyForm.targetProcessCode || copyForm.sourceProcessCode
+      copyDialogVisible.value = false
+      ElMessage.success('已引用加载源工艺路线，可修改后保存为新编码')
+    } else {
+      ElMessage.warning('未找到源工艺路线')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '引用加载失败')
+  }
+}
+
+const confirmCopy = async () => {
+  if (!copyForm.sourceProcessCode || !copyForm.targetProcessCode) {
+    ElMessage.warning('请填写源工艺编码和新工艺编码')
+    return
+  }
+  try {
+    const res = await processStepsCopy({
+      source_process_code: copyForm.sourceProcessCode,
+      target_process_code: copyForm.targetProcessCode,
+      copy_params: copyForm.copyParams,
+      overwrite: copyForm.overwrite
+    })
+    if (res.code === 200) {
+      currentProcessCode.value = copyForm.targetProcessCode
+      copyDialogVisible.value = false
+      await handleLoad()
+      ElMessage.success('另存为新工艺成功')
+    } else {
+      ElMessage.error(res.message || '另存失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '另存报错')
   }
 }
 

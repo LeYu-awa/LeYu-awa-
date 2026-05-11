@@ -123,6 +123,18 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 	return stockIn, nil
 }
 
+func (s *ProductStockInService) BatchCreateStockIn(inputs []CreateProductStockInInput) ([]models.ProductStockIn, error) {
+	stockIns := make([]models.ProductStockIn, 0, len(inputs))
+	for index, input := range inputs {
+		stockIn, err := s.CreateStockIn(input)
+		if err != nil {
+			return nil, fmt.Errorf("第 %d 行导入失败：%w", index+1, err)
+		}
+		stockIns = append(stockIns, *stockIn)
+	}
+	return stockIns, nil
+}
+
 func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockInInput) (*models.ProductStockIn, error) {
 	stockIn, err := s.repo.FindByID(id)
 	if err != nil {

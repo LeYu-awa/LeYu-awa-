@@ -173,6 +173,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '原辅材料查询', icon: 'Search', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
       },
       {
+        path: 'query/comprehensive',
+        name: 'ComprehensiveQuery',
+        component: () => import('../views/query/ComprehensiveQuery.vue'),
+        meta: { title: '综合查询', icon: 'Search', parentTitle: '综合查询', parentIcon: 'Search', roles: ['admin'] }
+      },
+      {
         path: 'basic/customer',
         name: 'CustomerManagement',
         component: () => import('../views/basic/CustomerManagement.vue'),
@@ -213,12 +219,6 @@ const routes: Array<RouteRecordRaw> = [
         name: 'ContractReviewList',
         component: () => import('../views/basic/ContractReviewList.vue'),
         meta: { title: '合同评审', icon: 'Collection', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
-      },
-      {
-        path: 'query/comprehensive',
-        name: 'ComprehensiveQuery',
-        component: () => import('../views/query/ComprehensiveQuery.vue'),
-        meta: { title: '综合查询', icon: 'Search', parentTitle: '综合查询', parentIcon: 'Search', roles: ['admin'] }
       },
       {
         path: 'system/user',

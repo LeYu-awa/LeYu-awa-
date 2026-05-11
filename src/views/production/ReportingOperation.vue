@@ -368,16 +368,17 @@ onMounted(() => {
 }
 .page-title {
   font-size: 20px;
-  font-weight: bold;
-  color: #303133;
+  font-weight: 700;
+  color: #1d2129;
 }
 .section-title {
   font-size: 16px;
-  font-weight: bold;
-  color: #303133;
+  font-weight: 700;
+  color: #1d2129;
   margin-bottom: 15px;
-  padding-left: 10px;
-  border-left: 4px solid #409EFF;
+  padding-left: 12px;
+  border-left: 4px solid #50799E;
+  letter-spacing: 0.3px;
 }
 .mb-20 {
   margin-bottom: 20px;
