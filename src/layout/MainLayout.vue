@@ -623,9 +623,9 @@ const handleCommand = (command: string) => {
 .color-inspection { color: #b794f6 !important; }
 .color-stock { color: #4dd8e5 !important; }
 .color-material { color: #ff9670 !important; }
-.color-basic { color: #b8bcc0 !important; }
+.color-basic { color: #ffd166 !important; }
 .color-query { color: #5ecdb8 !important; }
-.color-system { color: #a0b4c0 !important; }
+.color-system { color: #ff8ac8 !important; }
 
 :deep(.el-menu-item.is-active) .color-home,
 :deep(.el-menu-item.is-active) .color-order,
