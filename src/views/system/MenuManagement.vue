@@ -16,7 +16,9 @@
         <el-table-column label="操作" width="180">
           <template #default>
             <el-button size="small" type="primary">编辑</el-button>
-            <el-button size="small" type="danger">删除</el-button>
+            <el-tooltip content="展示页面，禁止删除" placement="top">
+              <el-button size="small" type="danger" disabled>删除</el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
