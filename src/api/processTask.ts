@@ -38,7 +38,7 @@ export function tasksUnscheduled() {
   })
 }
 
-export function tasksAwaitingDispatch(params: { date?: string }) {
+export function tasksAwaitingDispatch(params: { date?: string; status?: string }) {
   return request({
     url: '/api/tasks/awaiting-dispatch',
     method: 'get',

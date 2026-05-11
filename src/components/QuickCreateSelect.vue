@@ -154,16 +154,16 @@ const handleEnter = (event: any) => {
 
 const handleQuickAdd = async () => {
   try {
-    const { value } = await ElMessageBox.prompt(props.addDialogMessage, props.addDialogTitle, {
+    const result = await ElMessageBox.prompt(props.addDialogMessage, props.addDialogTitle, {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       inputValue: typeof props.modelValue === 'string' || typeof props.modelValue === 'number' ? String(props.modelValue) : '',
       inputPlaceholder: props.addInputPlaceholder,
       inputPattern: /\S+/,
       inputErrorMessage: props.addInputErrorMessage
-    })
+    }) as unknown as { value: string }
 
-    const option = ensureManualOption(value)
+    const option = ensureManualOption(result.value)
     if (!option) return
 
     emit('quick-add', option)

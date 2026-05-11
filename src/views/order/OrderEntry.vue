@@ -348,24 +348,6 @@ const handleProductNameChange = (productName: string | number) => {
   }
 }
 
-const handleProductChange = (productId?: number) => {
-  const selectedProduct = productOptions.value.find((item: any) => (item.product_id || item.id) === productId)
-  if (!selectedProduct) {
-    orderForm.productName = ''
-    orderForm.specification = ''
-    orderForm.productType = 'double_polished'
-    orderForm.processId = ''
-    return
-  }
-
-  orderForm.productName = selectedProduct.product_name || ''
-  orderForm.specification = selectedProduct.specification || ''
-  orderForm.productType = selectedProduct.product_type || 'double_polished'
-  if (selectedProduct.default_process_code) {
-    orderForm.processId = selectedProduct.default_process_code
-  }
-}
-
 const addBatchDate = () => {
   if (orderForm.batchDates.length < 3) {
     orderForm.batchDates.push('')

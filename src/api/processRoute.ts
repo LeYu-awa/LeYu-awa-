@@ -32,6 +32,14 @@ export function processStepsSave(data: { process_code: string; routes: Array<{ s
   })
 }
 
+export function processStepsBatchImport(data: { items: Array<{ process_code: string; sequence: number; step_name: string; step_group: string }> }) {
+  return request({
+    url: '/api/process/steps/batch',
+    method: 'post',
+    data
+  })
+}
+
 export function processStepsCopy(data: { source_process_code: string; target_process_code: string; copy_params: boolean; overwrite: boolean }) {
   return request({
     url: '/api/process/steps/copy',

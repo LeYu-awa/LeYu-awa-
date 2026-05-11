@@ -583,36 +583,81 @@ type ProductStockReturn struct {
 // ContractReview 合同评审表
 type ContractReview struct {
 	BaseModel
-	ReviewID              int        `gorm:"primaryKey;autoIncrement;column:review_id;comment:评审ID" json:"review_id"`
-	PurchaseOrderNo       string     `gorm:"size:100;index;column:purchase_order_no;comment:客户采购单号" json:"purchase_order_no"`
-	CustomerName          string     `gorm:"size:100;index;column:customer_name;comment:客户名称/代码" json:"customer_name"`
-	Remark                string     `gorm:"size:500;column:remark;comment:备注" json:"remark"`
-	ProcessCode           string     `gorm:"size:100;column:process_code;comment:工艺编码" json:"process_code"`
-	Quantity              int        `gorm:"column:quantity;comment:数量" json:"quantity"`
-	CustomerMaterialNo    string     `gorm:"size:100;column:customer_material_no;comment:客户物料号" json:"customer_material_no"`
-	ProductID             int        `gorm:"index;column:product_id;comment:产品ID" json:"product_id"`
-	Product               *Product   `gorm:"foreignKey:ProductID;references:ProductID" json:"product,omitempty"`
-	ProductCode           string     `gorm:"size:50;column:product_code;comment:产品编码" json:"product_code"`
-	ProductName           string     `gorm:"size:100;column:product_name;comment:产品名称" json:"product_name"`
-	ProductSpec           string     `gorm:"size:255;column:product_spec;comment:产品规格" json:"product_spec"`
-	ProductDesc           string     `gorm:"type:text;column:product_desc;comment:详细描述" json:"product_desc"`
-	ProductionConfirmUser string     `gorm:"size:100;column:production_confirm_user;comment:生产确认人" json:"production_confirm_user"`
-	ReceiveDate           *time.Time `gorm:"column:receive_date;comment:接单时间" json:"receive_date"`
-	SignBackDate          *time.Time `gorm:"column:sign_back_date;comment:回签时间" json:"sign_back_date"`
-	StockStatus           string     `gorm:"size:20;column:stock_status;comment:库存状态" json:"stock_status"`
-	RepurchaseDate        *time.Time `gorm:"column:repurchase_date;comment:重新采购时间" json:"repurchase_date"`
-	TechRequirement       string     `gorm:"type:text;column:tech_requirement;comment:工艺要求" json:"tech_requirement"`
-	TechConfirmUser       string     `gorm:"size:100;column:tech_confirm_user;comment:技术确认人" json:"tech_confirm_user"`
-	TechConfirmDate       *time.Time `gorm:"column:tech_confirm_date;comment:技术确认日期" json:"tech_confirm_date"`
-	QualityConfirmUser    string     `gorm:"size:100;column:quality_confirm_user;comment:品质确认人" json:"quality_confirm_user"`
-	QualityConfirmDate    *time.Time `gorm:"column:quality_confirm_date;comment:品质确认日期" json:"quality_confirm_date"`
-	IsApproved            bool       `gorm:"not null;default:false;column:is_approved;comment:总经理是否通过" json:"is_approved"`
-	IsIssued              bool       `gorm:"not null;default:false;column:is_issued;comment:是否下达" json:"is_issued"`
-	ProductionOrderNo     string     `gorm:"size:100;column:production_order_no;comment:生产单号" json:"production_order_no"`
-	QualityRequirement    string     `gorm:"type:text;column:quality_requirement;comment:品质要求" json:"quality_requirement"`
-	OrderQuantity         int        `gorm:"column:order_quantity;comment:订单数量" json:"order_quantity"`
-	Price                 float64    `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
-	DeliveryDate          *time.Time `gorm:"column:delivery_date;comment:交期" json:"delivery_date"`
+	ReviewID                 int        `gorm:"primaryKey;autoIncrement;column:review_id;comment:评审ID" json:"review_id"`
+	ReviewNo                 string     `gorm:"size:50;uniqueIndex;column:review_no;comment:评审单号" json:"review_no"`
+	ReviewStatus             string     `gorm:"size:30;index;default:draft;column:review_status;comment:评审状态" json:"review_status"`
+	ReviewDate               *time.Time `gorm:"column:review_date;comment:评审日期" json:"review_date"`
+	CreatedBy                string     `gorm:"size:100;column:created_by;comment:创建人" json:"created_by"`
+	CreatedDept              string     `gorm:"size:100;column:created_dept;comment:创建部门" json:"created_dept"`
+	SourceType               string     `gorm:"size:50;column:source_type;comment:来源类型" json:"source_type"`
+	PurchaseOrderNo          string     `gorm:"size:100;index;column:purchase_order_no;comment:客户采购单号" json:"purchase_order_no"`
+	CustomerName             string     `gorm:"size:100;index;column:customer_name;comment:客户名称/代码" json:"customer_name"`
+	CustomerContact          string     `gorm:"size:100;column:customer_contact;comment:客户联系人" json:"customer_contact"`
+	CustomerPhone            string     `gorm:"size:50;column:customer_phone;comment:客户电话" json:"customer_phone"`
+	CustomerOrderDate        *time.Time `gorm:"column:customer_order_date;comment:客户订单日期" json:"customer_order_date"`
+	Remark                   string     `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	ProcessCode              string     `gorm:"size:100;column:process_code;comment:工艺编码" json:"process_code"`
+	Quantity                 int        `gorm:"column:quantity;comment:数量" json:"quantity"`
+	Unit                     string     `gorm:"size:30;column:unit;comment:单位" json:"unit"`
+	CustomerMaterialNo       string     `gorm:"size:100;column:customer_material_no;comment:客户物料号" json:"customer_material_no"`
+	ProductID                int        `gorm:"index;column:product_id;comment:产品ID" json:"product_id"`
+	Product                  *Product   `gorm:"foreignKey:ProductID;references:ProductID" json:"product,omitempty"`
+	ProductCode              string     `gorm:"size:50;column:product_code;comment:产品编码" json:"product_code"`
+	ProductName              string     `gorm:"size:100;column:product_name;comment:产品名称" json:"product_name"`
+	ProductSpec              string     `gorm:"size:255;column:product_spec;comment:产品规格" json:"product_spec"`
+	ProductDesc              string     `gorm:"type:text;column:product_desc;comment:详细描述" json:"product_desc"`
+	PackageRequirement       string     `gorm:"type:text;column:package_requirement;comment:包装要求" json:"package_requirement"`
+	ProductionConclusion     string     `gorm:"size:30;column:production_conclusion;comment:生产结论" json:"production_conclusion"`
+	ProductionConfirmUser    string     `gorm:"size:100;column:production_confirm_user;comment:生产确认人" json:"production_confirm_user"`
+	ProductionConfirmTime    *time.Time `gorm:"column:production_confirm_time;comment:生产确认时间" json:"production_confirm_time"`
+	ProductionComment        string     `gorm:"type:text;column:production_comment;comment:生产意见" json:"production_comment"`
+	CapacitySatisfied        string     `gorm:"size:20;column:capacity_satisfied;comment:产能是否满足" json:"capacity_satisfied"`
+	DeliverySatisfied        string     `gorm:"size:20;column:delivery_satisfied;comment:交期是否满足" json:"delivery_satisfied"`
+	MaterialReadyStatus      string     `gorm:"size:30;column:material_ready_status;comment:物料齐套状态" json:"material_ready_status"`
+	ProductionRiskLevel      string     `gorm:"size:20;column:production_risk_level;comment:生产风险等级" json:"production_risk_level"`
+	ProductionRiskDesc       string     `gorm:"type:text;column:production_risk_desc;comment:生产风险说明" json:"production_risk_desc"`
+	ReceiveDate              *time.Time `gorm:"column:receive_date;comment:接单时间" json:"receive_date"`
+	SignBackDate             *time.Time `gorm:"column:sign_back_date;comment:回签时间" json:"sign_back_date"`
+	StockStatus              string     `gorm:"size:20;column:stock_status;comment:库存状态" json:"stock_status"`
+	RepurchaseDate           *time.Time `gorm:"column:repurchase_date;comment:重新采购时间" json:"repurchase_date"`
+	TechConclusion           string     `gorm:"size:30;column:tech_conclusion;comment:技术结论" json:"tech_conclusion"`
+	TechRequirement          string     `gorm:"type:text;column:tech_requirement;comment:工艺要求" json:"tech_requirement"`
+	TechConfirmUser          string     `gorm:"size:100;column:tech_confirm_user;comment:技术确认人" json:"tech_confirm_user"`
+	TechConfirmDate          *time.Time `gorm:"column:tech_confirm_date;comment:技术确认日期" json:"tech_confirm_date"`
+	TechConfirmTime          *time.Time `gorm:"column:tech_confirm_time;comment:技术确认时间" json:"tech_confirm_time"`
+	TechComment              string     `gorm:"type:text;column:tech_comment;comment:技术意见" json:"tech_comment"`
+	ProcessMature            string     `gorm:"size:30;column:process_mature;comment:工艺是否成熟" json:"process_mature"`
+	NeedSample               bool       `gorm:"not null;default:false;column:need_sample;comment:是否需要打样" json:"need_sample"`
+	NeedSpecialEquipment     bool       `gorm:"not null;default:false;column:need_special_equipment;comment:是否需要特殊设备" json:"need_special_equipment"`
+	TechRiskLevel            string     `gorm:"size:20;column:tech_risk_level;comment:技术风险等级" json:"tech_risk_level"`
+	TechRiskDesc             string     `gorm:"type:text;column:tech_risk_desc;comment:技术风险说明" json:"tech_risk_desc"`
+	QualityConclusion        string     `gorm:"size:30;column:quality_conclusion;comment:品质结论" json:"quality_conclusion"`
+	QualityConfirmUser       string     `gorm:"size:100;column:quality_confirm_user;comment:品质确认人" json:"quality_confirm_user"`
+	QualityConfirmDate       *time.Time `gorm:"column:quality_confirm_date;comment:品质确认日期" json:"quality_confirm_date"`
+	QualityConfirmTime       *time.Time `gorm:"column:quality_confirm_time;comment:品质确认时间" json:"quality_confirm_time"`
+	QualityComment           string     `gorm:"type:text;column:quality_comment;comment:品质意见" json:"quality_comment"`
+	InspectionStandard       string     `gorm:"size:200;column:inspection_standard;comment:检验标准" json:"inspection_standard"`
+	NeedInspectionReport     bool       `gorm:"not null;default:false;column:need_inspection_report;comment:是否需要检验报告" json:"need_inspection_report"`
+	QualityRiskLevel         string     `gorm:"size:20;column:quality_risk_level;comment:品质风险等级" json:"quality_risk_level"`
+	QualityRiskDesc          string     `gorm:"type:text;column:quality_risk_desc;comment:品质风险说明" json:"quality_risk_desc"`
+	ApprovalStatus           string     `gorm:"size:30;index;default:pending;column:approval_status;comment:审批状态" json:"approval_status"`
+	ApprovalUser             string     `gorm:"size:100;column:approval_user;comment:审批人" json:"approval_user"`
+	ApprovalTime             *time.Time `gorm:"column:approval_time;comment:审批时间" json:"approval_time"`
+	ApprovalComment          string     `gorm:"type:text;column:approval_comment;comment:审批意见" json:"approval_comment"`
+	RejectReason             string     `gorm:"type:text;column:reject_reason;comment:驳回原因" json:"reject_reason"`
+	IsApproved               bool       `gorm:"not null;default:false;column:is_approved;comment:总经理是否通过" json:"is_approved"`
+	IssueStatus              string     `gorm:"size:30;index;default:not_issued;column:issue_status;comment:下达状态" json:"issue_status"`
+	IsIssued                 bool       `gorm:"not null;default:false;column:is_issued;comment:是否下达" json:"is_issued"`
+	IssuedBy                 string     `gorm:"size:100;column:issued_by;comment:下达人" json:"issued_by"`
+	IssuedTime               *time.Time `gorm:"column:issued_time;comment:下达时间" json:"issued_time"`
+	IssueRemark              string     `gorm:"type:text;column:issue_remark;comment:下达备注" json:"issue_remark"`
+	ProductionOrderNo        string     `gorm:"size:100;column:production_order_no;comment:生产单号" json:"production_order_no"`
+	QualityRequirement       string     `gorm:"type:text;column:quality_requirement;comment:品质要求" json:"quality_requirement"`
+	OrderQuantity            int        `gorm:"column:order_quantity;comment:订单数量" json:"order_quantity"`
+	Price                    float64    `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
+	DeliveryDate             *time.Time `gorm:"column:delivery_date;comment:交期" json:"delivery_date"`
+	Attachments              string     `gorm:"type:text;column:attachments;comment:附件JSON" json:"attachments"`
+	OperationLogs            string     `gorm:"type:text;column:operation_logs;comment:操作日志JSON" json:"operation_logs"`
 }
 
 // ============================================

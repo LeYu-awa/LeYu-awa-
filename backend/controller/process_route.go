@@ -37,6 +37,20 @@ func ReplaceProcessRoute(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "OK"})
 }
 
+func BatchReplaceProcessRoute(c *gin.Context) {
+	var input service.BatchProcessRouteInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	processCount, routeCount, err := processRouteService.BatchReplace(input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "OK", "data": gin.H{"process_count": processCount, "route_count": routeCount}})
+}
+
 func CopyProcessRoute(c *gin.Context) {
 	var input service.CopyProcessRouteInput
 	if err := c.ShouldBindJSON(&input); err != nil {

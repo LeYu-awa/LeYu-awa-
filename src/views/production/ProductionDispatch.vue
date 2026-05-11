@@ -232,6 +232,7 @@ function initDateRange(): [string, string] {
 
 const selectedDateRange = ref<[string, string]>(initDateRange())
 const selectedOrderNo = ref(selectedCtx.orderNo || '')
+const currentDate = computed(() => dayjs().format('YYYY-MM-DD'))
 const currentRangeText = computed(() => {
   const [startDate, endDate] = selectedDateRange.value
   if (!startDate && !endDate) return '-'

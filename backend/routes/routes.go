@@ -151,6 +151,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		processStepsGroup.GET("/steps/:code", controller.ListProcessRouteByCode)
 		processStepsGroup.POST("/steps", controller.ReplaceProcessRoute)
+		processStepsGroup.POST("/steps/batch", controller.BatchReplaceProcessRoute)
 		processStepsGroup.POST("/steps/copy", controller.CopyProcessRoute)
 	}
 
@@ -304,6 +305,7 @@ func InitRoutes(r *gin.Engine) {
 		contractReviewGroup.POST("", controller.CreateContractReview)
 		contractReviewGroup.PUT("/:id", controller.UpdateContractReview)
 		contractReviewGroup.DELETE("/:id", controller.DeleteContractReview)
+		contractReviewGroup.PATCH("/:id/approve", controller.ApproveContractReview)
 		contractReviewGroup.PATCH("/:id/issue", controller.UpdateContractReviewIssue)
 	}
 

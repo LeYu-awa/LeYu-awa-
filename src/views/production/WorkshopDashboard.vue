@@ -2,13 +2,16 @@
   <div class="workshop-dashboard-container">
     <div class="content-card">
       <div class="page-header">
-        <div class="page-title">车间今日看板</div>
+        <div class="page-title-wrap">
+          <div class="page-title">车间今日看板</div>
+          <div class="page-subtitle">实时查看今日计划、待派工、进行中和缺料任务</div>
+        </div>
         <div class="header-right">
           <div class="update-time-box">
-            <span class="update-time-label">数据截止：</span>
+            <span class="update-time-label">数据截止</span>
             <span class="update-time-value">{{ updateTime }}</span>
           </div>
-          <el-button type="primary" size="small" @click="loadAllData">手动刷新</el-button>
+          <el-button type="primary" class="refresh-button" @click="loadAllData">手动刷新</el-button>
         </div>
       </div>
 
@@ -182,8 +185,7 @@ import {
   WarningFilled, 
   List, 
   VideoPlay,
-  CircleCheckFilled,
-  Document
+  CircleCheckFilled
 } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import { tasksAwaitingDispatch, processTaskList } from '@/api/processTask'
@@ -363,22 +365,31 @@ onMounted(() => {
 }
 
 .content-card {
-  background: var(--card-bg);
-  border: 1px solid rgba(80, 121, 158, 0.08);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e8eef5;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(30, 42, 58, 0.04);
+  padding: 24px;
 }
 
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.page-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .page-title {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
   color: var(--text-primary);
   padding-left: 14px;
@@ -386,13 +397,28 @@ onMounted(() => {
   line-height: 1.3;
 }
 
+.page-subtitle {
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
 .update-time-box {
   display: flex;
   align-items: center;
-  background-color: #e4e7ed;
-  padding: 4px 12px;
-  border-radius: 4px;
-  margin-right: 12px;
+  gap: 8px;
+  background-color: #f7fafc;
+  border: 1px solid #e6edf3;
+  padding: 8px 14px;
+  border-radius: 999px;
 }
 
 .update-time-label {
@@ -402,8 +428,15 @@ onMounted(() => {
 
 .update-time-value {
   font-size: 14px;
-  font-weight: bold;
+  font-weight: 700;
   color: var(--text-primary);
+}
+
+.refresh-button {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 600;
 }
 
 .mb-20 {
@@ -414,36 +447,36 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 120px;
-  background-color: var(--card-bg);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  border: 1px solid rgba(80, 121, 158, 0.08);
+  height: 118px;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: none;
+  border: 1px solid #e8eef5;
   text-align: center;
   overflow: hidden !important;
-  transition: box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 .metric-card:hover {
-  box-shadow: 0 4px 16px rgba(80, 121, 158, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+  box-shadow: none !important;
+  border-color: #dbe6ef;
 }
 
 .metric-content {
   width: 100%;
-  padding: 0;
+  padding: 0 16px;
   margin: 0;
   overflow: hidden !important;
 }
 
 .metric-label {
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-secondary);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .metric-value {
-  font-size: 32px;
-  font-weight: bold;
+  font-size: 34px;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -464,7 +497,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: bold;
+  font-weight: 700;
+  min-height: 24px;
 }
 
 .card-header.danger { color: #f56c6c; }
@@ -475,13 +509,28 @@ onMounted(() => {
   margin-left: auto;
 }
 
+:deep(.el-card) {
+  border-radius: 14px;
+  border-color: #e8eef5;
+  box-shadow: none !important;
+}
+
+:deep(.el-card__header) {
+  padding: 16px 18px !important;
+  background-color: #fafcfe;
+  border-bottom: 1px solid #eef2f6;
+}
+
+:deep(.el-card__body) {
+  padding: 18px !important;
+}
+
 .warning-card {
-  border: 2px solid #f56c6c;
+  border: 1px solid #f3c7c7;
 }
 
 .warning-card.is-empty {
   border: 1px solid #e4e7ed;
-  animation: none;
 }
 
 .empty-material-placeholder {
@@ -535,15 +584,5 @@ onMounted(() => {
 
 :deep(.el-table__empty-block) {
   border-bottom: 1px solid #ebeef5;
-}
-
-.warning-card:not(.is-empty) {
-  animation: border-blink 2s infinite;
-}
-
-@keyframes border-blink {
-  0% { border-color: #f56c6c; box-shadow: 0 0 5px #f56c6c; }
-  50% { border-color: #ffccc7; box-shadow: 0 0 15px #ffccc7; }
-  100% { border-color: #f56c6c; box-shadow: 0 0 5px #f56c6c; }
 }
 </style>

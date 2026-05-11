@@ -630,7 +630,8 @@ const taskLogDialogVisible = ref(false)
 const taskLogs = ref<any[]>([])
 
 const showTaskLog = (row: PlanRow, dateISO: string) => {
-  // 模拟日志数据
+  void row
+  void dateISO
   taskLogs.value = [
     { timestamp: '2026-05-01 08:30:00', content: '主管 设置排程：待派工', type: 'primary', operator: '车间主管' },
     { timestamp: '2026-05-01 09:15:00', content: '标记为 待料(缺料)', color: '#f56c6c', operator: '仓管员' },

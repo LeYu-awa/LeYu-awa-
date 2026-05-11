@@ -31,6 +31,17 @@ type ProcessRouteInput struct {
 	Routes      []ProcessRouteItem `json:"routes"`
 }
 
+type BatchProcessRouteItem struct {
+	ProcessCode string `json:"process_code"`
+	Sequence    int    `json:"sequence"`
+	StepName    string `json:"step_name"`
+	StepGroup   string `json:"step_group"`
+}
+
+type BatchProcessRouteInput struct {
+	Items []BatchProcessRouteItem `json:"items"`
+}
+
 type CopyProcessRouteInput struct {
 	SourceProcessCode string `json:"source_process_code"`
 	TargetProcessCode string `json:"target_process_code"`
@@ -53,6 +64,38 @@ func (s *ProcessRouteService) Replace(input ProcessRouteInput) error {
 		})
 	}
 	return s.repo.Replace(input.ProcessCode, rows)
+}
+
+func (s *ProcessRouteService) BatchReplace(input BatchProcessRouteInput) (int, int, error) {
+	grouped := map[string][]models.ProcessRoute{}
+	for _, item := range input.Items {
+		code := strings.TrimSpace(item.ProcessCode)
+		if code == "" {
+			return 0, 0, errors.New("工艺编码不能为空")
+		}
+		if item.Sequence <= 0 {
+			return 0, 0, errors.New("工序序号必须大于 0")
+		}
+		grouped[code] = append(grouped[code], models.ProcessRoute{
+			ProcessCode: code,
+			Sequence:    item.Sequence,
+			StepName:    strings.TrimSpace(item.StepName),
+			StepGroup:   strings.TrimSpace(item.StepGroup),
+		})
+	}
+	processCount := 0
+	routeCount := 0
+	for code, routes := range grouped {
+		if len(routes) == 0 {
+			continue
+		}
+		if err := s.repo.Replace(code, routes); err != nil {
+			return processCount, routeCount, err
+		}
+		processCount++
+		routeCount += len(routes)
+	}
+	return processCount, routeCount, nil
 }
 
 func (s *ProcessRouteService) Copy(input CopyProcessRouteInput) error {

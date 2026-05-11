@@ -19,8 +19,11 @@ func ListContractReview(c *gin.Context) {
 	customerName := c.Query("customerName")
 	isIssued := c.Query("isIssued")
 	isApproved := c.Query("isApproved")
+	reviewStatus := c.Query("reviewStatus")
+	approvalStatus := c.Query("approvalStatus")
+	issueStatus := c.Query("issueStatus")
 
-	list, err := contractReviewService.ListContractReviews(purchaseOrderNo, customerName, isIssued, isApproved)
+	list, err := contractReviewService.ListContractReviews(purchaseOrderNo, customerName, isIssued, isApproved, reviewStatus, approvalStatus, issueStatus)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
@@ -94,6 +97,8 @@ func DeleteContractReview(c *gin.Context) {
 type updateIssueInput struct {
 	IsIssued          bool   `json:"isIssued"`
 	ProductionOrderNo string `json:"productionOrderNo"`
+	IssuedBy          string `json:"issuedBy"`
+	IssueRemark       string `json:"issueRemark"`
 }
 
 func UpdateContractReviewIssue(c *gin.Context) {
@@ -104,11 +109,28 @@ func UpdateContractReviewIssue(c *gin.Context) {
 		return
 	}
 
-	item, err := contractReviewService.UpdateIssuedStatus(id, input.IsIssued, input.ProductionOrderNo)
+	item, err := contractReviewService.UpdateIssuedStatus(id, input.IsIssued, input.ProductionOrderNo, input.IssuedBy, input.IssueRemark)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Issue status updated", "data": item})
+}
+
+func ApproveContractReview(c *gin.Context) {
+	id := c.Param("id")
+	var input service.ContractReviewApprovalInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	item, err := contractReviewService.ApproveContractReview(id, input)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Contract review approved", "data": item})
 }

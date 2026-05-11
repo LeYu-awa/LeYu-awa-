@@ -149,16 +149,6 @@ func CreateProductStockIn(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Product stock in created", "data": stockIn})
 }
 
-// BatchCreateProductStockIn 批量创建产品入库记录
-// @Summary 批量创建产品入库记录
-// @Description 通过 Excel 导入批量创建产品入库记录
-// @Tags product_stock_in
-// @Accept json
-// @Produce json
-// @Security BearerAuth
-// @Param request body BatchCreateProductStockInInput true "批量产品入库信息"
-// @Success 200 {object} map[string]interface{}
-// @Router /api/product_stock_in/batch [post]
 func BatchCreateProductStockIn(c *gin.Context) {
 	var input BatchCreateProductStockInInput
 	if err := c.ShouldBindJSON(&input); err != nil {

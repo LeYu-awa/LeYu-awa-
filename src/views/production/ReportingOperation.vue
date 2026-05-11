@@ -246,13 +246,13 @@ const submitReport = () => {
   let planDate = ''
   if (completed < remaining) {
     if (reportForm.dateOption === 'today') {
-      planDate = new Date().toISOString().split('T')[0]
+      planDate = new Date().toISOString().split('T')[0] || ''
     } else if (reportForm.dateOption === 'tomorrow') {
       const tomorrow = new Date()
       tomorrow.setDate(tomorrow.getDate() + 1)
-      planDate = tomorrow.toISOString().split('T')[0]
+      planDate = tomorrow.toISOString().split('T')[0] || ''
     } else {
-      planDate = reportForm.customDate || new Date().toISOString().split('T')[0]
+      planDate = reportForm.customDate || new Date().toISOString().split('T')[0] || ''
     }
   }
 

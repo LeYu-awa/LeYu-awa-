@@ -4,10 +4,25 @@
       <div class="page-title-container">
         <div class="page-title">工艺路线配置</div>
         <div class="header-actions">
-          <el-input v-model="currentProcessCode" placeholder="输入工艺编码" style="width: 220px; margin-right: 10px;" />
-          <el-button type="primary" @click="handleLoad">加载</el-button>
-          <el-button type="warning" plain class="ml-10" @click="openCopyDialog">引用另存</el-button>
-          <el-button type="success" class="ml-10" @click="handleSave">保存</el-button>
+          <div class="route-actions-main">
+            <el-input v-model="currentProcessCode" placeholder="输入工艺编码" class="process-code-input" />
+            <el-button type="primary" @click="handleLoad">加载</el-button>
+            <el-button type="warning" plain @click="openCopyDialog">引用另存</el-button>
+            <el-button type="success" @click="handleSave">保存</el-button>
+          </div>
+          <div class="route-actions-import">
+            <el-upload
+              ref="importUploadRef"
+              class="excel-import-upload"
+              accept=".xlsx,.xls"
+              :auto-upload="false"
+              :show-file-list="false"
+              :on-change="handleImportFileChange"
+            >
+              <el-button type="primary" plain :loading="importing">Excel批量导入</el-button>
+            </el-upload>
+            <el-button plain @click="downloadImportTemplate">下载模板</el-button>
+          </div>
         </div>
       </div>
       <el-divider />
@@ -115,11 +130,16 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
+import type { UploadInstance, UploadRawFile } from 'element-plus'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import ExcelJS from 'exceljs'
+import { saveAs } from 'file-saver'
 import { processCatalogList, processCatalogCreate, processCatalogUpdate, processCatalogDelete } from '@/api/processCatalog'
-import { processStepsList, processStepsSave, processStepsCopy } from '@/api/processRoute'
+import { processStepsBatchImport, processStepsList, processStepsSave, processStepsCopy } from '@/api/processRoute'
 
 const currentProcessCode = ref('')
+const importUploadRef = ref<UploadInstance>()
+const importing = ref(false)
 const stepList = ref<Array<{ stepNo: number; stepName: string; stepGroup: string }>>([])
 const addDialogVisible = ref(false)
 const addForm = reactive<{ stepNo: number; stepName: string; stepGroup: string }>({
@@ -205,6 +225,92 @@ const handleSave = async () => {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
+  }
+}
+
+const downloadImportTemplate = async () => {
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('工艺路线模板')
+  sheet.columns = [
+    { header: '工艺编码', key: 'process_code', width: 18 },
+    { header: '工序序号', key: 'sequence', width: 12 },
+    { header: '工序名称', key: 'step_name', width: 20 },
+    { header: '工序组', key: 'step_group', width: 20 }
+  ]
+  sheet.addRows([
+    { process_code: 'GY-001', sequence: 1, step_name: '开料', step_group: '开料组' },
+    { process_code: 'GY-001', sequence: 2, step_name: '研磨', step_group: '研磨组' },
+    { process_code: 'GY-001', sequence: 3, step_name: '抛光', step_group: '抛光组' }
+  ])
+  sheet.getRow(1).font = { bold: true }
+  const buffer = await workbook.xlsx.writeBuffer()
+  saveAs(new Blob([buffer]), '工艺路线导入模板.xlsx')
+}
+
+const normalizeImportedRows = (rows: Array<Record<string, any>>) => {
+  return rows
+    .map(row => ({
+      process_code: String(row['工艺编码'] || row['process_code'] || '').trim(),
+      sequence: Number(row['工序序号'] || row['sequence'] || 0),
+      step_name: String(row['工序名称'] || row['step_name'] || '').trim(),
+      step_group: String(row['工序组'] || row['step_group'] || '').trim()
+    }))
+    .filter(item => item.process_code && item.sequence > 0 && item.step_name && item.step_group)
+}
+
+const handleImportFileChange = async (uploadFile: any) => {
+  const rawFile = uploadFile?.raw as UploadRawFile | undefined
+  if (!rawFile) return
+
+  importing.value = true
+  try {
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await rawFile.arrayBuffer())
+    const sheet = workbook.worksheets[0]
+    if (!sheet) {
+      ElMessage.warning('Excel 中未找到工作表')
+      return
+    }
+
+    const headers = sheet.getRow(1).values as Array<string | undefined>
+    const dataRows: Array<Record<string, any>> = []
+    sheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return
+      const record: Record<string, any> = {}
+      row.eachCell((cell, colNumber) => {
+        const header = String(headers[colNumber] || '').trim()
+        if (header) {
+          record[header] = cell.text || cell.value || ''
+        }
+      })
+      dataRows.push(record)
+    })
+
+    const payload = normalizeImportedRows(dataRows)
+    if (!payload.length) {
+      ElMessage.warning('未解析到有效的工艺路线数据')
+      return
+    }
+
+    const processCount = new Set(payload.map(item => item.process_code)).size
+    await ElMessageBox.confirm(`确认导入 ${processCount} 个工艺编码、${payload.length} 条工序吗？同一工艺编码将覆盖原路线。`, '批量导入', { type: 'warning' })
+    const res = await processStepsBatchImport({ items: payload })
+    if (res.code === 200) {
+      ElMessage.success(`导入成功 ${res.data?.process_count || processCount} 个工艺编码、${res.data?.route_count || payload.length} 条工序`)
+      await loadCatalog()
+      if (currentProcessCode.value && payload.some(item => item.process_code === currentProcessCode.value)) {
+        await handleLoad()
+      }
+    } else {
+      ElMessage.error(res.message || '导入失败')
+    }
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(error?.message || '导入失败')
+    }
+  } finally {
+    importing.value = false
+    importUploadRef.value?.clearFiles()
   }
 }
 
@@ -376,7 +482,54 @@ const ensureGroupOption = (g: string) => {
 .process-route-config {
   padding: 20px;
 }
-.ml-10 {
-  margin-left: 10px;
+
+.page-title-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.route-actions-main,
+.route-actions-import {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.route-actions-main {
+  padding-right: 16px;
+  border-right: 1px solid var(--el-border-color-lighter);
+}
+
+.process-code-input {
+  width: 220px;
+}
+
+.excel-import-upload {
+  display: inline-flex;
+}
+
+@media (max-width: 900px) {
+  .page-title-container {
+    align-items: flex-start;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .route-actions-main {
+    border-right: none;
+    padding-right: 0;
+  }
 }
 </style>

@@ -91,6 +91,9 @@
             <el-icon class="trigger" @click="handleToggle">
               <component :is="isCollapse && !isMobile ? Expand : Fold" />
             </el-icon>
+            <el-breadcrumb v-if="!isMobile && breadcrumbs.length" class="header-breadcrumb" :separator-icon="ArrowRight">
+              <el-breadcrumb-item v-for="item in breadcrumbs" :key="item">{{ item }}</el-breadcrumb-item>
+            </el-breadcrumb>
           </div>
           <div class="header-title">{{ isMobile ? '铜陵智芯' : '铜陵智芯半导体' }}</div>
           <el-dropdown @command="handleCommand" class="user-dropdown">
@@ -124,7 +127,8 @@ import { storeToRefs } from 'pinia'
 import {
   Expand,
   Fold,
-  UserFilled
+  UserFilled,
+  ArrowRight
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
@@ -148,7 +152,7 @@ const menuColorClassMap: Record<string, string> = {
   '系统管理': 'color-system'
 }
 
-const getIconClass = (title: string) => menuColorClassMap[title] || ''
+const getIconClass = (title: unknown) => menuColorClassMap[String(title || '')] || ''
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -201,6 +205,12 @@ const userRole = computed(() => {
 })
 
 const activeMenu = computed(() => route.path)
+
+const breadcrumbs = computed(() => {
+  const parentTitle = route.meta.parentTitle as string | undefined
+  const currentTitle = route.meta.title as string | undefined
+  return [parentTitle, currentTitle].filter(Boolean) as string[]
+})
 
 // 菜单过滤逻辑
 const filteredMenus = computed(() => {
@@ -352,41 +362,26 @@ const handleCommand = (command: string) => {
   white-space: nowrap;
   box-sizing: border-box;
   flex-shrink: 0;
-  background: linear-gradient(135deg, rgba(30, 42, 58, 0.9) 0%, rgba(23, 32, 48, 0.95) 100%);
-  position: relative;
-}
-
-.logo::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 20%;
-  right: 20%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(100, 150, 200, 0.4), transparent);
+  background: #1e2a3a;
 }
 
 .logo img {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
-  filter: brightness(1.3) drop-shadow(0 2px 8px rgba(100, 150, 200, 0.3));
-  transition: transform 0.3s ease;
+  filter: none;
+  transition: transform 0.25s ease;
 }
 
 .logo:hover img {
-  transform: scale(1.05);
+  transform: scale(1.03);
 }
 
 .logo span {
-  background: linear-gradient(135deg, #ffffff 0%, #a0c4ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #eef4f8;
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 3px;
-  text-shadow: 0 2px 10px rgba(100, 150, 200, 0.3);
+  letter-spacing: 2px;
 }
 
 .el-menu {
@@ -453,8 +448,9 @@ const handleCommand = (command: string) => {
 
 /* Header */
 .el-header {
-  background-color: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: #ffffff;
+  border-bottom: 1px solid #e8eef5;
+  box-shadow: 0 2px 10px rgba(30, 42, 58, 0.05);
   height: 64px;
   display: flex;
   align-items: center;
@@ -464,33 +460,76 @@ const handleCommand = (command: string) => {
 
 .header-content {
   width: 100%;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) auto minmax(220px, 1fr);
   align-items: center;
+  gap: 20px;
 }
 
 .header-left {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .trigger {
+  width: 36px;
+  height: 36px;
   font-size: 18px;
   cursor: pointer;
-  transition: color 0.3s;
-  margin-right: 20px;
+  transition: all 0.25s ease;
+  margin-right: 16px;
+  border-radius: 10px;
+  color: #50799e;
+  background-color: #f4f8fb;
 }
 
 .trigger:hover {
-  color: #50799e;
+  color: #ffffff;
+  background-color: #50799e;
+}
+
+.header-breadcrumb {
+  min-width: 0;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #233448 0%, #1e2a3a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(30, 42, 58, 0.12);
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__item) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__inner) {
+  color: #b8c6d4;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__separator) {
+  color: #7890a6;
+  margin: 0 8px;
 }
 
 .header-title {
-  color: #50799e;
-  font-weight: bold;
-  font-size: 20px;
-  flex: 1;
+  color: #2f4052;
+  font-weight: 700;
+  font-size: 19px;
   text-align: center;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.user-dropdown {
+  justify-self: end;
 }
 
 .el-main {
@@ -510,13 +549,17 @@ const handleCommand = (command: string) => {
   cursor: pointer;
   display: flex;
   align-items: center;
-  padding: 0 10px;
-  height: 100%;
-  transition: all 0.3s;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: #f7fafc;
+  border: 1px solid #e6edf3;
+  transition: all 0.25s ease;
 }
 
 .el-dropdown-link:hover {
-  background-color: #f0f2f5;
+  background-color: #eef5fa;
+  border-color: #d7e5f0;
 }
 
 .user-avatar {
@@ -526,14 +569,22 @@ const handleCommand = (command: string) => {
 
 .username {
   font-size: 14px;
-  color: #606266;
+  color: #2f4052;
   margin-right: 4px;
+  font-weight: 600;
 }
 
 /* 移动端样式适配 */
 @media screen and (max-width: 768px) {
+  .header-content {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
   .header-title {
     font-size: 16px;
+    flex: 1;
   }
   
   .trigger {
