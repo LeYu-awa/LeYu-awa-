@@ -28,11 +28,16 @@ components.d.ts
 
 # Build outputs
 backend/erp
+backend/main.exe
+backend/main.exe~
+.run/
 .runtime/
 tmp/mariadb/
 tmp/run/
 backend/tmp_backend_stdout.log
 backend/tmp_backend_stderr.log
+.runlogs/
+.npm-cache/
 
 # Other projects
 django/
