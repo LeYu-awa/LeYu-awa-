@@ -54,12 +54,12 @@
             </el-col>
             <el-col :span="8">
               <el-form-item label="客户名称">
-                <el-input v-model="orderForm.customerName" />
+                <el-input v-model="orderForm.customerName" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="采购单号">
-                <el-input v-model="orderForm.purchaseOrderNo" />
+                <el-input v-model="orderForm.purchaseOrderNo" readonly />
               </el-form-item>
             </el-col>
           </el-row>
@@ -67,23 +67,17 @@
           <el-row :gutter="20">
             <el-col :span="8">
               <el-form-item label="产品名称">
-                <QuickCreateSelect
-                  v-model="orderForm.productName"
-                  :options="productSelectOptions"
-                  placeholder="选择或输入产品名称"
-                  add-dialog-title="新增产品名称"
-                  add-dialog-message="请输入产品名称"
-                />
+                <el-input v-model="orderForm.productName" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="产品规格">
-                <el-input v-model="orderForm.productSpec" />
+                <el-input v-model="orderForm.productSpec" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="8">
               <el-form-item label="客户物料号">
-                <el-input v-model="orderForm.customerMaterialNo" />
+                <el-input v-model="orderForm.customerMaterialNo" readonly />
               </el-form-item>
             </el-col>
           </el-row>
@@ -91,17 +85,17 @@
           <el-row :gutter="20">
             <el-col :span="8">
               <el-form-item label="品质要求">
-                <el-input v-model="orderForm.qualityRequirement" />
+                <el-input v-model="orderForm.qualityRequirement" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="5">
               <el-form-item label="开始日期">
-                <el-date-picker v-model="orderForm.startDate" type="date" placeholder="选择开始日期" style="width: 100%" />
+                <el-date-picker v-model="orderForm.startDate" type="date" placeholder="选择开始日期" style="width: 100%" readonly disabled />
               </el-form-item>
             </el-col>
             <el-col :span="5">
               <el-form-item label="交期">
-                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择交期" style="width: 100%" />
+                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择交期" style="width: 100%" readonly disabled />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -114,17 +108,17 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="订单数量">
-                <el-input v-model.number="orderForm.orderQuantity" type="number" @input="calculatePlanInput" />
+                <el-input v-model.number="orderForm.orderQuantity" type="number" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="6">
               <el-form-item label="良率(%)">
-                <el-input v-model.number="orderForm.yieldRate" type="number" @input="calculatePlanInput" />
+                <el-input v-model.number="orderForm.yieldRate" type="number" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="6">
               <el-form-item label="单价">
-                <el-input v-model="orderForm.price" />
+                <el-input v-model="orderForm.price" readonly />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -812,17 +806,18 @@ async function loadEquipmentCatalog() {
 function fillOrderForm(order: any) {
   orderForm.productionOrderNo = order?.production_no || ''
   orderForm.customerName = order?.customer_name || order?.customer?.customer_name || ''
-  orderForm.purchaseOrderNo = order?.order_no || ''
-  orderForm.customerMaterialNo = ''
+  orderForm.purchaseOrderNo = order?.customer_order_no || order?.order_no || ''
+  orderForm.customerMaterialNo = order?.customer_material_no || order?.customerMaterialNo || ''
   orderForm.productName = order?.product_name || ''
   orderForm.productSpec = order?.specification || ''
-  orderForm.qualityRequirement = ''
+  orderForm.qualityRequirement = order?.quality_requirement || order?.qualityRequirement || ''
   orderForm.orderQuantity = order?.quantity || 0
-  orderForm.price = ''
+  orderForm.price = order?.price != null ? String(order.price) : ''
   orderForm.startDate = order?.start_date ? String(order.start_date).slice(0, 10) : ''
   orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
   orderForm.processCode =
     order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
+  orderForm.yieldRate = Number(order?.yield_rate || order?.yieldRate || 85)
   orderForm.planQuantity = order?.quantity || 0
   orderForm.pendingQuantity = Math.max((order?.quantity || 0) - (order?.completed_quantity || 0), 0)
   orderForm.scheduledQuantity = (order?.quantity || 0) - orderForm.pendingQuantity

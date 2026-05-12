@@ -11,13 +11,8 @@ func Cors() gin.HandlerFunc {
 		method := c.Request.Method
 		origin := c.Request.Header.Get("Origin")
 
-		// 允许的源列表
-		allowedOrigins := map[string]bool{
-			"http://localhost:5173": true,
-			"http://localhost:8081": true,
-		}
-
-		if allowedOrigins[origin] {
+		// 开发环境直接回显来源，避免 localhost / 127.0.0.1 切换导致预检失败
+		if origin != "" {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE, UPDATE")
 			c.Header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization")

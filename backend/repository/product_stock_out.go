@@ -101,6 +101,34 @@ func (r *ProductStockOutRepository) GetAvailableStock(specification, materialNam
 	return stockIns, err
 }
 
+func (r *ProductStockOutRepository) SumOutQuantityByStockInIDs(stockInIDs []int) (map[int]int, error) {
+	result := make(map[int]int)
+	if len(stockInIDs) == 0 {
+		return result, nil
+	}
+
+	type stockOutAggregate struct {
+		StockInID   int `gorm:"column:stock_in_id"`
+		OutQuantity int `gorm:"column:out_quantity"`
+	}
+
+	var rows []stockOutAggregate
+	err := r.DB.Model(&models.ProductStockOut{}).
+		Select("stock_in_id, COALESCE(SUM(out_quantity), 0) AS out_quantity").
+		Where("stock_in_id IN ?", stockInIDs).
+		Group("stock_in_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	for _, row := range rows {
+		result[row.StockInID] = row.OutQuantity
+	}
+
+	return result, nil
+}
+
 func (r *ProductStockOutRepository) CreateReturn(stockReturn *models.ProductStockReturn) error {
 	return r.DB.Create(stockReturn).Error
 }

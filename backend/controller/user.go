@@ -117,10 +117,10 @@ func RegisterUser(c *gin.Context) {
 		TeamID:   input.TeamID,
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "??????: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "注册失败: " + err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "??????", "data": user})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "注册成功", "data": user})
 }
 
 // @Summary 更新用户

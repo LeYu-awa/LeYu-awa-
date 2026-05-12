@@ -476,7 +476,7 @@ func ensureDefaultAdmin(adminRoleID int) error {
 }
 
 func ensureDefaultRegisterTeams() error {
-	teamNames := []string{"???", "???"}
+	teamNames := []string{"生产一部", "质检部"}
 	for _, teamName := range teamNames {
 		var team models.Team
 		err := global.DB.Where("team_name = ?", teamName).First(&team).Error

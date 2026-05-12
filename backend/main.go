@@ -20,17 +20,21 @@ import (
 func main() {
 	fmt.Println("Starting ERP Backend...")
 	v := core.InitViper()
+	fmt.Println("Viper initialized")
 	var cfg config.Config
 	if err := v.Unmarshal(&cfg); err != nil {
 		panic(fmt.Errorf("failed to unmarshal config: %w", err))
 	}
+	fmt.Println("Config unmarshaled")
 	global.Cfg = &cfg
 
 	global.Log = core.InitZap(&cfg.Log)
+	fmt.Println("Logger initialized")
 	defer global.Log.Sync()
 
 	db := core.InitDB(&cfg.Database)
 	_ = db
+	fmt.Println("Database initialized")
 	// AutoMigrate is called inside InitDB now
 
 	userRepo := repository.NewUserRepository(global.DB)

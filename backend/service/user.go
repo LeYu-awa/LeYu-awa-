@@ -168,15 +168,15 @@ func (s *UserService) ChangePassword(input ChangePasswordInput) error {
 func (s *UserService) ResolveRegisterIdentity(module string) (uint, *int, error) {
 	normalized := strings.TrimSpace(strings.ToLower(module))
 	var roleName string
-	var teamName string
+	var teamNames []string
 
 	switch normalized {
 	case "production":
 		roleName = "production"
-		teamName = "???"
+		teamNames = []string{"生产一部", "???"}
 	case "quality":
 		roleName = "quality"
-		teamName = "???"
+		teamNames = []string{"质检部", "???"}
 	default:
 		return 0, nil, errors.New("module must be production or quality")
 	}
@@ -187,12 +187,23 @@ func (s *UserService) ResolveRegisterIdentity(module string) (uint, *int, error)
 	}
 
 	var team models.Team
-	if err := s.repo.DB.Where("team_name = ?", teamName).First(&team).Error; err != nil {
-		return 0, nil, err
+	var lastErr error
+	for _, teamName := range teamNames {
+		if err := s.repo.DB.Where("team_name = ?", teamName).First(&team).Error; err == nil {
+			teamID := team.TeamID
+			return uint(role.RoleID), &teamID, nil
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, nil, err
+		} else {
+			lastErr = err
+		}
 	}
 
-	teamID := team.TeamID
-	return uint(role.RoleID), &teamID, nil
+	if lastErr != nil {
+		return 0, nil, lastErr
+	}
+
+	return 0, nil, errors.New("default team not found")
 }
 
 func verifyPassword(plainText string, stored string) bool {

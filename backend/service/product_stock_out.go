@@ -84,6 +84,20 @@ func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput
 		return nil, err
 	}
 
+	outQuantityMap, err := s.repo.SumOutQuantityByStockInIDs([]int{stockIn.StockInID})
+	if err != nil {
+		return nil, err
+	}
+
+	usedQuantity := outQuantityMap[stockIn.StockInID]
+	availableQuantity := stockIn.StockInQuantity - usedQuantity
+	if availableQuantity < 0 {
+		availableQuantity = 0
+	}
+	if input.OutQuantity > availableQuantity {
+		return nil, fmt.Errorf("可用库存不足，当前可用库存为%d", availableQuantity)
+	}
+
 	stockOut := &models.ProductStockOut{
 		StockOutNo:      stockOutNo,
 		StockInID:       input.StockInID,
@@ -98,7 +112,7 @@ func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput
 		ProductType:     pickStockOutString(input.ProductType, stockIn.ProductType),
 		Specification:   pickStockOutString(input.Specification, stockIn.Specification),
 		Unit:            pickStockOutString(input.Unit, stockIn.Unit),
-		StockQuantity:   pickStockOutInt(input.StockQuantity, stockIn.StockInQuantity),
+		StockQuantity:   availableQuantity,
 		OutQuantity:     input.OutQuantity,
 		Customer:        input.Customer,
 		Price:           pickStockOutFloat(input.Price, stockIn.Price),
@@ -130,11 +144,13 @@ func (s *ProductStockOutService) ApproveStockOut(id uint, input ApproveStockOutI
 	if input.Approved {
 		stockOut.OutStatus = "approved"
 		stockOut.ApproverID = input.ApproverID
-		stockOut.ApproveTime = time.Now()
+		now := time.Now()
+		stockOut.ApproveTime = &now
 	} else {
 		stockOut.OutStatus = "rejected"
 		stockOut.ApproverID = input.ApproverID
-		stockOut.ApproveTime = time.Now()
+		now := time.Now()
+		stockOut.ApproveTime = &now
 		stockOut.Remark = input.Remark
 	}
 
@@ -253,26 +269,47 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 		return nil, err
 	}
 
-	// 按产品维度汇总库存
+	stockInIDs := make([]int, 0, len(stockIns))
+	for _, si := range stockIns {
+		stockInIDs = append(stockInIDs, si.StockInID)
+	}
+
+	outQuantityMap, err := s.repo.SumOutQuantityByStockInIDs(stockInIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	// 按入库单维度汇总真实可用库存
 	summary := make(map[string]map[string]interface{})
 	for _, si := range stockIns {
-		key := fmt.Sprintf("%d|%s|%s|%s", si.ProductID, si.CustomerCode, si.MaterialName, si.Specification)
+		outQuantity := outQuantityMap[si.StockInID]
+		availableQuantity := si.StockInQuantity - outQuantity
+		if availableQuantity < 0 {
+			availableQuantity = 0
+		}
+
+		key := fmt.Sprintf("%d", si.StockInID)
 		if existing, ok := summary[key]; ok {
-			existing["stock_quantity"] = existing["stock_quantity"].(int) + si.StockInQuantity
-			// 可以在这里累加更多字段，或者取最新记录的属性
+			existing["stock_in_quantity"] = existing["stock_in_quantity"].(int) + si.StockInQuantity
+			existing["out_quantity"] = existing["out_quantity"].(int) + outQuantity
+			existing["stock_quantity"] = existing["stock_quantity"].(int) + availableQuantity
 		} else {
 			summary[key] = map[string]interface{}{
+				"stock_in_date":    si.StockInDate,
 				"stock_in_id":    si.StockInID,
 				"stock_in_no":    si.StockInNo,
 				"customer_code":  si.CustomerCode,
 				"production_no":  si.ProductionNo,
 				"product_id":     si.ProductID,
 				"product_code":   si.ProductCode,
+				"material_code":  "",
 				"material_name":  si.MaterialName,
 				"product_type":   si.ProductType,
 				"specification":  si.Specification,
 				"unit":           si.Unit,
-				"stock_quantity": si.StockInQuantity,
+				"stock_in_quantity": si.StockInQuantity,
+				"out_quantity":   outQuantity,
+				"stock_quantity": availableQuantity,
 				"min_stock":      si.MinStock,
 				"price":          si.Price,
 				"remark":         si.Remark,
@@ -280,12 +317,8 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 		}
 	}
 
-	// 转换为切片返回
 	result := make([]map[string]interface{}, 0, len(summary))
 	for _, v := range summary {
-		// 这里可以进一步扣减已出库数量（如果有 ProductStockOut 记录的话）
-		// 为了简化，目前假设 ProductStockIn 的 StockInQuantity 就是当前可用数
-		// 实际业务中应从 Inventory 表读取或计算 StockIn - StockOut
 		result = append(result, v)
 	}
 

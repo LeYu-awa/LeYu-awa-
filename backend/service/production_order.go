@@ -41,10 +41,15 @@ type CreateProductionOrderInput struct {
 	CustomerID      int                          `json:"customer_id"`
 	CustomerName    string                       `json:"customer_name"`
 	CustomerOrderNo string                       `json:"customer_order_no"`
+	CustomerMaterialNo string                    `json:"customer_material_no"`
 	ProductID       int                          `json:"product_id"`
 	ProductName     string                       `json:"product_name" binding:"required"`
 	Specification   string                       `json:"specification"`
+	QualityRequirement string                    `json:"quality_requirement"`
 	Quantity        int                          `json:"quantity" binding:"required,min=1"`
+	Price           float64                      `json:"price"`
+	YieldRate       float64                      `json:"yield_rate"`
+	StartDate       time.Time                    `json:"start_date"`
 	DeliveryDate    time.Time                    `json:"delivery_date" binding:"required"`
 	BatchDates      []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType     string                       `json:"product_type" binding:"required"`
@@ -64,10 +69,15 @@ type UpdateProductionOrderInput struct {
 	CustomerID      int                          `json:"customer_id"`
 	CustomerName    string                       `json:"customer_name"`
 	CustomerOrderNo string                       `json:"customer_order_no"`
+	CustomerMaterialNo string                    `json:"customer_material_no"`
 	ProductID       int                          `json:"product_id"`
 	ProductName     string                       `json:"product_name"`
 	Specification   string                       `json:"specification"`
+	QualityRequirement string                    `json:"quality_requirement"`
 	Quantity        int                          `json:"quantity"`
+	Price           float64                      `json:"price"`
+	YieldRate       float64                      `json:"yield_rate"`
+	StartDate       time.Time                    `json:"start_date"`
 	DeliveryDate    time.Time                    `json:"delivery_date"`
 	BatchDates      []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType     string                       `json:"product_type"`
@@ -196,15 +206,20 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		OrderNo:           input.OrderNo,
 		ProductionNo:      input.ProductionNo,
 		EntryTime:         time.Now(),
+		StartDate:         optionalTime(input.StartDate),
 		CustomerID:        customer.CustomerID,
 		CustomerName:      customer.CustomerName,
 		CustomerOrderNo:   strings.TrimSpace(input.CustomerOrderNo),
+		CustomerMaterialNo: strings.TrimSpace(input.CustomerMaterialNo),
 		Customer:          customer,
 		ProductID:         product.ProductID,
 		Product:           product,
 		ProductName:       productName,
 		Specification:     specification,
+		QualityRequirement: strings.TrimSpace(input.QualityRequirement),
 		Quantity:          input.Quantity,
+		Price:             input.Price,
+		YieldRate:         input.YieldRate,
 		DeliveryDate:      input.DeliveryDate,
 		ProductType:       productType,
 		ProcessID:         processID,
@@ -262,6 +277,9 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if strings.TrimSpace(input.CustomerOrderNo) != "" {
 		order.CustomerOrderNo = strings.TrimSpace(input.CustomerOrderNo)
 	}
+	if strings.TrimSpace(input.CustomerMaterialNo) != "" {
+		order.CustomerMaterialNo = strings.TrimSpace(input.CustomerMaterialNo)
+	}
 	if input.ProductID > 0 || strings.TrimSpace(input.ProductName) != "" {
 		product, resolveErr := s.resolveProduct(
 			input.ProductID,
@@ -286,8 +304,20 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if input.Specification != "" && strings.TrimSpace(order.Specification) == "" {
 		order.Specification = input.Specification
 	}
+	if strings.TrimSpace(input.QualityRequirement) != "" {
+		order.QualityRequirement = strings.TrimSpace(input.QualityRequirement)
+	}
 	if input.Quantity > 0 {
 		order.Quantity = input.Quantity
+	}
+	if input.Price > 0 {
+		order.Price = input.Price
+	}
+	if input.YieldRate > 0 {
+		order.YieldRate = input.YieldRate
+	}
+	if !input.StartDate.IsZero() {
+		order.StartDate = optionalTime(input.StartDate)
 	}
 	if !input.DeliveryDate.IsZero() {
 		order.DeliveryDate = input.DeliveryDate
@@ -792,6 +822,7 @@ func isSameDay(a, b time.Time) bool {
 	return a.Year() == b.Year() && a.Month() == b.Month() && a.Day() == b.Day()
 }
 
+
 func buildProcessFilter(process, processTypes string) map[string]struct{} {
 	filter := make(map[string]struct{})
 	p := strings.TrimSpace(process)
@@ -821,4 +852,12 @@ func resolveTaskProcessName(task models.ProcessTask) string {
 
 func buildProductionRowKey(date, productionOrderNo, process string) string {
 	return fmt.Sprintf("%s|%s|%s", date, productionOrderNo, process)
+}
+
+func optionalTime(value time.Time) *time.Time {
+	if value.IsZero() {
+		return nil
+	}
+	v := value
+	return &v
 }

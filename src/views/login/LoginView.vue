@@ -88,7 +88,7 @@
           />
         </el-form-item>
         <el-form-item prop="module">
-          <el-select v-model="registerForm.module" placeholder="?????" size="large" style="width: 100%">
+          <el-select v-model="registerForm.module" placeholder="请选择模块" size="large" style="width: 100%">
             <el-option
               v-for="item in registerOptions"
               :key="item.value"
@@ -137,7 +137,10 @@ const loading = ref(false)
 const currentLocale = ref(localStorage.getItem('language') || 'zh-CN')
 const loginMode = ref('admin') // 'admin' | 'user'
 const isRegister = ref(false)
-const registerOptions = [{ label: '???', value: 'production' }, { label: '???', value: 'quality' }] as const
+const registerOptions = [
+  { label: '生产', value: 'production' },
+  { label: '质检', value: 'quality' }
+] as const
 
 const loginForm = reactive({
   username: '',
@@ -172,7 +175,7 @@ const registerRules = reactive<FormRules>({
       trigger: 'blur'
     }
   ],
-  module: [{ required: true, message: '?????', trigger: 'change' }]
+  module: [{ required: true, message: '请选择模块', trigger: 'change' }]
 })
 
 

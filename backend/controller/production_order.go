@@ -24,10 +24,15 @@ type CreateProductionOrderInput struct {
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
 	CustomerOrderNo string                     `json:"customer_order_no"`
+	CustomerMaterialNo string                  `json:"customer_material_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name" binding:"required"`
 	Specification string                       `json:"specification"`
+	QualityRequirement string                  `json:"quality_requirement"`
 	Quantity      int                          `json:"quantity" binding:"required,min=1"`
+	Price         float64                      `json:"price"`
+	YieldRate     float64                      `json:"yield_rate"`
+	StartDate     string                       `json:"start_date"`
 	DeliveryDate  string                       `json:"delivery_date" binding:"required"`
 	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType   string                       `json:"product_type" binding:"required"`
@@ -47,10 +52,15 @@ type UpdateProductionOrderInput struct {
 	CustomerID    int                          `json:"customer_id"`
 	CustomerName  string                       `json:"customer_name"`
 	CustomerOrderNo string                     `json:"customer_order_no"`
+	CustomerMaterialNo string                  `json:"customer_material_no"`
 	ProductID     int                          `json:"product_id"`
 	ProductName   string                       `json:"product_name"`
 	Specification string                       `json:"specification"`
+	QualityRequirement string                  `json:"quality_requirement"`
 	Quantity      int                          `json:"quantity"`
+	Price         float64                      `json:"price"`
+	YieldRate     float64                      `json:"yield_rate"`
+	StartDate     string                       `json:"start_date"`
 	DeliveryDate  string                       `json:"delivery_date"`
 	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType   string                       `json:"product_type"`
@@ -156,16 +166,27 @@ func CreateProductionOrder(c *gin.Context) {
 		return
 	}
 
+	startDate, err := utils.ParseTime(input.StartDate)
+	if input.StartDate != "" && err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid start date format"})
+		return
+	}
+
 	serviceInput := service.CreateProductionOrderInput{
 		OrderNo:       input.OrderNo,
 		ProductionNo:  input.ProductionNo,
 		CustomerID:    input.CustomerID,
 		CustomerName:  input.CustomerName,
 		CustomerOrderNo: input.CustomerOrderNo,
+		CustomerMaterialNo: input.CustomerMaterialNo,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
+		QualityRequirement: input.QualityRequirement,
 		Quantity:      input.Quantity,
+		Price:         input.Price,
+		YieldRate:     input.YieldRate,
+		StartDate:     startDate,
 		DeliveryDate:  deliveryDate,
 		ProductType:   input.ProductType,
 		ProcessID:     input.ProcessID,
@@ -280,13 +301,23 @@ func UpdateProductionOrder(c *gin.Context) {
 		CustomerID:    input.CustomerID,
 		CustomerName:  input.CustomerName,
 		CustomerOrderNo: input.CustomerOrderNo,
+		CustomerMaterialNo: input.CustomerMaterialNo,
 		ProductID:     input.ProductID,
 		ProductName:   input.ProductName,
 		Specification: input.Specification,
+		QualityRequirement: input.QualityRequirement,
 		Quantity:      input.Quantity,
+		Price:         input.Price,
+		YieldRate:     input.YieldRate,
 		ProductType:   input.ProductType,
 		ProcessID:     input.ProcessID,
 		Remark:        input.Remark,
+	}
+
+	if input.StartDate != "" {
+		if t, err := utils.ParseTime(input.StartDate); err == nil {
+			serviceInput.StartDate = t
+		}
 	}
 
 	if input.DeliveryDate != "" {

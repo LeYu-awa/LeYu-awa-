@@ -45,6 +45,11 @@
                 <el-input v-model="orderForm.specification" placeholder="请输入规格型号" />
               </el-form-item>
             </el-col>
+            <el-col :span="12">
+              <el-form-item label="客户物料号">
+                <el-input v-model="orderForm.customerMaterialNo" placeholder="请输入客户物料号" />
+              </el-form-item>
+            </el-col>
           </el-row>
           <el-row :gutter="100">
             <el-col :span="12">
@@ -74,6 +79,19 @@
             <el-col :span="12">
               <el-form-item label="单价">
                 <el-input v-model.number="orderForm.unitPrice" type="number" placeholder="自动引用客户价格，可手动修改" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="良率(%)">
+                <el-input v-model.number="orderForm.yieldRate" type="number" placeholder="默认 85" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-row :gutter="100">
+            <el-col :span="12">
+              <el-form-item label="品质要求">
+                <el-input v-model="orderForm.qualityRequirement" type="textarea" :rows="3" placeholder="请输入品质要求" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -264,12 +282,15 @@ interface OrderForm {
   orderNo: string
   customerId: number | string | undefined
   customerOrderNo: string
+  customerMaterialNo: string
   productId: number | undefined
   productName: string
   specification: string
   productType: string
   processId: string
   unitPrice?: number | undefined
+  yieldRate?: number | undefined
+  qualityRequirement: string
   quantity: number | undefined
   startDate: string
   batchDates: string[]
@@ -280,12 +301,15 @@ const orderForm = reactive<OrderForm>({
   orderNo: '',
   customerId: undefined,
   customerOrderNo: '',
+  customerMaterialNo: '',
   productId: undefined,
   productName: '',
   specification: '',
   productType: 'double_polished',
   processId: '',
   unitPrice: undefined,
+  yieldRate: 85,
+  qualityRequirement: '',
   quantity: undefined,
   startDate: '',
   batchDates: ['']
@@ -383,10 +407,14 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           customer_id: typeof orderForm.customerId === 'number' ? orderForm.customerId : 0,
           customer_name: customerName,
           customer_order_no: orderForm.customerOrderNo,
+          customer_material_no: orderForm.customerMaterialNo,
           product_id: orderForm.productId || 0,
           product_name: orderForm.productName,
           specification: orderForm.specification,
+          quality_requirement: orderForm.qualityRequirement,
           quantity: orderForm.quantity || 1,
+          price: Number(orderForm.unitPrice || 0),
+          yield_rate: Number(orderForm.yieldRate || 85),
           start_date: orderForm.startDate || dayjs().format('YYYY-MM-DD'),
           delivery_date: orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
           product_type: orderForm.productType,
@@ -428,6 +456,9 @@ const resetForm = (formEl: FormInstance | undefined) => {
   orderForm.startDate = ''
   orderForm.customerId = undefined
   orderForm.customerOrderNo = ''
+  orderForm.customerMaterialNo = ''
+  orderForm.yieldRate = 85
+  orderForm.qualityRequirement = ''
   orderForm.productId = undefined
 }
 const queryForm = reactive({
