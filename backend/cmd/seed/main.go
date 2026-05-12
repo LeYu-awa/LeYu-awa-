@@ -12,7 +12,7 @@ import (
 
 func main() {
 	fmt.Println("Starting to generate test data...")
-	
+
 	// 初始化配置和数据库连接
 	v := core.InitViper()
 	var cfg config.Config
@@ -69,18 +69,34 @@ func main() {
 	}
 	fmt.Printf("✓ 成功确保存在 %d 个测试产品\n", len(products))
 
-	// 3. 创建客户单价表
+	// 3. 创建客户价格表册和客户单价
 	var countPrices int
 	for _, c := range customers {
+		var sheet models.CustomerPriceSheet
+		err := db.Where("customer_id = ? AND is_default = ?", c.CustomerID, true).First(&sheet).Error
+		if err != nil {
+			sheet = models.CustomerPriceSheet{
+				CustomerID: c.CustomerID,
+				SheetName:  c.CustomerName + "默认价格表",
+				SheetCode:  c.CustomerCode + "-DEFAULT",
+				Remark:     "测试生成默认价格表",
+				IsDefault:  true,
+			}
+			db.Create(&sheet)
+		}
+
 		for _, p := range products {
 			var existing models.CustomerPrice
-			err := db.Where("customer_id = ? AND product_name = ? AND specification = ?", c.CustomerID, p.ProductName, p.Specification).First(&existing).Error
+			err := db.Where("customer_id = ? AND sheet_id = ? AND product_id = ?", c.CustomerID, sheet.SheetID, p.ProductID).First(&existing).Error
 			if err != nil {
-				price := float64(10 + rand.Intn(90)) + float64(rand.Intn(100))/100.0 // 10.00 ~ 99.99
+				price := float64(10+rand.Intn(90)) + float64(rand.Intn(100))/100.0
 				cp := models.CustomerPrice{
+					SheetID:       sheet.SheetID,
 					CustomerID:    c.CustomerID,
 					CustomerName:  c.CustomerName,
 					CustomerCode:  c.CustomerCode,
+					ProductID:     p.ProductID,
+					ProductCode:   p.ProductCode,
 					ProductName:   p.ProductName,
 					Specification: p.Specification,
 					UnitPrice:     price,
@@ -90,6 +106,10 @@ func main() {
 				countPrices++
 			}
 		}
+
+		var sheetPriceCount int64
+		db.Model(&models.CustomerPrice{}).Where("sheet_id = ?", sheet.SheetID).Count(&sheetPriceCount)
+		db.Model(&models.CustomerPriceSheet{}).Where("sheet_id = ?", sheet.SheetID).Update("price_count", sheetPriceCount)
 	}
 	if countPrices > 0 {
 		fmt.Printf("✓ 成功新增 %d 条客户单价记录\n", countPrices)
@@ -102,7 +122,7 @@ func main() {
 	for i := 1; i <= 5; i++ {
 		customer := customers[rand.Intn(len(customers))]
 		orderNo := fmt.Sprintf("SO-%s-%04d", time.Now().Format("20060102"), rand.Intn(10000)+1000)
-		
+
 		var existing models.Order
 		err := db.Where("order_no = ?", orderNo).First(&existing).Error
 		if err != nil {
@@ -113,12 +133,12 @@ func main() {
 				DeliveryDate: time.Now().AddDate(0, 0, rand.Intn(30)+5),
 				OrderStatus:  "pending",
 			}
-			
+
 			// 随机添加 1-3 个订单项
 			numItems := rand.Intn(3) + 1
 			for j := 0; j < numItems; j++ {
 				product := products[rand.Intn(len(products))]
-				
+
 				// 查找对应的单价
 				var cp models.CustomerPrice
 				db.Where("customer_id = ? AND product_name = ? AND specification = ?", customer.CustomerID, product.ProductName, product.Specification).First(&cp)
@@ -148,10 +168,10 @@ func main() {
 	for i := 1; i <= 5; i++ {
 		customer := customers[rand.Intn(len(customers))]
 		product := products[rand.Intn(len(products))]
-		
+
 		prodNo := fmt.Sprintf("PO-%s-%04d", time.Now().Format("20060102"), rand.Intn(10000)+1000)
 		orderNo := fmt.Sprintf("SO-%s-%04d", time.Now().Format("20060102"), rand.Intn(10000)+1000)
-		
+
 		var existing models.ProductionOrder
 		err := db.Where("production_no = ?", prodNo).First(&existing).Error
 		if err != nil {

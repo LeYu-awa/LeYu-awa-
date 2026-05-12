@@ -111,6 +111,9 @@ func main() {
 	controller.InitSalesStatementService(salesStatementRepo)
 
 	customerPriceRepo := repository.NewCustomerPriceRepository(global.DB)
+	if err := customerPriceRepo.BackfillSheetIDs(); err != nil {
+		panic(fmt.Errorf("failed to backfill customer price sheets: %w", err))
+	}
 	controller.InitCustomerPriceService(customerPriceRepo)
 
 	supplierRepo := repository.NewSupplierRepository(global.DB)

@@ -388,14 +388,15 @@ const handleCommand = (command: string) => {
 }
 
 :deep(.el-menu-item), :deep(.el-sub-menu__title) {
-  height: 42px;
-  line-height: 42px;
+  height: 46px;
+  line-height: 46px;
   color: #b0bec5;
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: 600;
   margin: 2px 8px;
   border-radius: 8px;
   transition: all 0.25s ease;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.4px;
 }
 
 :deep(.el-menu-item.is-active) {
@@ -424,9 +425,10 @@ const handleCommand = (command: string) => {
 }
 
 :deep(.el-sub-menu .el-menu-item) {
-  height: 38px;
-  line-height: 38px;
-  font-size: 13px;
+  height: 42px;
+  line-height: 42px;
+  font-size: 15px;
+  font-weight: 600;
   padding-left: 48px !important;
 }
 
