@@ -61,6 +61,10 @@ func (s *ProductService) GetProductByID(id uint) (*models.Product, error) {
 	return s.repo.FindByID(id)
 }
 
+func (s *ProductService) GetProductByCode(code string) (*models.Product, error) {
+	return s.repo.FindByCode(code)
+}
+
 func (s *ProductService) CreateProduct(input CreateProductInput) (*models.Product, error) {
 	productName := strings.TrimSpace(input.ProductName)
 	if productName == "" {

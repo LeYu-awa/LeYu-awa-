@@ -16,6 +16,46 @@ export function customerPriceCreate(data: any) {
   })
 }
 
+export function customerPriceImport(data: any) {
+  return request({
+    url: '/api/customer_price/import',
+    method: 'post',
+    data
+  })
+}
+
+export function customerPriceSheetList(params?: any) {
+  return request({
+    url: '/api/customer_price/sheets',
+    method: 'get',
+    params
+  })
+}
+
+export function customerPriceSheetCreate(data: any) {
+  return request({
+    url: '/api/customer_price/sheets',
+    method: 'post',
+    data
+  })
+}
+
+export function customerPriceBatchUpdate(data: any) {
+  return request({
+    url: '/api/customer_price/batch',
+    method: 'put',
+    data
+  })
+}
+
+export function customerPriceBatchDelete(data: any) {
+  return request({
+    url: '/api/customer_price/batch',
+    method: 'delete',
+    data
+  })
+}
+
 export function customerPriceUpdate(id: number, data: any) {
   return request({
     url: `/api/customer_price/${id}`,

@@ -366,7 +366,12 @@ func InitRoutes(r *gin.Engine) {
 	customerPriceGroup.Use(middleware.JWTAuth())
 	{
 		customerPriceGroup.GET("", controller.ListCustomerPrices)
+		customerPriceGroup.GET("/sheets", controller.ListCustomerPriceSheets)
+		customerPriceGroup.POST("/sheets", controller.CreateCustomerPriceSheet)
 		customerPriceGroup.POST("", controller.CreateCustomerPrice)
+		customerPriceGroup.POST("/import", controller.ImportCustomerPrices)
+		customerPriceGroup.PUT("/batch", controller.BatchUpdateCustomerPrices)
+		customerPriceGroup.DELETE("/batch", controller.BatchDeleteCustomerPrices)
 		customerPriceGroup.PUT("/:id", controller.UpdateCustomerPrice)
 		customerPriceGroup.DELETE("/:id", controller.DeleteCustomerPrice)
 	}

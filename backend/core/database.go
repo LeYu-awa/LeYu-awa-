@@ -161,6 +161,7 @@ func AutoMigrate() {
 		&models.MaterialInbound{},
 		&models.MaterialOutbound{},
 		&models.SalesStatementItem{},
+		&models.CustomerPriceSheet{},
 		&models.CustomerPrice{},
 		&models.Equipment{},
 		&models.UserRole{},
