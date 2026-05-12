@@ -17,6 +17,10 @@ type ProductionOrderListOptions struct {
 	OrderNo      string
 	ProductionNo string
 	CustomerName string
+	ProductName  string
+	Status       string
+	StartDate    *time.Time
+	EndDate      *time.Time
 }
 
 func NewProductionOrderRepository(db *gorm.DB) *ProductionOrderRepository {
@@ -160,6 +164,18 @@ func (r *ProductionOrderRepository) applyListFilters(query *gorm.DB, options Pro
 	}
 	if keyword := strings.TrimSpace(options.CustomerName); keyword != "" {
 		query = query.Where("customer_name LIKE ?", "%"+keyword+"%")
+	}
+	if keyword := strings.TrimSpace(options.ProductName); keyword != "" {
+		query = query.Where("product_name LIKE ?", "%"+keyword+"%")
+	}
+	if keyword := strings.TrimSpace(options.Status); keyword != "" {
+		query = query.Where("order_status = ?", keyword)
+	}
+	if options.StartDate != nil {
+		query = query.Where("entry_time >= ?", *options.StartDate)
+	}
+	if options.EndDate != nil {
+		query = query.Where("entry_time <= ?", *options.EndDate)
 	}
 	return query
 }

@@ -97,6 +97,19 @@ func ListProductionOrders(c *gin.Context) {
 	if customerName == "" {
 		customerName = strings.TrimSpace(c.Query("customerName"))
 	}
+	productName := strings.TrimSpace(c.Query("product_name"))
+	if productName == "" {
+		productName = strings.TrimSpace(c.Query("productName"))
+	}
+	status := strings.TrimSpace(c.Query("status"))
+	startDate := strings.TrimSpace(c.Query("start_date"))
+	if startDate == "" {
+		startDate = strings.TrimSpace(c.Query("startDate"))
+	}
+	endDate := strings.TrimSpace(c.Query("end_date"))
+	if endDate == "" {
+		endDate = strings.TrimSpace(c.Query("endDate"))
+	}
 
 	orders, total, err := productionOrderService.ListOrders(service.OrderListQuery{
 		Page:         page,
@@ -104,6 +117,10 @@ func ListProductionOrders(c *gin.Context) {
 		OrderNo:      orderNo,
 		ProductionNo: productionNo,
 		CustomerName: customerName,
+		ProductName:  productName,
+		Status:       status,
+		StartDate:    startDate,
+		EndDate:      endDate,
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})

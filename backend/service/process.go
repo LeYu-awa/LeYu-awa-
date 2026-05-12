@@ -119,14 +119,35 @@ type ProcessVO struct {
 	ParamValues               []ProcessParamValueDTO    `json:"param_values"`
 }
 
-func (s *ProcessService) ListProcess(name, productType string) ([]ProcessVO, error) {
-	processes, err := s.repo.FindAll(name, productType)
+type ProcessListQuery struct {
+	Name          string `form:"name"`
+	ProcessCode   string `form:"process_code"`
+	MaterialCode  string `form:"material_code"`
+	ProductType   string `form:"product_type"`
+	Customer      string `form:"customer"`
+	Specification string `form:"specification"`
+}
+
+func (s *ProcessService) ListProcess(query ProcessListQuery) ([]ProcessVO, error) {
+	processes, err := s.repo.FindAll(query.Name, query.ProductType)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]ProcessVO, 0, len(processes))
 	for _, process := range processes {
 		vo := s.toVO(process)
+		if query.ProcessCode != "" && !strings.Contains(vo.ProcessCode, strings.TrimSpace(query.ProcessCode)) {
+			continue
+		}
+		if query.MaterialCode != "" && !strings.Contains(vo.MaterialCode, strings.TrimSpace(query.MaterialCode)) {
+			continue
+		}
+		if query.Customer != "" && !strings.Contains(vo.Customer, strings.TrimSpace(query.Customer)) {
+			continue
+		}
+		if query.Specification != "" && !strings.Contains(vo.Specification, strings.TrimSpace(query.Specification)) {
+			continue
+		}
 		if err := s.fillRelated(&vo); err != nil {
 			return nil, err
 		}

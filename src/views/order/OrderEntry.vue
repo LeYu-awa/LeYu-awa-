@@ -503,14 +503,15 @@ const fetchList = async () => {
   loading.value = true
   try {
     const res = await productionOrderList({
-      orderNo: queryForm.orderNo,
-      customerName: queryForm.customerName
-      // dateRange 濡傛灉鍚庣鏀寔鐨勮瘽鍙互鍔犱笂
+      productionNo: queryForm.orderNo,
+      customerName: queryForm.customerName,
+      startDate: queryForm.dateRange[0] || '',
+      endDate: queryForm.dateRange[1] || ''
     })
     if (res.code === 200) {
       tableData.value = (res.data || []).map((item: any) => ({
         ...item,
-        orderNo: item.order_no,
+        orderNo: item.production_no || item.order_no,
         customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         customerOrderNo: item.customer_order_no || '',
         productName: item.product_name,

@@ -91,6 +91,10 @@ type OrderListQuery struct {
 	OrderNo      string `form:"order_no"`
 	ProductionNo string `form:"production_no"`
 	CustomerName string `form:"customer_name"`
+	ProductName  string `form:"product_name"`
+	Status       string `form:"status"`
+	StartDate    string `form:"start_date"`
+	EndDate      string `form:"end_date"`
 }
 
 type OrderQuery struct {
@@ -166,12 +170,31 @@ func (s *ProductionOrderService) GetAllOrders() ([]models.ProductionOrder, error
 }
 
 func (s *ProductionOrderService) ListOrders(query OrderListQuery) ([]models.ProductionOrder, int64, error) {
+	var startDate *time.Time
+	var endDate *time.Time
+	if strings.TrimSpace(query.StartDate) != "" {
+		if t, err := time.Parse("2006-01-02", strings.TrimSpace(query.StartDate)); err == nil {
+			start := startOfDay(t)
+			startDate = &start
+		}
+	}
+	if strings.TrimSpace(query.EndDate) != "" {
+		if t, err := time.Parse("2006-01-02", strings.TrimSpace(query.EndDate)); err == nil {
+			end := endOfDay(t)
+			endDate = &end
+		}
+	}
+
 	return s.repo.List(repository.ProductionOrderListOptions{
 		Page:         query.Page,
 		PageSize:     query.PageSize,
 		OrderNo:      query.OrderNo,
 		ProductionNo: query.ProductionNo,
 		CustomerName: query.CustomerName,
+		ProductName:  query.ProductName,
+		Status:       query.Status,
+		StartDate:    startDate,
+		EndDate:      endDate,
 	})
 }
 

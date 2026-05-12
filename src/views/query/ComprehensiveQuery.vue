@@ -27,7 +27,8 @@
         <el-form-item label="状态">
           <el-select v-model="queryForm.status" placeholder="全部状态" style="width: 150px">
             <el-option label="全部" value="" />
-            <el-option label="生产中" value="producing" />
+            <el-option label="待排产" value="pending" />
+            <el-option label="生产中" value="in_progress" />
             <el-option label="已完成" value="completed" />
           </el-select>
         </el-form-item>
@@ -135,7 +136,7 @@ const fetchList = async () => {
   loading.value = true
   try {
     const res = await productionOrderList({
-      orderNo: queryForm.orderNo,
+      productionNo: queryForm.orderNo,
       customerName: queryForm.customerName,
       productName: queryForm.productName,
       status: queryForm.status
@@ -147,7 +148,7 @@ const fetchList = async () => {
         productName: item.product_name || '',
         specification: item.specification || '',
         productType: item.product_type || '',
-        processName: item.process?.process_name || '暂无工艺',
+        processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
         quantity: item.quantity || 0,
         dispatchedQty: item.dispatched_quantity || 0,
         stockedQty: item.completed_quantity || 0,

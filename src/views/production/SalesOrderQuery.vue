@@ -159,17 +159,18 @@ const handleSalesSearch = async () => {
       pendingQty: salesQueryForm.pendingQty
     })
     if (res.code === 200) {
-      salesData.value = (res.data?.sales_orders || []).map((item: any) => ({
-        customerName: item.customer_name || '',
-        productionOrderNo: item.production_order_no || '',
-        purchaseOrderNo: item.purchase_order_no || '',
-        customerMaterialNo: item.customer_material_no || '',
-        productName: item.product_name || '',
-        productSpec: item.product_spec || '',
-        orderQuantity: item.order_quantity || 0,
+      const salesRecords = res.data?.salesData || res.data?.sales_orders || []
+      salesData.value = salesRecords.map((item: any) => ({
+        customerName: item.customerName || item.customer_name || '',
+        productionOrderNo: item.productionOrderNo || item.production_order_no || '',
+        purchaseOrderNo: item.purchaseOrderNo || item.purchase_order_no || '',
+        customerMaterialNo: item.customerMaterialNo || item.customer_material_no || '',
+        productName: item.productName || item.product_name || '',
+        productSpec: item.productSpec || item.product_spec || '',
+        orderQuantity: item.orderQuantity || item.order_quantity || 0,
         price: item.price ? `¥${item.price}` : '',
-        deliveredQty: item.delivered_qty || 0,
-        pendingQty: item.pending_qty || 0
+        deliveredQty: item.deliveredQty || item.delivered_qty || 0,
+        pendingQty: item.pendingQty || item.pending_qty || 0
       }))
       salesPage.total = salesData.value.length
     } else {
