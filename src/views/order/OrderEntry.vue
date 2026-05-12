@@ -63,14 +63,17 @@
             </el-col>
             <el-col :span="12">
               <el-form-item label="工艺流程" prop="processId">
-                <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" style="width: 100%" filterable>
-                  <el-option
-                    v-for="item in processCatalogOptions"
-                    :key="item.catalog_id"
-                    :label="`${item.process_code} ${item.remark ? '(' + item.remark + ')' : ''}`"
-                    :value="item.process_code"
-                  />
-                </el-select>
+                <div class="inline-action-field">
+                  <el-select v-model="orderForm.processId" placeholder="请选择工艺流程" filterable>
+                    <el-option
+                      v-for="item in processCatalogOptions"
+                      :key="item.catalog_id"
+                      :label="`${item.process_code} ${item.remark ? '(' + item.remark + ')' : ''}`"
+                      :value="item.process_code"
+                    />
+                  </el-select>
+                  <el-button type="primary" plain :icon="Plus" @click="goToProcessFlowEntry">录入</el-button>
+                </div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -96,9 +99,13 @@
             </el-col>
             <el-col :span="12">
               <el-form-item label="报价文件">
-                <el-upload :auto-upload="false" :show-file-list="false" accept=".csv,.json" :on-change="handlePriceFile">
-                  <el-button>选择报价文件</el-button>
-                </el-upload>
+                <div class="inline-action-field">
+                  <el-upload :auto-upload="false" :show-file-list="false" accept=".csv,.json,.xlsx,.xls" :on-change="handlePriceFile">
+                    <el-button>选择报价文件</el-button>
+                  </el-upload>
+                  <el-button type="info" plain :icon="QuestionFilled" @click="showPriceFileHelp = true">说明</el-button>
+                </div>
+                <div v-if="priceFileName" class="selected-file-name">已选择：{{ priceFileName }}</div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -262,13 +269,27 @@
         </div>
       </template>
     </el-dialog>
+    <el-dialog v-model="showPriceFileHelp" title="报价文件使用说明" width="560px">
+      <div class="price-file-help">
+        <p>支持上传 CSV、JSON、Excel（.xlsx、.xls）格式的报价文件。</p>
+        <p>系统会按客户名称、产品名称、规格型号匹配当前订单，并自动填入单价。</p>
+        <p>CSV 和 Excel 文件建议包含表头：customer 或 客户名称、product_name 或 产品名称、specification 或 规格型号、price 或 单价。</p>
+        <p>JSON 文件支持对象格式，例如键名为“客户|产品|规格”，键值为单价；也支持数组格式，字段与 CSV 表头一致。</p>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="showPriceFileHelp = false">知道了</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed, watch } from 'vue'
-import type { FormInstance, FormRules } from 'element-plus'
-import { Delete, Search, Printer, Setting } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
+import type { FormInstance, FormRules, UploadFile } from 'element-plus'
+import { Delete, Search, Printer, Setting, Plus, QuestionFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
@@ -277,6 +298,7 @@ import { processCatalogList } from '@/api/processCatalog'
 import { getProductOptions } from '@/api/product'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
+import { parsePriceFile } from '@/utils/priceFile'
 
 interface OrderForm {
   orderNo: string
@@ -296,6 +318,7 @@ interface OrderForm {
   batchDates: string[]
 }
 
+const router = useRouter()
 const orderFormRef = ref<FormInstance>()
 const orderForm = reactive<OrderForm>({
   orderNo: '',
@@ -332,6 +355,12 @@ const productSelectOptions = computed(() => {
 })
 const processCatalogOptions = ref<any[]>([])
 const priceDict = ref<Record<string, number>>({})
+const priceFileName = ref('')
+const showPriceFileHelp = ref(false)
+
+const goToProcessFlowEntry = () => {
+  router.push({ name: 'ProcessFlowEntry' })
+}
 
 const rules = reactive<FormRules>({
   orderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
@@ -628,50 +657,32 @@ const fetchCustomerUnitPrice = async () => {
   updatePriceFromFile()
 }
 
-const handlePriceFile = (file: any) => {
-  const f = file.raw as File
-  const reader = new FileReader()
-  reader.onload = () => {
-    try {
-      const text = String(reader.result || '')
-      if (f.name.endsWith('.json')) {
-        const obj = JSON.parse(text)
-        priceDict.value = obj || {}
-      } else {
-        const lines = text.split(/\r?\n/).filter(l => l.trim())
-        if (lines.length === 0) {
-          priceDict.value = {}
-          return
-        }
-        const firstLine = lines[0]
-        if (!firstLine) {
-          priceDict.value = {}
-          return
-        }
-        const header = firstLine.split(',').map(h => h.trim().toLowerCase())
-        const idxC = header.indexOf('customer')
-        const idxP = header.indexOf('product_name')
-        const idxS = header.indexOf('specification')
-        const idxPrice = header.indexOf('price')
-        const dict: Record<string, number> = {}
-        for (let i = 1; i < lines.length; i++) {
-          const cols = (lines[i] || '').split(',')
-          const c = (cols[idxC] || '').toLowerCase().trim()
-          const p = (cols[idxP] || '').toLowerCase().trim()
-          const s = (cols[idxS] || '').toLowerCase().trim()
-          const key = `${c}|${p}|${s}`
-          const price = Number(cols[idxPrice] || 0)
-          if (key) dict[key] = price
-        }
-        priceDict.value = dict
-      }
-      updatePriceFromFile()
-      ElMessage.success('报价文件已载入')
-    } catch (e: any) {
-      ElMessage.error('报价文件解析失败')
-    }
+const handlePriceFile = async (file: UploadFile) => {
+  const f = file.raw
+  if (!f) {
+    ElMessage.error('未获取到报价文件')
+    return
   }
-  reader.readAsText(f)
+
+  try {
+    const dict = await parsePriceFile(f)
+    const count = Object.keys(dict).length
+    if (count === 0) {
+      priceDict.value = {}
+      priceFileName.value = ''
+      ElMessage.warning('报价文件中未解析到可用价格，请检查表头和内容')
+      return
+    }
+
+    priceDict.value = dict
+    priceFileName.value = f.name
+    updatePriceFromFile()
+    ElMessage.success(`报价文件已载入，共 ${count} 条价格`)
+  } catch (error: any) {
+    priceDict.value = {}
+    priceFileName.value = ''
+    ElMessage.error(error.message || '报价文件解析失败')
+  }
 }
 
 watch(() => [orderForm.customerId, orderForm.productId, orderForm.productName, orderForm.specification], () => {
@@ -874,6 +885,38 @@ const printTable = () => {
   align-items: center;
   margin-bottom: 10px;
   width: 100%;
+}
+
+.inline-action-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.inline-action-field .el-select {
+  flex: 1;
+}
+
+.inline-action-field :deep(.el-upload) {
+  display: flex;
+}
+
+.selected-file-name {
+  margin-top: 8px;
+  color: #606266;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.price-file-help {
+  color: #3a4a5c;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.price-file-help p {
+  margin: 0 0 10px;
 }
 
 .right-actions-wrapper {

@@ -232,13 +232,15 @@ const router = createRouter({
 router.beforeEach((to) => {
   const token = localStorage.getItem('token')
 
+  if (to.path === '/') {
+    return '/login'
+  }
+
   if (to.meta.requiresAuth && !token) {
     return '/login'
-  } else if (to.path === '/login' && token) {
-    return '/home'
-  } else {
-    return true
   }
+
+  return true
 })
 
 export default router
