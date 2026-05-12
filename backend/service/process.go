@@ -114,8 +114,8 @@ type ProcessVO struct {
 	ParamValues               []ProcessParamValueDTO    `json:"param_values"`
 }
 
-func (s *ProcessService) ListProcess(name, productType string) ([]ProcessVO, error) {
-	processes, err := s.repo.FindAll(name, productType)
+func (s *ProcessService) ListProcess(query repository.ProcessQuery) ([]ProcessVO, error) {
+	processes, err := s.repo.FindAll(query)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +136,22 @@ func (s *ProcessService) GetProcessByID(idStr string) (*ProcessVO, error) {
 		return nil, errors.New("invalid id")
 	}
 	process, err := s.repo.FindByID(uint(id))
+	if err != nil {
+		return nil, err
+	}
+	vo := s.toVO(*process)
+	if err := s.fillRelated(&vo); err != nil {
+		return nil, err
+	}
+	return &vo, nil
+}
+
+func (s *ProcessService) GetProcessByCode(processCode string) (*ProcessVO, error) {
+	code := strings.TrimSpace(processCode)
+	if code == "" {
+		return nil, errors.New("process_code is required")
+	}
+	process, err := s.repo.FindByCode(code)
 	if err != nil {
 		return nil, err
 	}

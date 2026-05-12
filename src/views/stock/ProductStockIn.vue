@@ -18,6 +18,7 @@
           >
             <el-button type="warning" plain :loading="importing">批量导入</el-button>
           </el-upload>
+          <el-button plain @click="importGuideVisible = true">使用说明</el-button>
           <el-button type="success" plain @click="downloadImportTemplate">下载模板</el-button>
           <el-button @click="handleCancel">返回</el-button>
           <el-button type="primary" size="large" @click="submitForm(stockInFormRef)">确认入库</el-button>
@@ -273,6 +274,26 @@
         </el-table>
       </div>
     </el-card>
+    <el-dialog v-model="importGuideVisible" title="产品入库Excel导入说明" width="760px" top="8vh" class="import-guide-dialog">
+      <div class="import-guide-panel">
+        <div class="import-guide-intro">用于批量生成产品入库记录。适合车间已经完成多批产品，需要一次性登记入库时使用。导入前建议先下载模板，按模板列名填写。</div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">支持格式</div>
+          <div class="import-guide-item"><span>1</span>支持 .xlsx 和 .xls 文件。</div>
+          <div class="import-guide-item"><span>2</span>只读取第一个工作表，第一行是表头，第二行开始是入库数据。</div>
+          <div class="import-guide-item"><span>3</span>日期建议填写为 YYYY-MM-DD，例如 2026-05-13。</div>
+        </div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">主要列要求</div>
+          <div class="import-guide-text">必填列：入库日期、生产单号、产品名称、入库数量。建议填写：客户编码/名称、产品编码、产品类型、规格型号、单位、总数量、备注、操作员。</div>
+        </div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">系统兼容的英文列名</div>
+          <div class="import-guide-text">stock_in_date、production_no、customer_code、product_code、material_name、product_type、specification、unit、stock_in_quantity、total_quantity、remark、operator_name。</div>
+        </div>
+        <div class="import-guide-tip">入库数量必须大于 0；导入前系统会提示确认导入条数，确认后才会写入入库记录。</div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -295,6 +316,7 @@ const router = useRouter()
 const stockInFormRef = ref<FormInstance>()
 const importUploadRef = ref<UploadInstance>()
 const importing = ref(false)
+const importGuideVisible = ref(false)
 
 interface StockInForm {
   stockInNo: string
@@ -819,6 +841,71 @@ const handleCancel = () => {
   gap: 12px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+.import-guide-panel {
+  color: var(--text-primary);
+}
+.import-guide-intro,
+.import-guide-section,
+.import-guide-tip {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid #dbeafe;
+}
+.import-guide-intro {
+  background: #f2f6fa;
+  color: var(--text-muted);
+  line-height: 1.8;
+  font-weight: 700;
+}
+.import-guide-section {
+  margin-top: 14px;
+  background: #ffffff;
+}
+.import-guide-title {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.import-guide-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  line-height: 1.7;
+  color: var(--text-muted);
+  border-bottom: 1px dashed #dbeafe;
+}
+.import-guide-item:last-child {
+  border-bottom: 0;
+}
+.import-guide-item span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--el-color-primary);
+  color: #ffffff;
+  font-weight: 800;
+}
+.import-guide-text {
+  color: var(--text-muted);
+  line-height: 1.8;
+}
+.import-guide-tip {
+  margin-top: 14px;
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+  line-height: 1.8;
+  font-weight: 700;
+}
+:deep(.import-guide-dialog .el-dialog) {
+  border-radius: 18px;
+  overflow: hidden;
 }
 
 .stock-in-layout {

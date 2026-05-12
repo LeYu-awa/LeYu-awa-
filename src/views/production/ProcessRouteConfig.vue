@@ -21,6 +21,7 @@
             >
               <el-button type="primary" plain :loading="importing">Excel批量导入</el-button>
             </el-upload>
+            <el-button plain @click="importGuideVisible = true">使用说明</el-button>
             <el-button plain @click="downloadImportTemplate">下载模板</el-button>
           </div>
         </div>
@@ -97,6 +98,23 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="importGuideVisible" title="工艺路线Excel导入说明" width="720px" top="8vh" class="import-guide-dialog">
+      <div class="import-guide-panel">
+        <div class="import-guide-intro">用于一次性导入多个工艺编码下的工序路线。适合把标准工艺目录从 Excel 批量整理进系统，导入时同一工艺编码会覆盖原路线，请导入前先核对。</div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">支持格式</div>
+          <div class="import-guide-item"><span>1</span>支持 .xlsx 和 .xls 文件，推荐先下载系统模板再填写。</div>
+          <div class="import-guide-item"><span>2</span>第一行必须是表头，数据从第二行开始。</div>
+          <div class="import-guide-item"><span>3</span>只读取第一个工作表，表头名称要和模板一致。</div>
+        </div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">必填列</div>
+          <div class="import-guide-text">工艺编码、工序序号、工序名称、工序组。也兼容英文列名 process_code、sequence、step_name、step_group。</div>
+        </div>
+        <div class="import-guide-tip">导入成功后，系统会按工艺编码分组保存路线；同一工艺编码下的工序会按工序序号形成生产顺序。</div>
+      </div>
+    </el-dialog>
+
     <el-card style="margin-top: 16px;">
       <div class="page-title-container">
         <div class="page-title">工艺编码目录</div>
@@ -140,6 +158,7 @@ import { processStepsBatchImport, processStepsList, processStepsSave, processSte
 const currentProcessCode = ref('')
 const importUploadRef = ref<UploadInstance>()
 const importing = ref(false)
+const importGuideVisible = ref(false)
 const stepList = ref<Array<{ stepNo: number; stepName: string; stepGroup: string }>>([])
 const addDialogVisible = ref(false)
 const addForm = reactive<{ stepNo: number; stepName: string; stepGroup: string }>({
@@ -516,6 +535,71 @@ const ensureGroupOption = (g: string) => {
 
 .excel-import-upload {
   display: inline-flex;
+}
+.import-guide-panel {
+  color: #111827;
+}
+.import-guide-intro,
+.import-guide-section,
+.import-guide-tip {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid #dbeafe;
+}
+.import-guide-intro {
+  background: #f2f6fa;
+  color: #4b5563;
+  line-height: 1.8;
+  font-weight: 700;
+}
+.import-guide-section {
+  margin-top: 14px;
+  background: #ffffff;
+}
+.import-guide-title {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.import-guide-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  line-height: 1.7;
+  color: #4b5563;
+  border-bottom: 1px dashed #dbeafe;
+}
+.import-guide-item:last-child {
+  border-bottom: 0;
+}
+.import-guide-item span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #648DB2;
+  color: #ffffff;
+  font-weight: 800;
+}
+.import-guide-text {
+  color: #4b5563;
+  line-height: 1.8;
+}
+.import-guide-tip {
+  margin-top: 14px;
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+  line-height: 1.8;
+  font-weight: 700;
+}
+:deep(.import-guide-dialog .el-dialog) {
+  border-radius: 18px;
+  overflow: hidden;
 }
 
 @media (max-width: 900px) {

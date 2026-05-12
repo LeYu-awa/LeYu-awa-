@@ -14,14 +14,35 @@ func NewProcessRepository(db *gorm.DB) *ProcessRepository {
 	return &ProcessRepository{DB: db}
 }
 
-func (r *ProcessRepository) FindAll(name, productType string) ([]models.Process, error) {
+type ProcessQuery struct {
+	Name          string
+	ProcessCode   string
+	MaterialCode  string
+	ProductType   string
+	Customer      string
+	Specification string
+}
+
+func (r *ProcessRepository) FindAll(query ProcessQuery) ([]models.Process, error) {
 	var processes []models.Process
 	tx := r.DB.Preload("Parameters").Order("process_id desc")
-	if name != "" {
-		tx = tx.Where("process_name LIKE ?", "%"+name+"%")
+	if query.Name != "" {
+		tx = tx.Where("process_name LIKE ?", "%"+query.Name+"%")
 	}
-	if productType != "" {
-		tx = tx.Where("product_type = ?", productType)
+	if query.ProcessCode != "" {
+		tx = tx.Where("process_code LIKE ?", "%"+query.ProcessCode+"%")
+	}
+	if query.ProductType != "" {
+		tx = tx.Where("product_type LIKE ?", "%"+query.ProductType+"%")
+	}
+	if query.MaterialCode != "" {
+		tx = tx.Where("EXISTS (SELECT 1 FROM process_parameters pp WHERE pp.process_id = processes.process_id AND pp.param_name = ? AND pp.param_value LIKE ?)", "material_code", "%"+query.MaterialCode+"%")
+	}
+	if query.Customer != "" {
+		tx = tx.Where("EXISTS (SELECT 1 FROM process_parameters pp WHERE pp.process_id = processes.process_id AND pp.param_name = ? AND pp.param_value LIKE ?)", "customer", "%"+query.Customer+"%")
+	}
+	if query.Specification != "" {
+		tx = tx.Where("EXISTS (SELECT 1 FROM process_parameters pp WHERE pp.process_id = processes.process_id AND pp.param_name = ? AND pp.param_value LIKE ?)", "specification", "%"+query.Specification+"%")
 	}
 	err := tx.Find(&processes).Error
 	return processes, err
@@ -30,6 +51,15 @@ func (r *ProcessRepository) FindAll(name, productType string) ([]models.Process,
 func (r *ProcessRepository) FindByID(id uint) (*models.Process, error) {
 	var process models.Process
 	err := r.DB.Preload("Parameters").First(&process, "process_id = ?", id).Error
+	if err != nil {
+		return nil, err
+	}
+	return &process, nil
+}
+
+func (r *ProcessRepository) FindByCode(processCode string) (*models.Process, error) {
+	var process models.Process
+	err := r.DB.Preload("Parameters").First(&process, "process_code = ?", processCode).Error
 	if err != nil {
 		return nil, err
 	}

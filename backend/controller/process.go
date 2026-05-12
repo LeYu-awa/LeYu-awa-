@@ -26,9 +26,15 @@ func InitProcessService(repo *repository.ProcessRepository, routeRepo *repositor
 // @Success 200 {object} map[string]interface{}
 // @Router /process [get]
 func ListProcess(c *gin.Context) {
-	name := c.Query("name")
-	productType := c.Query("product_type")
-	list, err := processService.ListProcess(name, productType)
+	query := repository.ProcessQuery{
+		Name:          c.Query("name"),
+		ProcessCode:   c.Query("process_code"),
+		MaterialCode:  c.Query("material_code"),
+		ProductType:   c.Query("product_type"),
+		Customer:      c.Query("customer"),
+		Specification: c.Query("specification"),
+	}
+	list, err := processService.ListProcess(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -48,6 +54,16 @@ func ListProcess(c *gin.Context) {
 func GetProcessByID(c *gin.Context) {
 	id := c.Param("id")
 	process, err := processService.GetProcessByID(id)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": process})
+}
+
+func GetProcessByCode(c *gin.Context) {
+	code := c.Param("code")
+	process, err := processService.GetProcessByCode(code)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
