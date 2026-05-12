@@ -8,17 +8,28 @@
           <el-form-item label="客户名称">
             <el-select 
               v-model="queryForm.customerName" 
-              placeholder="请选择或输入" 
-              style="width: 200px" 
+              placeholder="请选择或输入客户名称" 
+              style="width: 240px" 
               @change="handleCustomerChange"
               filterable
+              remote
+              reserve-keyword
               allow-create
               default-first-option
+              clearable
+              :loading="customerLoading"
+              :remote-method="handleCustomerSearch"
             >
-              <el-option label="鹤壁鑫振华" value="鹤壁鑫振华" />
-              <el-option label="上海高施" value="上海高施" />
-              <el-option label="常州协佳" value="常州协佳" />
+              <el-option
+                v-for="customer in customerOptions"
+                :key="customer"
+                :label="customer"
+                :value="customer"
+              />
             </el-select>
+          </el-form-item>
+          <el-form-item>
+            <div class="statement-source-note">对账来源：产品出库记录，按出库日期区间汇总</div>
           </el-form-item>
           <el-form-item label="对账区间">
             <el-date-picker
@@ -33,8 +44,8 @@
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="handleSummary">汇总</el-button>
-            <el-button type="success" @click="handleSearch">按对账区间</el-button>
+            <el-button type="primary" :loading="loading" @click="handleSummary">汇总</el-button>
+            <el-button type="success" :loading="loading" @click="handleSearch">按对账区间</el-button>
             <el-button plain type="success" @click="handleExportExcel">
               <el-icon><Download /></el-icon> 导出为1型对账单
             </el-button>
@@ -117,6 +128,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { TableColumnCtx } from 'element-plus'
+import { getCustomerList } from '@/api/customer'
 import { getSalesStatement, summarySalesStatement } from '@/api/sales'
 import dayjs from 'dayjs'
 import ExcelJS from 'exceljs'
@@ -124,13 +136,12 @@ import { saveAs } from 'file-saver'
 
 // 查询表单
 const queryForm = reactive({
-  customerName: '鹤壁鑫振华',
+  customerName: '',
   dateRange: [] as string[]
 })
 
-// 对账单头部信息
 const statementInfo = reactive({
-  customerName: '鹤壁鑫振华',
+  customerName: '',
   startDate: '',
   endDate: ''
 })
@@ -150,32 +161,86 @@ interface StatementItem {
 
 const tableData = ref<StatementItem[]>([])
 const loading = ref(false)
+const customerLoading = ref(false)
+const customerOptions = ref<string[]>([])
 
-const fetchList = async () => {
+const loadCustomerOptions = async (keyword = '') => {
+  customerLoading.value = true
+  try {
+    const res = await getCustomerList({ page: 1, pageSize: 50, keyword })
+    if (res.code === 200) {
+      const names = (res.data || [])
+        .map((item: any) => item.customer_name || item.customerName || item.name || '')
+        .map((name: string) => name.trim())
+        .filter(Boolean)
+      customerOptions.value = Array.from(new Set(names))
+    }
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || error.message || '客户列表加载失败')
+  } finally {
+    customerLoading.value = false
+  }
+}
+
+const handleCustomerSearch = (keyword: string) => {
+  loadCustomerOptions(keyword)
+}
+
+const normalizeStatementItem = (item: any): StatementItem => ({
+  deliveryNo: item.deliveryNo || item.delivery_no || '',
+  deliveryDate: item.deliveryDate || item.delivery_date ? dayjs(item.deliveryDate || item.delivery_date).format('YYYY-MM-DD') : '',
+  purchaseOrderNo: item.purchaseOrderNo || item.purchase_order_no || '',
+  productName: item.productName || item.product_name || '',
+  spec: item.spec || item.specification || '',
+  unit: item.unit || '片',
+  quantity: Number(item.quantity) || 0,
+  price: Number(item.price) || 0,
+  amount: Number(item.amount) || 0
+})
+
+const syncStatementInfo = () => {
+  statementInfo.customerName = (queryForm.customerName || '').trim()
+  const range = queryForm.dateRange || []
+  statementInfo.startDate = range[0] || ''
+  statementInfo.endDate = range[1] || ''
+}
+
+const validateQuery = () => {
+  syncStatementInfo()
+  if (!statementInfo.customerName) {
+    ElMessage.warning('请先选择客户')
+    return false
+  }
+  if (!statementInfo.startDate || !statementInfo.endDate) {
+    ElMessage.warning('请选择对账区间')
+    return false
+  }
+  if (dayjs(statementInfo.startDate).isAfter(dayjs(statementInfo.endDate))) {
+    ElMessage.warning('开始日期不能晚于结束日期')
+    return false
+  }
+  return true
+}
+
+const fetchList = async (showSuccess = false) => {
+  if (!validateQuery()) return
   loading.value = true
   try {
     const res = await getSalesStatement({
-      customerName: queryForm.customerName,
+      customerName: statementInfo.customerName,
       startDate: statementInfo.startDate,
       endDate: statementInfo.endDate
     })
     if (res.code === 200) {
-      tableData.value = (res.data || []).map((item: any) => ({
-        deliveryNo: item.delivery_no || '',
-        deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
-        purchaseOrderNo: item.purchase_order_no || '',
-        productName: item.product_name || '',
-        spec: item.spec || '',
-        unit: item.unit || '片',
-        quantity: item.quantity || 0,
-        price: item.price || 0,
-        amount: item.amount || 0
-      }))
+      tableData.value = (res.data || []).map(normalizeStatementItem)
+      if (showSuccess) {
+        ElMessage.success(`已按对账区间查询到 ${tableData.value.length} 条明细`)
+      }
     } else {
       ElMessage.error(res.message || '查询失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '查询报错')
+    ElMessage.error(error.response?.data?.message || error.message || '查询报错')
   } finally {
     loading.value = false
   }
@@ -188,7 +253,7 @@ const formatCurrency = (value: number) => {
 }
 
 // 初始化
-onMounted(() => {
+onMounted(async () => {
   const startDate = dayjs().startOf('month').format('YYYY-MM-DD')
   const endDate = dayjs().endOf('month').format('YYYY-MM-DD')
   
@@ -196,7 +261,7 @@ onMounted(() => {
   statementInfo.startDate = startDate
   statementInfo.endDate = endDate
   
-  fetchList()
+  await loadCustomerOptions()
 })
 
 const totalQuantity = computed(() => {
@@ -208,7 +273,7 @@ const totalAmount = computed(() => {
 })
 
 const handleCustomerChange = (val: string) => {
-  statementInfo.customerName = val
+  statementInfo.customerName = (val || '').trim()
 }
 
 const handleDateChange = (val?: string[]) => {
@@ -222,34 +287,28 @@ const handleDateChange = (val?: string[]) => {
 }
 
 const handleSearch = () => {
-  fetchList()
+  fetchList(true)
 }
 
 const handleSummary = async () => {
-  if (!queryForm.customerName) {
-    ElMessage.warning('请先选择客户')
-    return
-  }
-  if (!statementInfo.startDate || !statementInfo.endDate) {
-    ElMessage.warning('请选择对账区间')
-    return
-  }
+  if (!validateQuery()) return
   
   loading.value = true
   try {
     const res = await summarySalesStatement({
-      customerName: queryForm.customerName,
+      customerName: statementInfo.customerName,
       startDate: statementInfo.startDate,
       endDate: statementInfo.endDate
     })
     if (res.code === 200) {
-      ElMessage.success('汇总成功')
-      fetchList() // 重新查询最新的汇总数据
+      const result = res.data || {}
+      tableData.value = (result.items || []).map(normalizeStatementItem)
+      ElMessage.success(`汇总成功：生成 ${result.createdCount || tableData.value.length} 条，数量 ${result.totalQuantity || totalQuantity.value}，金额 ${formatCurrency(result.totalAmount || totalAmount.value)}`)
     } else {
       ElMessage.error(res.message || '汇总失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '汇总请求异常')
+    ElMessage.error(error.response?.data?.message || error.message || '汇总请求异常')
   } finally {
     loading.value = false
   }
@@ -870,6 +929,14 @@ const getSummaries = (param: { columns: TableColumnCtx<StatementItem>[]; data: S
   background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
   border-radius: 10px;
   border: 1px solid rgba(80, 121, 158, 0.06);
+}
+.statement-source-note {
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 6px;
+  line-height: 32px;
+  white-space: nowrap;
 }
 .statement-document {
   /* 外层完全不带边框 */

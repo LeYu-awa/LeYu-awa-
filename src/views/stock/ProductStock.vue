@@ -3,7 +3,13 @@
     <el-card>
       <div class="page-title-container">
         <div class="page-title">产品库存量</div>
-        <el-button type="primary" @click="handleAddInbound">产品入库</el-button>
+        <div class="action-buttons">
+          <el-upload accept=".xlsx,.xls" :show-file-list="false" :before-upload="handleExcelImport">
+            <el-button type="success" :loading="importing">Excel批量导入</el-button>
+          </el-upload>
+          <el-button plain type="info" @click="guideVisible = true">使用说明</el-button>
+          <el-button type="primary" @click="handleAddInbound">产品入库</el-button>
+        </div>
       </div>
 
       <el-table
@@ -35,6 +41,26 @@
         <el-table-column prop="remark" label="备注" min-width="160" />
       </el-table>
     </el-card>
+
+    <el-dialog v-model="guideVisible" title="产品库存 Excel 批量导入说明" width="720px" top="12vh">
+      <div class="guide-content">
+        <p>Excel 第一行必须是表头，从第二行开始每一行代表一条产品入库记录。</p>
+        <el-table :data="productGuideRows" border size="small" style="width: 100%">
+          <el-table-column prop="name" label="表头名称" width="140" />
+          <el-table-column prop="required" label="是否必填" width="100" />
+          <el-table-column prop="example" label="示例" width="150" />
+          <el-table-column prop="desc" label="说明" />
+        </el-table>
+        <div class="guide-tips">
+          <p>推荐表头顺序：客户名称、生产单号、产品编码、产品名称、产品类型、规格(mm)、单位、入库数量、最低库存量、单价、备注。</p>
+          <p>入库数量必须是大于 0 的整数；最低库存量和单价可以为空，空值按 0 处理。</p>
+          <p>如果产品编码能匹配产品资料，会自动关联产品资料；匹配不到时会按产品名称、产品类型、规格和单位导入。</p>
+        </div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="guideVisible = false">我知道了</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="dialogVisible"
@@ -143,14 +169,31 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
-import { productAvailableStock, productStockInCreate } from '@/api/stock'
+import type { FormInstance, FormRules, UploadProps } from 'element-plus'
+import * as XLSX from 'xlsx'
+import { productAvailableStock, productStockInBatchCreate, productStockInCreate } from '@/api/stock'
 import { getProductOptions } from '@/api/product'
 
 const loading = ref(false)
 const tableData = ref<any[]>([])
 const isMobile = ref(false)
 const productOptions = ref<any[]>([])
+const importing = ref(false)
+const guideVisible = ref(false)
+
+const productGuideRows = [
+  { name: '客户名称', required: '必填', example: '光聚达', desc: '客户简称或客户编码' },
+  { name: '生产单号', required: '必填', example: 'SC20260513001', desc: '对应生产单号' },
+  { name: '产品编码', required: '建议填写', example: 'P-001', desc: '用于自动匹配产品资料' },
+  { name: '产品名称', required: '必填', example: '玻璃盖板', desc: '产品名称' },
+  { name: '产品类型', required: '可选', example: '2D', desc: '产品分类或类型' },
+  { name: '规格(mm)', required: '必填', example: '280*254*1.1', desc: '产品规格' },
+  { name: '单位', required: '必填', example: 'PCS', desc: '为空时默认 PCS' },
+  { name: '入库数量', required: '必填', example: '100', desc: '必须是大于 0 的整数' },
+  { name: '最低库存量', required: '可选', example: '20', desc: '为空时按 0 处理' },
+  { name: '单价', required: '可选', example: '3.5', desc: '为空时按 0 处理' },
+  { name: '备注', required: '可选', example: '首批入库', desc: '补充说明' }
+]
 
 const checkMobile = () => {
   isMobile.value = window.innerWidth <= 768
@@ -273,6 +316,123 @@ const fetchProductData = async () => {
   }
 }
 
+const getCellValue = (row: Record<string, any>, keys: string[]) => {
+  for (const key of keys) {
+    const value = row[key]
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim()
+    }
+  }
+  return ''
+}
+
+const getNumberValue = (row: Record<string, any>, keys: string[]) => {
+  const value = getCellValue(row, keys)
+  if (!value) return 0
+  const numberValue = Number(value)
+  return Number.isFinite(numberValue) ? numberValue : Number.NaN
+}
+
+const findProductByExcelRow = (productCode: string, productName: string, specification: string) => {
+  const code = productCode.trim().toLowerCase()
+  const name = productName.trim().toLowerCase()
+  const spec = specification.trim().toLowerCase()
+  return productOptions.value.find((item: any) => {
+    const itemCode = String(item.product_code || '').trim().toLowerCase()
+    const itemName = String(item.product_name || '').trim().toLowerCase()
+    const itemSpec = String(item.specification || '').trim().toLowerCase()
+    if (code && itemCode === code) return true
+    return name && itemName === name && (!spec || itemSpec === spec)
+  })
+}
+
+const parseProductExcelRows = (rows: Record<string, any>[]) => {
+  const payloadItems: any[] = []
+  const errors: string[] = []
+
+  rows.forEach((row, index) => {
+    const rowNo = index + 2
+    const customerName = getCellValue(row, ['客户名称', '客户', '客户编码'])
+    const productionNo = getCellValue(row, ['生产单号', '生产订单号'])
+    const productCode = getCellValue(row, ['产品编码', '产品编号'])
+    const productName = getCellValue(row, ['产品名称', '名称'])
+    const productType = getCellValue(row, ['产品类型', '类型'])
+    const specification = getCellValue(row, ['规格(mm)', '规格', '规格型号'])
+    const unit = getCellValue(row, ['单位']) || 'PCS'
+    const inboundQty = getNumberValue(row, ['入库数量', '数量'])
+    const minStock = getNumberValue(row, ['最低库存量', '最低库存'])
+    const price = getNumberValue(row, ['单价', '价格'])
+    const remark = getCellValue(row, ['备注'])
+
+    if (!customerName) errors.push(`第${rowNo}行：客户名称不能为空`)
+    if (!productionNo) errors.push(`第${rowNo}行：生产单号不能为空`)
+    if (!productName) errors.push(`第${rowNo}行：产品名称不能为空`)
+    if (!specification) errors.push(`第${rowNo}行：规格不能为空`)
+    if (!unit) errors.push(`第${rowNo}行：单位不能为空`)
+    if (!Number.isFinite(inboundQty) || inboundQty <= 0 || !Number.isInteger(inboundQty)) errors.push(`第${rowNo}行：入库数量必须是大于 0 的整数`)
+    if (!Number.isFinite(minStock) || minStock < 0) errors.push(`第${rowNo}行：最低库存量必须是大于等于 0 的数字`)
+    if (!Number.isFinite(price) || price < 0) errors.push(`第${rowNo}行：单价必须是大于等于 0 的数字`)
+
+    const selectedProduct = findProductByExcelRow(productCode, productName, specification)
+    payloadItems.push({
+      customer_code: customerName,
+      production_no: productionNo,
+      product_id: selectedProduct?.product_id || selectedProduct?.id || 0,
+      product_code: selectedProduct?.product_code || productCode,
+      material_name: selectedProduct?.product_name || productName,
+      product_type: selectedProduct?.product_type || productType,
+      specification: selectedProduct?.specification || specification,
+      unit: selectedProduct?.unit || unit,
+      stock_in_quantity: inboundQty,
+      min_stock: minStock,
+      price,
+      remark
+    })
+  })
+
+  return { payloadItems, errors }
+}
+
+const handleExcelImport: UploadProps['beforeUpload'] = async (file) => {
+  if (importing.value) return false
+  importing.value = true
+  try {
+    const buffer = await file.arrayBuffer()
+    const workbook = XLSX.read(buffer, { type: 'array' })
+    const firstSheetName = workbook.SheetNames[0]
+    const firstSheet = firstSheetName ? workbook.Sheets[firstSheetName] : undefined
+    if (!firstSheetName || !firstSheet) {
+      ElMessage.error('Excel 文件没有工作表')
+      return false
+    }
+
+    const rows = XLSX.utils.sheet_to_json<Record<string, any>>(firstSheet as XLSX.WorkSheet, { defval: '' })
+    if (!rows.length) {
+      ElMessage.error('Excel 表格没有可导入的数据')
+      return false
+    }
+
+    const { payloadItems, errors } = parseProductExcelRows(rows)
+    if (errors.length) {
+      ElMessage.error(errors.slice(0, 5).join('；'))
+      return false
+    }
+
+    const res = await productStockInBatchCreate({ items: payloadItems })
+    if (res.code === 200) {
+      ElMessage.success(`成功导入 ${payloadItems.length} 条产品入库记录`)
+      await fetchList()
+    } else {
+      ElMessage.error(res.message || '批量导入失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '解析或导入 Excel 失败')
+  } finally {
+    importing.value = false
+  }
+  return false
+}
+
 const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
   await formEl.validate(async (valid) => {
@@ -327,5 +487,33 @@ onUnmounted(() => {
 <style scoped>
 .product-stock-container {
   padding: 20px;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guide-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guide-content p {
+  margin: 0;
+  color: #606266;
+  line-height: 1.6;
+}
+
+.guide-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: #f5f7fa;
+  border-radius: 8px;
 }
 </style>
