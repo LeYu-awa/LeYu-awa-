@@ -23,6 +23,18 @@ func (r *ProcessCatalogRepository) Create(item *models.ProcessCatalog) error {
 	return r.DB.Create(item).Error
 }
 
+func (r *ProcessCatalogRepository) FindByProcessCode(processCode string) (*models.ProcessCatalog, error) {
+	var item models.ProcessCatalog
+	if err := r.DB.Where("process_code = ?", processCode).First(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *ProcessCatalogRepository) DeleteByProcessCode(processCode string) error {
+	return r.DB.Unscoped().Where("process_code = ?", processCode).Delete(&models.ProcessCatalog{}).Error
+}
+
 func (r *ProcessCatalogRepository) Update(id uint, item *models.ProcessCatalog) error {
 	item.CatalogID = int(id)
 	return r.DB.Model(&models.ProcessCatalog{}).Where("catalog_id = ?", id).Updates(map[string]interface{}{

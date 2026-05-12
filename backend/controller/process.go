@@ -10,9 +10,12 @@ import (
 
 var processService *service.ProcessService
 
-func InitProcessService(repo *repository.ProcessRepository, routeRepo *repository.ProcessRouteRepository, paramRepo *repository.ProcessParamRepository) {
+func InitProcessService(repo *repository.ProcessRepository, routeRepo *repository.ProcessRouteRepository, paramRepo *repository.ProcessParamRepository, catalogRepo ...*repository.ProcessCatalogRepository) {
 	processService = service.NewProcessService(repo, routeRepo)
 	processService.SetParamRepo(paramRepo)
+	if len(catalogRepo) > 0 && catalogRepo[0] != nil {
+		processService.SetCatalogRepo(catalogRepo[0])
+	}
 }
 
 // @Summary 获取工艺列表

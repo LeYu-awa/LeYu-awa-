@@ -63,7 +63,14 @@ func main() {
 	processRepo := repository.NewProcessRepository(global.DB)
 	processRouteRepo := repository.NewProcessRouteRepository(global.DB)
 	processParamRepo := repository.NewProcessParamRepository(global.DB)
-	controller.InitProcessService(processRepo, processRouteRepo, processParamRepo)
+	processCatalogRepo := repository.NewProcessCatalogRepository(global.DB)
+	processService := service.NewProcessService(processRepo, processRouteRepo)
+	processService.SetParamRepo(processParamRepo)
+	processService.SetCatalogRepo(processCatalogRepo)
+	controller.InitProcessService(processRepo, processRouteRepo, processParamRepo, processCatalogRepo)
+	if err := processService.SyncCatalogs(); err != nil {
+		panic(fmt.Errorf("failed to sync process catalogs: %w", err))
+	}
 
 	stockRepo := repository.NewStockRepository(global.DB)
 	controller.InitStockService(stockRepo)
@@ -77,7 +84,6 @@ func main() {
 	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
 	controller.InitProcessScheduleService(processTaskRepo, processScheduleMachineRepo)
 
-	processCatalogRepo := repository.NewProcessCatalogRepository(global.DB)
 	controller.InitProcessCatalogService(processCatalogRepo)
 
 	controller.InitProcessParamService(processParamRepo)

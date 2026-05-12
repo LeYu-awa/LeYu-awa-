@@ -12,6 +12,7 @@ type ProcessService struct {
 	repo      *repository.ProcessRepository
 	routeRepo *repository.ProcessRouteRepository
 	paramRepo *repository.ProcessParamRepository
+	catalogRepo *repository.ProcessCatalogRepository
 }
 
 func NewProcessService(repo *repository.ProcessRepository, routeRepo ...*repository.ProcessRouteRepository) *ProcessService {
@@ -24,6 +25,10 @@ func NewProcessService(repo *repository.ProcessRepository, routeRepo ...*reposit
 
 func (s *ProcessService) SetParamRepo(paramRepo *repository.ProcessParamRepository) {
 	s.paramRepo = paramRepo
+}
+
+func (s *ProcessService) SetCatalogRepo(catalogRepo *repository.ProcessCatalogRepository) {
+	s.catalogRepo = catalogRepo
 }
 
 type ProcessInput struct {
@@ -161,6 +166,9 @@ func (s *ProcessService) CreateProcess(input ProcessInput) (*ProcessVO, error) {
 	if err := s.saveRelated(input); err != nil {
 		return nil, err
 	}
+	if err := s.ensureCatalog(input); err != nil {
+		return nil, err
+	}
 	saved, err := s.repo.FindByID(uint(process.ProcessID))
 	if err != nil {
 		return nil, err
@@ -201,6 +209,15 @@ func (s *ProcessService) UpdateProcess(idStr string, input ProcessInput) (*Proce
 	if err := s.saveRelated(input); err != nil {
 		return nil, err
 	}
+	if oldProcess.ProcessCode != process.ProcessCode && s.catalogRepo != nil {
+		catalogService := NewProcessCatalogService(s.catalogRepo)
+		if err := catalogService.DeleteByProcessCode(oldProcess.ProcessCode); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.ensureCatalog(input); err != nil {
+		return nil, err
+	}
 	saved, err := s.repo.FindByID(uint(id))
 	if err != nil {
 		return nil, err
@@ -226,8 +243,47 @@ func (s *ProcessService) DeleteProcess(idStr string) error {
 			_ = s.paramRepo.ReplaceTemplates(process.ProcessCode, []models.ProcessParamTemplate{})
 			_ = s.paramRepo.ReplaceValues(process.ProcessCode, []models.ProcessParamValue{})
 		}
+		if s.catalogRepo != nil {
+			_ = NewProcessCatalogService(s.catalogRepo).DeleteByProcessCode(process.ProcessCode)
+		}
 	}
 	return s.repo.Delete(uint(id))
+}
+
+func (s *ProcessService) ensureCatalog(input ProcessInput) error {
+	if s.catalogRepo == nil {
+		return nil
+	}
+	remark := strings.TrimSpace(input.ProductName)
+	if strings.TrimSpace(input.Specification) != "" {
+		remark = strings.TrimSpace(input.ProductName) + " / " + strings.TrimSpace(input.Specification)
+	}
+	return NewProcessCatalogService(s.catalogRepo).Ensure(input.ProcessCode, remark)
+}
+
+func (s *ProcessService) SyncCatalogs() error {
+	if s.catalogRepo == nil {
+		return nil
+	}
+
+	processes, err := s.repo.FindAll("", "")
+	if err != nil {
+		return err
+	}
+
+	catalogService := NewProcessCatalogService(s.catalogRepo)
+	for _, process := range processes {
+		vo := s.toVO(process)
+		remark := strings.TrimSpace(vo.ProductName)
+		if strings.TrimSpace(vo.Specification) != "" {
+			remark = strings.TrimSpace(vo.ProductName) + " / " + strings.TrimSpace(vo.Specification)
+		}
+		if err := catalogService.Ensure(process.ProcessCode, remark); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (s *ProcessService) saveRelated(input ProcessInput) error {
