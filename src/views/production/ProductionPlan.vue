@@ -726,6 +726,29 @@ function uniqueStrings(values: string[]) {
   return Array.from(new Set(values.map(item => String(item || '').trim()).filter(Boolean)))
 }
 
+function taskStatusWeight(status: string) {
+  if (status === 'done') return 5
+  if (status === 'in_progress') return 4
+  if (status === 'partial') return 3
+  if (status === 'material_missing') return 2
+  if (status === 'pending') return 1
+  return 0
+}
+
+function shouldPreferTask(nextTask: { dispatch_status?: string; task_id?: number }, currentTask?: { dispatch_status?: string; task_id?: number }) {
+  if (!currentTask) {
+    return true
+  }
+
+  const nextWeight = taskStatusWeight(String(nextTask.dispatch_status || ''))
+  const currentWeight = taskStatusWeight(String(currentTask.dispatch_status || ''))
+  if (nextWeight !== currentWeight) {
+    return nextWeight > currentWeight
+  }
+
+  return Number(nextTask.task_id || 0) >= Number(currentTask.task_id || 0)
+}
+
 function getRememberedOrderNo() {
   return localStorage.getItem(ORDER_STORAGE_KEY) || ''
 }
@@ -1078,7 +1101,7 @@ const taskLookupBySequence = computed(() => {
   const taskMap = new Map<number, ProcessTaskRecord>()
   displayTasks.value.forEach(task => {
     const existing = taskMap.get(task.sequence)
-    if (!existing || task.dispatch_status === 'done') {
+    if (shouldPreferTask(task, existing)) {
       taskMap.set(task.sequence, task)
     }
   })
@@ -1116,11 +1139,7 @@ const displayTaskMap = computed(() => {
       assignment.shift
     )
     const existed = result.get(key)
-    if (
-      !existed ||
-      assignment.dispatch_status === 'done' ||
-      (existed.dispatch_status !== 'done' && assignment.task_id >= existed.task_id)
-    ) {
+    if (shouldPreferTask(assignment, existed)) {
       result.set(key, assignment)
     }
   })
