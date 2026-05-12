@@ -1,8 +1,16 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
+const rawBaseURL = import.meta.env.VITE_APP_BASE_API || ''
+const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+const baseURL =
+  !isLocalHost && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(rawBaseURL)
+    ? ''
+    : rawBaseURL
+
 const service: any = axios.create({
-  baseURL: import.meta.env.VITE_APP_BASE_API || '', // 默认使用相对路径，由 Nginx 代理
+  // When the page is opened from a real server domain, do not call the end user's loopback address.
+  baseURL,
   timeout: 5000
 })
 
