@@ -92,7 +92,12 @@
         <el-button type="success" @click="exportCurrentPdf">导出当前PDF</el-button>
       </div>
       <el-tabs v-if="deliveryNotes.length > 1" v-model="activeDocumentNo" class="delivery-tabs no-print">
-        <el-tab-pane v-for="note in deliveryNotes" :key="note.documentNo" :label="note.customerName" :name="note.documentNo" />
+        <el-tab-pane
+          v-for="(note, index) in deliveryNotes"
+          :key="note.documentNo"
+          :label="`${index + 1}. ${note.customerName}`"
+          :name="note.documentNo"
+        />
       </el-tabs>
       <div class="delivery-print-area">
         <div
@@ -109,11 +114,13 @@
             <div>收货单位：{{ note.customerName }}</div>
             <div>送货日期：{{ note.deliveryDate }}</div>
             <div>送货单号：{{ note.documentNo }}</div>
+            <div>明细数量：{{ note.items.length }} 条</div>
           </div>
           <table class="delivery-table">
             <thead>
               <tr>
                 <th>序号</th>
+                <th>收货单位</th>
                 <th>客户合同编号</th>
                 <th>客户物料编码</th>
                 <th>产品名称</th>
@@ -126,6 +133,7 @@
             <tbody>
               <tr v-for="(item, index) in note.items" :key="`${note.documentNo}-${index}`">
                 <td>{{ index + 1 }}</td>
+                <td>{{ item.customerName || '-' }}</td>
                 <td>{{ item.customerContractNo || item.contractNo || '-' }}</td>
                 <td>{{ item.customerMaterialCode || '-' }}</td>
                 <td>{{ item.productName }}</td>
@@ -142,7 +150,7 @@
           </div>
           <div class="signature-area">
             <div>发货人：{{ note.shipper }}</div>
-            <div>收货人：{{ note.customerName }}</div>
+            <div>收货人：{{ note.receiverName }}</div>
           </div>
         </div>
       </div>
@@ -176,6 +184,7 @@ type ShipmentRow = {
 type DeliveryNote = {
   documentNo: string
   customerName: string
+  receiverName: string
   deliveryDate: string
   shipper: string
   items: ShipmentRow[]
@@ -268,20 +277,18 @@ const applyShipperName = () => {
 }
 
 const buildDeliveryNotes = (rows: ShipmentRow[]) => {
-  const grouped = rows.reduce<Record<string, ShipmentRow[]>>((result, row) => {
-    const key = row.customerName || '未知客户'
-    if (!result[key]) result[key] = []
-    result[key].push(row)
-    return result
-  }, {})
+  const customers = Array.from(new Set(rows.map(row => row.customerName || '未知客户')))
+  const customerName = customers.length === 1 ? customers[0] || '未知客户' : '多客户汇总'
+  const receiverName = customers.length === 1 ? customers[0] || '未知客户' : '见明细收货单位'
 
-  return Object.entries(grouped).map(([customerName, items], index) => ({
-    documentNo: buildDocumentNo(index),
+  return [{
+    documentNo: buildDocumentNo(0),
     customerName,
+    receiverName,
     deliveryDate: dayjs().format('YYYY-MM-DD'),
     shipper: getShipperName(),
-    items
-  }))
+    items: rows
+  }]
 }
 
 const openDeliveryDialog = (rows: ShipmentRow[]) => {
@@ -460,14 +467,17 @@ const handleShip = async (row: ShipmentRow) => {
   background: #f8fafc;
 }
 .delivery-table th:nth-child(1) {
-  width: 44px;
+  width: 40px;
 }
-.delivery-table th:nth-child(6),
-.delivery-table th:nth-child(7) {
-  width: 58px;
+.delivery-table th:nth-child(2) {
+  width: 92px;
 }
+.delivery-table th:nth-child(7),
 .delivery-table th:nth-child(8) {
-  width: 78px;
+  width: 52px;
+}
+.delivery-table th:nth-child(9) {
+  width: 68px;
 }
 .delivery-terms {
   margin-top: 34px;

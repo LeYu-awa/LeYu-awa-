@@ -70,6 +70,7 @@
               <el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx,.xls" :on-change="handleImportFile">
                 <el-button class="success-action" type="success" size="large" :disabled="!selectedCustomerId" :loading="importLoading">导入</el-button>
               </el-upload>
+              <el-button class="soft-action" plain size="large" @click="importGuideVisible = true">使用说明</el-button>
               <el-button class="soft-action" plain size="large" @click="exportCurrentPrices" :disabled="tableData.length === 0">
                 导出
               </el-button>
@@ -155,6 +156,27 @@
         </el-card>
       </el-col>
     </el-row>
+
+    <el-dialog v-model="importGuideVisible" title="客户价格Excel导入说明" width="780px" top="8vh" class="import-guide-dialog">
+      <div class="import-guide-panel">
+        <div class="import-guide-intro">用于给当前选中的客户和价格表册批量导入产品单价。导入前必须先在左侧选择客户，并在上方选择客户表格，导入的数据只会进入当前客户当前表格。</div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">支持格式</div>
+          <div class="import-guide-item"><span>1</span>支持系统模板 .xlsx：产品编码、单价、备注。</div>
+          <div class="import-guide-item"><span>2</span>兼容客户报价单 .xlsx/.xls：系统会识别产品名称、规格、价格或单价。</div>
+          <div class="import-guide-item"><span>3</span>也兼容横向报价表：规格写在表头，多列规格对应多列价格。</div>
+        </div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">模板导入要求</div>
+          <div class="import-guide-text">推荐使用“模板”按钮下载。第一列产品编码，第二列单价，第三列备注；第一行是表头，第二行开始填写数据。产品编码用于匹配系统产品资料。</div>
+        </div>
+        <div class="import-guide-section">
+          <div class="import-guide-title">客户报价单导入要求</div>
+          <div class="import-guide-text">报价单中需要能识别出产品名称或材料名称、规格或规格型号、价格或单价。系统会根据名称和规格尝试匹配产品，并把价格写入当前客户价格表。</div>
+        </div>
+        <div class="import-guide-tip">导入结果会提示新增、更新和失败数量；若失败，请优先检查产品编码、产品名称、规格和价格是否能对应系统产品资料。</div>
+      </div>
+    </el-dialog>
 
     <el-dialog v-model="dialogVisible" :title="dialogType === 'add' ? '新增客户价格' : '编辑客户价格'" width="640px" destroy-on-close>
       <el-form ref="priceFormRef" :model="priceForm" :rules="rules" label-width="100px">
@@ -274,6 +296,7 @@ const submitLoading = ref(false)
 const batchSaving = ref(false)
 const batchDeleting = ref(false)
 const importLoading = ref(false)
+const importGuideVisible = ref(false)
 const tableData = ref<any[]>([])
 const selectedRows = ref<any[]>([])
 const dirtyRows = reactive(new Set<number>())
@@ -963,6 +986,71 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+}
+.import-guide-panel {
+  color: #0f172a;
+}
+.import-guide-intro,
+.import-guide-section,
+.import-guide-tip {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid #dbeafe;
+}
+.import-guide-intro {
+  background: #f2f6fa;
+  color: #475569;
+  line-height: 1.8;
+  font-weight: 700;
+}
+.import-guide-section {
+  margin-top: 14px;
+  background: #ffffff;
+}
+.import-guide-title {
+  margin-bottom: 10px;
+  font-size: 17px;
+  font-weight: 800;
+}
+.import-guide-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  color: #475569;
+  line-height: 1.7;
+  border-bottom: 1px dashed #dbeafe;
+}
+.import-guide-item:last-child {
+  border-bottom: 0;
+}
+.import-guide-item span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 800;
+}
+.import-guide-text {
+  color: #475569;
+  line-height: 1.8;
+}
+.import-guide-tip {
+  margin-top: 14px;
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+  line-height: 1.8;
+  font-weight: 700;
+}
+:deep(.import-guide-dialog .el-dialog) {
+  border-radius: 18px;
+  overflow: hidden;
 }
 
 .query-form {

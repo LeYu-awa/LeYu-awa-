@@ -18,18 +18,18 @@
         >
           <template v-for="menu in filteredMenus" :key="menu.title || menu.path">
             <el-menu-item v-if="menu.isSingle" :index="menu.path">
-              <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+              <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="getMenuIcon(menu.icon)" /></el-icon>
               <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
               <span>{{ menu.title }}</span>
             </el-menu-item>
             <el-sub-menu v-else-if="menu.children && menu.children.length > 0" :index="menu.title">
               <template #title>
-                <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+                <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="getMenuIcon(menu.icon)" /></el-icon>
                 <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
                 <span>{{ menu.title }}</span>
               </template>
               <el-menu-item v-for="child in menu.children" :key="child.path" :index="child.path">
-                <el-icon v-if="!isBase64Icon(child.icon)" :class="child.iconClass"><component :is="child.icon" /></el-icon>
+                <el-icon v-if="!isBase64Icon(child.icon)" :class="child.iconClass"><component :is="getMenuIcon(child.icon)" /></el-icon>
                 <el-icon v-else :class="child.iconClass"><CustomIcon :src="child.icon" /></el-icon>
                 <span>{{ child.title }}</span>
               </el-menu-item>
@@ -64,18 +64,18 @@
       >
         <template v-for="menu in filteredMenus" :key="menu.title || menu.path">
           <el-menu-item v-if="menu.isSingle" :index="menu.path">
-            <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+            <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="getMenuIcon(menu.icon)" /></el-icon>
             <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
             <span>{{ menu.title }}</span>
           </el-menu-item>
           <el-sub-menu v-else-if="menu.children && menu.children.length > 0" :index="menu.title">
             <template #title>
-              <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="menu.icon" /></el-icon>
+              <el-icon v-if="!isBase64Icon(menu.icon)" :class="menu.iconClass"><component :is="getMenuIcon(menu.icon)" /></el-icon>
               <el-icon v-else :class="menu.iconClass"><CustomIcon :src="menu.icon" /></el-icon>
               <span>{{ menu.title }}</span>
             </template>
             <el-menu-item v-for="child in menu.children" :key="child.path" :index="child.path">
-              <el-icon v-if="!isBase64Icon(child.icon)" :class="child.iconClass"><component :is="child.icon" /></el-icon>
+              <el-icon v-if="!isBase64Icon(child.icon)" :class="child.iconClass"><component :is="getMenuIcon(child.icon)" /></el-icon>
               <el-icon v-else :class="child.iconClass"><CustomIcon :src="child.icon" /></el-icon>
               <span>{{ child.title }}</span>
             </el-menu-item>
@@ -125,14 +125,76 @@ import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import {
+  ArrowDown,
+  ArrowRight,
+  Avatar,
+  Box,
+  Calendar,
+  Checked,
+  Collection,
+  Cpu,
+  DataBoard,
+  Document,
+  DocumentChecked,
+  Download,
+  Edit,
+  EditPen,
   Expand,
+  Files,
   Fold,
+  Goods,
+  House,
+  List,
+  Menu,
+  Money,
+  Plus,
+  PriceTag,
+  Search,
+  Setting,
+  Ship,
+  ShoppingCart,
+  Timer,
+  Upload,
+  User,
   UserFilled,
-  ArrowRight
+  Warning
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
 import CustomIcon from '../components/CustomIcon.vue'
+
+const menuIconMap = {
+  Avatar,
+  Box,
+  Calendar,
+  Checked,
+  Collection,
+  Cpu,
+  DataBoard,
+  Document,
+  DocumentChecked,
+  Download,
+  Edit,
+  EditPen,
+  Files,
+  Goods,
+  House,
+  List,
+  Menu,
+  Money,
+  Plus,
+  PriceTag,
+  Search,
+  Setting,
+  Ship,
+  ShoppingCart,
+  Timer,
+  Upload,
+  User,
+  Warning
+} as const
+
+const getMenuIcon = (icon: string) => menuIconMap[icon as keyof typeof menuIconMap] || Menu
 
 const route = useRoute()
 

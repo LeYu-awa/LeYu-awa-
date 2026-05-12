@@ -139,20 +139,15 @@ func InitRoutes(r *gin.Engine) {
 	processGroup.Use(middleware.JWTAuth())
 	{
 		processGroup.GET("", controller.ListProcess)
+		processGroup.GET("/code/:code", controller.GetProcessByCode)
+		processGroup.GET("/steps/:code", controller.ListProcessRouteByCode)
+		processGroup.POST("/steps", controller.ReplaceProcessRoute)
+		processGroup.POST("/steps/batch", controller.BatchReplaceProcessRoute)
+		processGroup.POST("/steps/copy", controller.CopyProcessRoute)
 		processGroup.GET("/:id", controller.GetProcessByID)
 		processGroup.POST("", controller.CreateProcess)
 		processGroup.PUT("/:id", controller.UpdateProcess)
 		processGroup.DELETE("/:id", controller.DeleteProcess)
-	}
-
-	// 兼容工艺路线配置的路径
-	processStepsGroup := r.Group("/api/process")
-	processStepsGroup.Use(middleware.JWTAuth())
-	{
-		processStepsGroup.GET("/steps/:code", controller.ListProcessRouteByCode)
-		processStepsGroup.POST("/steps", controller.ReplaceProcessRoute)
-		processStepsGroup.POST("/steps/batch", controller.BatchReplaceProcessRoute)
-		processStepsGroup.POST("/steps/copy", controller.CopyProcessRoute)
 	}
 
 	processRouteGroup := r.Group("/api/process_route")

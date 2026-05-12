@@ -1,37 +1,39 @@
 <template>
   <div class="process-flow-container">
-    <el-card>
-      <div class="page-title-container">
-        <div class="page-title">生产工艺流程录入</div>
-        <div class="header-actions">
-          <el-button type="success" plain size="large" @click="showColumnSetting = true">
-            <el-icon><Setting /></el-icon> 选择打印列
+    <div class="process-layout-shell">
+      <section class="process-hero-card">
+        <div class="hero-content">
+          <div class="hero-eyebrow">工艺资料中心</div>
+          <div class="page-title">生产工艺流程录入</div>
+          <div class="banner-desc">按“选相近工艺、调路线参数、保存成新工艺”的方式录入，减少重复维护。</div>
+        </div>
+        <div class="hero-actions">
+          <el-button plain size="large" @click="showUsageGuide = true">
+            <el-icon><QuestionFilled /></el-icon> 使用说明
           </el-button>
           <el-button type="primary" size="large" @click="handleAdd">
-            <el-icon><Plus /></el-icon> 一体化新增工艺编码
+            <el-icon><Plus /></el-icon> 新建工艺
           </el-button>
         </div>
-      </div>
+      </section>
 
-      <div class="process-integrated-banner">
-        <div class="banner-title">双抛片工艺一页录入</div>
-        <div class="banner-desc">适合相近产线快速复用：先复制已有工艺，再微调少量路线和参数，最后保存或另存为新工艺。</div>
-        <div class="banner-steps">
-          <div class="banner-step">1 选择相近工艺</div>
-          <div class="banner-step">2 微调路线/参数</div>
-          <div class="banner-step">3 保存或另存</div>
+      <section class="quick-button-bar">
+        <el-button type="warning" plain @click="handleQuickReuse">复用相近工艺</el-button>
+        <el-button type="primary" plain @click="handleAdd">空白新增</el-button>
+        <el-button type="success" plain @click="handleQuickImport">Excel导入路线</el-button>
+        <el-button plain @click="showRouteImportGuide = true">
+          <el-icon><QuestionFilled /></el-icon> 导入说明
+        </el-button>
+      </section>
+
+      <section class="content-card filter-card">
+        <div class="section-title-row">
+          <div>
+            <div class="section-title">筛选工艺</div>
+            <div class="section-subtitle">支持按工艺编号、物料、客户和规格快速定位</div>
+          </div>
         </div>
-      </div>
-
-      <div class="quick-action-panel">
-        <el-button type="primary" size="large" @click="handleAdd">新建空白工艺</el-button>
-        <el-button type="warning" size="large" plain @click="handleQuickReuse">复用相近工艺</el-button>
-        <el-button type="success" size="large" plain @click="handleQuickImport">批量导入路线</el-button>
-        <span class="quick-tip">操作建议：复用相近工艺 → 微调路线/参数 → 另存为新工艺</span>
-      </div>
-
-      <div class="query-area">
-        <el-form :inline="true" :model="queryForm" class="demo-form-inline">
+        <el-form :model="queryForm" class="query-grid-form">
           <el-form-item label="工艺编号">
             <el-input v-model="queryForm.processCode" placeholder="请输入" clearable />
           </el-form-item>
@@ -47,16 +49,48 @@
           <el-form-item label="规格">
             <el-input v-model="queryForm.spec" placeholder="请输入" clearable />
           </el-form-item>
-          <el-form-item>
+          <el-form-item class="query-actions">
             <el-button type="primary" @click="handleSearch">
               <el-icon><Search /></el-icon> 查询
             </el-button>
+            <el-button plain @click="resetSearch">重置</el-button>
           </el-form-item>
         </el-form>
-      </div>
+      </section>
 
-      <!-- 表格区域 -->
-      <el-table
+      <section class="process-overview-grid">
+        <div class="overview-card">
+          <div class="overview-label">工艺总数</div>
+          <div class="overview-value">{{ processStats.total }}</div>
+          <div class="overview-tip">当前筛选结果</div>
+        </div>
+        <div class="overview-card warning-card">
+          <div class="overview-label">可复用工艺</div>
+          <div class="overview-value">{{ processStats.reusable }}</div>
+          <div class="overview-tip">已维护路线或参数</div>
+        </div>
+        <div class="overview-card success-card">
+          <div class="overview-label">路线完整率</div>
+          <div class="overview-value">{{ processStats.routeRate }}%</div>
+          <div class="overview-tip">有路线的工艺占比</div>
+        </div>
+        <div class="overview-card info-card">
+          <div class="overview-label">产品类型</div>
+          <div class="overview-value">{{ processStats.productTypes }}</div>
+          <div class="overview-tip">便于横向复用</div>
+        </div>
+      </section>
+
+      <section class="content-card table-card">
+        <div class="section-title-row table-title-row">
+          <div>
+            <div class="section-title">工艺列表</div>
+            <div class="section-subtitle">建议优先从相近工艺点“复用”，再另存为新工艺</div>
+          </div>
+          <el-button type="primary" plain @click="fetchList">刷新列表</el-button>
+        </div>
+        <el-table
+        v-loading="loading"
         :data="tableData"
         border
         stripe
@@ -64,7 +98,6 @@
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
       >
-      <!-- #606266 -->
         <template v-for="col in columns" :key="col.prop">
           <el-table-column
             v-if="col.visible"
@@ -74,27 +107,87 @@
             :fixed="col.fixed"
           />
         </template>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="scope">
-            <el-button type="primary" link size="small" @click="handleEdit(scope.row)">编辑</el-button>
-            <el-button type="danger" link size="small" @click="handleDelete(scope.row)">删除</el-button>
+            <el-button class="table-action reuse-action" link size="small" @click="startQuickReuseFromRow(scope.row)">复用</el-button>
+            <el-button class="table-action edit-action" link size="small" @click="handleEdit(scope.row)">编辑</el-button>
+            <el-button class="table-action delete-action" link size="small" @click="handleDelete(scope.row)">删除</el-button>
           </template>
         </el-table-column>
-      </el-table>
+        </el-table>
 
-      <!-- 分页 -->
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="total"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-        />
+        <div class="pagination-container">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next, jumper"
+            :total="total"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+          />
+        </div>
+      </section>
+    </div>
+
+    <el-dialog v-model="showUsageGuide" title="工艺流程录入使用说明" width="760px" top="8vh" class="usage-guide-dialog">
+      <div class="usage-guide-panel">
+        <div class="usage-guide-intro">
+          这个页面不是单纯做资料备案，而是把车间后续生产要用到的标准工艺资料提前整理好。车间组长在这里把基础信息、工艺路线、工艺参数和保存确认四步补齐后，生产排程计划才能知道这张订单应该按哪条路线走、每道工序要按什么标准做。
+        </div>
+        <div class="usage-guide-section">
+          <div class="usage-guide-title">为什么要四步都填写？</div>
+          <div class="usage-guide-item"><span>1</span>基础信息用于识别产品、客户、规格和物料编码，避免后续排程时选错工艺。</div>
+          <div class="usage-guide-item"><span>2</span>工艺路线用于告诉系统生产顺序，例如开料、整形、研磨、抛光等工序应该怎么流转。</div>
+          <div class="usage-guide-item"><span>3</span>工艺参数用于告诉每道工序的加工标准，例如尺寸、公差、厚度、光洁度等关键要求。</div>
+          <div class="usage-guide-item"><span>4</span>确认保存用于让车间组长最后检查资料是否完整，保存后才方便后续复用和排程引用。</div>
+        </div>
+        <div class="usage-guide-section">
+          <div class="usage-guide-title">为什么工艺参数要在这里填好？</div>
+          <div class="usage-guide-text">
+            工艺参数是生产执行的依据。如果只录入路线、不录入参数，排程只能知道产品要经过哪些工序，但不知道每道工序的控制标准。提前在这里维护好参数，后续派工、报工、质检和异常追溯时才能统一按同一套标准执行。
+          </div>
+        </div>
+        <div class="usage-guide-section relation-section">
+          <div class="usage-guide-title">它和生产排程计划怎么联系？</div>
+          <div class="relation-flow">
+            <div>工艺流程录入</div>
+            <div>形成标准路线和参数</div>
+            <div>生产排程计划引用</div>
+            <div>生成车间执行任务</div>
+          </div>
+          <div class="usage-guide-text">
+            排程计划安排订单时，会根据产品、物料编码、客户和规格找到对应工艺。系统再按这里维护的工艺路线拆分生产环节，并把工艺参数带到对应工序里，帮助车间组长判断先排哪道工序、需要哪些工序标准、后续报工时按什么要求执行。
+          </div>
+        </div>
+        <div class="usage-guide-tip">
+          给车间组长的使用建议：新增产品时先找相近工艺复用，再调整路线和参数；确认无误后保存成新工艺。这样后续同类订单进入生产排程时，可以直接引用，减少重复录入和现场沟通成本。
+        </div>
       </div>
-    </el-card>
+    </el-dialog>
+
+    <el-dialog v-model="showRouteImportGuide" title="Excel导入路线说明" width="760px" top="8vh" class="usage-guide-dialog">
+      <div class="usage-guide-panel">
+        <div class="usage-guide-intro">
+          当前导入用于把工艺路线和工艺参数从 Excel 带入工艺录入弹窗。适合已有标准路线、历史工艺表或同类产品路线较多时使用，导入后仍需要车间组长检查路线顺序和关键参数，再保存当前工艺。
+        </div>
+        <div class="usage-guide-section">
+          <div class="usage-guide-title">支持的文件格式</div>
+          <div class="usage-guide-item"><span>1</span>支持 .xlsx 和 .xls 文件，推荐使用系统下载的“路线模板”。</div>
+          <div class="usage-guide-item"><span>2</span>Excel 第一行必须是表头，数据从第二行开始填写。</div>
+          <div class="usage-guide-item"><span>3</span>可以只导入“路线”工作表；如果文件中有“参数”工作表，系统会同时导入参数模板和实际值。</div>
+        </div>
+        <div class="usage-guide-section">
+          <div class="usage-guide-title">路线工作表需要的列</div>
+          <div class="usage-guide-text">必填列：工序序号、工序名称。建议同时填写工序组。系统也兼容英文列名 sequence、step_name、step_group。</div>
+        </div>
+        <div class="usage-guide-section">
+          <div class="usage-guide-title">参数工作表需要的列</div>
+          <div class="usage-guide-text">可填写：工序名称、参数名称、参数字段、参数类型、单位、默认值、实际值、是否必填。参数字段建议使用英文或下划线命名，方便后续系统识别和复用。</div>
+        </div>
+        <div class="usage-guide-tip">导入后不会直接替你保存数据库，需要在弹窗中检查基础信息、路线和参数，确认无误后点击“保存当前工艺”。</div>
+      </div>
+    </el-dialog>
 
     <!-- 列设置弹窗 -->
     <el-dialog v-model="showColumnSetting" title="表格列设置" width="600px">
@@ -114,7 +207,22 @@
       width="1180px"
       top="5vh"
     >
-      <el-tabs v-model="activeTab" class="process-tabs">
+      <div class="dialog-progress-panel">
+        <div class="progress-info">
+          <div class="progress-title">录入完整度 {{ completionInfo.percent }}%</div>
+          <div class="progress-desc">{{ completionInfo.desc }}</div>
+        </div>
+        <el-progress :percentage="completionInfo.percent" :status="completionInfo.percent >= 80 ? 'success' : undefined" />
+      </div>
+      <div class="wizard-panel">
+        <el-steps :active="activeStepIndex" finish-status="success" align-center>
+          <el-step title="基础信息" description="编号、物料、客户" />
+          <el-step title="工艺路线" description="复用或维护工序" />
+          <el-step title="工艺参数" description="生成并填写参数" />
+          <el-step title="确认保存" description="检查后提交" />
+        </el-steps>
+      </div>
+      <el-tabs v-model="activeTab" class="process-tabs wizard-tabs">
         <el-tab-pane label="1 基础信息" name="base">
           <el-form :model="form" label-width="150px" class="dialog-form">
         <el-row :gutter="20">
@@ -284,7 +392,7 @@
             <div class="route-guide-title">路线多、相近工艺多时，推荐先引用已有工艺路线，再微调后保存或另存。</div>
             <div class="route-copy-row">
               <el-input v-model="routeCopyForm.sourceProcessCode" placeholder="输入相近的源工艺编码" style="width: 260px" />
-              <el-button type="warning" plain @click="loadRouteFromProcess">引用相近工艺</el-button>
+              <el-button type="warning" plain :loading="routeCopyLoading" @click="loadRouteFromProcess">引用相近工艺</el-button>
               <el-switch v-model="routeCopyForm.copyParams" active-text="同时引用参数" inactive-text="只引用路线" />
             </div>
           </div>
@@ -300,6 +408,9 @@
             >
               <el-button type="success" plain :loading="routeImporting">Excel导入路线</el-button>
             </el-upload>
+            <el-button plain @click="showRouteImportGuide = true">
+              <el-icon><QuestionFilled /></el-icon> 导入说明
+            </el-button>
             <el-button plain @click="downloadRouteImportTemplate">下载路线模板</el-button>
           </div>
           <el-table :data="routeRows" border style="width: 100%">
@@ -320,8 +431,10 @@
                 </el-select>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="100">
+            <el-table-column label="操作" width="180">
               <template #default="scope">
+                <el-button type="primary" link @click="moveRouteRow(scope.$index, -1)">上移</el-button>
+                <el-button type="primary" link @click="moveRouteRow(scope.$index, 1)">下移</el-button>
                 <el-button type="danger" link @click="deleteRouteRow(scope.$index)">删除</el-button>
               </template>
             </el-table-column>
@@ -334,6 +447,7 @@
           <div class="tab-toolbar">
             <el-button type="primary" plain @click="generateTemplatesFromBase">从基础参数生成模板</el-button>
             <el-button type="success" plain @click="generateTemplatesFromRoute">按当前路线生成参数</el-button>
+            <el-button type="warning" plain @click="syncParamValuesToDefaults">同步当前值为默认值</el-button>
             <el-button type="primary" @click="addParamTemplateRow">添加参数</el-button>
           </div>
           <div v-if="groupedParamTemplates.length" class="param-group-panel">
@@ -415,13 +529,40 @@
             </el-collapse-item>
           </el-collapse>
         </el-tab-pane>
+        <el-tab-pane label="4 确认保存" name="confirm">
+          <div class="confirm-panel">
+            <div class="confirm-main-card">
+              <div class="confirm-title">保存前检查</div>
+              <div class="confirm-desc">请确认工艺编号、路线和参数已完整。若从相近工艺复用，请务必修改成新工艺编号后再另存。</div>
+              <el-descriptions :column="2" border>
+                <el-descriptions-item label="工艺编号">{{ form.processCode || '未填写' }}</el-descriptions-item>
+                <el-descriptions-item label="物料编码">{{ form.materialCode || '未填写' }}</el-descriptions-item>
+                <el-descriptions-item label="产品类型">{{ form.productType || '未填写' }}</el-descriptions-item>
+                <el-descriptions-item label="客户">{{ form.customer || '未填写' }}</el-descriptions-item>
+                <el-descriptions-item label="规格">{{ form.spec || '未填写' }}</el-descriptions-item>
+                <el-descriptions-item label="路线数量">{{ routeRows.length }} 条</el-descriptions-item>
+                <el-descriptions-item label="参数数量">{{ paramTemplates.length }} 个</el-descriptions-item>
+                <el-descriptions-item label="完整度">{{ completionInfo.percent }}%</el-descriptions-item>
+              </el-descriptions>
+            </div>
+            <div class="confirm-side-card">
+              <div class="confirm-title">系统建议</div>
+              <div v-for="item in saveSuggestions" :key="item" class="suggestion-item">{{ item }}</div>
+            </div>
+          </div>
+        </el-tab-pane>
       </el-tabs>
       <template #footer>
-        <span class="dialog-footer">
-          <el-button v-if="isEditMode" type="success" plain @click="handleSaveAs">另存为新工艺</el-button>
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSave">保存当前工艺</el-button>
-        </span>
+        <div class="wizard-footer">
+          <div class="wizard-footer-tip">{{ currentStepTip }}</div>
+          <div class="wizard-footer-actions">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button :disabled="activeStepIndex === 0" @click="goPrevStep">上一步</el-button>
+            <el-button v-if="activeTab !== 'confirm'" type="primary" @click="goNextStep">下一步</el-button>
+            <el-button v-if="isEditMode" type="success" plain :loading="saving" @click="handleSaveAs">另存为新工艺</el-button>
+            <el-button type="primary" :loading="saving" @click="handleSave">保存当前工艺</el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
   </div>
@@ -430,9 +571,9 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
 import type { UploadInstance, UploadRawFile } from 'element-plus'
-import { Plus, Search, Setting } from '@element-plus/icons-vue'
+import { Plus, QuestionFilled, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { processList, processCreate, processUpdate, processDelete } from '@/api/process'
+import { processList, processCreate, processUpdate, processDelete, processDetailByCode } from '@/api/process'
 import { processStepsList } from '@/api/processRoute'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -467,11 +608,54 @@ const total = ref(0)
 const loading = ref(false)
 
 const showColumnSetting = ref(false)
+const showUsageGuide = ref(false)
+const showRouteImportGuide = ref(false)
 
 // 表格数据
 const tableData = ref<any[]>([])
+const saving = ref(false)
 
-// 所有列定义
+const processStats = computed(() => {
+  const totalCount = tableData.value.length
+  const reusableCount = tableData.value.filter(item => item.routes?.length || item.param_templates?.length).length
+  const routeCount = tableData.value.filter(item => item.routes?.length).length
+  const productTypeCount = new Set(tableData.value.map(item => item.productType).filter(Boolean)).size
+  return {
+    total: totalCount,
+    reusable: reusableCount,
+    routeRate: totalCount ? Math.round((routeCount / totalCount) * 100) : 0,
+    productTypes: productTypeCount
+  }
+})
+
+const completionInfo = computed(() => {
+  const baseFields = [form.processCode, form.materialCode, form.productType, form.productName]
+  const baseScore = baseFields.filter(Boolean).length
+  const routeScore = routeRows.value.length > 0 ? 2 : 0
+  const paramScore = paramTemplates.value.length > 0 ? 2 : 0
+  const percent = Math.round(((baseScore + routeScore + paramScore) / 8) * 100)
+  const missing = []
+  if (baseScore < baseFields.length) missing.push('基础必填信息')
+  if (!routeScore) missing.push('工艺路线')
+  if (!paramScore) missing.push('工艺参数')
+  return {
+    percent,
+    desc: missing.length ? `建议补充：${missing.join('、')}` : '基础信息、路线和参数已较完整，可以保存或另存'
+  }
+})
+
+const saveSuggestions = computed(() => {
+  const tips: string[] = []
+  if (!form.processCode) tips.push('工艺编号未填写，保存前必须补充。')
+  if (!form.materialCode) tips.push('我司物料编码未填写，后续筛选和追溯会受影响。')
+  if (!form.productType) tips.push('建议填写产品类型，方便后续按相近产品复用。')
+  if (!routeRows.value.length) tips.push('当前没有工艺路线，建议先复用或生成路线。')
+  if (!paramTemplates.value.length) tips.push('当前没有工艺参数，建议按路线生成参数模板。')
+  if (isEditMode.value && form.processCode === originalProcessCode.value) tips.push('如果要复用成新工艺，请先修改工艺编号后点击另存。')
+  if (!tips.length) tips.push('资料已比较完整，可以保存当前工艺。')
+  return tips
+})
+
 const allColumns = [
   { prop: 'processCode', label: '工艺编号', width: '120', fixed: 'left' },
   { prop: 'materialCode', label: '我司物料编码', width: '150' },
@@ -511,6 +695,55 @@ const columns = computed(() => {
   }))
 })
 
+const toProcessRow = (item: any) => ({
+  id: item.process_id,
+  processCode: item.process_code || '',
+  materialCode: item.material_code || '',
+  productType: item.product_type || '',
+  productName: item.product_name || '',
+  customer: item.customer || '',
+  customerMaterialNo: item.customer_material_no || '',
+  spec: item.specification || '',
+  supplier: item.supplier || '',
+  incomingSize: item.incoming_size || '',
+  cutting: item.cutting || '',
+  cuttingTolerance: item.cutting_tolerance || '',
+  shaping: item.shaping || '',
+  shapingTolerance: item.shaping_tolerance || '',
+  rounding: item.rounding || '',
+  roundingTolerance: item.rounding_tolerance || '',
+  carving: item.engraving || '',
+  carvingTolerance: item.engraving_tolerance || '',
+  wireCuttingSpec: item.wire_cut_spec || '',
+  grindingSpec: item.grinding_spec || '',
+  grindingThickness: item.grinding_center_thickness || '',
+  grindingTolerance: item.grinding_tolerance || '',
+  roughPolishingSpec: item.rough_polish_spec || '',
+  polishingThickness: item.polishing_center_thickness || '',
+  roughPolishingTolerance: item.rough_polish_tolerance || '',
+  finePolishingSpec: item.fine_polish_spec || '',
+  finePolishingThickness: item.fine_polish_center_thickness || '',
+  finePolishingTolerance: item.fine_polish_tolerance || '',
+  routes: item.routes || [],
+  param_templates: item.param_templates || [],
+  param_values: item.param_values || []
+})
+
+const normalizeProcessCode = (value: string) => value.trim().toLowerCase()
+
+const fetchProcessByCode = async (processCode: string) => {
+  const normalized = normalizeProcessCode(processCode)
+  const existed = tableData.value.find(item => normalizeProcessCode(item.processCode) === normalized)
+  if (existed?.routes?.length || existed?.param_templates?.length || existed?.param_values?.length) {
+    return existed
+  }
+  const detailRes: any = await processDetailByCode(processCode)
+  if (detailRes.code === 200 && detailRes.data) {
+    return toProcessRow(detailRes.data)
+  }
+  return existed || null
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -522,39 +755,7 @@ const fetchList = async () => {
       specification: queryForm.spec
     })
     if (res.code === 200) {
-      tableData.value = (res.data || []).map((item: any) => ({
-        id: item.process_id,
-        processCode: item.process_code || '',
-        materialCode: item.material_code || '',
-        productType: item.product_type || '',
-        productName: item.product_name || '',
-        customer: item.customer || '',
-        customerMaterialNo: item.customer_material_no || '',
-        spec: item.specification || '',
-        supplier: item.supplier || '',
-        incomingSize: item.incoming_size || '',
-        cutting: item.cutting || '',
-        cuttingTolerance: item.cutting_tolerance || '',
-        shaping: item.shaping || '',
-        shapingTolerance: item.shaping_tolerance || '',
-        rounding: item.rounding || '',
-        roundingTolerance: item.rounding_tolerance || '',
-        carving: item.engraving || '',
-        carvingTolerance: item.engraving_tolerance || '',
-        wireCuttingSpec: item.wire_cut_spec || '',
-        grindingSpec: item.grinding_spec || '',
-        grindingThickness: item.grinding_center_thickness || '',
-        grindingTolerance: item.grinding_tolerance || '',
-        roughPolishingSpec: item.rough_polish_spec || '',
-        polishingThickness: item.polishing_center_thickness || '',
-        roughPolishingTolerance: item.rough_polish_tolerance || '',
-        finePolishingSpec: item.fine_polish_spec || '',
-        finePolishingThickness: item.fine_polish_center_thickness || '',
-        finePolishingTolerance: item.fine_polish_tolerance || '',
-        routes: item.routes || [],
-        param_templates: item.param_templates || [],
-        param_values: item.param_values || []
-      }))
+      tableData.value = (res.data || []).map(toProcessRow)
       total.value = tableData.value.length
     } else {
       ElMessage.error(res.message || '获取列表失败')
@@ -574,6 +775,15 @@ onMounted(() => {
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增工艺流程')
 const activeTab = ref('base')
+const wizardTabs = ['base', 'route', 'param', 'confirm']
+const stepTips: Record<string, string> = {
+  base: '先把工艺编号、物料编码、产品类型等基础资料填完整。',
+  route: '可以引用相近工艺，也可以从基础参数生成路线后再调整顺序。',
+  param: '建议先按路线生成参数，再填写实际值并同步默认值。',
+  confirm: '最后检查关键信息，确认无误后保存或另存为新工艺。'
+}
+const activeStepIndex = computed(() => Math.max(wizardTabs.indexOf(activeTab.value), 0))
+const currentStepTip = computed(() => stepTips[activeTab.value] || '')
 const originalProcessCode = ref('')
 const form = reactive({
   id: null as number | null,
@@ -612,6 +822,7 @@ const paramValueMap = reactive<Record<string, string>>({})
 const routeImportUploadRef = ref<UploadInstance>()
 const routeImporting = ref(false)
 const routeCopyForm = reactive({ sourceProcessCode: '', copyParams: true })
+const routeCopyLoading = ref(false)
 const stepGroupOptions = ref<string[]>(['开料组', '整形组', '滚圆组', '精雕组', '线切割组', '研磨组', '抛光组', '清洗组'])
 
 const routeStepOptions = computed(() => routeRows.value.map(row => row.stepName).filter(Boolean))
@@ -671,6 +882,26 @@ const addRouteRow = () => {
 
 const deleteRouteRow = (index: number) => {
   routeRows.value.splice(index, 1)
+  normalizeRouteRows()
+}
+
+const normalizeRouteRows = () => {
+  routeRows.value = routeRows.value
+    .filter(row => row.stepName || row.stepGroup)
+    .sort((a, b) => Number(a.stepNo || 0) - Number(b.stepNo || 0))
+    .map((row, index) => ({ ...row, stepNo: index + 1 }))
+}
+
+const moveRouteRow = (index: number, direction: number) => {
+  const targetIndex = index + direction
+  if (targetIndex < 0 || targetIndex >= routeRows.value.length) return
+  const rows = [...routeRows.value]
+  const current = rows[index]
+  const target = rows[targetIndex]
+  if (!current || !target) return
+  rows[index] = target
+  rows[targetIndex] = current
+  routeRows.value = rows.map((row, rowIndex) => ({ ...row, stepNo: rowIndex + 1 }))
 }
 
 const applyRouteRows = (routes: any[]) => {
@@ -689,26 +920,43 @@ const applyRouteRows = (routes: any[]) => {
 }
 
 const loadRouteFromProcess = async () => {
-  if (!routeCopyForm.sourceProcessCode) {
+  const sourceProcessCode = routeCopyForm.sourceProcessCode.trim()
+  if (!sourceProcessCode) {
     ElMessage.warning('请输入要引用的源工艺编码')
     return
   }
+  routeCopyLoading.value = true
   try {
-    const res: any = await processStepsList(routeCopyForm.sourceProcessCode)
-    if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
-      applyRouteRows(res.data)
-      if (routeCopyForm.copyParams) {
-        const source = tableData.value.find(item => item.processCode === routeCopyForm.sourceProcessCode)
-        if (source) {
-          fillParamData(source.param_templates || [], source.param_values || [])
-        }
+    const source = await fetchProcessByCode(sourceProcessCode)
+    const routes = Array.isArray(source?.routes) && source.routes.length > 0
+      ? source.routes
+      : []
+    if (!routes.length) {
+      const stepRes: any = await processStepsList(sourceProcessCode)
+      if (stepRes.code === 200 && Array.isArray(stepRes.data)) {
+        routes.push(...stepRes.data)
       }
-      ElMessage.success('已引用相近工艺，可在当前页面微调后保存或另存')
-    } else {
-      ElMessage.warning('未找到该工艺编码的路线')
     }
+    if (!routes.length) {
+      ElMessage.warning('未找到该工艺编码的路线，请检查编码是否正确或先维护路线')
+      return
+    }
+    applyRouteRows(routes)
+    if (routeCopyForm.copyParams) {
+      if (source?.param_templates?.length || source?.param_values?.length) {
+        fillParamData(source.param_templates || [], source.param_values || [])
+      } else {
+        ElMessage.warning('已引用路线，但该工艺暂无可引用参数')
+      }
+    }
+    const routeCount = routeRows.value.length
+    const paramCount = routeCopyForm.copyParams ? paramTemplates.value.length : 0
+    ElMessage.success(`已引用 ${routeCount} 条路线${routeCopyForm.copyParams ? `、${paramCount} 个参数` : ''}，可微调后保存或另存`)
   } catch (error: any) {
-    ElMessage.error(error.message || '引用路线失败')
+    const msg = error.response?.data?.message || error.message || '引用相近工艺失败'
+    ElMessage.error(msg)
+  } finally {
+    routeCopyLoading.value = false
   }
 }
 
@@ -841,6 +1089,11 @@ const generateRoutesFromBase = () => {
   routeRows.value = baseSteps
     .filter(item => item.value)
     .map((item, index) => ({ stepNo: index + 1, stepName: item.name, stepGroup: item.group }))
+  if (!routeRows.value.length) {
+    ElMessage.warning('请先填写开料、研磨、抛光等基础工艺参数')
+    return
+  }
+  ElMessage.success(`已生成 ${routeRows.value.length} 条路线`)
 }
 
 const addParamTemplateRow = () => {
@@ -872,6 +1125,20 @@ const generateTemplatesFromBase = () => {
   paramTemplates.value.forEach(item => {
     paramValueMap[getParamKey(item)] = item.default_value || ''
   })
+  ElMessage.success(`已生成 ${paramTemplates.value.length} 个基础参数`)
+}
+
+const syncParamValuesToDefaults = () => {
+  let count = 0
+  paramTemplates.value.forEach(item => {
+    const key = getParamKey(item)
+    const value = paramValueMap[key]
+    if (value !== undefined && value !== '') {
+      item.default_value = value
+      count += 1
+    }
+  })
+  ElMessage.success(`已同步 ${count} 个参数默认值`)
 }
 
 const defaultTemplatesForStep = (step: string, orderStart: number): ParamTemplateRow[] => {
@@ -993,6 +1260,25 @@ const handleSearch = () => {
   fetchList()
 }
 
+const resetSearch = () => {
+  queryForm.processCode = ''
+  queryForm.materialCode = ''
+  queryForm.productType = ''
+  queryForm.customer = ''
+  queryForm.spec = ''
+  currentPage.value = 1
+  fetchList()
+}
+
+const startQuickReuseFromRow = (row: any) => {
+  dialogTitle.value = '复用相近工艺生成新工艺'
+  resetForm()
+  routeCopyForm.sourceProcessCode = row.processCode || ''
+  activeTab.value = 'route'
+  dialogVisible.value = true
+  loadRouteFromProcess()
+}
+
 const handleAdd = () => {
   dialogTitle.value = '新增工艺流程'
   resetForm()
@@ -1050,15 +1336,85 @@ const handleDelete = (row: any) => {
   })
 }
 
-const handleSave = async () => {
+const validateBeforeSave = (saveAs = false) => {
   if (!form.processCode || !form.materialCode) {
+    activeTab.value = 'base'
     ElMessage.warning('工艺编码和物料编码为必填项')
+    return false
+  }
+  if (saveAs && form.processCode === originalProcessCode.value) {
+    activeTab.value = 'base'
+    ElMessage.warning('另存为前请先修改工艺编号，避免覆盖原工艺流程')
+    return false
+  }
+  const validRoutes = routeRows.value.filter(row => row.stepName)
+  if (!validRoutes.length) {
+    activeTab.value = 'route'
+    ElMessage.warning('请至少维护一条工艺路线')
+    return false
+  }
+  const incompleteParams = paramTemplates.value.filter(item => item.is_required && (!item.step_name || !item.param_name || !item.param_field))
+  if (incompleteParams.length) {
+    activeTab.value = 'param'
+    ElMessage.warning('请补全必填参数的工序、名称和字段')
+    return false
+  }
+  normalizeRouteRows()
+  return true
+}
+
+const validateCurrentStep = () => {
+  if (activeTab.value === 'base') {
+    if (!form.processCode || !form.materialCode) {
+      ElMessage.warning('请先填写工艺编号和我司物料编码')
+      return false
+    }
+  }
+  if (activeTab.value === 'route') {
+    if (!routeRows.value.length) {
+      ElMessage.warning('请先维护至少一条工艺路线')
+      return false
+    }
+    normalizeRouteRows()
+  }
+  if (activeTab.value === 'param') {
+    const incompleteParams = paramTemplates.value.filter(item => item.is_required && (!item.step_name || !item.param_name || !item.param_field))
+    if (incompleteParams.length) {
+      ElMessage.warning('请补全必填参数的工序、名称和字段')
+      return false
+    }
+  }
+  return true
+}
+
+const goPrevStep = () => {
+  const index = activeStepIndex.value
+  const prevTab = wizardTabs[index - 1]
+  if (index > 0 && prevTab) {
+    activeTab.value = prevTab
+  }
+}
+
+const goNextStep = () => {
+  if (!validateCurrentStep()) {
+    return
+  }
+  const index = activeStepIndex.value
+  const nextTab = wizardTabs[index + 1]
+  if (index < wizardTabs.length - 1 && nextTab) {
+    activeTab.value = nextTab
+  }
+}
+
+const handleSave = async () => {
+  if (!validateBeforeSave()) {
     return
   }
   
   const payload = buildPayload()
 
   try {
+    saving.value = true
     let res: any
     if (form.id) {
       res = await processUpdate(form.id, payload)
@@ -1075,6 +1431,8 @@ const handleSave = async () => {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
+  } finally {
+    saving.value = false
   }
 }
 
@@ -1084,17 +1442,12 @@ const handleSaveAs = async () => {
     return
   }
 
-  if (!form.processCode || !form.materialCode) {
-    ElMessage.warning('请填写工艺编号和我司物料编码')
-    return
-  }
-
-  if (form.processCode === originalProcessCode.value) {
-    ElMessage.warning('另存为前请先修改工艺编号，避免覆盖原工艺流程')
+  if (!validateBeforeSave(true)) {
     return
   }
 
   try {
+    saving.value = true
     const payload = buildPayload()
     const res: any = await processCreate(payload)
     if (res.code === 200) {
@@ -1106,6 +1459,8 @@ const handleSaveAs = async () => {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '另存失败')
+  } finally {
+    saving.value = false
   }
 }
 
@@ -1168,41 +1523,229 @@ const buildParamTemplatesFromForm = () => {
 
 <style scoped>
 .process-flow-container {
-  /* 移除局部 padding/margin，交由全局控制 */
+  --page-bg: #eef3f8;
+  --card-bg: rgba(255, 255, 255, 0.78);
+  --primary: #648DB2;
+  --primary-dark: #648DB2;
+  --primary-soft: #f2f6fa;
+  --accent: #0f766e;
+  --accent-soft: #ecfdf5;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --text-main: #111827;
+  --text-sub: #4b5563;
+  --text-muted: #6b7280;
+  --border: #d8e2ec;
+  --shadow: 0 18px 42px rgba(68, 90, 116, 0.14);
+  --inner-shadow: 0 8px 22px rgba(68, 90, 116, 0.06);
+  padding: 20px;
+  background: linear-gradient(135deg, #eef3f8 0%, #f7f9fc 48%, #edf4f7 100%);
+  min-height: calc(100vh - 84px);
 }
-.page-title-container {
+.process-layout-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 251, 253, 0.9) 100%);
+  border: 1px solid rgba(216, 226, 236, 0.95);
+  box-shadow: var(--shadow);
+}
+.process-hero-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 26px 28px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(242, 246, 250, 0.86) 100%);
+  color: var(--text-main);
+  border: 1px solid rgba(219, 234, 254, 0.9);
+  box-shadow: var(--inner-shadow);
+}
+.hero-content {
+  min-width: 0;
+}
+.hero-eyebrow {
+  display: inline-flex;
+  margin-bottom: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: var(--primary-dark);
+  font-size: 14px;
+  font-weight: 800;
+}
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.usage-guide-panel {
+  color: var(--text-main);
+}
+.usage-guide-intro {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f2f6fa 0%, #eef6ff 100%);
+  border: 1px solid #dbeafe;
+  color: var(--text-sub);
+  line-height: 1.8;
+  font-size: 15px;
+  font-weight: 700;
+}
+.usage-guide-section {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+}
+.usage-guide-title {
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.usage-guide-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  color: var(--text-sub);
+  line-height: 1.7;
+  border-bottom: 1px dashed #dbeafe;
+}
+.usage-guide-item:last-child {
+  border-bottom: 0;
+}
+.usage-guide-item span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.usage-guide-text {
+  color: var(--text-sub);
+  line-height: 1.8;
+  font-size: 15px;
+}
+.relation-section {
+  background: #fbfdff;
+}
+.relation-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.relation-flow div {
+  position: relative;
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid #bfdbfe;
+  text-align: center;
+  color: var(--primary-dark);
+  font-weight: 800;
+}
+.usage-guide-tip {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  line-height: 1.8;
+  font-weight: 700;
+}
+:deep(.usage-guide-dialog .el-dialog) {
+  border-radius: 18px;
+  overflow: hidden;
+}
+:deep(.usage-guide-dialog .el-dialog__header) {
+  padding: 20px 24px 12px;
+  margin-right: 0;
+}
+:deep(.usage-guide-dialog .el-dialog__title) {
+  font-size: 20px;
+  font-weight: 800;
+}
+.page-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+.quick-button-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px 4px;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.content-card {
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--card-bg);
+  border: 1px solid rgba(216, 226, 236, 0.86);
+  box-shadow: var(--inner-shadow);
+  backdrop-filter: blur(8px);
+}
+.section-title-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
-.header-actions {
-  display: flex;
-  gap: 12px;
+.section-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
 }
-.query-area {
-  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
-  padding: 20px 24px;
-  border-radius: 10px;
-  margin-bottom: 24px;
-  border: 1px solid rgba(80, 121, 158, 0.06);
+.section-subtitle {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
 }
-.process-integrated-banner {
-  margin-bottom: 20px;
-  padding: 20px 24px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #233448 0%, #50799e 100%);
-  color: #fff;
-  box-shadow: 0 8px 22px rgba(35, 52, 72, 0.16);
+.query-grid-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 10px 18px;
 }
-.banner-title {
-  font-size: 20px;
-  font-weight: 700;
-  margin-bottom: 6px;
+.query-grid-form :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+.query-actions :deep(.el-form-item__content) {
+  align-items: flex-end;
+}
+.table-card {
+  overflow: hidden;
+}
+.table-title-row {
+  align-items: flex-start;
 }
 .banner-desc {
   font-size: 15px;
-  opacity: 0.92;
+  color: var(--text-sub);
   margin-bottom: 14px;
 }
 .banner-steps {
@@ -1213,23 +1756,155 @@ const buildParamTemplatesFromForm = () => {
 .banner-step {
   padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #ffffff;
+  border: 1px solid #bfdbfe;
+  color: var(--primary-dark);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
+}
+.process-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 0;
+}
+.overview-card {
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(216, 226, 236, 0.74);
+  box-shadow: none;
+}
+.overview-card.warning-card,
+.overview-card.success-card,
+.overview-card.info-card {
+  background: rgba(255, 255, 255, 0.62);
+}
+.overview-label {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-sub);
+  margin-bottom: 8px;
+}
+.overview-value {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+.overview-tip {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.dialog-progress-panel {
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid #bfdbfe;
+}
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.progress-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.progress-desc {
+  font-size: 14px;
+  color: var(--text-sub);
+}
+.wizard-panel {
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+}
+.wizard-tabs :deep(.el-tabs__header) {
+  margin-bottom: 18px;
+}
+.confirm-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+}
+.confirm-main-card,
+.confirm-side-card {
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+}
+.confirm-side-card {
+  background: var(--primary-soft);
+  border-color: #bfdbfe;
+}
+.confirm-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+.confirm-desc {
+  color: var(--text-sub);
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+.suggestion-item {
+  position: relative;
+  padding: 10px 0 10px 18px;
+  color: var(--text-sub);
+  line-height: 1.6;
+  border-bottom: 1px dashed #bfdbfe;
+}
+.suggestion-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 19px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.suggestion-item:last-child {
+  border-bottom: 0;
+}
+.wizard-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.wizard-footer-tip {
+  color: var(--text-sub);
+  font-size: 14px;
+  text-align: left;
+}
+.wizard-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .route-guide-box,
 .param-guide-box {
   padding: 14px 16px;
   margin-bottom: 14px;
-  background: #f6fbff;
-  border: 1px solid #d8e9f7;
+  background: var(--primary-soft);
+  border: 1px solid #bfdbfe;
   border-radius: 10px;
 }
 .route-guide-title {
   font-size: 15px;
-  font-weight: 700;
-  color: #233448;
+  font-weight: 800;
+  color: var(--text-main);
   margin-bottom: 10px;
 }
 .route-copy-row,
@@ -1245,17 +1920,17 @@ const buildParamTemplatesFromForm = () => {
 .param-step-card {
   margin-bottom: 12px;
   padding: 14px 16px 4px;
-  background: #fff;
-  border: 1px solid #ebeef5;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 .param-step-title {
   margin-bottom: 12px;
   padding-left: 8px;
-  border-left: 4px solid #409eff;
+  border-left: 4px solid var(--primary);
   font-size: 16px;
-  font-weight: 700;
-  color: #303133;
+  font-weight: 800;
+  color: var(--text-main);
 }
 .pagination-container {
   margin-top: 24px;
@@ -1266,13 +1941,83 @@ const buildParamTemplatesFromForm = () => {
   margin-left: 10px;
 }
 .column-checkbox {
+  display: block;
   margin-bottom: 10px;
   padding: 4px 0;
   border-radius: 6px;
-  transition: background-color 0.2s ease;
 }
 .column-checkbox:hover {
-  background-color: #f5f7fa;
+  background-color: transparent;
+}
+.table-action {
+  font-weight: 700;
+}
+.reuse-action {
+  color: var(--warning);
+}
+.reuse-action:hover,
+.reuse-action:focus {
+  color: #92400e;
+}
+.edit-action {
+  color: var(--primary);
+}
+.edit-action:hover,
+.edit-action:focus {
+  color: var(--primary-dark);
+}
+.delete-action {
+  color: var(--danger);
+}
+.delete-action:hover,
+.delete-action:focus {
+  color: #991b1b;
+}
+:deep(.process-flow-container .el-button--primary),
+:deep(.process-flow-container .el-button--success),
+:deep(.process-flow-container .el-button--warning) {
+  color: #ffffff;
+  font-weight: 700;
+}
+:deep(.process-flow-container .el-button--primary) {
+  background-color: #648DB2;
+  border-color: #648DB2;
+}
+:deep(.process-flow-container .el-button--primary:hover),
+:deep(.process-flow-container .el-button--primary:focus) {
+  background-color: #648DB2;
+  border-color: #648DB2;
+}
+:deep(.process-flow-container .el-button.is-plain) {
+  background: #ffffff;
+  color: var(--primary-dark);
+  border-color: #bfdbfe;
+}
+:deep(.process-flow-container .el-button.is-plain:hover),
+:deep(.process-flow-container .el-button.is-plain:focus) {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  border-color: #93c5fd;
+}
+:deep(.process-flow-container .el-table th.el-table__cell) {
+  background: #f8fafc !important;
+  color: var(--text-main) !important;
+}
+:deep(.process-flow-container .el-tabs__item.is-active) {
+  color: inherit;
+  font-weight: inherit;
+}
+:deep(.process-flow-container .el-tabs__active-bar) {
+  display: none;
+}
+:deep(.process-flow-container .el-step__title.is-process),
+:deep(.process-flow-container .el-step__title.is-success) {
+  color: var(--primary-dark);
+}
+:deep(.process-flow-container .el-step__head.is-process),
+:deep(.process-flow-container .el-step__head.is-success) {
+  color: var(--primary);
+  border-color: var(--primary);
 }
 :deep(.dialog-form .el-form-item) {
   margin-bottom: 18px;
@@ -1284,5 +2029,49 @@ const buildParamTemplatesFromForm = () => {
 }
 :deep(.dialog-form .el-form-item__content) {
   min-width: 0;
+}
+@media (max-width: 1200px) {
+  .process-guide-grid,
+  .query-grid-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .process-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 768px) {
+  .process-flow-container {
+    padding: 12px;
+  }
+  .process-layout-shell {
+    gap: 12px;
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .process-hero-card {
+    flex-direction: column;
+  }
+  .hero-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  .quick-button-bar,
+  .query-grid-form,
+  .process-overview-grid,
+  .confirm-panel,
+  .relation-flow {
+    grid-template-columns: 1fr;
+  }
+  .quick-button-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .section-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .progress-info {
+    flex-direction: column;
+  }
 }
 </style>

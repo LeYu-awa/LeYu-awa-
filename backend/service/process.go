@@ -119,17 +119,8 @@ type ProcessVO struct {
 	ParamValues               []ProcessParamValueDTO    `json:"param_values"`
 }
 
-type ProcessListQuery struct {
-	Name          string `form:"name"`
-	ProcessCode   string `form:"process_code"`
-	MaterialCode  string `form:"material_code"`
-	ProductType   string `form:"product_type"`
-	Customer      string `form:"customer"`
-	Specification string `form:"specification"`
-}
-
-func (s *ProcessService) ListProcess(query ProcessListQuery) ([]ProcessVO, error) {
-	processes, err := s.repo.FindAll(query.Name, query.ProductType)
+func (s *ProcessService) ListProcess(query repository.ProcessQuery) ([]ProcessVO, error) {
+	processes, err := s.repo.FindAll(query)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +153,22 @@ func (s *ProcessService) GetProcessByID(idStr string) (*ProcessVO, error) {
 		return nil, errors.New("invalid id")
 	}
 	process, err := s.repo.FindByID(uint(id))
+	if err != nil {
+		return nil, err
+	}
+	vo := s.toVO(*process)
+	if err := s.fillRelated(&vo); err != nil {
+		return nil, err
+	}
+	return &vo, nil
+}
+
+func (s *ProcessService) GetProcessByCode(processCode string) (*ProcessVO, error) {
+	code := strings.TrimSpace(processCode)
+	if code == "" {
+		return nil, errors.New("process_code is required")
+	}
+	process, err := s.repo.FindByCode(code)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +294,7 @@ func (s *ProcessService) SyncCatalogs() error {
 		return nil
 	}
 
-	processes, err := s.repo.FindAll("", "")
+	processes, err := s.repo.FindAll(repository.ProcessQuery{})
 	if err != nil {
 		return err
 	}

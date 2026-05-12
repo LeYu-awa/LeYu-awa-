@@ -15,6 +15,13 @@ export function processDetail(id: number) {
   })
 }
 
+export function processDetailByCode(processCode: string) {
+  return request({
+    url: `/api/process/code/${encodeURIComponent(processCode.trim())}`,
+    method: 'get'
+  })
+}
+
 export function processCreate(data: any) {
   return request({
     url: '/api/process',
