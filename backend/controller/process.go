@@ -10,8 +10,9 @@ import (
 
 var processService *service.ProcessService
 
-func InitProcessService(repo *repository.ProcessRepository) {
-	processService = service.NewProcessService(repo)
+func InitProcessService(repo *repository.ProcessRepository, routeRepo *repository.ProcessRouteRepository, paramRepo *repository.ProcessParamRepository) {
+	processService = service.NewProcessService(repo, routeRepo)
+	processService.SetParamRepo(paramRepo)
 }
 
 // @Summary 获取工艺列表

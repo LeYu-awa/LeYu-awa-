@@ -36,20 +36,20 @@ func NewProductionOrderService(
 }
 
 type CreateProductionOrderInput struct {
-	OrderNo       string                       `json:"order_no" binding:"required"`
-	ProductionNo  string                       `json:"production_no" binding:"required"`
-	CustomerID    int                          `json:"customer_id"`
-	CustomerName  string                       `json:"customer_name"`
-	CustomerOrderNo string                     `json:"customer_order_no"`
-	ProductID     int                          `json:"product_id"`
-	ProductName   string                       `json:"product_name" binding:"required"`
-	Specification string                       `json:"specification"`
-	Quantity      int                          `json:"quantity" binding:"required,min=1"`
-	DeliveryDate  time.Time                    `json:"delivery_date" binding:"required"`
-	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                       `json:"product_type" binding:"required"`
-	ProcessID     int                          `json:"process_id"`
-	Remark        string                       `json:"remark"`
+	OrderNo         string                       `json:"order_no" binding:"required"`
+	ProductionNo    string                       `json:"production_no" binding:"required"`
+	CustomerID      int                          `json:"customer_id"`
+	CustomerName    string                       `json:"customer_name"`
+	CustomerOrderNo string                       `json:"customer_order_no"`
+	ProductID       int                          `json:"product_id"`
+	ProductName     string                       `json:"product_name" binding:"required"`
+	Specification   string                       `json:"specification"`
+	Quantity        int                          `json:"quantity" binding:"required,min=1"`
+	DeliveryDate    time.Time                    `json:"delivery_date" binding:"required"`
+	BatchDates      []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType     string                       `json:"product_type" binding:"required"`
+	ProcessID       int                          `json:"process_id"`
+	Remark          string                       `json:"remark"`
 }
 
 type CreateProductionBatchInput struct {
@@ -59,20 +59,20 @@ type CreateProductionBatchInput struct {
 }
 
 type UpdateProductionOrderInput struct {
-	OrderNo       string                       `json:"order_no"`
-	ProductionNo  string                       `json:"production_no"`
-	CustomerID    int                          `json:"customer_id"`
-	CustomerName  string                       `json:"customer_name"`
-	CustomerOrderNo string                     `json:"customer_order_no"`
-	ProductID     int                          `json:"product_id"`
-	ProductName   string                       `json:"product_name"`
-	Specification string                       `json:"specification"`
-	Quantity      int                          `json:"quantity"`
-	DeliveryDate  time.Time                    `json:"delivery_date"`
-	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                       `json:"product_type"`
-	ProcessID     int                          `json:"process_id"`
-	Remark        string                       `json:"remark"`
+	OrderNo         string                       `json:"order_no"`
+	ProductionNo    string                       `json:"production_no"`
+	CustomerID      int                          `json:"customer_id"`
+	CustomerName    string                       `json:"customer_name"`
+	CustomerOrderNo string                       `json:"customer_order_no"`
+	ProductID       int                          `json:"product_id"`
+	ProductName     string                       `json:"product_name"`
+	Specification   string                       `json:"specification"`
+	Quantity        int                          `json:"quantity"`
+	DeliveryDate    time.Time                    `json:"delivery_date"`
+	BatchDates      []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType     string                       `json:"product_type"`
+	ProcessID       int                          `json:"process_id"`
+	Remark          string                       `json:"remark"`
 }
 
 type OrderListQuery struct {
@@ -91,13 +91,16 @@ type OrderQuery struct {
 }
 
 type PendingShipmentItem struct {
-	DeliveryDate      string `json:"deliveryDate"`
-	CustomerName      string `json:"customerName"`
-	ProductionOrderNo string `json:"productionOrderNo"`
-	ContractNo        string `json:"contractNo"`
-	ProductName       string `json:"productName"`
-	ProductSpec       string `json:"productSpec"`
-	Quantity          int    `json:"quantity"`
+	DeliveryDate         string `json:"deliveryDate"`
+	CustomerName         string `json:"customerName"`
+	ProductionOrderNo    string `json:"productionOrderNo"`
+	ContractNo           string `json:"contractNo"`
+	CustomerContractNo   string `json:"customerContractNo"`
+	CustomerMaterialCode string `json:"customerMaterialCode"`
+	ProductName          string `json:"productName"`
+	ProductSpec          string `json:"productSpec"`
+	Unit                 string `json:"unit"`
+	Quantity             int    `json:"quantity"`
 }
 
 type PendingShipmentResult struct {
@@ -443,14 +446,30 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 	}
 
 	for _, order := range orders {
+		customerContractNo := ""
+		if order.Customer != nil {
+			customerContractNo = order.CustomerOrderNo
+		}
+		if customerContractNo == "" {
+			customerContractNo = order.OrderNo
+		}
+		customerMaterialCode := ""
+		unit := ""
+		if order.Product != nil {
+			customerMaterialCode = order.Product.ProductCode
+			unit = order.Product.Unit
+		}
 		item := PendingShipmentItem{
-			DeliveryDate:      order.DeliveryDate.Format("2006-01-02"),
-			CustomerName:      safeProductionOrderCustomerName(&order),
-			ProductionOrderNo: order.ProductionNo,
-			ContractNo:        order.OrderNo,
-			ProductName:       order.ProductName,
-			ProductSpec:       order.Specification,
-			Quantity:          order.Quantity,
+			DeliveryDate:         order.DeliveryDate.Format("2006-01-02"),
+			CustomerName:         safeProductionOrderCustomerName(&order),
+			ProductionOrderNo:    order.ProductionNo,
+			ContractNo:           order.OrderNo,
+			CustomerContractNo:   customerContractNo,
+			CustomerMaterialCode: customerMaterialCode,
+			ProductName:          order.ProductName,
+			ProductSpec:          order.Specification,
+			Unit:                 unit,
+			Quantity:             order.Quantity,
 		}
 
 		// 今日交货明细：只看交货日期是选定日期的订单

@@ -11,12 +11,28 @@
             <el-icon><Printer /></el-icon> 打印当前列
           </el-button>
           <el-button type="primary" size="large" @click="handleAdd">
-            <el-icon><Plus /></el-icon> 新增工艺流程
+            <el-icon><Plus /></el-icon> 一体化新增工艺编码
           </el-button>
         </div>
       </div>
 
-      <!-- 查询条件区 -->
+      <div class="process-integrated-banner">
+        <div class="banner-title">双抛片工艺一页录入</div>
+        <div class="banner-desc">适合相近产线快速复用：先复制已有工艺，再微调少量路线和参数，最后保存或另存为新工艺。</div>
+        <div class="banner-steps">
+          <div class="banner-step">1 选择相近工艺</div>
+          <div class="banner-step">2 微调路线/参数</div>
+          <div class="banner-step">3 保存或另存</div>
+        </div>
+      </div>
+
+      <div class="quick-action-panel">
+        <el-button type="primary" size="large" @click="handleAdd">新建空白工艺</el-button>
+        <el-button type="warning" size="large" plain @click="handleQuickReuse">复用相近工艺</el-button>
+        <el-button type="success" size="large" plain @click="handleQuickImport">批量导入路线</el-button>
+        <span class="quick-tip">操作建议：复用相近工艺 → 微调路线/参数 → 另存为新工艺</span>
+      </div>
+
       <div class="query-area">
         <el-form :inline="true" :model="queryForm" class="demo-form-inline">
           <el-form-item label="工艺编号">
@@ -98,10 +114,12 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="900px"
+      width="1180px"
       top="5vh"
     >
-      <el-form :model="form" label-width="150px" class="dialog-form">
+      <el-tabs v-model="activeTab" class="process-tabs">
+        <el-tab-pane label="1 基础信息" name="base">
+          <el-form :model="form" label-width="150px" class="dialog-form">
         <el-row :gutter="20">
           <el-col :span="8">
             <el-form-item label="工艺编号">
@@ -262,12 +280,150 @@
             </el-form-item>
           </el-col>
         </el-row>
-      </el-form>
+          </el-form>
+        </el-tab-pane>
+        <el-tab-pane label="2 工艺路线" name="route">
+          <div class="route-guide-box">
+            <div class="route-guide-title">路线多、相近工艺多时，推荐先引用已有工艺路线，再微调后保存或另存。</div>
+            <div class="route-copy-row">
+              <el-input v-model="routeCopyForm.sourceProcessCode" placeholder="输入相近的源工艺编码" style="width: 260px" />
+              <el-button type="warning" plain @click="loadRouteFromProcess">引用相近工艺</el-button>
+              <el-switch v-model="routeCopyForm.copyParams" active-text="同时引用参数" inactive-text="只引用路线" />
+            </div>
+          </div>
+          <div class="tab-toolbar route-toolbar">
+            <el-button type="primary" plain @click="generateRoutesFromBase">从基础参数生成路线</el-button>
+            <el-button type="primary" @click="addRouteRow">添加工序</el-button>
+            <el-upload
+              ref="routeImportUploadRef"
+              accept=".xlsx,.xls"
+              :auto-upload="false"
+              :show-file-list="false"
+              :on-change="handleRouteImportFileChange"
+            >
+              <el-button type="success" plain :loading="routeImporting">Excel导入路线</el-button>
+            </el-upload>
+            <el-button plain @click="downloadRouteImportTemplate">下载路线模板</el-button>
+          </div>
+          <el-table :data="routeRows" border style="width: 100%">
+            <el-table-column label="工序序号" width="130">
+              <template #default="scope">
+                <el-input v-model.number="scope.row.stepNo" type="number" />
+              </template>
+            </el-table-column>
+            <el-table-column label="工序名称" min-width="180">
+              <template #default="scope">
+                <el-input v-model="scope.row.stepName" />
+              </template>
+            </el-table-column>
+            <el-table-column label="工序组" min-width="180">
+              <template #default="scope">
+                <el-select v-model="scope.row.stepGroup" filterable allow-create default-first-option style="width: 100%">
+                  <el-option v-for="g in stepGroupOptions" :key="g" :label="g" :value="g" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="100">
+              <template #default="scope">
+                <el-button type="danger" link @click="deleteRouteRow(scope.$index)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane label="3 工艺参数" name="param">
+          <div class="param-guide-box">
+            <div class="route-guide-title">先从路线生成参数模板，再按工序填写关键参数；复杂参数可在下方明细表微调。</div>
+          </div>
+          <div class="tab-toolbar">
+            <el-button type="primary" plain @click="generateTemplatesFromBase">从基础参数生成模板</el-button>
+            <el-button type="success" plain @click="generateTemplatesFromRoute">按当前路线生成参数</el-button>
+            <el-button type="primary" @click="addParamTemplateRow">添加参数</el-button>
+          </div>
+          <div v-if="groupedParamTemplates.length" class="param-group-panel">
+            <div v-for="group in groupedParamTemplates" :key="group.stepName" class="param-step-card">
+              <div class="param-step-title">{{ group.stepName }}</div>
+              <el-row :gutter="12">
+                <el-col v-for="tpl in group.templates" :key="`${tpl.step_name}:${tpl.param_field}`" :span="8">
+                  <el-form-item :label="tpl.param_name" label-width="110px">
+                    <el-input
+                      v-if="tpl.param_type !== 'select'"
+                      v-model="paramValueMap[getParamKey(tpl)]"
+                      :type="tpl.param_type === 'number' ? 'number' : 'text'"
+                      :placeholder="tpl.param_unit || ''"
+                    />
+                    <el-select v-else v-model="paramValueMap[getParamKey(tpl)]" filterable allow-create default-first-option style="width: 100%">
+                      <el-option v-for="opt in parseParamOptions(tpl.options)" :key="opt" :label="opt" :value="opt" />
+                    </el-select>
+                  </el-form-item>
+                </el-col>
+              </el-row>
+            </div>
+          </div>
+          <el-empty v-else description="暂无参数，请先生成或添加参数" />
+          <el-collapse class="param-detail-collapse">
+            <el-collapse-item title="高级设置：参数模板明细维护" name="detail">
+              <el-table :data="paramTemplates" border style="width: 100%">
+            <el-table-column label="工序" width="150">
+              <template #default="scope">
+                <el-select v-model="scope.row.step_name" filterable allow-create default-first-option style="width: 100%">
+                  <el-option v-for="step in routeStepOptions" :key="step" :label="step" :value="step" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="参数名称" min-width="150">
+              <template #default="scope">
+                <el-input v-model="scope.row.param_name" />
+              </template>
+            </el-table-column>
+            <el-table-column label="参数字段" min-width="150">
+              <template #default="scope">
+                <el-input v-model="scope.row.param_field" />
+              </template>
+            </el-table-column>
+            <el-table-column label="类型" width="120">
+              <template #default="scope">
+                <el-select v-model="scope.row.param_type" style="width: 100%">
+                  <el-option label="文本" value="text" />
+                  <el-option label="数字" value="number" />
+                  <el-option label="下拉" value="select" />
+                </el-select>
+              </template>
+            </el-table-column>
+            <el-table-column label="单位" width="100">
+              <template #default="scope">
+                <el-input v-model="scope.row.param_unit" />
+              </template>
+            </el-table-column>
+            <el-table-column label="默认值" width="130">
+              <template #default="scope">
+                <el-input v-model="scope.row.default_value" />
+              </template>
+            </el-table-column>
+            <el-table-column label="实际值" width="150">
+              <template #default="scope">
+                <el-input v-model="paramValueMap[getParamKey(scope.row)]" />
+              </template>
+            </el-table-column>
+            <el-table-column label="必填" width="80">
+              <template #default="scope">
+                <el-switch v-model="scope.row.is_required" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="90">
+              <template #default="scope">
+                <el-button type="danger" link @click="deleteParamTemplateRow(scope.$index)">删除</el-button>
+              </template>
+            </el-table-column>
+              </el-table>
+            </el-collapse-item>
+          </el-collapse>
+        </el-tab-pane>
+      </el-tabs>
       <template #footer>
         <span class="dialog-footer">
-          <el-button v-if="isEditMode" type="success" plain @click="handleSaveAs">另存为</el-button>
+          <el-button v-if="isEditMode" type="success" plain @click="handleSaveAs">另存为新工艺</el-button>
           <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSave">确定</el-button>
+          <el-button type="primary" @click="handleSave">保存当前工艺</el-button>
         </span>
       </template>
     </el-dialog>
@@ -276,11 +432,28 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
+import type { UploadInstance, UploadRawFile } from 'element-plus'
 import { Plus, Search, Setting, Printer } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { processList, processCreate, processUpdate, processDelete } from '@/api/process'
+import { processStepsList } from '@/api/processRoute'
+import ExcelJS from 'exceljs'
+import { saveAs } from 'file-saver'
 import printJS from 'print-js'
-import { paramTemplateReplace } from '@/api/processParams'
+
+type RouteRow = { stepNo: number; stepName: string; stepGroup: string }
+type ParamTemplateRow = {
+  step_name: string
+  param_name: string
+  param_field: string
+  param_type: string
+  param_unit?: string
+  is_required?: boolean
+  sort_order?: number
+  default_value?: string
+  options?: string
+}
+type ParamValueRow = { step_name: string; param_field: string; param_value: string; param_unit?: string }
 
 // 查询表单
 const queryForm = reactive({
@@ -381,7 +554,10 @@ const fetchList = async () => {
         roughPolishingTolerance: item.rough_polish_tolerance || '',
         finePolishingSpec: item.fine_polish_spec || '',
         finePolishingThickness: item.fine_polish_center_thickness || '',
-        finePolishingTolerance: item.fine_polish_tolerance || ''
+        finePolishingTolerance: item.fine_polish_tolerance || '',
+        routes: item.routes || [],
+        param_templates: item.param_templates || [],
+        param_values: item.param_values || []
       }))
       total.value = tableData.value.length
     } else {
@@ -401,6 +577,7 @@ onMounted(() => {
 // 弹窗相关
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增工艺流程')
+const activeTab = ref('base')
 const originalProcessCode = ref('')
 const form = reactive({
   id: null as number | null,
@@ -433,11 +610,335 @@ const form = reactive({
   finePolishingTolerance: ''
 })
 const isEditMode = computed(() => typeof form.id === 'number' && form.id > 0)
+const routeRows = ref<RouteRow[]>([])
+const paramTemplates = ref<ParamTemplateRow[]>([])
+const paramValueMap = reactive<Record<string, string>>({})
+const routeImportUploadRef = ref<UploadInstance>()
+const routeImporting = ref(false)
+const routeCopyForm = reactive({ sourceProcessCode: '', copyParams: true })
+const stepGroupOptions = ref<string[]>(['开料组', '整形组', '滚圆组', '精雕组', '线切割组', '研磨组', '抛光组', '清洗组'])
+
+const routeStepOptions = computed(() => routeRows.value.map(row => row.stepName).filter(Boolean))
+
+const getParamKey = (item: Pick<ParamTemplateRow, 'step_name' | 'param_field'>) => `${item.step_name}::${item.param_field}`
+
+const fillParamData = (templates: any[], values: any[] = []) => {
+  paramTemplates.value = Array.isArray(templates)
+    ? templates.map((item: any, index: number) => ({
+        step_name: item.step_name || '',
+        param_name: item.param_name || '',
+        param_field: item.param_field || '',
+        param_type: item.param_type || 'text',
+        param_unit: item.param_unit || '',
+        is_required: item.is_required ?? true,
+        sort_order: item.sort_order || index + 1,
+        default_value: item.default_value || '',
+        options: item.options || ''
+      }))
+    : []
+  Object.keys(paramValueMap).forEach(key => delete paramValueMap[key])
+  paramTemplates.value.forEach(item => {
+    paramValueMap[getParamKey(item)] = item.default_value || ''
+  })
+  if (Array.isArray(values)) {
+    values.forEach((item: any) => {
+      const key = `${item.step_name || item.stepName || ''}::${item.param_field || item.paramField || ''}`
+      paramValueMap[key] = item.param_value || item.paramValue || ''
+    })
+  }
+}
+
+const groupedParamTemplates = computed(() => {
+  const map = new Map<string, ParamTemplateRow[]>()
+  paramTemplates.value.forEach(item => {
+    const step = item.step_name || '未分组'
+    if (!map.has(step)) map.set(step, [])
+    map.get(step)!.push(item)
+  })
+  return Array.from(map.entries()).map(([stepName, templates]) => ({ stepName, templates }))
+})
+
+const buildParamValues = (): ParamValueRow[] => {
+  return paramTemplates.value
+    .filter(item => item.step_name && item.param_field)
+    .map(item => ({
+      step_name: item.step_name,
+      param_field: item.param_field,
+      param_value: paramValueMap[getParamKey(item)] ?? item.default_value ?? '',
+      param_unit: item.param_unit || ''
+    }))
+}
+
+const addRouteRow = () => {
+  routeRows.value.push({ stepNo: routeRows.value.length + 1, stepName: '', stepGroup: '' })
+}
+
+const deleteRouteRow = (index: number) => {
+  routeRows.value.splice(index, 1)
+}
+
+const applyRouteRows = (routes: any[]) => {
+  routeRows.value = routes
+    .map((item: any, index: number) => ({
+      stepNo: Number(item.sequence ?? item.stepNo ?? index + 1),
+      stepName: String(item.step_name ?? item.stepName ?? '').trim(),
+      stepGroup: String(item.step_group ?? item.stepGroup ?? '').trim()
+    }))
+    .filter(item => item.stepNo > 0 && item.stepName)
+  routeRows.value.forEach(row => {
+    if (row.stepGroup && !stepGroupOptions.value.includes(row.stepGroup)) {
+      stepGroupOptions.value.push(row.stepGroup)
+    }
+  })
+}
+
+const loadRouteFromProcess = async () => {
+  if (!routeCopyForm.sourceProcessCode) {
+    ElMessage.warning('请输入要引用的源工艺编码')
+    return
+  }
+  try {
+    const res: any = await processStepsList(routeCopyForm.sourceProcessCode)
+    if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+      applyRouteRows(res.data)
+      if (routeCopyForm.copyParams) {
+        const source = tableData.value.find(item => item.processCode === routeCopyForm.sourceProcessCode)
+        if (source) {
+          fillParamData(source.param_templates || [], source.param_values || [])
+        }
+      }
+      ElMessage.success('已引用相近工艺，可在当前页面微调后保存或另存')
+    } else {
+      ElMessage.warning('未找到该工艺编码的路线')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '引用路线失败')
+  }
+}
+
+const downloadRouteImportTemplate = async () => {
+  const workbook = new ExcelJS.Workbook()
+  const routeSheet = workbook.addWorksheet('路线')
+  routeSheet.columns = [
+    { header: '工序序号', key: 'sequence', width: 12 },
+    { header: '工序名称', key: 'step_name', width: 20 },
+    { header: '工序组', key: 'step_group', width: 20 }
+  ]
+  routeSheet.addRows([
+    { sequence: 1, step_name: '开料', step_group: '开料组' },
+    { sequence: 2, step_name: '研磨', step_group: '研磨组' },
+    { sequence: 3, step_name: '粗抛', step_group: '抛光组' },
+    { sequence: 4, step_name: '精抛', step_group: '抛光组' },
+    { sequence: 5, step_name: '清洗', step_group: '清洗组' }
+  ])
+  routeSheet.getRow(1).font = { bold: true }
+
+  const paramSheet = workbook.addWorksheet('参数')
+  paramSheet.columns = [
+    { header: '工序名称', key: 'step_name', width: 20 },
+    { header: '参数名称', key: 'param_name', width: 20 },
+    { header: '参数字段', key: 'param_field', width: 24 },
+    { header: '参数类型', key: 'param_type', width: 12 },
+    { header: '单位', key: 'param_unit', width: 10 },
+    { header: '默认值', key: 'default_value', width: 16 },
+    { header: '实际值', key: 'param_value', width: 16 },
+    { header: '是否必填', key: 'is_required', width: 12 }
+  ]
+  paramSheet.addRows([
+    { step_name: '研磨', param_name: '研磨规格', param_field: 'grinding_spec', param_type: 'text', param_unit: 'mm', default_value: '', param_value: '', is_required: '是' },
+    { step_name: '研磨', param_name: '中心厚度', param_field: 'grinding_center_thickness', param_type: 'number', param_unit: 'mm', default_value: '', param_value: '', is_required: '是' },
+    { step_name: '粗抛', param_name: '粗抛规格', param_field: 'rough_polish_spec', param_type: 'text', param_unit: 'mm', default_value: '', param_value: '', is_required: '是' },
+    { step_name: '精抛', param_name: '精抛规格', param_field: 'fine_polish_spec', param_type: 'text', param_unit: 'mm', default_value: '', param_value: '', is_required: '是' }
+  ])
+  paramSheet.getRow(1).font = { bold: true }
+  const buffer = await workbook.xlsx.writeBuffer()
+  saveAs(new Blob([buffer]), '双抛片工艺路线参数导入模板.xlsx')
+}
+
+const readSheetRows = (sheet: ExcelJS.Worksheet | undefined) => {
+  if (!sheet) return []
+  const headers = sheet.getRow(1).values as Array<string | undefined>
+  const rows: Record<string, any>[] = []
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return
+    const record: Record<string, any> = {}
+    row.eachCell((cell, colNumber) => {
+      const header = String(headers[colNumber] || '').trim()
+      if (header) record[header] = cell.text || cell.value || ''
+    })
+    rows.push(record)
+  })
+  return rows
+}
+
+const handleRouteImportFileChange = async (uploadFile: any) => {
+  const rawFile = uploadFile?.raw as UploadRawFile | undefined
+  if (!rawFile) return
+  routeImporting.value = true
+  try {
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await rawFile.arrayBuffer())
+    const routeSheet = workbook.getWorksheet('路线') || workbook.worksheets[0]
+    const routeRowsFromExcel = readSheetRows(routeSheet)
+    const importedRoutes = routeRowsFromExcel
+      .map(row => ({
+        sequence: Number(row['工序序号'] || row.sequence || 0),
+        step_name: String(row['工序名称'] || row.step_name || '').trim(),
+        step_group: String(row['工序组'] || row.step_group || '').trim()
+      }))
+      .filter(item => item.sequence > 0 && item.step_name)
+    if (!importedRoutes.length) {
+      ElMessage.warning('未解析到有效路线，请检查“路线”工作表列名')
+      return
+    }
+    applyRouteRows(importedRoutes)
+
+    const paramSheet = workbook.getWorksheet('参数')
+    const paramRows = readSheetRows(paramSheet)
+    if (paramRows.length) {
+      const templates: ParamTemplateRow[] = paramRows
+        .map((row, index) => ({
+          step_name: String(row['工序名称'] || row.step_name || '').trim(),
+          param_name: String(row['参数名称'] || row.param_name || '').trim(),
+          param_field: String(row['参数字段'] || row.param_field || '').trim(),
+          param_type: String(row['参数类型'] || row.param_type || 'text').trim(),
+          param_unit: String(row['单位'] || row.param_unit || '').trim(),
+          is_required: String(row['是否必填'] || row.is_required || '是').trim() !== '否',
+          sort_order: index + 1,
+          default_value: String(row['默认值'] || row.default_value || '').trim(),
+          options: ''
+        }))
+        .filter(item => item.step_name && item.param_name && item.param_field)
+      const values = paramRows
+        .map(row => ({
+          step_name: String(row['工序名称'] || row.step_name || '').trim(),
+          param_field: String(row['参数字段'] || row.param_field || '').trim(),
+          param_value: String(row['实际值'] || row.param_value || '').trim(),
+          param_unit: String(row['单位'] || row.param_unit || '').trim()
+        }))
+        .filter(item => item.step_name && item.param_field)
+      if (templates.length) {
+        fillParamData(templates, values)
+      }
+    }
+
+    ElMessage.success(`已导入 ${importedRoutes.length} 条路线${paramRows.length ? '，并同步导入参数' : ''}，可继续微调后保存`)
+  } catch (error: any) {
+    ElMessage.error(error.message || '导入失败，请检查Excel格式')
+  } finally {
+    routeImporting.value = false
+    routeImportUploadRef.value?.clearFiles()
+  }
+}
+
+const generateRoutesFromBase = () => {
+  const baseSteps = [
+    { value: form.cutting, name: '开料', group: '开料组' },
+    { value: form.shaping, name: '整形', group: '整形组' },
+    { value: form.rounding, name: '滚圆', group: '滚圆组' },
+    { value: form.carving, name: '精雕', group: '精雕组' },
+    { value: form.wireCuttingSpec, name: '线切割', group: '线切割组' },
+    { value: form.grindingSpec || form.grindingThickness || form.grindingTolerance, name: '研磨', group: '研磨组' },
+    { value: form.roughPolishingSpec || form.polishingThickness || form.roughPolishingTolerance, name: '粗抛', group: '抛光组' },
+    { value: form.finePolishingSpec || form.finePolishingThickness || form.finePolishingTolerance, name: '精抛', group: '抛光组' }
+  ]
+  routeRows.value = baseSteps
+    .filter(item => item.value)
+    .map((item, index) => ({ stepNo: index + 1, stepName: item.name, stepGroup: item.group }))
+}
+
+const addParamTemplateRow = () => {
+  const stepName = routeStepOptions.value[0] || ''
+  paramTemplates.value.push({
+    step_name: stepName,
+    param_name: '',
+    param_field: '',
+    param_type: 'text',
+    param_unit: '',
+    is_required: true,
+    sort_order: paramTemplates.value.length + 1,
+    default_value: '',
+    options: ''
+  })
+}
+
+const deleteParamTemplateRow = (index: number) => {
+  const row = paramTemplates.value[index]
+  if (row) {
+    delete paramValueMap[getParamKey(row)]
+  }
+  paramTemplates.value.splice(index, 1)
+}
+
+const generateTemplatesFromBase = () => {
+  paramTemplates.value = buildParamTemplatesFromForm()
+  Object.keys(paramValueMap).forEach(key => delete paramValueMap[key])
+  paramTemplates.value.forEach(item => {
+    paramValueMap[getParamKey(item)] = item.default_value || ''
+  })
+}
+
+const defaultTemplatesForStep = (step: string, orderStart: number): ParamTemplateRow[] => {
+  const stepName = step || '工序'
+  if (stepName.includes('研磨')) {
+    return [
+      { step_name: stepName, param_name: '研磨规格', param_field: 'grinding_spec', param_type: 'text', param_unit: 'mm', is_required: true, sort_order: orderStart, default_value: form.grindingSpec || '' },
+      { step_name: stepName, param_name: '中心厚度', param_field: 'grinding_center_thickness', param_type: 'number', param_unit: 'mm', is_required: true, sort_order: orderStart + 1, default_value: form.grindingThickness || '' },
+      { step_name: stepName, param_name: '研磨公差', param_field: 'grinding_tolerance', param_type: 'text', param_unit: 'mm', is_required: true, sort_order: orderStart + 2, default_value: form.grindingTolerance || '' }
+    ]
+  }
+  if (stepName.includes('抛') || stepName.includes('抛光')) {
+    return [
+      { step_name: stepName, param_name: '规格', param_field: `${stepName}_spec`, param_type: 'text', param_unit: 'mm', is_required: true, sort_order: orderStart, default_value: '' },
+      { step_name: stepName, param_name: '中心厚度', param_field: `${stepName}_thickness`, param_type: 'number', param_unit: 'mm', is_required: true, sort_order: orderStart + 1, default_value: '' },
+      { step_name: stepName, param_name: '公差', param_field: `${stepName}_tolerance`, param_type: 'text', param_unit: 'mm', is_required: true, sort_order: orderStart + 2, default_value: '' }
+    ]
+  }
+  if (stepName.includes('清洗')) {
+    return [
+      { step_name: stepName, param_name: '清洗时间', param_field: 'cleaning_time', param_type: 'number', param_unit: '分钟', is_required: false, sort_order: orderStart, default_value: '' },
+      { step_name: stepName, param_name: '清洗温度', param_field: 'cleaning_temperature', param_type: 'number', param_unit: '℃', is_required: false, sort_order: orderStart + 1, default_value: '' }
+    ]
+  }
+  return [
+    { step_name: stepName, param_name: '规格', param_field: `${stepName}_spec`, param_type: 'text', param_unit: 'mm', is_required: true, sort_order: orderStart, default_value: '' },
+    { step_name: stepName, param_name: '公差', param_field: `${stepName}_tolerance`, param_type: 'text', param_unit: 'mm', is_required: false, sort_order: orderStart + 1, default_value: '' }
+  ]
+}
+
+const generateTemplatesFromRoute = () => {
+  if (!routeRows.value.length) {
+    ElMessage.warning('请先维护工艺路线')
+    return
+  }
+  let order = 1
+  const templates: ParamTemplateRow[] = []
+  routeRows.value.forEach(row => {
+    const list = defaultTemplatesForStep(row.stepName, order)
+    templates.push(...list)
+    order += list.length
+  })
+  fillParamData(templates, [])
+  ElMessage.success('已按当前路线生成参数，可继续微调')
+}
+
+const parseParamOptions = (value?: string) => {
+  if (!value) return []
+  try {
+    const arr = JSON.parse(value)
+    if (Array.isArray(arr)) return arr.map(item => String(item))
+  } catch (_) {}
+  return value.split(',').map(item => item.trim()).filter(Boolean)
+}
 
 const resetForm = () => {
   Object.keys(form).forEach(key => (form as any)[key] = '')
   form.id = null
   originalProcessCode.value = ''
+  activeTab.value = 'base'
+  routeRows.value = []
+  paramTemplates.value = []
+  Object.keys(paramValueMap).forEach(key => delete paramValueMap[key])
 }
 
 const buildPayload = () => ({
@@ -467,7 +968,28 @@ const buildPayload = () => ({
   rough_polish_tolerance: form.roughPolishingTolerance,
   fine_polish_spec: form.finePolishingSpec,
   fine_polish_center_thickness: form.finePolishingThickness,
-  fine_polish_tolerance: form.finePolishingTolerance
+  fine_polish_tolerance: form.finePolishingTolerance,
+  routes: routeRows.value
+    .filter(row => row.stepNo > 0 && row.stepName)
+    .map(row => ({
+      sequence: row.stepNo,
+      step_name: row.stepName,
+      step_group: row.stepGroup
+    })),
+  param_templates: paramTemplates.value
+    .filter(item => item.step_name && item.param_field)
+    .map((item, index) => ({
+      step_name: item.step_name,
+      param_name: item.param_name,
+      param_field: item.param_field,
+      param_type: item.param_type || 'text',
+      param_unit: item.param_unit || '',
+      is_required: item.is_required ?? true,
+      sort_order: item.sort_order || index + 1,
+      default_value: item.default_value || '',
+      options: item.options || ''
+    })),
+  param_values: buildParamValues()
 })
 
 const handleSearch = () => {
@@ -481,10 +1003,34 @@ const handleAdd = () => {
   dialogVisible.value = true
 }
 
+const handleQuickReuse = () => {
+  dialogTitle.value = '复用相近工艺生成新工艺'
+  resetForm()
+  activeTab.value = 'route'
+  routeCopyForm.copyParams = true
+  dialogVisible.value = true
+}
+
+const handleQuickImport = () => {
+  dialogTitle.value = '导入路线生成新工艺'
+  resetForm()
+  activeTab.value = 'route'
+  dialogVisible.value = true
+}
+
 const handleEdit = (row: any) => {
   dialogTitle.value = '编辑工艺流程'
   Object.assign(form, row)
   originalProcessCode.value = row.processCode || ''
+  activeTab.value = 'base'
+  routeRows.value = Array.isArray(row.routes)
+    ? row.routes.map((item: any) => ({
+        stepNo: item.sequence || item.stepNo || 0,
+        stepName: item.step_name || item.stepName || '',
+        stepGroup: item.step_group || item.stepGroup || ''
+      }))
+    : []
+  fillParamData(row.param_templates || [], row.param_values || [])
   dialogVisible.value = true
 }
 
@@ -514,35 +1060,7 @@ const handleSave = async () => {
     return
   }
   
-  const payload = {
-    process_code: form.processCode,
-    material_code: form.materialCode,
-    product_name: form.productName,
-    product_type: form.productType,
-    customer: form.customer,
-    customer_material_no: form.customerMaterialNo,
-    specification: form.spec,
-    supplier: form.supplier,
-    incoming_size: form.incomingSize,
-    cutting: form.cutting,
-    cutting_tolerance: form.cuttingTolerance,
-    shaping: form.shaping,
-    shaping_tolerance: form.shapingTolerance,
-    rounding: form.rounding,
-    rounding_tolerance: form.roundingTolerance,
-    engraving: form.carving,
-    engraving_tolerance: form.carvingTolerance,
-    wire_cut_spec: form.wireCuttingSpec,
-    grinding_spec: form.grindingSpec,
-    grinding_center_thickness: form.grindingThickness,
-    grinding_tolerance: form.grindingTolerance,
-    rough_polish_spec: form.roughPolishingSpec,
-    polishing_center_thickness: form.polishingThickness,
-    rough_polish_tolerance: form.roughPolishingTolerance,
-    fine_polish_spec: form.finePolishingSpec,
-    fine_polish_center_thickness: form.finePolishingThickness,
-    fine_polish_tolerance: form.finePolishingTolerance
-  }
+  const payload = buildPayload()
 
   try {
     let res: any
@@ -555,12 +1073,6 @@ const handleSave = async () => {
     if (res.code === 200) {
       ElMessage.success('保存成功')
       dialogVisible.value = false
-      try {
-        const templates = buildParamTemplatesFromForm()
-        if (templates.length > 0) {
-          await paramTemplateReplace({ process_code: form.processCode, templates })
-        }
-      } catch (_) {}
       fetchList()
     } else {
       ElMessage.error(res.message || '保存失败')
@@ -592,12 +1104,6 @@ const handleSaveAs = async () => {
     if (res.code === 200) {
       ElMessage.success('另存成功')
       dialogVisible.value = false
-      try {
-        const templates = buildParamTemplatesFromForm()
-        if (templates.length > 0) {
-          await paramTemplateReplace({ process_code: form.processCode, templates })
-        }
-      } catch (_) {}
       fetchList()
     } else {
       ElMessage.error(res.message || '另存失败')
@@ -710,6 +1216,76 @@ const buildParamTemplatesFromForm = () => {
   border-radius: 10px;
   margin-bottom: 24px;
   border: 1px solid rgba(80, 121, 158, 0.06);
+}
+.process-integrated-banner {
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #233448 0%, #50799e 100%);
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(35, 52, 72, 0.16);
+}
+.banner-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.banner-desc {
+  font-size: 15px;
+  opacity: 0.92;
+  margin-bottom: 14px;
+}
+.banner-steps {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.banner-step {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 15px;
+  font-weight: 600;
+}
+.route-guide-box,
+.param-guide-box {
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: #f6fbff;
+  border: 1px solid #d8e9f7;
+  border-radius: 10px;
+}
+.route-guide-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #233448;
+  margin-bottom: 10px;
+}
+.route-copy-row,
+.route-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.param-group-panel {
+  margin-bottom: 16px;
+}
+.param-step-card {
+  margin-bottom: 12px;
+  padding: 14px 16px 4px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 10px;
+}
+.param-step-title {
+  margin-bottom: 12px;
+  padding-left: 8px;
+  border-left: 4px solid #409eff;
+  font-size: 16px;
+  font-weight: 700;
+  color: #303133;
 }
 .pagination-container {
   margin-top: 24px;

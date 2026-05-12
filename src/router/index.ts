@@ -98,19 +98,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'production/process-flow-entry',
         name: 'ProcessFlowEntry',
         component: () => import('../views/production/ProcessFlowEntry.vue'),
-        meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
-      },
-      {
-        path: 'production/process-route',
-        name: 'ProcessRouteConfig',
-        component: () => import('../views/production/ProcessRouteConfig.vue'),
-        meta: { title: '工艺路线配置', icon: 'Setting', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
-      },
-      {
-        path: 'production/process-params',
-        name: 'ProcessParamConfig',
-        component: () => import('../views/production/ProcessParamConfig.vue'),
-        meta: { title: '工艺参数配置', icon: 'Tools', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+        meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
         path: 'inspection/entry',
@@ -201,12 +189,6 @@ const routes: Array<RouteRecordRaw> = [
         name: 'TeamManagement',
         component: () => import('../views/basic/TeamManagement.vue'),
         meta: { title: '班组人员', icon: 'Avatar', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
-      },
-      {
-        path: 'basic/process',
-        name: 'ProcessManagement',
-        component: () => import('../views/basic/ProcessManagement.vue'),
-        meta: { title: '工艺流程', icon: 'Operation', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
       },
       {
         path: 'basic/contract-review',

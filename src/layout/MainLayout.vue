@@ -193,15 +193,12 @@ onUnmounted(() => {
 const userRole = computed(() => {
   const userInfo = userStore.userInfo
   if (!userInfo) return 'user'
-  
-  // 1. 优先检查 role 对象的 role_name
-  if (userInfo.role?.role_name === 'admin') return 'admin'
-  
-  // 2. 检查直接的 role_name 属性
-  if (userInfo.role_name === 'admin') return 'admin'
-  
-  // 3. 最后兜底检查 role_id (假设 1 是 admin)
-  return userInfo.role_id === 1 ? 'admin' : 'user'
+  if (userInfo.role?.role_name) return userInfo.role.role_name
+  if (userInfo.role_name) return userInfo.role_name
+  if (userInfo.role_id === 1) return 'admin'
+  if (userInfo.role_id === 2) return 'production'
+  if (userInfo.role_id === 3) return 'quality'
+  return 'user'
 })
 
 const activeMenu = computed(() => route.path)
@@ -222,8 +219,8 @@ const filteredMenus = computed(() => {
   const menus: any[] = []
 
   mainRoute.children.forEach(r => {
-    // 过滤掉没有 meta 或 meta.title 的路由
-    if (!r.meta || !r.meta.title) return
+    // 过滤掉没有 meta、没有标题或标记隐藏的路由
+    if (!r.meta || !r.meta.title || r.meta.hidden) return
     
     // 如果是管理员，不过滤权限；否则检查 roles
     if (currentRole !== 'admin') {

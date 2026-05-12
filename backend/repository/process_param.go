@@ -68,3 +68,16 @@ func (r *ProcessParamRepository) SaveValues(processCode string, values []models.
 	})
 }
 
+func (r *ProcessParamRepository) ReplaceValues(processCode string, values []models.ProcessParamValue) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("process_code = ?", processCode).Delete(&models.ProcessParamValue{}).Error; err != nil {
+			return err
+		}
+		if len(values) > 0 {
+			if err := tx.Create(&values).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

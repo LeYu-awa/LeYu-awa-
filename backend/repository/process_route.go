@@ -39,3 +39,7 @@ func (r *ProcessRouteRepository) Replace(processCode string, routes []models.Pro
 		return nil
 	})
 }
+
+func (r *ProcessRouteRepository) DeleteByProcessCode(processCode string) error {
+	return r.DB.Where("process_code = ?", processCode).Delete(&models.ProcessRoute{}).Error
+}

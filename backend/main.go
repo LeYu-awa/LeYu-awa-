@@ -57,7 +57,9 @@ func main() {
 	controller.InitEmployeeService(employeeRepo, teamRepo)
 
 	processRepo := repository.NewProcessRepository(global.DB)
-	controller.InitProcessService(processRepo)
+	processRouteRepo := repository.NewProcessRouteRepository(global.DB)
+	processParamRepo := repository.NewProcessParamRepository(global.DB)
+	controller.InitProcessService(processRepo, processRouteRepo, processParamRepo)
 
 	stockRepo := repository.NewStockRepository(global.DB)
 	controller.InitStockService(stockRepo)
@@ -65,10 +67,7 @@ func main() {
 	dispatchRepo := repository.NewDispatchRepository(global.DB)
 	controller.InitDispatchService(dispatchRepo)
 
-	processRouteRepo := repository.NewProcessRouteRepository(global.DB)
-
 	processTaskRepo := repository.NewProcessTaskRepository(global.DB)
-	processParamRepo := repository.NewProcessParamRepository(global.DB)
 	controller.InitProcessRouteService(processRouteRepo, processParamRepo)
 	processScheduleMachineRepo := repository.NewProcessScheduleMachineRepository(global.DB)
 	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
