@@ -28,14 +28,25 @@ type SalesStatementVO struct {
 	Amount          float64 `json:"amount"`
 }
 
+type SalesStatementSummaryVO struct {
+	CreatedCount   int                `json:"createdCount"`
+	TotalQuantity  int                `json:"totalQuantity"`
+	TotalAmount    float64            `json:"totalAmount"`
+	SourceRowCount int                `json:"sourceRowCount"`
+	Items          []SalesStatementVO `json:"items"`
+}
+
 func (s *SalesStatementService) List(customerName, startDate, endDate string) ([]SalesStatementVO, error) {
 	start, err := parseSalesDate(startDate)
 	if err != nil {
-		return nil, errors.New("invalid startDate")
+		return nil, errors.New("开始日期格式错误")
 	}
 	end, err := parseSalesDate(endDate)
 	if err != nil {
-		return nil, errors.New("invalid endDate")
+		return nil, errors.New("结束日期格式错误")
+	}
+	if start != nil && end != nil && start.After(*end) {
+		return nil, errors.New("开始日期不能晚于结束日期")
 	}
 
 	list, err := s.repo.FindByFilter(strings.TrimSpace(customerName), start, end)
@@ -49,17 +60,38 @@ func (s *SalesStatementService) List(customerName, startDate, endDate string) ([
 	return out, nil
 }
 
-func (s *SalesStatementService) GenerateSummary(customerName, startDate, endDate string) error {
+func (s *SalesStatementService) GenerateSummary(customerName, startDate, endDate string) (SalesStatementSummaryVO, error) {
+	customer := strings.TrimSpace(customerName)
+	if customer == "" {
+		return SalesStatementSummaryVO{}, errors.New("客户名称不能为空")
+	}
 	start, err := parseSalesDate(startDate)
 	if err != nil || start == nil {
-		return errors.New("invalid startDate")
+		return SalesStatementSummaryVO{}, errors.New("开始日期格式错误")
 	}
 	end, err := parseSalesDate(endDate)
 	if err != nil || end == nil {
-		return errors.New("invalid endDate")
+		return SalesStatementSummaryVO{}, errors.New("结束日期格式错误")
+	}
+	if start.After(*end) {
+		return SalesStatementSummaryVO{}, errors.New("开始日期不能晚于结束日期")
 	}
 
-	return s.repo.GenerateSummary(strings.TrimSpace(customerName), *start, *end)
+	result, err := s.repo.GenerateSummary(customer, *start, *end)
+	if err != nil {
+		return SalesStatementSummaryVO{}, err
+	}
+	items, err := s.List(customer, startDate, endDate)
+	if err != nil {
+		return SalesStatementSummaryVO{}, err
+	}
+	return SalesStatementSummaryVO{
+		CreatedCount:   result.CreatedCount,
+		TotalQuantity:  result.TotalQuantity,
+		TotalAmount:    result.TotalAmount,
+		SourceRowCount: result.SourceRowCount,
+		Items:          items,
+	}, nil
 }
 
 func parseSalesDate(value string) (*time.Time, error) {

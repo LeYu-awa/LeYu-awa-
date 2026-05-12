@@ -41,11 +41,11 @@ func SummarySalesStatement(c *gin.Context) {
 		return
 	}
 
-	err := salesStatementService.GenerateSummary(input.CustomerName, input.StartDate, input.EndDate)
+	result, err := salesStatementService.GenerateSummary(input.CustomerName, input.StartDate, input.EndDate)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "汇总失败: " + err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "汇总成功"})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "汇总成功", "data": result})
 }
