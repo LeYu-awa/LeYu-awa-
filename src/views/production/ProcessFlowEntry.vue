@@ -7,9 +7,6 @@
           <el-button type="success" plain size="large" @click="showColumnSetting = true">
             <el-icon><Setting /></el-icon> 选择打印列
           </el-button>
-          <el-button type="primary" plain size="large" @click="printTable">
-            <el-icon><Printer /></el-icon> 打印当前列
-          </el-button>
           <el-button type="primary" size="large" @click="handleAdd">
             <el-icon><Plus /></el-icon> 一体化新增工艺编码
           </el-button>
@@ -433,13 +430,12 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
 import type { UploadInstance, UploadRawFile } from 'element-plus'
-import { Plus, Search, Setting, Printer } from '@element-plus/icons-vue'
+import { Plus, Search, Setting } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { processList, processCreate, processUpdate, processDelete } from '@/api/process'
 import { processStepsList } from '@/api/processRoute'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
-import printJS from 'print-js'
 
 type RouteRow = { stepNo: number; stepName: string; stepGroup: string }
 type ParamTemplateRow = {
@@ -1111,32 +1107,6 @@ const handleSaveAs = async () => {
   } catch (error: any) {
     ElMessage.error(error.message || '另存失败')
   }
-}
-
-const printTable = () => {
-  const properties = columns.value.filter(col => col.visible).map(col => ({
-    field: col.prop,
-    displayName: col.label
-  }))
-
-  if (properties.length === 0) {
-    ElMessage.warning('请至少选择一列进行打印')
-    return
-  }
-
-  if (tableData.value.length === 0) {
-    ElMessage.warning('没有可打印的数据')
-    return
-  }
-
-  printJS({
-    printable: tableData.value,
-    properties: properties,
-    type: 'json',
-    header: '<h2 style="text-align:center;">生产工艺流程表</h2>',
-    gridHeaderStyle: 'border: 1px solid #ccc; padding: 8px; text-align: center; background-color: #f8f8f8;',
-    gridStyle: 'border: 1px solid #ccc; padding: 8px; text-align: center;'
-  })
 }
 
 const handleSizeChange = (val: number) => {
