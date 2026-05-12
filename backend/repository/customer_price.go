@@ -98,6 +98,23 @@ func (r *CustomerPriceRepository) BatchDelete(ids []int) error {
 	return r.DB.Where("price_id IN ?", ids).Delete(&models.CustomerPrice{}).Error
 }
 
+func (r *CustomerPriceRepository) GetSheetIDByPriceID(id int) (int, error) {
+	var price models.CustomerPrice
+	if err := r.DB.Unscoped().Select("sheet_id").Where("price_id = ?", id).First(&price).Error; err != nil {
+		return 0, err
+	}
+	return price.SheetID, nil
+}
+
+func (r *CustomerPriceRepository) GetSheetIDsByPriceIDs(ids []int) ([]int, error) {
+	var sheetIDs []int
+	if len(ids) == 0 {
+		return sheetIDs, nil
+	}
+	err := r.DB.Unscoped().Model(&models.CustomerPrice{}).Where("price_id IN ?", ids).Distinct().Pluck("sheet_id", &sheetIDs).Error
+	return sheetIDs, err
+}
+
 func (r *CustomerPriceRepository) ListSheets(customerID int) ([]models.CustomerPriceSheet, error) {
 	var sheets []models.CustomerPriceSheet
 	err := r.DB.Preload("Customer").Order("is_default desc, sheet_id asc").Where("customer_id = ?", customerID).Find(&sheets).Error

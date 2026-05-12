@@ -67,7 +67,7 @@
               <el-button class="soft-action" plain size="large" @click="downloadTemplate" :disabled="!selectedCustomerId">
                 模板
               </el-button>
-              <el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx" :on-change="handleImportFile">
+              <el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx,.xls" :on-change="handleImportFile">
                 <el-button class="success-action" type="success" size="large" :disabled="!selectedCustomerId" :loading="importLoading">导入</el-button>
               </el-upload>
               <el-button class="soft-action" plain size="large" @click="exportCurrentPrices" :disabled="tableData.length === 0">
@@ -76,13 +76,9 @@
               <el-button class="soft-action" type="primary" plain size="large" @click="saveEditedRows" :disabled="dirtyRows.size === 0" :loading="batchSaving">
                 保存 {{ dirtyRows.size }}
               </el-button>
-              <el-popconfirm title="确定批量删除选中的价格记录吗？" @confirm="handleBatchDelete">
-                <template #reference>
-                  <el-button class="danger-action" type="danger" plain size="large" :disabled="selectedRows.length === 0" :loading="batchDeleting">
-                    删除 {{ selectedRows.length }}
-                  </el-button>
-                </template>
-              </el-popconfirm>
+              <el-button class="danger-action" type="danger" plain size="large" :disabled="selectedRows.length === 0" :loading="batchDeleting" @click="handleBatchDelete">
+                删除 {{ selectedRows.length }}
+              </el-button>
               <el-button class="soft-action" type="primary" plain size="large" @click="printTable">
                 <el-icon><Printer /></el-icon> 打印
               </el-button>
@@ -140,11 +136,7 @@
             <el-table-column label="操作" width="140" fixed="right">
               <template #default="scope">
                 <el-button type="primary" size="small" link @click="handleEdit(scope.row)">编辑</el-button>
-                <el-popconfirm title="确定删除此价格记录吗？" @confirm="handleDelete(scope.row.price_id)">
-                  <template #reference>
-                    <el-button type="danger" size="small" link>删除</el-button>
-                  </template>
-                </el-popconfirm>
+                <el-button type="danger" size="small" link @click="handleDelete(scope.row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -244,7 +236,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, Printer } from '@element-plus/icons-vue'
 import {
   customerPriceBatchDelete,
@@ -563,12 +555,20 @@ async function saveEditedRows() {
   }
 }
 
-async function handleDelete(id: number) {
+async function handleDelete(row: any) {
+  const id = Number(row?.price_id || 0)
+  if (!id) {
+    ElMessage.warning('当前记录缺少价格ID，无法删除')
+    return
+  }
+  await ElMessageBox.confirm(`确定删除“${row.product_name || '此价格记录'}”吗？`, '删除确认', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
   const res = await customerPriceDelete(id)
   if (res.code === 200) {
     ElMessage.success('删除成功')
-    await fetchList()
+    const currentSheetId = selectedSheetId.value
     await fetchSheets()
+    selectedSheetId.value = currentSheetId
+    await fetchList()
   } else {
     ElMessage.error(res.message || '删除失败')
   }
@@ -576,14 +576,20 @@ async function handleDelete(id: number) {
 
 async function handleBatchDelete() {
   const ids = selectedRows.value.map(row => Number(row.price_id)).filter(Boolean)
-  if (ids.length === 0) return
+  if (ids.length === 0) {
+    ElMessage.warning('请先勾选要删除的价格记录')
+    return
+  }
+  await ElMessageBox.confirm(`确定删除选中的 ${ids.length} 条价格记录吗？`, '批量删除确认', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
   batchDeleting.value = true
   try {
     const res = await customerPriceBatchDelete({ ids })
     if (res.code === 200) {
       ElMessage.success(`已删除 ${ids.length} 条记录`)
-      await fetchList()
+      const currentSheetId = selectedSheetId.value
       await fetchSheets()
+      selectedSheetId.value = currentSheetId
+      await fetchList()
     } else {
       ElMessage.error(res.message || '批量删除失败')
     }
@@ -614,38 +620,151 @@ async function handleImportFile(file: any) {
   }
   importLoading.value = true
   try {
-    const { ExcelJS } = await loadExcelTools()
-    const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.load(await file.raw.arrayBuffer())
-    const sheet = workbook.worksheets[0]
-    if (!sheet) {
-      ElMessage.warning('Excel 文件中没有工作表')
-      return
-    }
-    const rows: any[] = []
-    sheet.eachRow((row, rowNumber) => {
-      if (rowNumber === 1) return
-      const productCode = String(row.getCell(1).value || '').trim()
-      const unitPrice = Number(row.getCell(2).value || 0)
-      const remark = String(row.getCell(3).value || '').trim()
-      if (productCode) rows.push({ product_code: productCode, unit_price: unitPrice, remark })
-    })
+    const rows = await parseCustomerPriceImportRows(file)
     if (rows.length === 0) {
       ElMessage.warning('Excel 中没有可导入的数据')
       return
     }
-    const res = await customerPriceImport({ customer_id: selectedCustomerId.value, sheet_id: selectedSheetId.value, rows })
+    const res = await customerPriceImport({ customer_id: selectedCustomerId.value, sheet_id: selectedSheetId.value, import_mode: 'quotation_horizontal', rows })
     if (res.code === 200) {
       const data = res.data || {}
       ElMessage.success(`导入完成：新增 ${data.created || 0} 条，更新 ${data.updated || 0} 条，失败 ${data.failed || 0} 条`)
-      await fetchList()
+      if (Array.isArray(data.failures) && data.failures.length > 0) {
+        ElMessage.warning(data.failures.slice(0, 3).map((item: any) => `第${item.row}行：${item.message}`).join('；'))
+      }
+      const currentSheetId = selectedSheetId.value
       await fetchSheets()
+      selectedSheetId.value = currentSheetId
+      await fetchList()
     } else {
       ElMessage.error(res.message || '导入失败')
     }
   } finally {
     importLoading.value = false
   }
+}
+
+async function parseCustomerPriceImportRows(file: any) {
+  const rawFile = file?.raw || file
+  const buffer = await rawFile.arrayBuffer()
+  const name = String(file?.name || rawFile?.name || '').toLowerCase()
+  const mimeType = String(rawFile?.type || '').toLowerCase()
+  const isLegacyExcel = name.endsWith('.xls') || mimeType.includes('ms-excel')
+  if (isLegacyExcel && !name.endsWith('.xlsx')) return parseQuotationWorkbookRows(buffer)
+  try {
+    const templateRows = await parseTemplateWorkbookRows(buffer)
+    if (templateRows.length > 0) return templateRows
+  } catch (error) {
+    console.warn('template excel parse failed, fallback to quotation parser', error)
+  }
+  return parseQuotationWorkbookRows(buffer)
+}
+
+async function parseTemplateWorkbookRows(buffer: ArrayBuffer) {
+  const { ExcelJS } = await loadExcelTools()
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.load(buffer)
+  const sheet = workbook.worksheets[0]
+  if (!sheet) return []
+  const rows: any[] = []
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return
+    const productCode = getCellText(row.getCell(1).value)
+    const unitPrice = Number(getCellText(row.getCell(2).value) || 0)
+    const remark = getCellText(row.getCell(3).value)
+    if (productCode) rows.push({ product_code: productCode, unit_price: unitPrice, remark })
+  })
+  return rows
+}
+
+async function parseQuotationWorkbookRows(buffer: ArrayBuffer) {
+  const XLSX = await import('xlsx')
+  const workbook = XLSX.read(buffer, { type: 'array', cellDates: false })
+  const rows: any[] = []
+  if (!Array.isArray(workbook.SheetNames) || workbook.SheetNames.length === 0) return rows
+  workbook.SheetNames.forEach(sheetName => {
+    const sheet = workbook.Sheets[sheetName]
+    if (!sheet) return
+    const data = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }) as any[][]
+    rows.push(...parseQuotationSheetRows(data, sheetName))
+  })
+  return rows
+}
+
+function parseQuotationSheetRows(data: any[][], sheetName: string) {
+  const headerIndex = data.findIndex(row => row.some(cell => isHeaderText(cell, ['材料名称', '产品名称', '品名'])) && row.some(cell => isHeaderText(cell, ['规格', '规格型号'])) && row.some(cell => isHeaderText(cell, ['价格', '单价'])))
+  if (headerIndex >= 0) return parseVerticalQuotationRows(data, headerIndex, sheetName)
+  return parseHorizontalQuotationRows(data, sheetName)
+}
+
+function parseVerticalQuotationRows(data: any[][], headerIndex: number, sheetName: string) {
+  const header = data[headerIndex] || []
+  const productNameIndex = findHeaderIndex(header, ['材料名称', '产品名称', '品名'])
+  const brandIndex = findHeaderIndex(header, ['牌号', '型号'])
+  const specificationIndex = findHeaderIndex(header, ['规格', '规格型号'])
+  const priceIndex = findHeaderIndex(header, ['价格', '单价'])
+  const remarkIndex = findHeaderIndex(header, ['单', '备注'])
+  const rows: any[] = []
+  for (let i = headerIndex + 1; i < data.length; i++) {
+    const row = data[i] || []
+    const productName = getCellText(row[productNameIndex])
+    const brand = brandIndex >= 0 ? getCellText(row[brandIndex]) : ''
+    const specification = getCellText(row[specificationIndex])
+    const unitPrice = parsePriceValue(row[priceIndex])
+    const remark = [brand, remarkIndex >= 0 ? getCellText(row[remarkIndex]) : '', sheetName].filter(Boolean).join(' / ')
+    if (productName && specification && unitPrice !== undefined) rows.push({ product_name: productName, specification, unit_price: unitPrice, remark })
+  }
+  return rows
+}
+
+function parseHorizontalQuotationRows(data: any[][], sheetName: string) {
+  const rows: any[] = []
+  const headerIndex = data.findIndex(row => row.filter(cell => looksLikeSpecification(getCellText(cell))).length >= 2)
+  if (headerIndex < 0) return rows
+  const header = data[headerIndex] || []
+  const specColumns = header.map((cell, index) => ({ index, specification: getCellText(cell) })).filter(item => looksLikeSpecification(item.specification))
+  const firstSpecColumn = specColumns[0]
+  if (!firstSpecColumn) return rows
+  for (let i = headerIndex + 1; i < data.length; i++) {
+    const row = data[i] || []
+    const productName = getCellText(row.find((cell, index) => index < firstSpecColumn.index && getCellText(cell) && !looksLikeSpecification(getCellText(cell)))) || sheetName
+    specColumns.forEach(column => {
+      const unitPrice = parsePriceValue(row[column.index])
+      if (unitPrice !== undefined) rows.push({ product_name: productName, specification: column.specification, unit_price: unitPrice, remark: sheetName })
+    })
+  }
+  return rows
+}
+
+function findHeaderIndex(row: any[], names: string[]) {
+  return row.findIndex(cell => isHeaderText(cell, names))
+}
+
+function isHeaderText(value: any, names: string[]) {
+  const text = getCellText(value)
+  return names.some(name => text.includes(name))
+}
+
+function getCellText(value: any) {
+  if (value == null) return ''
+  if (typeof value === 'object' && 'text' in value) return String(value.text || '').trim()
+  if (typeof value === 'object' && 'result' in value) return String(value.result || '').trim()
+  if (typeof value === 'object' && 'richText' in value) return value.richText.map((item: any) => item.text || '').join('').trim()
+  return String(value).replace(/\s+/g, ' ').trim()
+}
+
+function parsePriceValue(value: any) {
+  const text = getCellText(value).replace(/,/g, '')
+  if (!text || text === '-' || text === '/') return undefined
+  const match = text.match(/-?\d+(?:\.\d+)?/)
+  if (!match) return undefined
+  const price = Number(match[0])
+  return Number.isFinite(price) && price >= 0 ? price : undefined
+}
+
+function looksLikeSpecification(value: string) {
+  const text = value.trim()
+  return /^\d+(?:\.\d+)?\s*[x*×]\s*\d+(?:\.\d+)?(?:\s*[x*×]\s*\d+(?:\.\d+)?)?$/i.test(text)
 }
 
 async function exportCurrentPrices() {

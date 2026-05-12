@@ -18,14 +18,17 @@ func InitCustomerPriceService(repo *repository.CustomerPriceRepository) {
 }
 
 type customerPriceImportRow struct {
-	ProductCode string  `json:"product_code"`
-	UnitPrice   float64 `json:"unit_price"`
-	Remark      string  `json:"remark"`
+	ProductCode   string  `json:"product_code"`
+	ProductName   string  `json:"product_name"`
+	Specification string  `json:"specification"`
+	UnitPrice     float64 `json:"unit_price"`
+	Remark        string  `json:"remark"`
 }
 
 type customerPriceImportRequest struct {
 	CustomerID int                      `json:"customer_id"`
 	SheetID    int                      `json:"sheet_id"`
+	ImportMode string                   `json:"import_mode"`
 	Rows       []customerPriceImportRow `json:"rows"`
 }
 
@@ -200,8 +203,10 @@ func ImportCustomerPrices(c *gin.Context) {
 	failures := make([]customerPriceImportFailure, 0)
 	for index, row := range req.Rows {
 		productCode := strings.TrimSpace(row.ProductCode)
-		if productCode == "" {
-			failures = append(failures, customerPriceImportFailure{Row: index + 2, ProductCode: productCode, Message: "产品编码不能为空"})
+		productName := strings.TrimSpace(row.ProductName)
+		specification := strings.TrimSpace(row.Specification)
+		if productCode == "" && productName == "" {
+			failures = append(failures, customerPriceImportFailure{Row: index + 2, ProductCode: productCode, Message: "产品编码或产品名称不能为空"})
 			continue
 		}
 		if row.UnitPrice < 0 {
@@ -209,10 +214,19 @@ func ImportCustomerPrices(c *gin.Context) {
 			continue
 		}
 
-		product, err := productService.GetProductByCode(productCode)
-		if err != nil {
-			failures = append(failures, customerPriceImportFailure{Row: index + 2, ProductCode: productCode, Message: "产品编码不存在"})
-			continue
+		var product *models.Product
+		if productCode != "" {
+			product, err = productService.GetProductByCode(productCode)
+			if err != nil {
+				failures = append(failures, customerPriceImportFailure{Row: index + 2, ProductCode: productCode, Message: "产品编码不存在"})
+				continue
+			}
+		} else {
+			product, err = productService.ResolveProductReference(0, productName, specification, "")
+			if err != nil {
+				failures = append(failures, customerPriceImportFailure{Row: index + 2, ProductCode: productCode, Message: err.Error()})
+				continue
+			}
 		}
 
 		price := models.CustomerPrice{
@@ -296,9 +310,15 @@ func BatchDeleteCustomerPrices(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "ids is required"})
 		return
 	}
+	sheetIDs, _ := customerPriceRepo.GetSheetIDsByPriceIDs(ids)
 	if err := customerPriceRepo.BatchDelete(ids); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
+	}
+	for _, sheetID := range sheetIDs {
+		if sheetID > 0 {
+			_ = customerPriceRepo.SyncSheetPriceCount(sheetID)
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "deleted", "data": gin.H{"deleted": len(ids)}})
 }
@@ -358,9 +378,13 @@ func DeleteCustomerPrice(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
 		return
 	}
+	sheetID, _ := customerPriceRepo.GetSheetIDByPriceID(id)
 	if err := customerPriceRepo.Delete(id); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
+	}
+	if sheetID > 0 {
+		_ = customerPriceRepo.SyncSheetPriceCount(sheetID)
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "deleted"})
 }
