@@ -1363,6 +1363,10 @@ async function ensureProcessTasks() {
   await loadOrderScheduleData()
 }
 
+function hasExistingProcessTasks() {
+  return displayTasks.value.some(task => Number(task.sequence) > 0)
+}
+
 function buildSchedulePayload() {
   return Object.values(draftAssignments)
     .map(draft => {
@@ -1465,6 +1469,7 @@ async function handleSave() {
 
 async function generateTodayTasks() {
   const todayISO = getTodayISO()
+  const hasExistingTasks = hasExistingProcessTasks()
   if (!orderForm.productionOrderNo || !orderForm.processCode) {
     ElMessage.warning('请先选择订单和工艺编码。')
     return
@@ -1494,12 +1499,15 @@ async function generateTodayTasks() {
       }
       clearDraftAssignments()
     } else {
-      await ensureProcessTasks()
-      const res = await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: todayISO })
-      if (res.code !== 200) {
-        ElMessage.error((res as any).message || '生成今日任务失败')
-        return
+      if (!hasExistingTasks) {
+        await ensureProcessTasks()
       }
+    }
+
+    const res = await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: todayISO })
+    if (res.code !== 200) {
+        ElMessage.error((res as any).message || '生成今日任务失败')
+      return
     }
     router.push({ name: 'TodayTask', query: { date: todayISO } })
   } catch (error: any) {
@@ -1873,3 +1881,4 @@ onMounted(async () => {
   margin: 30px 0;
 }
 </style>
+

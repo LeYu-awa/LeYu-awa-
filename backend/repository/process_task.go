@@ -35,7 +35,7 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 			routeBySequence[rt.Sequence] = rt
 		}
 
-		existingBySequence := make(map[int]models.ProcessTask, len(existing))
+		existingBySequence := make(map[int][]models.ProcessTask, len(existing))
 		for _, task := range existing {
 			if _, ok := routeBySequence[task.Sequence]; !ok {
 				if task.DispatchStatus == "unplanned" || task.DispatchStatus == "pending" {
@@ -45,45 +45,29 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 				}
 				continue
 			}
-
-			if prev, exists := existingBySequence[task.Sequence]; exists {
-				keep := prev
-				remove := task
-				if prev.DispatchStatus != "done" && task.DispatchStatus == "done" {
-					keep = task
-					remove = prev
-				}
-				existingBySequence[task.Sequence] = keep
-
-				if remove.DispatchStatus == "unplanned" || remove.DispatchStatus == "pending" {
-					if err := tx.Where("task_id = ?", remove.TaskID).Delete(&models.ProcessTask{}).Error; err != nil {
-						return err
-					}
-				}
-				continue
-			}
-
-			existingBySequence[task.Sequence] = task
+			existingBySequence[task.Sequence] = append(existingBySequence[task.Sequence], task)
 		}
 
 		for _, rt := range routes {
-			if current, ok := existingBySequence[rt.Sequence]; ok {
-				updates := map[string]interface{}{
-					"step_name":      rt.StepName,
-					"step_group":     rt.StepGroup,
-					"process_params": params[rt.StepName],
-				}
-				if current.DispatchStatus == "unplanned" || current.DispatchStatus == "pending" {
-					updates["plan_quantity"] = planQty
-				}
-				if current.TaskDate.IsZero() && !taskDate.IsZero() {
-					updates["task_date"] = taskDate
-					updates["dispatch_status"] = "pending"
-				}
-				if err := tx.Model(&models.ProcessTask{}).
-					Where("task_id = ?", current.TaskID).
-					Updates(updates).Error; err != nil {
-					return err
+			if currentList, ok := existingBySequence[rt.Sequence]; ok && len(currentList) > 0 {
+				for _, current := range currentList {
+					updates := map[string]interface{}{
+						"step_name":      rt.StepName,
+						"step_group":     rt.StepGroup,
+						"process_params": params[rt.StepName],
+					}
+					if current.DispatchStatus == "unplanned" || current.DispatchStatus == "pending" {
+						updates["plan_quantity"] = planQty
+					}
+					if current.TaskDate.IsZero() && !taskDate.IsZero() {
+						updates["task_date"] = taskDate
+						updates["dispatch_status"] = "pending"
+					}
+					if err := tx.Model(&models.ProcessTask{}).
+						Where("task_id = ?", current.TaskID).
+						Updates(updates).Error; err != nil {
+						return err
+					}
 				}
 				continue
 			}
@@ -311,8 +295,7 @@ func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) er
 
 	tx := r.DB.Model(&models.ProcessTask{}).
 		Where("task_date = ?", date).
-		Where("dispatch_status <> ?", "done").
-		Where("dispatch_status <> ?", "material_missing")
+		Where("dispatch_status = ?", "unplanned")
 	if orderNo != "" {
 		tx = tx.Where("production_order_no = ?", orderNo)
 	}

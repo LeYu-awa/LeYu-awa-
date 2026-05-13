@@ -233,7 +233,7 @@ import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
-import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch } from '@/api/processTask'
+import { processTaskDispatch, processTaskList, processTaskStatusUpdate } from '@/api/processTask'
 import { processCatalogList } from '@/api/processCatalog'
 import { processRouteList } from '@/api/processRoute'
 import {
@@ -528,12 +528,10 @@ async function handleConfirm() {
 async function loadData() {
   const [orderMetaMap, knownGroups] = await Promise.all([loadOrderMetaMap(), loadKnownGroups()])
   let rows: TodayRow[] = []
+  const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
 
   try {
-    const res = await tasksAwaitingDispatch({ 
-      date: dayjs(selectedDate.value).format('YYYY-MM-DD'),
-      status: activeTab.value 
-    })
+    const res = await processTaskList({ date: selectedDateText })
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
         const meta = orderMetaMap.get(task.production_order_no)
@@ -557,39 +555,12 @@ async function loadData() {
       })
     }
   } catch (_) {
-    const res = await processTaskList({ 
-      date: dayjs(selectedDate.value).format('YYYY-MM-DD'), 
-      status: activeTab.value 
-    })
-    if (res.code === 200) {
-      rows = (res.data || []).map((task: any) => {
-        const meta = orderMetaMap.get(task.production_order_no)
-        const planQty = task.plan_quantity || 0
-        const completedQty = meta?.completedQuantity || 0
-        return {
-          taskId: task.task_id,
-          productionOrderNo: task.production_order_no,
-          productName: meta?.productName || '',
-          productSpec: meta?.productSpec || '',
-          processName: task.step_name,
-          processGroup: task.step_group || task.step_name || '未分组',
-          planQuantity: planQty,
-          completedQuantity: completedQty,
-          remainingQuantity: Math.max(planQty - completedQty, 0),
-          paramSummary: summarizeParams(task.process_params),
-          plannedShift: task.shift || '',
-          machineName: task.machine_name || '',
-          dispatchStatus: task.dispatch_status || 'pending'
-        }
-      })
-    }
+    rows = []
   }
 
-  // 过滤掉不符合当前 Tab 状态的任务 (由于后端 API 可能不支持 status 过滤)
-  const allRows = rows; // 保留所有行用于统计
+  const allRows = rows
   rows = allRows.filter(row => row.dispatchStatus === activeTab.value)
 
-  // 更新统计数据
   pendingCount.value = allRows.filter(r => r.dispatchStatus === 'pending').length
   materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
 
