@@ -79,3 +79,9 @@ func DeleteInspectionEntry(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Inspection deleted"})
 }
+
+func GetDefectReasons(c *gin.Context) {
+	// 暂时写死在后端，后续可改为查字典表
+	reasons := []string{"缺角", "划伤", "裂纹", "破损", "杂质", "尺寸超差", "其它"}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": reasons})
+}

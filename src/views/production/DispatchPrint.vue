@@ -206,24 +206,11 @@ const loadData = async () => {
     if (res.code === 200) {
       tableData.value = res.data || []
       total.value = res.total || 0
+    } else {
+      ElMessage.error(res.message || '加载失败')
     }
   } catch (error: any) {
-    // mock data
-    tableData.value = [
-      {
-        dispatch_id: 1,
-        dispatch_no: 'DP2603001',
-        product_name: '测试产品A',
-        process_name: '组装',
-        operator_name: '张三',
-        plan_qty: 100,
-        plan_start_at: new Date().toISOString(),
-        print_status: 'unprinted',
-        inbound_status: 'none',
-        report_status: 'none'
-      }
-    ]
-    total.value = 1
+    ElMessage.error(error.message || '请求异常')
   } finally {
     loading.value = false
   }

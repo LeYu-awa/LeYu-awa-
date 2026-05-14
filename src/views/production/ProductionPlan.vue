@@ -252,7 +252,7 @@
 
           <el-table-column prop="shift" label="班次" width="90" fixed />
 
-          <el-table-column v-for="date in dateColumns" :key="date.iso" :label="date.label" width="110">
+          <el-table-column v-for="date in dateColumns" :key="date.iso" :label="date.label" min-width="110">
             <template #default="scope">
               <div
                 class="schedule-cell"
@@ -526,6 +526,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 0;
+  position: relative;
 }
 
 .cell-input :deep(.el-input__inner) {
@@ -567,6 +568,7 @@ import { processCatalogList } from '@/api/processCatalog'
 import {
   processTaskGenerate,
   processTaskList,
+  processTaskLogs,
   scheduleGenerateToday,
   scheduleMachineList,
   scheduleMachineSave,
@@ -752,9 +754,15 @@ const cellValues = reactive<Record<string, number | string>>({})
 
 const totalScheduledQuantity = computed(() => {
   let total = 0
+  
+  // 找到第一道工序的 sequence，排产进度以第一道工序为准
+  const firstSequence = processRoutes.value.length > 0 ? processRoutes.value[0].sequence : null;
+
+  if (firstSequence === null) return 0;
+
   // 从 displayTaskMap 中统计所有非 unplanned 的数量
   displayTaskMap.value.forEach((assignment) => {
-    if (assignment.dispatch_status !== 'unplanned') {
+    if (assignment.dispatch_status !== 'unplanned' && assignment.sequence === firstSequence) {
       total += Number(assignment.plan_quantity) || 0
     }
   })
@@ -841,23 +849,14 @@ const handleCellInputChange = (row: PlanRow, dateISO: string, val: string) => {
   // 计算当前已排产总量（不含当前修改的这个单元格）
   let currentOtherTotal = 0
   
-  // 1. 来自已保存的任务
-  displayTasks.value.forEach(task => {
-    // 排除掉当前正在编辑的这个位置的任务（如果有的话）
-    const isCurrentCell = task.sequence === row.sequence && 
-                          task.taskDateISO === dateISO && 
-                          task.displayShift === row.shift && 
-                          task.machine_name === row.machineName
+  displayTaskMap.value.forEach(assignment => {
+    const isCurrentCell = assignment.sequence === row.sequence && 
+                          assignment.plan_date === dateISO && 
+                          assignment.shift === row.shift && 
+                          assignment.machine_name === row.machineName
     
-    if (!isCurrentCell && task.dispatch_status !== 'unplanned') {
-      currentOtherTotal += Number(task.plan_quantity) || 0
-    }
-  })
-
-  // 2. 来自其他的草稿
-  Object.keys(draftAssignments).forEach(key => {
-    if (key !== cellKey) {
-      currentOtherTotal += Number(draftAssignments[key].plan_quantity) || 0
+    if (assignment.sequence === row.sequence && !isCurrentCell && assignment.dispatch_status !== 'unplanned') {
+      currentOtherTotal += Number(assignment.plan_quantity) || 0
     }
   })
 
@@ -952,15 +951,21 @@ const confirmReschedule = () => {
 const taskLogDialogVisible = ref(false)
 const taskLogs = ref<any[]>([])
 
-const showTaskLog = (row: PlanRow, dateISO: string) => {
-  void row
+const showTaskLog = async (row: PlanRow, dateISO: string) => {
   void dateISO
-  taskLogs.value = [
-    { timestamp: '2026-05-01 08:30:00', content: '主管 设置排程：待派工', type: 'primary', operator: '车间主管' },
-    { timestamp: '2026-05-01 09:15:00', content: '标记为 待料(缺料)', color: '#f56c6c', operator: '仓管员' },
-    { timestamp: '2026-05-01 10:00:00', content: '物料到齐，快速确认', type: 'success', operator: '车间主管' },
-    { timestamp: '2026-05-01 10:05:00', content: '正式派工至 机台 M001', type: 'success', operator: '系统自动' }
-  ]
+  const key = buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
+  const assignment = displayTaskMap.value.get(key)
+  const taskId = assignment ? assignment.task_id : null
+
+  taskLogs.value = []
+  if (taskId && taskId !== Number.MAX_SAFE_INTEGER) {
+    try {
+      const res = await processTaskLogs(taskId)
+      if (res.code === 200) {
+        taskLogs.value = res.data || []
+      }
+    } catch (e) {}
+  }
   taskLogDialogVisible.value = true
 }
 
@@ -1026,9 +1031,15 @@ function buildDateRange(startISO: string, endISO: string) {
   const result: Array<{ iso: string; label: string }> = []
   let cursor = rangeStart
 
-  while (cursor <= rangeEnd) {
+  let safety = 0
+  while (cursor <= rangeEnd && safety < 100) {
     result.push({ iso: cursor, label: formatDateLabel(cursor) })
     cursor = addDays(cursor, 1)
+    safety++
+  }
+
+  if (cursor <= rangeEnd) {
+    ElMessage.warning('排产周期不能超过100天，已自动截断')
   }
 
   return result
@@ -1139,7 +1150,7 @@ function getProductTypeName(type: string) {
     'single_polished': '单抛片',
     'rough': '毛坯片'
   }
-  return map[type] || type
+  return map[type] || type || '未知'
 }
 
 async function loadEquipmentCatalog() {
@@ -1209,12 +1220,17 @@ function normalizeTaskRecord(task: any): ProcessTaskRecord {
 
 function updateDateWindowStart(taskList: ProcessTaskRecord[]) {
   const startDateISO = formatDateISO(orderForm.startDate as any)
-  if (startDateISO) {
+  if (startDateISO && startDateISO !== '1970-01-01' && startDateISO !== '0001-01-01') {
     dateWindowStart.value = startDateISO
+    dateWindowEnd.value = addDays(startDateISO, DATE_WINDOW_DAYS - 1)
+    planDateRange.value = [dateWindowStart.value, dateWindowEnd.value]
     return
   }
   const scheduledDates = taskList.map(task => task.taskDateISO).filter(Boolean).sort()
-  dateWindowStart.value = scheduledDates[0] || getTodayISO()
+  const start = scheduledDates[0] || getTodayISO()
+  dateWindowStart.value = start
+  dateWindowEnd.value = addDays(start, DATE_WINDOW_DAYS - 1)
+  planDateRange.value = [dateWindowStart.value, dateWindowEnd.value]
 }
 
 async function loadOrderScheduleData() {
@@ -1720,6 +1736,17 @@ async function handleConfirmSchedule() {
   const saved = await handleSave()
   if (!saved) return
 
+  // 自动生成今日任务(如果没有现有任务且没有报错的话)
+  const hasExistingTasks = hasExistingProcessTasks()
+  if (!hasExistingTasks && orderForm.processCode) {
+    try {
+      await ensureProcessTasks()
+      await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: getTodayISO() })
+    } catch (e) {
+      console.warn('Auto-generate tasks failed:', e)
+    }
+  }
+
   try {
     const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
     const orderId = target?.raw?.order_id || target?.raw?.id
@@ -1736,7 +1763,7 @@ async function handleConfirmSchedule() {
 
     if (res.code === 200) {
       ElMessage.success('排产成功，订单已转入生产中')
-      router.push({ name: 'TodayTask' })
+      router.push({ name: 'TodayTask', query: { orderNo: orderForm.productionOrderNo } })
     } else {
       ElMessage.error(res.message || '更新订单状态失败')
     }
@@ -2063,8 +2090,8 @@ onMounted(async () => {
 
 .cell-actions-overlay {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  bottom: 2px;
+  right: 4px;
   display: flex;
   gap: 6px;
   opacity: 0;

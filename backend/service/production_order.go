@@ -83,6 +83,7 @@ type UpdateProductionOrderInput struct {
 	ProductType        string                       `json:"product_type"`
 	ProcessID          int                          `json:"process_id"`
 	ProcessCode        string                       `json:"process_code"`
+	OrderStatus        string                       `json:"order_status"`
 	Remark             string                       `json:"remark"`
 }
 
@@ -165,6 +166,27 @@ type ProductionQueryItem struct {
 type ProductionDashboardResult struct {
 	SalesData []SalesOrderQueryItem `json:"salesData"`
 	ProdData  []ProductionQueryItem `json:"prodData"`
+}
+
+type ProgressBoardItem struct {
+	OrderNo        string   `json:"order_no"`
+	ProcessName    string   `json:"process_name"`
+	PlanQty        int      `json:"plan_qty"`
+	DispatchedQty  int      `json:"dispatched_qty"`
+	InboundQty     int      `json:"inbound_qty"`
+	ReportQty      int      `json:"report_qty"`
+	QualifiedQty   int      `json:"qualified_qty"`
+	QualifiedRate  float64  `json:"qualified_rate"`
+	CompletionRate float64  `json:"completion_rate"`
+	ExceptionTags  []string `json:"exception_tags"`
+}
+
+type DispatchPlanResult struct {
+	ProductionNo string         `json:"production_no"`
+	ProductName  string         `json:"product_name"`
+	ProcessName  string         `json:"process_name"`
+	Delayed      int            `json:"delayed"`
+	Dates        map[string]int `json:"dates"`
 }
 
 func (s *ProductionOrderService) GetAllOrders() ([]models.ProductionOrder, error) {
@@ -364,6 +386,9 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if input.Remark != "" {
 		order.Remark = input.Remark
 	}
+	if input.OrderStatus != "" {
+		order.OrderStatus = input.OrderStatus
+	}
 
 	if len(input.BatchDates) > 0 {
 		order.BatchDates = make([]models.ProductionBatch, len(input.BatchDates))
@@ -405,7 +430,7 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	}
 
 	// 重新加载完整信息返回
-	return s.repo.FindByID(order.ID)
+	return s.repo.FindByID(uint(order.OrderID))
 }
 
 func (s *ProductionOrderService) resolveProduct(productID int, productName, specification, productType string) (*models.Product, error) {
@@ -919,4 +944,166 @@ func optionalTime(value time.Time) *time.Time {
 	}
 	v := value
 	return &v
+}
+
+func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, processName string) ([]ProgressBoardItem, int64, error) {
+	var items []ProgressBoardItem
+	var total int64
+
+	// Query from process_tasks, grouping by production_order_no and step_name
+	db := global.DB.Model(&models.ProcessTask{})
+	if orderNo != "" {
+		db = db.Where("production_order_no LIKE ?", "%"+orderNo+"%")
+	}
+	if processName != "" {
+		db = db.Where("step_name LIKE ?", "%"+processName+"%")
+	}
+
+	db.Select("production_order_no").Group("production_order_no").Count(&total)
+
+	offset := (page - 1) * pageSize
+	if offset < 0 {
+		offset = 0
+	}
+
+	type resultType struct {
+		ProductionOrderNo string
+		StepName          string
+		PlanQuantity      int
+		DispatchedQty     int
+		InboundQty        int
+		ReportedQty       int
+	}
+
+	var results []resultType
+	err := db.Select(`
+		production_order_no, 
+		step_name, 
+		SUM(plan_quantity) as plan_quantity,
+		SUM(CASE WHEN dispatch_status != 'pending' AND dispatch_status != 'material_missing' THEN plan_quantity ELSE 0 END) as dispatched_qty,
+		SUM(inbound_qty) as inbound_qty,
+		SUM(reported_qty) as reported_qty
+	`).
+		Group("production_order_no, step_name").
+		Order("production_order_no DESC, step_name").
+		Offset(offset).Limit(pageSize).
+		Scan(&results).Error
+
+	if err != nil {
+		return nil, 0, err
+	}
+
+	for _, r := range results {
+		// Get qualified qty from WorkReport
+		var qualifiedQty int
+		global.DB.Model(&models.WorkReport{}).
+			Joins("JOIN process_tasks on process_tasks.task_id = work_reports.dispatch_id").
+			Where("process_tasks.production_order_no = ? AND process_tasks.step_name = ?", r.ProductionOrderNo, r.StepName).
+			Select("COALESCE(SUM(work_reports.qualified_qty), 0)").Scan(&qualifiedQty)
+
+		qualifiedRate := 0.0
+		if r.ReportedQty > 0 {
+			qualifiedRate = float64(qualifiedQty) / float64(r.ReportedQty) * 100
+		}
+
+		completionRate := 0.0
+		if r.PlanQuantity > 0 {
+			completionRate = float64(r.ReportedQty) / float64(r.PlanQuantity) * 100
+			if completionRate > 100 {
+				completionRate = 100
+			}
+		}
+
+		tags := []string{}
+		if r.DispatchedQty < r.PlanQuantity {
+			tags = append(tags, fmt.Sprintf("未派工(%d)", r.PlanQuantity-r.DispatchedQty))
+		}
+		if qualifiedRate > 0 && qualifiedRate < 95 {
+			tags = append(tags, "合格率偏低")
+		}
+		if r.DispatchedQty > 0 && r.InboundQty == 0 {
+			tags = append(tags, "已派工未入库")
+		}
+
+		items = append(items, ProgressBoardItem{
+			OrderNo:        r.ProductionOrderNo,
+			ProcessName:    r.StepName,
+			PlanQty:        r.PlanQuantity,
+			DispatchedQty:  r.DispatchedQty,
+			InboundQty:     r.InboundQty,
+			ReportQty:      r.ReportedQty,
+			QualifiedQty:   qualifiedQty,
+			QualifiedRate:  float64(int(qualifiedRate*100)) / 100,
+			CompletionRate: float64(int(completionRate*100)) / 100,
+			ExceptionTags:  tags,
+		})
+	}
+
+	return items, total, nil
+}
+
+func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]DispatchPlanResult, error) {
+	var tasks []models.ProcessTask
+	if err := global.DB.Where("dispatch_status IN ?", []string{"pending", "material_missing"}).Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+
+	today := time.Now().Format("2006-01-02")
+	groups := make(map[string]*DispatchPlanResult)
+
+	for _, t := range tasks {
+		orderNo := t.ProductionOrderNo
+		processName := t.StepName
+		if orderNo == "" || processName == "" {
+			continue
+		}
+
+		key := orderNo + "|" + processName
+
+		if _, ok := groups[key]; !ok {
+			var order models.ProductionOrder
+			global.DB.Select("product_name").Where("production_no = ?", orderNo).First(&order)
+
+			groups[key] = &DispatchPlanResult{
+				ProductionNo: orderNo,
+				ProductName:  order.ProductName,
+				ProcessName:  processName,
+				Delayed:      0,
+				Dates:        make(map[string]int),
+			}
+		}
+
+		taskDate := t.TaskDate.Format("2006-01-02")
+
+		// filter by dates range if provided
+		inRange := true
+		if startDate != "" && taskDate < startDate {
+			inRange = false
+		}
+		if endDate != "" && taskDate > endDate {
+			inRange = false
+		}
+
+		if taskDate < today {
+			groups[key].Delayed += t.PlanQuantity
+		} else if inRange {
+			groups[key].Dates[taskDate] += t.PlanQuantity
+		}
+	}
+
+	var results []DispatchPlanResult
+	for _, v := range groups {
+		if v.Delayed > 0 || len(v.Dates) > 0 {
+			results = append(results, *v)
+		}
+	}
+
+	sort.Slice(results, func(i, j int) bool {
+		if results[i].ProductionNo != results[j].ProductionNo {
+			return results[i].ProductionNo < results[j].ProductionNo
+		}
+		return results[i].ProcessName < results[j].ProcessName
+	})
+
+	return results, nil
 }

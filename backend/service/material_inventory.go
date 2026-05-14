@@ -1198,6 +1198,8 @@ func normalizeMaterialCategory(value string) string {
 		return "raw_material"
 	case "main_aux_material", "主辅材料", "主辅料", "主辅材":
 		return "main_aux_material"
+	case "other", "其他":
+		return "other"
 	default:
 		return strings.TrimSpace(value)
 	}
@@ -1261,6 +1263,8 @@ func materialCategoryLabel(value string) string {
 		return "原材料"
 	case "main_aux_material":
 		return "主辅材料"
+	case "other":
+		return "其他"
 	default:
 		return value
 	}

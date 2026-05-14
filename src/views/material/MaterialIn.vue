@@ -127,6 +127,7 @@
               <el-select v-model="form.materialCategory" style="width: 100%">
                 <el-option label="原材料" value="raw_material" />
                 <el-option label="主辅材料" value="main_aux_material" />
+                <el-option label="其他" value="other" />
               </el-select>
             </el-form-item>
           </el-col>

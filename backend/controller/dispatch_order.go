@@ -1,0 +1,111 @@
+package controller
+
+import (
+	"erp-new/backend/models"
+	"erp-new/backend/repository"
+	"erp-new/backend/service"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+)
+
+var dispatchOrderService *service.DispatchOrderService
+
+func InitDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository) {
+	dispatchOrderService = service.NewDispatchOrderService(repo, orderRepo)
+}
+
+func ListDispatchOrders(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Query("page"))
+	pageSize, _ := strconv.Atoi(c.Query("page_size"))
+	dispatchNo := c.Query("dispatch_no")
+	printStatus := c.Query("print_status")
+
+	res, err := dispatchOrderService.ListDispatchOrders(page, pageSize, dispatchNo, printStatus)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": res["data"], "total": res["total"]})
+}
+
+func PrintDispatchOrder(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
+
+	if err := dispatchOrderService.MarkPrinted(id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "printed"})
+}
+
+func ListDispatchInbounds(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Query("page"))
+	pageSize, _ := strconv.Atoi(c.Query("page_size"))
+	dispatchNo := c.Query("dispatch_no")
+	status := c.Query("status")
+
+	res, err := dispatchOrderService.ListDispatchInbounds(page, pageSize, dispatchNo, status)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": res["data"], "total": res["total"]})
+}
+
+func ConfirmDispatchInbound(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
+
+	var req struct {
+		InboundQty int    `json:"inbound_qty"`
+		Remark     string `json:"remark"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if err := dispatchOrderService.ConfirmInbound(id, req.InboundQty); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "confirmed"})
+}
+
+func GetWorkReportByDispatch(c *gin.Context) {
+	dispatchNo := c.Param("dispatchNo")
+	res, err := dispatchOrderService.GetWorkReportByDispatch(dispatchNo)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": res})
+}
+
+func SubmitWorkReport(c *gin.Context) {
+	var req models.WorkReport
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if err := dispatchOrderService.SubmitWorkReport(req); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "submitted"})
+}

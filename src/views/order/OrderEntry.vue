@@ -206,16 +206,16 @@
             </template>
           </el-table-column>
         </template>
-        <!-- 操作鍒?-->
+        <!-- 操作列 -->
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="scope">
             <el-button 
               type="primary" 
               size="small" 
-              :icon="Calendar" 
+              :icon="Edit" 
               plain
-              @click="handleSchedule(scope.row)"
-            >排产</el-button>
+              @click="handleEditStatus(scope.row)"
+            >修改</el-button>
             <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id)">
               <template #reference>
                 <el-button type="danger" size="small" :icon="Delete" plain>删除</el-button>
@@ -289,6 +289,26 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 修改状态弹窗 -->
+    <el-dialog v-model="showStatusDialog" title="修改订单状态" width="400px">
+      <el-form label-width="100px">
+        <el-form-item label="订单状态">
+          <el-select v-model="currentEditStatus" placeholder="请选择状态" style="width: 100%">
+            <el-option label="待排产" value="pending" />
+            <el-option label="待料" value="pending_material" />
+            <el-option label="生产中" value="in_production" />
+            <el-option label="已完成" value="completed" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showStatusDialog = false">取消</el-button>
+          <el-button type="primary" @click="confirmStatusUpdate">确定</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -296,9 +316,9 @@
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
-import { Delete, Search, Printer, Setting, Plus, QuestionFilled, Calendar } from '@element-plus/icons-vue'
+import { Delete, Search, Printer, Setting, Plus, QuestionFilled, Edit } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
+import { productionOrderCreate, productionOrderList, productionOrderDelete, productionOrderUpdate } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
 import { customerPriceList } from '@/api/customerPrice'
 import { processCatalogList } from '@/api/processCatalog'
@@ -573,7 +593,7 @@ const fetchList = async () => {
           })
           return batches
         })(),
-        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'pending_material' ? '待料' : (item.order_status === 'completed' ? '已完成' : '生产中'))
       }))
       total.value = tableData.value.length
     } else {
@@ -710,6 +730,7 @@ const getStatusType = (status: string) => {
   if (status === '已完成') return 'success'
   if (status === '生产中') return 'primary'
   if (status === '待排产') return 'info'
+  if (status === '待料') return 'warning'
   return undefined
 }
 
@@ -718,15 +739,36 @@ const handleQuery = () => {
   fetchList()
 }
 
-const handleSchedule = (row: any) => {
-  if (!row.orderNo) {
-    ElMessage.warning('订单号缺失，无法排产')
+const showStatusDialog = ref(false)
+const currentEditId = ref<number | null>(null)
+const currentEditStatus = ref('')
+
+const handleEditStatus = (row: any) => {
+  if (!row.order_id && !row.id) {
+    ElMessage.warning('订单号缺失，无法修改')
     return
   }
-  router.push({
-    name: 'ProductionPlan',
-    query: { orderNo: row.orderNo }
-  })
+  currentEditId.value = row.order_id || row.id
+  currentEditStatus.value = row.order_status || 'pending'
+  showStatusDialog.value = true
+}
+
+const confirmStatusUpdate = async () => {
+  if (!currentEditId.value) return
+  try {
+    const res = await productionOrderUpdate(currentEditId.value, {
+      order_status: currentEditStatus.value
+    })
+    if (res.code === 200) {
+      ElMessage.success('状态修改成功')
+      showStatusDialog.value = false
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '修改失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '修改报错')
+  }
 }
 
 const handleQueryDialog = () => {

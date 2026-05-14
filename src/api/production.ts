@@ -78,6 +78,14 @@ export function productionOrderList(params?: any) {
   })
 }
 
+export function scheduleDetailList(params?: any) {
+  return request({
+    url: '/api/production_order/schedule_detail',
+    method: 'get',
+    params
+  })
+}
+
 export function productionOrderCreate(data: any) {
   return request({
     url: '/api/production_order',
@@ -104,6 +112,14 @@ export function productionOrderDelete(id: number) {
 export function productionOrderQuery(params?: any) {
   return request({
     url: '/api/production_order/query',
+    method: 'get',
+    params
+  })
+}
+
+export function getDispatchPlan(params?: any) {
+  return request({
+    url: '/api/production/dispatch-plan',
     method: 'get',
     params
   })

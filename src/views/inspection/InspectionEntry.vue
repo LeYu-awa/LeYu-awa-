@@ -319,13 +319,15 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Search, Clock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { inspectionDispatch, inspectionCreate, inspectionList } from '@/api/inspection'
+import { inspectionDispatch, inspectionCreate, inspectionList, getDefectReasons } from '@/api/inspection'
 import { productionOrderList } from '@/api/production'
 import { processTaskList } from '@/api/processTask'
 import dayjs from 'dayjs'
 
+const route = useRoute()
 const loading = ref(false)
 const orderLoading = ref(false)
 const submitLoading = ref(false)
@@ -346,7 +348,7 @@ const orderJumpPageInput = ref('1')
 // 手动录入相关
 const manualDialogVisible = ref(false)
 const manualFormRef = ref()
-const defectReasonOptions = ['缺角', '划伤', '裂纹', '破损', '其它']
+const defectReasonOptions = ref<string[]>([])
 const manualForm = reactive({
   orderNo: '',
   dispatchNo: '',
@@ -762,8 +764,30 @@ const getRateClass = (q: number, t: number) => {
   return (q / t) * 100 >= 98 ? 'text-success' : 'text-danger'
 }
 
+const fetchDefectReasons = async () => {
+  try {
+    const res = await getDefectReasons()
+    if (res.code === 200) {
+      defectReasonOptions.value = res.data || []
+    }
+  } catch (e) {}
+}
+
 onMounted(() => {
   fetchOrders()
+  fetchDefectReasons()
+  
+  if (route.query.dispatch_no) {
+    scanDispatchNo.value = route.query.dispatch_no as string
+    handleScan()
+  }
+})
+
+watch(() => route.query.dispatch_no, (newVal) => {
+  if (newVal) {
+    scanDispatchNo.value = newVal as string
+    handleScan()
+  }
 })
 
 watch(orderSearch, () => {

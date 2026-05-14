@@ -166,47 +166,7 @@ const loadData = async () => {
       calculateSummary(res.data || [])
     }
   } catch (error: any) {
-    // mock data
-    tableData.value = [
-      {
-        order_no: 'PN2603001',
-        process_name: '组装',
-        plan_qty: 1000,
-        dispatched_qty: 800,
-        inbound_qty: 500,
-        report_qty: 500,
-        qualified_qty: 480,
-        qualified_rate: 96,
-        completion_rate: 50,
-        exception_tags: ['未派工(200)']
-      },
-      {
-        order_no: 'PN2603002',
-        process_name: '测试',
-        plan_qty: 500,
-        dispatched_qty: 500,
-        inbound_qty: 500,
-        report_qty: 500,
-        qualified_qty: 450,
-        qualified_rate: 90,
-        completion_rate: 100,
-        exception_tags: ['合格率偏低']
-      },
-      {
-        order_no: 'PN2603003',
-        process_name: '包装',
-        plan_qty: 300,
-        dispatched_qty: 300,
-        inbound_qty: 0,
-        report_qty: 0,
-        qualified_qty: 0,
-        qualified_rate: 0,
-        completion_rate: 0,
-        exception_tags: ['已打印未入库', '逾期未报工']
-      }
-    ]
-    total.value = 3
-    calculateSummary(tableData.value)
+    console.error('Failed to load progress board data:', error)
   } finally {
     loading.value = false
   }

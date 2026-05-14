@@ -35,26 +35,8 @@
               style="width: 140px"
             />
           </el-form-item>
-          <el-form-item label="采购单号">
-            <el-input v-model="prodQueryForm.purchaseOrderNo" placeholder="请输入" clearable style="width: 150px" />
-          </el-form-item>
-          <el-form-item label="产品规格">
-            <el-input v-model="prodQueryForm.productSpec" placeholder="请输入" clearable style="width: 150px" />
-          </el-form-item>
-          <el-form-item label="工序">
-            <el-select v-model="prodQueryForm.process" placeholder="请选择" style="width: 100px">
-              <el-option label="全部" value="全部" />
-              <el-option label="精雕" value="精雕" />
-              <el-option label="研磨" value="研磨" />
-              <el-option label="抛光" value="抛光" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-checkbox-group v-model="prodQueryForm.processTypes">
-              <el-checkbox label="精雕" />
-              <el-checkbox label="研磨" />
-              <el-checkbox label="抛光" />
-            </el-checkbox-group>
+          <el-form-item label="派工单号">
+            <el-input v-model="prodQueryForm.dispatchNo" placeholder="请输入派工单号" clearable style="width: 150px" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="handleProdSearch">
@@ -84,13 +66,18 @@
             :sortable="col.sortable"
             :show-overflow-tooltip="col.showOverflow"
           >
-            <template v-if="col.prop === 'passRate'" #default="scope">
-              <span :class="{ 'text-success': parseFloat(scope.row.passRate) >= 90, 'text-warning': parseFloat(scope.row.passRate) < 90 }">
-                {{ scope.row.passRate }}
+            <template v-if="col.prop === 'qualified_rate'" #default="scope">
+              <span :class="{ 'text-success': parseFloat(scope.row.qualified_rate) >= 90, 'text-warning': parseFloat(scope.row.qualified_rate) < 90 }">
+                {{ scope.row.qualified_rate }}
               </span>
             </template>
           </el-table-column>
         </template>
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="scope">
+            <el-button type="primary" link @click="goInspect(scope.row)">去检验</el-button>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div class="pagination-container">
@@ -121,18 +108,18 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { Search, Download, Printer, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productionDashboardQuery } from '@/api/production'
+import { getWorkReportList } from '@/api/dispatchOrder'
+import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
 
-// --- 生产查询相关 ---
+const router = useRouter()
+
+// --- 报工查询相关 ---
 const prodQueryForm = reactive({
   startDate: '',
   endDate: '',
-  purchaseOrderNo: '',
-  productSpec: '',
-  process: '全部',
-  processTypes: [] as string[]
+  dispatchNo: ''
 })
 
 const prodPage = reactive({
@@ -145,16 +132,19 @@ const prodData = ref<any[]>([])
 
 const showColumnSetting = ref(false)
 const allColumns = [
-  { prop: 'date', label: '日期', width: '120', sortable: true, visible: true },
-  { prop: 'productionOrderNo', label: '生产订单号', width: '140', visible: true },
-  { prop: 'purchaseOrderNo', label: '采购单号', width: '140', visible: true },
-  { prop: 'productInfo', label: '产品规格', minWidth: '250', showOverflow: true, visible: true },
-  { prop: 'process', label: '工序', width: '100', visible: true },
-  { prop: 'inputQty', label: '投入数', width: '100', visible: true },
-  { prop: 'qualifiedQty', label: '合格数', width: '100', visible: true },
-  { prop: 'passRate', label: '合格率', width: '100', visible: true },
-  { prop: 'defects', label: '不良项', minWidth: '200', showOverflow: true, visible: true },
-  { prop: 'inspector', label: '检验人', width: '100', visible: true }
+  { prop: 'report_time', label: '报工时间', width: '160', sortable: true, visible: true },
+  { prop: 'dispatch_no', label: '派工单号', width: '140', visible: true },
+  { prop: 'production_order_no', label: '生产单号', width: '140', visible: true },
+  { prop: 'product_name', label: '产品名称', width: '150', visible: true },
+  { prop: 'product_spec', label: '产品规格', minWidth: '150', showOverflow: true, visible: true },
+  { prop: 'process_name', label: '工序', width: '100', visible: true },
+  { prop: 'operator_name', label: '操作人', width: '100', visible: true },
+  { prop: 'report_qty', label: '报工数', width: '100', visible: true },
+  { prop: 'qualified_qty', label: '合格数', width: '100', visible: true },
+  { prop: 'defective_qty', label: '不良数', width: '100', visible: true },
+  { prop: 'qualified_rate', label: '合格率', width: '100', visible: true },
+  { prop: 'defective_reasons', label: '不良原因', minWidth: '150', showOverflow: true, visible: true },
+  { prop: 'remark', label: '备注', minWidth: '150', showOverflow: true, visible: true }
 ]
 const visibleColumns = ref(allColumns.map(c => c.prop))
 
@@ -167,35 +157,34 @@ const columns = computed(() => {
 
 const handleProdSearch = async () => {
   try {
-    const res = await productionDashboardQuery({
-      prodStartDate: prodQueryForm.startDate ? dayjs(prodQueryForm.startDate).format('YYYY-MM-DD') : '',
-      prodEndDate: prodQueryForm.endDate ? dayjs(prodQueryForm.endDate).format('YYYY-MM-DD') : '',
-      purchaseOrderNo: prodQueryForm.purchaseOrderNo,
-      productSpec: prodQueryForm.productSpec,
-      process: prodQueryForm.process === '全部' ? '' : prodQueryForm.process,
-      processTypes: prodQueryForm.processTypes.join(',')
+    const res = await getWorkReportList({
+      startDate: prodQueryForm.startDate ? dayjs(prodQueryForm.startDate).format('YYYY-MM-DD') : '',
+      endDate: prodQueryForm.endDate ? dayjs(prodQueryForm.endDate).format('YYYY-MM-DD') : '',
+      dispatchNo: prodQueryForm.dispatchNo,
+      page: prodPage.currentPage,
+      pageSize: prodPage.pageSize
     })
     if (res.code === 200) {
-      const productionRecords = res.data?.prodData || res.data?.production_records || []
-      prodData.value = productionRecords.map((item: any) => ({
-        date: item.date ? dayjs(item.date).format('YYYY-MM-DD') : '',
-        productionOrderNo: item.productionOrderNo || item.production_order_no || '',
-        purchaseOrderNo: item.purchaseOrderNo || item.purchase_order_no || '',
-        productInfo: item.productInfo || item.product_info || '',
-        process: item.process || '',
-        inputQty: item.inputQty || item.input_qty || 0,
-        qualifiedQty: item.qualifiedQty || item.qualified_qty || 0,
-        passRate: item.passRate || item.pass_rate || '0%',
-        defects: item.defects || '',
-        inspector: item.inspector || ''
+      const records = res.data?.list || []
+      prodData.value = records.map((item: any) => ({
+        ...item,
+        report_time: item.report_time ? dayjs(item.report_time).format('YYYY-MM-DD HH:mm:ss') : '',
+        qualified_rate: item.qualified_rate ? item.qualified_rate + '%' : '0%'
       }))
-      prodPage.total = prodData.value.length
+      prodPage.total = res.data?.total || 0
     } else {
-      ElMessage.error(res.message || '查询生产记录失败')
+      ElMessage.error(res.message || '查询报工记录失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '查询生产记录报错')
+    ElMessage.error(error.message || '查询报工记录报错')
   }
+}
+
+const goInspect = (row: any) => {
+  router.push({
+    path: '/inspection/entry',
+    query: { dispatch_no: row.dispatch_no }
+  })
 }
 
 const handleExportProduction = () => {

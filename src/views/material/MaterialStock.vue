@@ -108,7 +108,7 @@
           <el-col :xs="24" :sm="12"><el-form-item label="厂家" prop="supplierName"><el-input v-model="form.supplierName" placeholder="请输入厂家名称" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="供应商编码" prop="supplierCode"><el-input v-model="form.supplierCode" placeholder="请输入供应商编码" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="物料编码" prop="materialCode"><el-input v-model="form.materialCode" placeholder="请输入物料编码" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="材料类型" prop="materialCategory"><el-select v-model="form.materialCategory" style="width: 100%"><el-option label="原材料" value="raw_material" /><el-option label="主辅材料" value="main_aux_material" /></el-select></el-form-item></el-col>
+          <el-col :xs="24" :sm="12"><el-form-item label="材料类型" prop="materialCategory"><el-select v-model="form.materialCategory" style="width: 100%"><el-option label="原材料" value="raw_material" /><el-option label="主辅材料" value="main_aux_material" /><el-option label="其他" value="other" /></el-select></el-form-item></el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="产品类型" prop="productType"><el-input v-model="form.productType" placeholder="请输入产品类型" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="材料名称" prop="materialName"><el-input v-model="form.materialName" placeholder="请输入材料名称" /></el-form-item></el-col>
           <el-col :xs="24" :sm="12"><el-form-item label="规格(mm)" prop="spec"><el-input v-model="form.spec" placeholder="请输入规格" /></el-form-item></el-col>
@@ -237,6 +237,7 @@ const handleAddInbound = () => {
 const normalizeMaterialCategory = (value: string) => {
   const text = value.trim().toLowerCase()
   if (text === '主辅材料' || text === 'main_aux_material') return 'main_aux_material'
+  if (text === '其他' || text === 'other') return 'other'
   return 'raw_material'
 }
 
