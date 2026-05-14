@@ -1,4 +1,4 @@
-<template>
+﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -79,6 +79,7 @@
               class="dispatch-table"
               :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }"
+              :row-class-name="tableRowClassName"
             >
               <el-table-column prop="processName" label="工序" min-width="120" />
               <el-table-column prop="plannedShift" label="计划班次" width="110" />

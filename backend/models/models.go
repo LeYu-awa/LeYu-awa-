@@ -468,7 +468,8 @@ type ProductionOrder struct {
 	Quantity           int               `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
 	Price              float64           `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
 	YieldRate          float64           `gorm:"type:decimal(8,2);column:yield_rate;comment:良率" json:"yield_rate"`
-	DeliveryDate       time.Time         `gorm:"not null;column:delivery_date;comment:交付日期" json:"delivery_date"`
+	DeliveryDate       time.Time         `gorm:"not null;column:delivery_date;comment:销售承诺日期" json:"delivery_date"`
+	ProductionPlanDate *time.Time        `gorm:"column:production_plan_date;comment:生产计划日期" json:"production_plan_date,omitempty"`
 	BatchDates         []ProductionBatch `gorm:"foreignKey:OrderID" json:"batch_dates,omitempty"`
 	ProductType        string            `gorm:"size:20;not null;column:product_type;comment:产品类型" json:"product_type"`
 	ProcessID          int               `gorm:"column:process_id;comment:工艺目录ID" json:"process_id"`

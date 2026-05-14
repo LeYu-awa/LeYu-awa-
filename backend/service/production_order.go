@@ -51,6 +51,7 @@ type CreateProductionOrderInput struct {
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          time.Time                    `json:"start_date"`
 	DeliveryDate       time.Time                    `json:"delivery_date" binding:"required"`
+	ProductionPlanDate time.Time                    `json:"production_plan_date"`
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type" binding:"required"`
 	ProcessID          int                          `json:"process_id"`
@@ -79,6 +80,7 @@ type UpdateProductionOrderInput struct {
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          time.Time                    `json:"start_date"`
 	DeliveryDate       time.Time                    `json:"delivery_date"`
+	ProductionPlanDate time.Time                    `json:"production_plan_date"`
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type"`
 	ProcessID          int                          `json:"process_id"`
@@ -248,6 +250,10 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 	specification := pickFirstNonEmpty(input.Specification, product.Specification)
 	productType := pickFirstNonEmpty(input.ProductType, product.ProductType)
 	processID := s.resolveProcessCatalogID(input.ProcessID, product)
+	productionPlanDate := input.ProductionPlanDate
+	if productionPlanDate.IsZero() {
+		productionPlanDate = input.DeliveryDate
+	}
 
 	order := &models.ProductionOrder{
 		OrderNo:            input.OrderNo,
@@ -268,6 +274,7 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		Price:              input.Price,
 		YieldRate:          input.YieldRate,
 		DeliveryDate:       input.DeliveryDate,
+		ProductionPlanDate: optionalTime(productionPlanDate),
 		ProductType:        productType,
 		ProcessID:          processID,
 		OrderStatus:        "pending",
@@ -369,6 +376,9 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if !input.DeliveryDate.IsZero() {
 		order.DeliveryDate = input.DeliveryDate
 	}
+	if !input.ProductionPlanDate.IsZero() {
+		order.ProductionPlanDate = optionalTime(input.ProductionPlanDate)
+	}
 	if input.ProductType != "" {
 		order.ProductType = input.ProductType
 	}
@@ -420,6 +430,7 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		"yield_rate":           order.YieldRate,
 		"start_date":           order.StartDate,
 		"delivery_date":        order.DeliveryDate,
+		"production_plan_date": order.ProductionPlanDate,
 		"product_type":         order.ProductType,
 		"process_id":           order.ProcessID,
 		"remark":               order.Remark,
@@ -462,6 +473,21 @@ func (s *ProductionOrderService) resolveProcessCatalogID(current int, product *m
 		return current
 	}
 	return catalog.CatalogID
+}
+
+func (s *ProductionOrderService) UpdateProductionPlanDate(id uint, planDate time.Time) (*models.ProductionOrder, error) {
+	if planDate.IsZero() {
+		return nil, fmt.Errorf("production plan date is required")
+	}
+	order, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	order.ProductionPlanDate = optionalTime(planDate)
+	if err := global.DB.Model(order).Update("production_plan_date", order.ProductionPlanDate).Error; err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(id)
 }
 
 func (s *ProductionOrderService) DeleteOrder(id uint) error {

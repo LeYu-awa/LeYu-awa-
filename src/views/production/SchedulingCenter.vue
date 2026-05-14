@@ -47,6 +47,16 @@
             {{ row.plan_quantity || row.quantity }}
           </template>
         </el-table-column>
+        <el-table-column prop="delivery_date" label="销售承诺日期" width="120">
+          <template #default="{ row }">
+            <el-tag type="warning">{{ formatDate(row.delivery_date) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="production_plan_date" label="生产计划日期" width="120">
+          <template #default="{ row }">
+            <el-tag type="success">{{ formatDate(row.production_plan_date || row.delivery_date) }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="排产" width="100" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleSchedule(row)">列入排产</el-button>
@@ -94,6 +104,16 @@
         </el-table-column>
         <el-table-column prop="customer_order_no" label="订单号" width="120" />
         <el-table-column prop="production_no" label="生产单号" width="120" />
+        <el-table-column prop="delivery_date" label="销售承诺日期" width="120">
+          <template #default="{ row }">
+            <el-tag type="warning">{{ formatDate(row.delivery_date) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="production_plan_date" label="生产计划日期" width="120">
+          <template #default="{ row }">
+            <el-tag type="success">{{ formatDate(row.production_plan_date || row.delivery_date) }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="product_name" label="产品名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="quantity" label="订单数量" width="90" />
         <el-table-column prop="scheduledQty" label="已排产数量" width="100" />
@@ -127,12 +147,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { productionOrderList, scheduleDetailList } from '@/api/production'
-import { processTaskList } from '@/api/processTask'
 
 const router = useRouter()
 

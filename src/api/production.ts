@@ -102,6 +102,14 @@ export function productionOrderUpdate(id: number, data: any) {
   })
 }
 
+export function productionPlanDateUpdate(id: number, productionPlanDate: string) {
+  return request({
+    url: `/api/production_order/${id}/production_plan_date`,
+    method: 'put',
+    data: { production_plan_date: productionPlanDate }
+  })
+}
+
 export function productionOrderDelete(id: number) {
   return request({
     url: `/api/production_order/${id}`,

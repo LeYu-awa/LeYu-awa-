@@ -136,24 +136,28 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="分批交付日期" class="batch-date-group">
-                <div class="batch-list-wrapper">
-                  <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
-                    <el-date-picker
-                      v-model="orderForm.batchDates[index]"
-                      type="date"
-                      placeholder="选择日期"
-                      style="width: 100%"
-                    />
-                    <el-button 
-                      type="danger" 
-                      :icon="Delete" 
-                      circle 
-                      plain
-                      class="ml-2"
-                      @click="removeBatchDate(index)" 
-                      v-if="orderForm.batchDates.length > 1" 
-                    />
+              <el-form-item label="客户要求日期" class="batch-date-group">
+                <div class="date-split-field">
+                  <div class="date-split-title">销售承诺给客户的日期，不作为生产死命令</div>
+                  <div class="batch-list-wrapper">
+                    <div v-for="(_, index) in orderForm.batchDates" :key="index" class="batch-date-item">
+                      <el-date-picker
+                        v-model="orderForm.batchDates[index]"
+                        type="date"
+                        placeholder="选择客户要求日期"
+                        value-format="YYYY-MM-DD"
+                        style="width: 100%"
+                      />
+                      <el-button 
+                        type="danger" 
+                        :icon="Delete" 
+                        circle 
+                        plain
+                        class="ml-2"
+                        @click="removeBatchDate(index)" 
+                        v-if="orderForm.batchDates.length > 1" 
+                      />
+                    </div>
                   </div>
                 </div>
               </el-form-item>
@@ -482,6 +486,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           yield_rate: Number(orderForm.yieldRate || 85),
           start_date: orderForm.startDate || dayjs().format('YYYY-MM-DD'),
           delivery_date: orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'),
+          production_plan_date: orderForm.startDate || (orderForm.batchDates[0] ? dayjs(orderForm.batchDates[0]).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD')),
           product_type: orderForm.productType,
           process_id: selectedProcess ? selectedProcess.catalog_id : 1,
           batch_dates: orderForm.batchDates.filter(d => d).map((d, idx) => ({
@@ -1007,6 +1012,21 @@ const printTable = () => {
 
 .batch-date-group {
   margin-bottom: 0;
+}
+
+.date-split-field {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #f5c2c7;
+  border-radius: 8px;
+  background: #fff5f5;
+}
+
+.date-split-title {
+  margin-bottom: 8px;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .batch-list-wrapper {

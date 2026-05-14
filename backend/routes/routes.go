@@ -274,6 +274,7 @@ func InitRoutes(r *gin.Engine) {
 		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
 		productionOrderGroup.POST("", controller.CreateProductionOrder)
 		productionOrderGroup.PUT("/:id", controller.UpdateProductionOrder)
+		productionOrderGroup.PUT("/:id/production_plan_date", middleware.RoleNameOnly("admin", "production"), controller.UpdateProductionPlanDate)
 		productionOrderGroup.DELETE("/:id", controller.DeleteProductionOrder)
 		productionOrderGroup.GET("/uncompleted", controller.GetUncompletedOrders)
 		productionOrderGroup.GET("/query", controller.QueryProductionOrders)

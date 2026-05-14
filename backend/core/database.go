@@ -6,14 +6,15 @@ import (
 	"erp-new/backend/models"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
+	"time"
+
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
-	"os"
-	"strings"
-	"time"
 )
 
 func InitDB(cfg *config.Database) *gorm.DB {
@@ -133,6 +134,7 @@ func AutoMigrate() {
 		&models.ProcessParameter{},
 		&models.ProcessRoute{},
 		&models.ProcessTask{},
+		&models.WorkReport{},
 		&models.ProcessScheduleMachine{},
 		&models.WorkOrder{},
 		&models.WorkOrderExec{},
@@ -180,6 +182,9 @@ func AutoMigrate() {
 	}
 	if err := backfillProductionOrderEntryTimes(); err != nil {
 		panic(fmt.Sprintf("failed to backfill production order entry times: %v", err))
+	}
+	if err := backfillProductionOrderPlanDates(); err != nil {
+		panic(fmt.Sprintf("failed to backfill production order plan dates: %v", err))
 	}
 
 	InitDefaultData()
@@ -346,6 +351,22 @@ func backfillProductionOrderEntryTimes() error {
 UPDATE production_orders
 SET entry_time = COALESCE(created_at, NOW())
 WHERE entry_time IS NULL
+`).Error
+}
+
+func backfillProductionOrderPlanDates() error {
+	if !global.DB.Migrator().HasTable(&models.ProductionOrder{}) {
+		return nil
+	}
+	if !global.DB.Migrator().HasColumn(&models.ProductionOrder{}, "production_plan_date") {
+		return nil
+	}
+
+	return global.DB.Exec(`
+UPDATE production_orders
+SET production_plan_date = delivery_date
+WHERE production_plan_date IS NULL
+  AND delivery_date IS NOT NULL
 `).Error
 }
 

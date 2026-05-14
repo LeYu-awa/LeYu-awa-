@@ -52,7 +52,7 @@
                   <span>启用预警</span>
                   <el-switch
                     v-model="row.isMinStockEnabled"
-                    @change="(val: boolean) => handleToggleMinStock(row, val)"
+                    @change="(val: string | number | boolean) => handleToggleMinStock(row, Boolean(val))"
                   />
                 </div>
                 <div v-if="row.isMinStockEnabled" class="popover-item">

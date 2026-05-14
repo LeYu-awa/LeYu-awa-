@@ -2,9 +2,10 @@ package repository
 
 import (
 	"erp-new/backend/models"
-	"gorm.io/gorm"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ProductionOrderRepository struct {
@@ -103,7 +104,7 @@ func (r *ProductionOrderRepository) ListByDateRange(startDate, endDate time.Time
 	var orders []models.ProductionOrder
 	err := r.applyDefaultOrdering(
 		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
-			Where("delivery_date BETWEEN ? AND ?", startDate, endDate),
+			Where("COALESCE(production_plan_date, delivery_date) BETWEEN ? AND ?", startDate, endDate),
 	).Find(&orders).Error
 	return orders, err
 }
