@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"erp-new/backend/global"
+	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"erp-new/backend/service"
 	"net/http"
@@ -81,7 +83,16 @@ func DeleteInspectionEntry(c *gin.Context) {
 }
 
 func GetDefectReasons(c *gin.Context) {
-	// 暂时写死在后端，后续可改为查字典表
-	reasons := []string{"缺角", "划伤", "裂纹", "破损", "杂质", "尺寸超差", "其它"}
+	var dicts []models.SystemDict
+	if err := global.DB.Where("dict_type = ? AND is_enabled = ?", "defect_reason", true).Order("sort_order asc").Find(&dicts).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "获取不良原因失败"})
+		return
+	}
+
+	var reasons []string
+	for _, d := range dicts {
+		reasons = append(reasons, d.DictValue)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": reasons})
 }

@@ -1,17 +1,13 @@
-﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
           <div class="page-title">
-            今日任务
+            今日任务/车间工作台
             <el-tag type="success" effect="plain" class="page-title-tag">
               {{ selectedDateDisplay }}
             </el-tag>
-          </div>
-          <div class="today-summary ml-20">
-            <el-tag type="success" effect="dark" class="mr-10">今天可干：{{ pendingCount }} 个任务</el-tag>
-            <el-tag type="danger" effect="dark">缺料卡住：{{ materialMissingCount }} 个</el-tag>
           </div>
         </div>
         <div class="header-right">
@@ -28,6 +24,43 @@
           </el-button>
         </div>
       </div>
+
+      <!-- 今日统计指标 (取代原车间看板) -->
+      <el-row :gutter="20" class="mb-20">
+        <el-col :span="6">
+          <div class="metric-card">
+            <div class="metric-content">
+              <div class="metric-label">今日计划投入</div>
+              <div class="metric-value">{{ stats.total }}</div>
+              <div class="metric-sub-label">待派工: {{ pendingCount }} | 进行中: {{ inProgressCount }}</div>
+            </div>
+          </div>
+        </el-col>
+        <el-col :span="6">
+          <div class="metric-card">
+            <div class="metric-content">
+              <div class="metric-label">今日已报工</div>
+              <div class="metric-value success">{{ stats.completed }}</div>
+            </div>
+          </div>
+        </el-col>
+        <el-col :span="6">
+          <div class="metric-card">
+            <div class="metric-content">
+              <div class="metric-label">今日剩余</div>
+              <div class="metric-value warning">{{ stats.remaining }}</div>
+            </div>
+          </div>
+        </el-col>
+        <el-col :span="6">
+          <div class="metric-card">
+            <div class="metric-content">
+              <div class="metric-label">缺料任务数</div>
+              <div class="metric-value danger">{{ materialMissingCount }}</div>
+            </div>
+          </div>
+        </el-col>
+      </el-row>
 
       <!-- 筛选 Tab -->
       <div class="filter-tabs mb-20">
@@ -136,6 +169,19 @@
 
     <el-dialog v-model="confirmVisible" title="派工确认" width="600px" destroy-on-close>
       <el-form :model="confirmForm" label-width="110px">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="计划总量">
+              <el-input v-model="confirmForm.targetQuantity" readonly />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="本次派工数量">
+              <el-input-number v-model="confirmForm.dispatchQuantity" :min="1" :max="confirmForm.remainingQuantity" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="派工单号">
@@ -249,6 +295,8 @@ type TodayRow = {
   planQuantity: number
   completedQuantity: number
   remainingQuantity: number
+  targetQuantity: number
+  goodQuantity: number
   paramSummary: string
   plannedShift: string
   machineName: string
@@ -271,6 +319,14 @@ const totalTasks = computed(() => orderGroups.value.reduce((sum, orderNo) => sum
 // 统计各状态任务数
 const pendingCount = ref(0)
 const materialMissingCount = ref(0)
+const inProgressCount = ref(0)
+
+// 增加统计数据源
+const stats = reactive({
+  total: 0,
+  completed: 0,
+  remaining: 0
+})
 
 const orderGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
@@ -294,6 +350,7 @@ const confirmForm = reactive({
   machine: '',
   operator: '',
   planQuantity: 0,
+  targetQuantity: 0,
   dispatchQuantity: 0,
   scanCode: '',
   remainingQuantity: 0
@@ -451,6 +508,7 @@ async function openConfirm(row: TodayRow) {
   confirmForm.shift = row.plannedShift || shiftOptions[0] || ''
   confirmForm.shiftLocked = Boolean(row.plannedShift)
   confirmForm.planQuantity = row.planQuantity
+  confirmForm.targetQuantity = row.targetQuantity
   confirmForm.remainingQuantity = row.remainingQuantity
   confirmForm.dispatchQuantity = row.remainingQuantity
   confirmForm.scanCode = ''
@@ -484,6 +542,7 @@ async function handleConfirm() {
   try {
     const res = await processTaskDispatch(confirmForm.taskId, {
       dispatch_no: confirmForm.dispatchNo,
+      dispatch_quantity: confirmForm.dispatchQuantity,
       shift: confirmForm.shift,
       machine: confirmForm.machine,
       operator: confirmForm.operator
@@ -519,8 +578,8 @@ async function loadData() {
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
         const meta = orderMetaMap.get(task.production_order_no)
-        const planQty = task.plan_quantity || 0
-        const completedQty = meta?.completedQuantity || 0
+        const targetQty = task.target_quantity || 0
+        const goodQty = task.good_quantity || 0
         return {
           taskId: task.task_id,
           productionOrderNo: task.production_order_no,
@@ -528,9 +587,11 @@ async function loadData() {
           productSpec: meta?.productSpec || '',
           processName: task.step_name,
           processGroup: task.step_group || task.step_name || '未分组',
-          planQuantity: planQty,
-          completedQuantity: completedQty,
-          remainingQuantity: Math.max(planQty - completedQty, 0),
+          targetQuantity: targetQty,
+          goodQuantity: goodQty,
+          planQuantity: targetQty, // backward compatibility
+          completedQuantity: goodQty, // backward compatibility
+          remainingQuantity: Math.max(targetQty - goodQty, 0),
           paramSummary: summarizeParams(task.process_params),
           plannedShift: task.shift || '',
           machineName: task.machine_name || '',
@@ -546,8 +607,8 @@ async function loadData() {
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
         const meta = orderMetaMap.get(task.production_order_no)
-        const planQty = task.plan_quantity || 0
-        const completedQty = meta?.completedQuantity || 0
+        const targetQty = task.target_quantity || 0
+        const goodQty = task.good_quantity || 0
         return {
           taskId: task.task_id,
           productionOrderNo: task.production_order_no,
@@ -555,9 +616,11 @@ async function loadData() {
           productSpec: meta?.productSpec || '',
           processName: task.step_name,
           processGroup: task.step_group || task.step_name || '未分组',
-          planQuantity: planQty,
-          completedQuantity: completedQty,
-          remainingQuantity: Math.max(planQty - completedQty, 0),
+          targetQuantity: targetQty,
+          goodQuantity: goodQty,
+          planQuantity: targetQty, // backward compatibility
+          completedQuantity: goodQty, // backward compatibility
+          remainingQuantity: Math.max(targetQty - goodQty, 0),
           paramSummary: summarizeParams(task.process_params),
           plannedShift: task.shift || '',
           machineName: task.machine_name || '',
@@ -576,6 +639,11 @@ async function loadData() {
 
   pendingCount.value = allRows.filter(r => r.dispatchStatus === 'pending').length
   materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
+  inProgressCount.value = allRows.filter(r => r.dispatchStatus === 'in_progress').length
+
+  stats.total = allRows.length
+  stats.completed = allRows.filter(r => r.dispatchStatus === 'done').length
+  stats.remaining = stats.total - stats.completed
 
   const byOrder: Record<string, TodayRow[]> = {}
   rows.forEach(row => {
@@ -625,9 +693,37 @@ onMounted(() => {
   margin-left: 10px;
   font-weight: normal;
 }
-.today-summary {
+.page-title-wrap {
   display: flex;
   align-items: center;
+}
+.metric-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  border: 1px solid #ebeef5;
+  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.02);
+}
+.metric-content {
+  text-align: center;
+}
+.metric-label {
+  font-size: 14px;
+  color: #606266;
+  margin-bottom: 10px;
+}
+.metric-value {
+  font-size: 28px;
+  font-weight: bold;
+  color: #303133;
+}
+.metric-value.success { color: #67c23a; }
+.metric-value.warning { color: #e6a23c; }
+.metric-value.danger { color: #f56c6c; }
+.metric-sub-label {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 8px;
 }
 .ml-20 {
   margin-left: 20px;

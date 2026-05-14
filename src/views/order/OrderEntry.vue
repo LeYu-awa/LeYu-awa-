@@ -746,13 +746,12 @@ watch(() => [orderForm.customerId, orderForm.productId, orderForm.productName, o
   fetchCustomerUnitPrice()
 })
 
+import { useDict, getDictLabel } from '@/utils/dict'
+
+const productTypeOptions = useDict('product_type')
+
 const getProductTypeName = (type: string) => {
-  const map: Record<string, string> = {
-    'double_polished': '双抛片',
-    'single_polished': '单抛片',
-    'rough': '毛坯片'
-  }
-  return map[type] || type
+  return getDictLabel(productTypeOptions.value, type, type)
 }
 
 const getStatusType = (status: string) => {

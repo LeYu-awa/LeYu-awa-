@@ -47,6 +47,7 @@ type CreateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity" binding:"required,min=1"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          time.Time                    `json:"start_date"`
@@ -76,6 +77,7 @@ type UpdateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          time.Time                    `json:"start_date"`
@@ -271,6 +273,7 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		Specification:      specification,
 		QualityRequirement: strings.TrimSpace(input.QualityRequirement),
 		Quantity:           input.Quantity,
+		PlanQuantity:       input.PlanQuantity,
 		Price:              input.Price,
 		YieldRate:          input.YieldRate,
 		DeliveryDate:       input.DeliveryDate,
@@ -364,7 +367,10 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if input.Quantity > 0 {
 		order.Quantity = input.Quantity
 	}
-	if input.Price > 0 {
+	if input.PlanQuantity > 0 {
+		order.PlanQuantity = input.PlanQuantity
+	}
+	if input.Price >= 0 {
 		order.Price = input.Price
 	}
 	if input.YieldRate > 0 {
@@ -426,6 +432,7 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		"specification":        order.Specification,
 		"quality_requirement":  order.QualityRequirement,
 		"quantity":             order.Quantity,
+		"plan_quantity":        order.PlanQuantity,
 		"price":                order.Price,
 		"yield_rate":           order.YieldRate,
 		"start_date":           order.StartDate,

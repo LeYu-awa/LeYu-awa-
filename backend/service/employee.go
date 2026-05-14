@@ -99,6 +99,12 @@ func (s *EmployeeService) CreateEmployee(input CreateEmployeeInput) (*models.Emp
 	if _, err := s.teamRepo.FindByID(uint(input.TeamID)); err != nil {
 		return nil, errors.New("team not found")
 	}
+	// Check if employee name already exists
+	_, findErr := s.employeeRepo.FindByName(strings.TrimSpace(input.EmployeeName))
+	if findErr == nil {
+		return nil, errors.New("姓名已存在，请不要重复添加")
+	}
+
 	employeeNo := strings.TrimSpace(input.EmployeeNo)
 	if employeeNo == "" {
 		no, err := s.employeeRepo.NextEmployeeNo()
@@ -109,7 +115,7 @@ func (s *EmployeeService) CreateEmployee(input CreateEmployeeInput) (*models.Emp
 	} else {
 		_, err := s.employeeRepo.FindByNo(employeeNo)
 		if err == nil {
-			return nil, errors.New("employee_no already exists")
+			return nil, errors.New("工号已存在")
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, err

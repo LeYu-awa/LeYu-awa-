@@ -53,6 +53,12 @@ func InitRoutes(r *gin.Engine) {
 	r.POST("/api/register", controller.RegisterUser)
 	r.GET("/api/public/team", controller.ListTeam) // 允许未登录获取组别
 
+	dictGroup := r.Group("/api/system_dict")
+	dictGroup.Use(middleware.JWTAuth())
+	{
+		dictGroup.GET("/:type", controller.GetDictByType)
+	}
+
 	// @Summary List users
 	// @Tags users
 	// @Security BearerAuth

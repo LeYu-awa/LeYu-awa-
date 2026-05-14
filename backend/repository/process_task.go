@@ -2,6 +2,7 @@ package repository
 
 import (
 	"erp-new/backend/models"
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -57,7 +58,7 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 						"process_params": params[rt.StepName],
 					}
 					if current.DispatchStatus == "unplanned" || current.DispatchStatus == "pending" {
-						updates["plan_quantity"] = planQty
+						updates["target_quantity"] = planQty
 					}
 					if current.TaskDate.IsZero() && !taskDate.IsZero() {
 						updates["task_date"] = taskDate
@@ -83,7 +84,7 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 				Sequence:          rt.Sequence,
 				StepName:          rt.StepName,
 				StepGroup:         rt.StepGroup,
-				PlanQuantity:      planQty,
+				TargetQuantity:    planQty,
 				TaskDate:          storedTaskDate,
 				ProcessParams:     params[rt.StepName],
 				DispatchStatus: func() string {
@@ -145,35 +146,96 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	return tasks, err
 }
 
-func (r *ProcessTaskRepository) UpdateDispatch(id int, dispatchNo, shift, machine, operator string, when time.Time) error {
-	return r.DB.Model(&models.ProcessTask{}).
-		Where("task_id = ?", id).
-		Updates(map[string]interface{}{
-			"dispatch_status": "done",
-			"dispatch_no":     dispatchNo,
-			"dispatch_shift":  shift,
-			"machine_name":    machine,
-			"operator_name":   operator,
-			"dispatch_time":   when,
-		}).Error
+func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, when time.Time, execOperator string) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		// 1. 获取大派工单
+		var task models.ProcessTask
+		if err := tx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
+			return err
+		}
+
+		// 2. 创建小派工单 (DispatchRecord)
+		record := models.DispatchRecord{
+			TaskID:           taskID,
+			DispatchNo:       dispatchNo,
+			DispatchQuantity: qty,
+			MachineName:      machine,
+			OperatorName:     operator,
+			Shift:            shift,
+			DispatchTime:     &when,
+			Status:           "pending", // 小派工单状态：待报工
+		}
+		if err := tx.Create(&record).Error; err != nil {
+			return err
+		}
+
+		// 3. 更新大派工单状态为进行中
+		if err := tx.Model(&models.ProcessTask{}).
+			Where("task_id = ?", taskID).
+			Updates(map[string]interface{}{
+				"dispatch_status": "in_progress",
+			}).Error; err != nil {
+			return err
+		}
+
+		// 4. 记录日志
+		log := models.TaskLog{
+			TaskID:    taskID,
+			Timestamp: time.Now(),
+			Content:   fmt.Sprintf("正式派工 (派工单号: %s, 数量: %d)", dispatchNo, qty),
+			Type:      "success",
+			Operator:  execOperator,
+		}
+		return tx.Create(&log).Error
+	})
 }
 
-func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.ProcessTask, error) {
-	var task models.ProcessTask
-	err := r.DB.Where("dispatch_no = ?", dispatchNo).First(&task).Error
-	return &task, err
+func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {
+	var record models.DispatchRecord
+	err := r.DB.Preload("ProcessTask").Where("dispatch_no = ?", dispatchNo).First(&record).Error
+	return &record, err
 }
 
 func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, status string) error {
-	return r.DB.Model(&models.ProcessTask{}).
-		Where("dispatch_no = ?", dispatchNo).
-		Update("dispatch_status", status).Error
+	// Not used much anymore, dispatch status is managed via report.
+	return nil
 }
 
-func (r *ProcessTaskRepository) UpdateStatusByTaskID(id int, status string) error {
-	return r.DB.Model(&models.ProcessTask{}).
-		Where("task_id = ?", id).
-		Update("dispatch_status", status).Error
+func (r *ProcessTaskRepository) UpdateStatusByTaskID(id int, status string, operator string) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.ProcessTask{}).
+			Where("task_id = ?", id).
+			Update("dispatch_status", status).Error; err != nil {
+			return err
+		}
+
+		logContent := "更新状态为: " + status
+		if status == "material_missing" {
+			logContent = "标记为 待料(缺料)"
+		} else if status == "pending" {
+			logContent = "更新为 待派工"
+		} else if status == "in_progress" {
+			logContent = "开始生产"
+		} else if status == "done" {
+			logContent = "完成派工"
+		}
+
+		logType := "primary"
+		if status == "material_missing" {
+			logType = "danger"
+		} else if status == "done" {
+			logType = "success"
+		}
+
+		log := models.TaskLog{
+			TaskID:    id,
+			Timestamp: time.Now(),
+			Content:   logContent,
+			Type:      logType,
+			Operator:  operator,
+		}
+		return tx.Create(&log).Error
+	})
 }
 
 func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
@@ -209,7 +271,7 @@ func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, p
 		}
 	}
 	if planQty > 0 {
-		updates["plan_quantity"] = planQty
+		updates["target_quantity"] = planQty
 	}
 	if len(updates) == 0 {
 		return nil
@@ -233,7 +295,7 @@ func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time
 	clone.DispatchTime = nil
 
 	if planQty > 0 {
-		clone.PlanQuantity = planQty
+		clone.TargetQuantity = planQty
 	}
 
 	if dispatchStatus == "unplanned" {

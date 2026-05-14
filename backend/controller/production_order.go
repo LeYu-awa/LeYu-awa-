@@ -31,6 +31,7 @@ type CreateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity" binding:"required,min=1"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          string                       `json:"start_date"`
@@ -60,6 +61,7 @@ type UpdateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          string                       `json:"start_date"`
@@ -242,6 +244,7 @@ func CreateProductionOrder(c *gin.Context) {
 		Specification:      input.Specification,
 		QualityRequirement: input.QualityRequirement,
 		Quantity:           input.Quantity,
+		PlanQuantity:       input.PlanQuantity,
 		Price:              input.Price,
 		YieldRate:          input.YieldRate,
 		StartDate:          startDate,
@@ -278,7 +281,7 @@ func CreateProductionOrder(c *gin.Context) {
 		if err := processTaskService.Generate(service.GenerateTaskInput{
 			ProductionOrderNo: order.ProductionNo,
 			ProcessCode:       processCode,
-			PlanQuantity:      order.Quantity,
+			PlanQuantity:      order.PlanQuantity,
 			TaskDate:          planDate,
 		}); err != nil {
 			autoWarning = "订单已创建，但自动生成生产任务失败：" + err.Error()

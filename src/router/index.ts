@@ -94,8 +94,7 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: 'production/dashboard',
         name: 'WorkshopDashboard',
-        component: () => import('../views/production/WorkshopDashboard.vue'),
-        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        redirect: '/production/today-task'
       },
       {
         path: 'production/progress-board',

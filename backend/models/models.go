@@ -7,14 +7,25 @@ import (
 )
 
 type BaseModel struct {
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt gorm.DeletedAt `gorm:"index"`
+	CreatedAt time.Time      `gorm:"autoCreateTime;column:created_at"`
+	UpdatedAt time.Time      `gorm:"autoUpdateTime;column:updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index;column:deleted_at"`
 }
 
 // ============================================
-// 一、基础信息类（4个表）
+// 一、基础信息类（含系统字典）
 // ============================================
+
+// SystemDict 系统字典表
+type SystemDict struct {
+	BaseModel
+	DictID    int    `gorm:"primaryKey;autoIncrement;column:dict_id;comment:字典ID" json:"dict_id"`
+	DictType  string `gorm:"size:50;index;not null;column:dict_type;comment:字典类型" json:"dict_type"`
+	DictCode  string `gorm:"size:50;not null;column:dict_code;comment:字典编码" json:"dict_code"`
+	DictValue string `gorm:"size:100;not null;column:dict_value;comment:字典值" json:"dict_value"`
+	SortOrder int    `gorm:"not null;default:0;column:sort_order;comment:排序号" json:"sort_order"`
+	IsEnabled bool   `gorm:"not null;default:true;column:is_enabled;comment:是否启用" json:"is_enabled"`
+}
 
 // Customer 客户表
 type Customer struct {
@@ -106,22 +117,49 @@ type ProcessTask struct {
 	Sequence          int        `gorm:"not null;column:sequence;comment:工序序号" json:"sequence"`
 	StepName          string     `gorm:"size:100;not null;column:step_name;comment:工序名称" json:"step_name"`
 	StepGroup         string     `gorm:"size:100;not null;column:step_group;comment:工序组" json:"step_group"`
-	PlanQuantity      int        `gorm:"not null;default:0;column:plan_quantity;comment:计划数量" json:"plan_quantity"`
+	TargetQuantity    int        `gorm:"not null;default:0;column:target_quantity;comment:目标数量(大派工单)" json:"target_quantity"`
+	GoodQuantity      int        `gorm:"not null;default:0;column:good_quantity;comment:合格数量" json:"good_quantity"`
+	DefectQuantity    int        `gorm:"not null;default:0;column:defect_quantity;comment:不良数量" json:"defect_quantity"`
+	ReportedQuantity  int        `gorm:"not null;default:0;column:reported_quantity;comment:累计报工数" json:"reported_quantity"`
 	ProcessParams     string     `gorm:"type:text;column:process_params;comment:工艺参数JSON" json:"process_params"`
 	TaskDate          time.Time  `gorm:"column:task_date;comment:任务日期" json:"task_date"`
 	Shift             string     `gorm:"size:20;column:shift;comment:计划班次" json:"shift"`
 	DispatchStatus    string     `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:派工状态" json:"dispatch_status"`
-	DispatchNo        string     `gorm:"size:50;index;column:dispatch_no;comment:派工单号" json:"dispatch_no"`
-	DispatchShift     string     `gorm:"size:20;column:dispatch_shift;comment:派工班次" json:"dispatch_shift"`
-	MachineName       string     `gorm:"size:50;column:machine_name;comment:机台/设备" json:"machine_name"`
-	OperatorName      string     `gorm:"size:50;column:operator_name;comment:操作工" json:"operator_name"`
-	DispatchTime      *time.Time `gorm:"column:dispatch_time;comment:派工时间" json:"dispatch_time,omitempty"`
 	PrintStatus       string     `gorm:"size:20;not null;default:unprinted;column:print_status;comment:打印状态" json:"print_status"`
 	InboundStatus     string     `gorm:"size:20;not null;default:none;column:inbound_status;comment:入库状态" json:"inbound_status"`
 	ReportStatus      string     `gorm:"size:20;not null;default:none;column:report_status;comment:报工状态" json:"report_status"`
 	InboundQty        int        `gorm:"not null;default:0;column:inbound_qty;comment:已入库数量" json:"inbound_qty"`
-	ReportedQty       int        `gorm:"not null;default:0;column:reported_qty;comment:已报工数量" json:"reported_qty"`
 	PrintedAt         *time.Time `gorm:"column:printed_at;comment:打印时间" json:"printed_at,omitempty"`
+}
+
+// DispatchRecord 小派工单表(执行单)
+type DispatchRecord struct {
+	BaseModel
+	RecordID         int          `gorm:"primaryKey;autoIncrement;column:record_id;comment:执行单ID" json:"record_id"`
+	TaskID           int          `gorm:"not null;index;column:task_id;comment:所属大派工单ID" json:"task_id"`
+	ProcessTask      *ProcessTask `gorm:"foreignKey:TaskID;references:TaskID" json:"process_task,omitempty"`
+	DispatchNo       string       `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
+	DispatchQuantity int          `gorm:"not null;column:dispatch_quantity;comment:本次派发数量" json:"dispatch_quantity"`
+	GoodQuantity     int          `gorm:"not null;default:0;column:good_quantity;comment:合格数量" json:"good_quantity"`
+	DefectQuantity   int          `gorm:"not null;default:0;column:defect_quantity;comment:不良数量" json:"defect_quantity"`
+	DefectReason     string       `gorm:"size:255;column:defect_reason;comment:不良原因" json:"defect_reason"`
+	MachineName      string       `gorm:"size:50;column:machine_name;comment:机台/设备" json:"machine_name"`
+	OperatorName     string       `gorm:"size:50;column:operator_name;comment:操作工" json:"operator_name"`
+	Shift            string       `gorm:"size:20;column:shift;comment:班次" json:"shift"`
+	DispatchTime     *time.Time   `gorm:"column:dispatch_time;comment:派工时间" json:"dispatch_time"`
+	Status           string       `gorm:"size:20;not null;default:pending;column:status;comment:状态(pending, reported)" json:"status"`
+}
+
+// TaskLog 任务日志表
+type TaskLog struct {
+	BaseModel
+	LogID     int       `gorm:"primaryKey;autoIncrement;column:log_id;comment:日志ID" json:"log_id"`
+	TaskID    int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
+	Timestamp time.Time `gorm:"not null;column:timestamp;comment:发生时间" json:"timestamp"`
+	Content   string    `gorm:"size:255;not null;column:content;comment:日志内容" json:"content"`
+	Type      string    `gorm:"size:50;column:type;comment:日志类型(如primary,success,danger)" json:"type"`
+	Color     string    `gorm:"size:20;column:color;comment:自定义颜色" json:"color"`
+	Operator  string    `gorm:"size:50;column:operator;comment:操作人" json:"operator"`
 }
 
 // WorkReport 报工记录表
@@ -465,9 +503,10 @@ type ProductionOrder struct {
 	ProductName        string            `gorm:"size:100;not null;column:product_name;comment:产品名称" json:"product_name"`
 	Specification      string            `gorm:"size:100;column:specification;comment:规格" json:"specification"`
 	QualityRequirement string            `gorm:"type:text;column:quality_requirement;comment:品质要求" json:"quality_requirement"`
-	Quantity           int               `gorm:"not null;column:quantity;comment:数量" json:"quantity"`
-	Price              float64           `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
+	Quantity           int               `gorm:"not null;column:quantity;comment:交货数量" json:"quantity"`
 	YieldRate          float64           `gorm:"type:decimal(8,2);column:yield_rate;comment:良率" json:"yield_rate"`
+	PlanQuantity       int               `gorm:"not null;default:0;column:plan_quantity;comment:计划投产数量" json:"plan_quantity"`
+	Price              float64           `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
 	DeliveryDate       time.Time         `gorm:"not null;column:delivery_date;comment:销售承诺日期" json:"delivery_date"`
 	ProductionPlanDate *time.Time        `gorm:"column:production_plan_date;comment:生产计划日期" json:"production_plan_date,omitempty"`
 	BatchDates         []ProductionBatch `gorm:"foreignKey:OrderID" json:"batch_dates,omitempty"`

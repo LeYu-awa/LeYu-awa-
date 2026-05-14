@@ -45,10 +45,10 @@ func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]mo
 	return tasks, total, err
 }
 
-func (r *DispatchOrderRepository) GetTaskByDispatchNo(dispatchNo string) (*models.ProcessTask, error) {
-	var task models.ProcessTask
-	err := r.DB.Where("dispatch_no = ?", dispatchNo).First(&task).Error
-	return &task, err
+func (r *DispatchOrderRepository) GetTaskByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {
+	var record models.DispatchRecord
+	err := r.DB.Preload("ProcessTask").Where("dispatch_no = ?", dispatchNo).First(&record).Error
+	return &record, err
 }
 
 func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]models.ProcessTask, int64, error) {
@@ -96,7 +96,7 @@ func (r *DispatchOrderRepository) ConfirmInbound(id int, inboundQty int) error {
 
 	newQty := task.InboundQty + inboundQty
 	newStatus := "partial"
-	if newQty >= task.PlanQuantity {
+	if newQty >= task.TargetQuantity {
 		newStatus = "completed"
 	} else if newQty == 0 {
 		newStatus = "none"
@@ -116,19 +116,66 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			return err
 		}
 
-		var task models.ProcessTask
-		if err := tx.Where("task_id = ?", report.DispatchID).First(&task).Error; err != nil {
+		// report.DispatchNo 对应小派工单的单号
+		var record models.DispatchRecord
+		if err := tx.Where("dispatch_no = ?", report.DispatchNo).First(&record).Error; err != nil {
 			return err
 		}
 
-		newReportedQty := task.ReportedQty + report.ReportQty
-		newStatus := "reported"
-
-		return tx.Model(&models.ProcessTask{}).
-			Where("task_id = ?", report.DispatchID).
+		// 更新小派工单
+		if err := tx.Model(&models.DispatchRecord{}).
+			Where("dispatch_no = ?", report.DispatchNo).
 			Updates(map[string]interface{}{
-				"reported_qty":  newReportedQty,
-				"report_status": newStatus,
-			}).Error
+				"good_quantity":   report.QualifiedQty,
+				"defect_quantity": report.DefectiveQty,
+				"defect_reason":   report.DefectiveReasons,
+				"status":          "reported",
+			}).Error; err != nil {
+			return err
+		}
+
+		// 查大派工单
+		var task models.ProcessTask
+		if err := tx.Where("task_id = ?", record.TaskID).First(&task).Error; err != nil {
+			return err
+		}
+
+		newReportedQty := task.ReportedQuantity + report.ReportQty
+		newGoodQty := task.GoodQuantity + report.QualifiedQty
+		newDefectQty := task.DefectQuantity + report.DefectiveQty
+		
+		dispatchStatus := "partial"
+		if newGoodQty >= task.TargetQuantity {
+			dispatchStatus = "done"
+		}
+
+		if err := tx.Model(&models.ProcessTask{}).
+			Where("task_id = ?", task.TaskID).
+			Updates(map[string]interface{}{
+				"reported_quantity": newReportedQty,
+				"good_quantity":     newGoodQty,
+				"defect_quantity":   newDefectQty,
+				"dispatch_status":   dispatchStatus,
+				"report_status":     "reported",
+			}).Error; err != nil {
+			return err
+		}
+		
+		// 级联更新下一道工序的目标数量 (如果是完成)
+		if dispatchStatus == "done" {
+			var nextTask models.ProcessTask
+			err := tx.Where("production_order_no = ? AND sequence > ?", task.ProductionOrderNo, task.Sequence).
+				Order("sequence asc").
+				First(&nextTask).Error
+			if err == nil { // 找到了下一道工序
+				tx.Model(&models.ProcessTask{}).
+					Where("task_id = ?", nextTask.TaskID).
+					Updates(map[string]interface{}{
+						"target_quantity": newGoodQty,
+					})
+			}
+		}
+
+		return nil
 	})
 }

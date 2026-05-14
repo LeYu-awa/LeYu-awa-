@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"erp-new/backend/global"
+	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"erp-new/backend/service"
 	"net/http"
@@ -46,11 +48,12 @@ func ListAwaitingDispatch(c *gin.Context) {
 // 兼容路径：POST /api/tasks/dispatch
 func DispatchTasks(c *gin.Context) {
 	var body struct {
-		TaskID     int    `json:"task_id"`
-		DispatchNo string `json:"dispatch_no"`
-		Shift      string `json:"shift"`
-		Machine    string `json:"machine"`
-		Operator   string `json:"operator"`
+		TaskID           int    `json:"task_id"`
+		DispatchNo       string `json:"dispatch_no"`
+		DispatchQuantity int    `json:"dispatch_quantity"`
+		Shift            string `json:"shift"`
+		Machine          string `json:"machine"`
+		Operator         string `json:"operator"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
@@ -60,7 +63,16 @@ func DispatchTasks(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "task_id required"})
 		return
 	}
-	if err := processTaskService.Dispatch(body.TaskID, body.DispatchNo, body.Shift, body.Machine, body.Operator); err != nil {
+	if body.DispatchQuantity <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "dispatch_quantity required and must be greater than 0"})
+		return
+	}
+	execOperator := "系统操作"
+	if username, exists := c.Get("username"); exists {
+		execOperator = username.(string)
+	}
+
+	if err := processTaskService.Dispatch(body.TaskID, body.DispatchNo, body.DispatchQuantity, body.Shift, body.Machine, body.Operator, execOperator); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
@@ -102,16 +114,26 @@ func DispatchProcessTask(c *gin.Context) {
 		return
 	}
 	var body struct {
-		DispatchNo string `json:"dispatch_no"`
-		Shift      string `json:"shift"`
-		Machine    string `json:"machine"`
-		Operator   string `json:"operator"`
+		DispatchNo       string `json:"dispatch_no"`
+		DispatchQuantity int    `json:"dispatch_quantity"`
+		Shift            string `json:"shift"`
+		Machine          string `json:"machine"`
+		Operator         string `json:"operator"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	if err := processTaskService.Dispatch(id, body.DispatchNo, body.Shift, body.Machine, body.Operator); err != nil {
+	if body.DispatchQuantity <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "dispatch_quantity required and must be greater than 0"})
+		return
+	}
+	execOperator := "系统操作"
+	if username, exists := c.Get("username"); exists {
+		execOperator = username.(string)
+	}
+
+	if err := processTaskService.Dispatch(id, body.DispatchNo, body.DispatchQuantity, body.Shift, body.Machine, body.Operator, execOperator); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
@@ -139,7 +161,12 @@ func UpdateProcessTaskStatus(c *gin.Context) {
 		return
 	}
 
-	if err := processTaskService.UpdateStatus(id, body.DispatchStatus); err != nil {
+	operator := "系统操作"
+	if username, exists := c.Get("username"); exists {
+		operator = username.(string)
+	}
+
+	if err := processTaskService.UpdateStatus(id, body.DispatchStatus, operator); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
@@ -148,12 +175,34 @@ func UpdateProcessTaskStatus(c *gin.Context) {
 }
 
 func GetProcessTaskLogs(c *gin.Context) {
-	// 暂时写死，后续可以连接真实的任务日志表 (TaskLog)
-	logs := []map[string]interface{}{
-		{"timestamp": "2026-05-01 08:30:00", "content": "主管 设置排程：待派工", "type": "primary", "operator": "车间主管"},
-		{"timestamp": "2026-05-01 09:15:00", "content": "标记为 待料(缺料)", "color": "#f56c6c", "operator": "仓管员"},
-		{"timestamp": "2026-05-01 10:00:00", "content": "物料到齐，快速确认", "type": "success", "operator": "车间主管"},
-		{"timestamp": "2026-05-01 10:05:00", "content": "正式派工", "type": "success", "operator": "系统自动"},
+	taskId := c.Param("id")
+	if taskId == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "task id is required"})
+		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": logs})
+
+	var logs []models.TaskLog
+	if err := global.DB.Where("task_id = ?", taskId).Order("timestamp asc").Find(&logs).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "failed to fetch task logs"})
+		return
+	}
+
+	// 转换为前端需要的格式
+	var result []map[string]interface{}
+	for _, l := range logs {
+		item := map[string]interface{}{
+			"timestamp": l.Timestamp.Format("2006-01-02 15:04:05"),
+			"content":   l.Content,
+			"operator":  l.Operator,
+		}
+		if l.Type != "" {
+			item["type"] = l.Type
+		}
+		if l.Color != "" {
+			item["color"] = l.Color
+		}
+		result = append(result, item)
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
 }

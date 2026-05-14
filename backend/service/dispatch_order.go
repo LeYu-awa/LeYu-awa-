@@ -49,7 +49,7 @@ func (s *DispatchOrderService) buildDTO(tasks []models.ProcessTask) ([]DispatchO
 			DispatchNo:        t.DispatchNo,
 			ProcessName:       t.StepName,
 			OperatorName:      t.OperatorName,
-			PlanQty:           t.PlanQuantity,
+			PlanQty:           t.TargetQuantity,
 			PrintStatus:       t.PrintStatus,
 			InboundStatus:     t.InboundStatus,
 			ReportStatus:      t.ReportStatus,
@@ -154,18 +154,24 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int) error {
 }
 
 func (s *DispatchOrderService) GetWorkReportByDispatch(dispatchNo string) (map[string]interface{}, error) {
-	task, err := s.repo.GetTaskByDispatchNo(dispatchNo)
-	if err != nil {
-		return nil, err
+	record, err := s.repo.GetTaskByDispatchNo(dispatchNo)
+	if err != nil || record.ProcessTask == nil {
+		return nil, errors.New("dispatch order not found")
 	}
 
-	dtos, err := s.buildDTO([]models.ProcessTask{*task})
+	task := *record.ProcessTask
+	task.DispatchNo = record.DispatchNo // 假装是为了复用以前的DTO逻辑
+
+	dtos, err := s.buildDTO([]models.ProcessTask{task})
 	if err != nil || len(dtos) == 0 {
 		return nil, errors.New("failed to build dispatch info")
 	}
 
+	dto := dtos[0]
+	dto.PlanQty = record.DispatchQuantity // 修改为小派工单的派发数量
+
 	return map[string]interface{}{
-		"dispatch_order": dtos[0],
+		"dispatch_order": dto,
 	}, nil
 }
 
@@ -176,5 +182,8 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if input.QualifiedQty < 0 || input.QualifiedQty > input.ReportQty {
 		return errors.New("invalid qualified quantity")
 	}
+	// We need to route this to the new reporting logic
+	// The repo.SaveWorkReport needs to be updated or we need to call a new function.
+	// We will implement this shortly.
 	return s.repo.SaveWorkReport(&input)
 }

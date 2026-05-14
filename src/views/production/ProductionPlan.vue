@@ -1226,13 +1226,12 @@ function resolveMachineDisplay(machineValue: string) {
   return resolveEquipmentText(machineValue, equipmentLookup.value)
 }
 
+import { useDict, getDictLabel } from '@/utils/dict'
+
+const productTypeOptions = useDict('product_type')
+
 function getProductTypeName(type: string) {
-  const map: Record<string, string> = {
-    'double_polished': '双抛片',
-    'single_polished': '单抛片',
-    'rough': '毛坯片'
-  }
-  return map[type] || type || '未知'
+  return getDictLabel(productTypeOptions.value, type, type || '未知')
 }
 
 async function loadEquipmentCatalog() {
