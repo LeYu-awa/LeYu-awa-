@@ -38,22 +38,26 @@ type DispatchOrderDTO struct {
 	InboundQty        int    `json:"inbound_qty"`
 }
 
-func (s *DispatchOrderService) buildDTO(tasks []models.ProcessTask) ([]DispatchOrderDTO, error) {
-	if len(tasks) == 0 {
+func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
+	if len(records) == 0 {
 		return []DispatchOrderDTO{}, nil
 	}
 
 	var dtos []DispatchOrderDTO
-	for _, t := range tasks {
+	for _, r := range records {
+		t := r.ProcessTask
+		if t == nil {
+			t = &models.ProcessTask{}
+		}
 		dto := DispatchOrderDTO{
-			DispatchID:        t.TaskID,
-			DispatchNo:        t.DispatchNo,
+			DispatchID:        r.TaskID,
+			DispatchNo:        r.DispatchNo,
 			ProcessName:       t.StepName,
-			OperatorName:      t.OperatorName,
-			PlanQty:           t.PlanQuantity,
+			OperatorName:      r.OperatorName,
+			PlanQty:           r.DispatchQuantity,
 			PrintStatus:       t.PrintStatus,
 			InboundStatus:     t.InboundStatus,
-			ReportStatus:      t.ReportStatus,
+			ReportStatus:      r.Status,
 			ProductionOrderNo: t.ProductionOrderNo,
 			InboundQty:        t.InboundQty,
 		}
@@ -195,18 +199,19 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int) error {
 }
 
 func (s *DispatchOrderService) GetWorkReportByDispatch(dispatchNo string) (map[string]interface{}, error) {
-	task, err := s.repo.GetTaskByDispatchNo(dispatchNo)
-	if err != nil {
-		return nil, err
+	record, err := s.repo.GetTaskByDispatchNo(dispatchNo)
+	if err != nil || record.ProcessTask == nil {
+		return nil, errors.New("dispatch order not found")
 	}
 
-	dtos, err := s.buildDTO([]models.ProcessTask{*task})
+	dtos, err := s.buildDTO([]models.DispatchRecord{*record})
 	if err != nil || len(dtos) == 0 {
 		return nil, errors.New("failed to build dispatch info")
 	}
 
+	dto := dtos[0]
 	return map[string]interface{}{
-		"dispatch_order": dtos[0],
+		"dispatch_order": dto,
 	}, nil
 }
 
@@ -217,5 +222,8 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if input.QualifiedQty < 0 || input.QualifiedQty > input.ReportQty {
 		return errors.New("invalid qualified quantity")
 	}
+	// We need to route this to the new reporting logic
+	// The repo.SaveWorkReport needs to be updated or we need to call a new function.
+	// We will implement this shortly.
 	return s.repo.SaveWorkReport(&input)
 }

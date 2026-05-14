@@ -31,10 +31,12 @@ type CreateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity" binding:"required,min=1"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          string                       `json:"start_date"`
 	DeliveryDate       string                       `json:"delivery_date" binding:"required"`
+	ProductionPlanDate string                       `json:"production_plan_date"`
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type" binding:"required"`
 	ProcessID          int                          `json:"process_id"`
@@ -59,10 +61,12 @@ type UpdateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          string                       `json:"start_date"`
 	DeliveryDate       string                       `json:"delivery_date"`
+	ProductionPlanDate string                       `json:"production_plan_date"`
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type"`
 	ProcessID          int                          `json:"process_id"`
@@ -218,6 +222,16 @@ func CreateProductionOrder(c *gin.Context) {
 		return
 	}
 
+	productionPlanDate := deliveryDate
+	if input.ProductionPlanDate != "" {
+		parsedPlanDate, err := utils.ParseTime(input.ProductionPlanDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid production plan date format"})
+			return
+		}
+		productionPlanDate = parsedPlanDate
+	}
+
 	serviceInput := service.CreateProductionOrderInput{
 		OrderNo:            input.OrderNo,
 		ProductionNo:       input.ProductionNo,
@@ -230,10 +244,12 @@ func CreateProductionOrder(c *gin.Context) {
 		Specification:      input.Specification,
 		QualityRequirement: input.QualityRequirement,
 		Quantity:           input.Quantity,
+		PlanQuantity:       input.PlanQuantity,
 		Price:              input.Price,
 		YieldRate:          input.YieldRate,
 		StartDate:          startDate,
 		DeliveryDate:       deliveryDate,
+		ProductionPlanDate: productionPlanDate,
 		ProductType:        input.ProductType,
 		ProcessID:          input.ProcessID,
 		Remark:             input.Remark,
@@ -265,7 +281,7 @@ func CreateProductionOrder(c *gin.Context) {
 		if err := processTaskService.Generate(service.GenerateTaskInput{
 			ProductionOrderNo: order.ProductionNo,
 			ProcessCode:       processCode,
-			PlanQuantity:      order.Quantity,
+			PlanQuantity:      order.PlanQuantity,
 			TaskDate:          planDate,
 		}); err != nil {
 			autoWarning = "订单已创建，但自动生成生产任务失败：" + err.Error()
@@ -301,6 +317,9 @@ func resolveAutoPlanDate(order *models.ProductionOrder) string {
 	}
 
 	target := order.DeliveryDate
+	if order.ProductionPlanDate != nil && !order.ProductionPlanDate.IsZero() {
+		target = *order.ProductionPlanDate
+	}
 	for i := range order.BatchDates {
 		d := order.BatchDates[i].BatchDate
 		if d.IsZero() {
@@ -374,6 +393,15 @@ func UpdateProductionOrder(c *gin.Context) {
 		}
 	}
 
+	if input.ProductionPlanDate != "" {
+		if t, err := utils.ParseTime(input.ProductionPlanDate); err == nil {
+			serviceInput.ProductionPlanDate = t
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid production plan date format"})
+			return
+		}
+	}
+
 	if len(input.BatchDates) > 0 {
 		serviceInput.BatchDates = make([]service.CreateProductionBatchInput, len(input.BatchDates))
 		for i, batch := range input.BatchDates {
@@ -395,6 +423,35 @@ func UpdateProductionOrder(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order updated", "data": order})
+}
+
+func UpdateProductionPlanDate(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+
+	var input struct {
+		ProductionPlanDate string `json:"production_plan_date" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	planDate, err := utils.ParseTime(input.ProductionPlanDate)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid production plan date format"})
+		return
+	}
+
+	order, err := productionOrderService.UpdateProductionPlanDate(uint(id), planDate)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production plan date updated", "data": order})
 }
 
 // DeleteProductionOrder ɾ����������

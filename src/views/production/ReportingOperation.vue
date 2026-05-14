@@ -155,9 +155,9 @@ const rules = {
     { required: true, message: '请输入完工数量', trigger: 'blur' },
     {
       validator: (_rule: any, value: any, callback: any) => {
-        const planQty = dispatchInfo.value?.dispatch_order?.plan_qty || 0
-        if (value > planQty) {
-          callback(new Error(`完工数量不能超过派工数量(${planQty})`))
+        const dispatchQty = dispatchInfo.value?.dispatch_order?.plan_qty || 0
+        if (value > dispatchQty) {
+          callback(new Error(`完工数量不能超过本次派发数量(${dispatchQty})`))
         } else {
           callback()
         }

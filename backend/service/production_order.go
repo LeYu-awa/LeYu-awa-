@@ -47,10 +47,12 @@ type CreateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity" binding:"required,min=1"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          time.Time                    `json:"start_date"`
 	DeliveryDate       time.Time                    `json:"delivery_date" binding:"required"`
+	ProductionPlanDate time.Time                    `json:"production_plan_date"`
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type" binding:"required"`
 	ProcessID          int                          `json:"process_id"`
@@ -75,10 +77,12 @@ type UpdateProductionOrderInput struct {
 	Specification      string                       `json:"specification"`
 	QualityRequirement string                       `json:"quality_requirement"`
 	Quantity           int                          `json:"quantity"`
+	PlanQuantity       int                          `json:"plan_quantity"`
 	Price              float64                      `json:"price"`
 	YieldRate          float64                      `json:"yield_rate"`
 	StartDate          time.Time                    `json:"start_date"`
 	DeliveryDate       time.Time                    `json:"delivery_date"`
+	ProductionPlanDate time.Time                    `json:"production_plan_date"`
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type"`
 	ProcessID          int                          `json:"process_id"`
@@ -248,6 +252,10 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 	specification := pickFirstNonEmpty(input.Specification, product.Specification)
 	productType := pickFirstNonEmpty(input.ProductType, product.ProductType)
 	processID := s.resolveProcessCatalogID(input.ProcessID, product)
+	productionPlanDate := input.ProductionPlanDate
+	if productionPlanDate.IsZero() {
+		productionPlanDate = input.DeliveryDate
+	}
 
 	order := &models.ProductionOrder{
 		OrderNo:            input.OrderNo,
@@ -265,9 +273,11 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		Specification:      specification,
 		QualityRequirement: strings.TrimSpace(input.QualityRequirement),
 		Quantity:           input.Quantity,
+		PlanQuantity:       input.PlanQuantity,
 		Price:              input.Price,
 		YieldRate:          input.YieldRate,
 		DeliveryDate:       input.DeliveryDate,
+		ProductionPlanDate: optionalTime(productionPlanDate),
 		ProductType:        productType,
 		ProcessID:          processID,
 		OrderStatus:        "pending",
@@ -357,7 +367,10 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	if input.Quantity > 0 {
 		order.Quantity = input.Quantity
 	}
-	if input.Price > 0 {
+	if input.PlanQuantity > 0 {
+		order.PlanQuantity = input.PlanQuantity
+	}
+	if input.Price >= 0 {
 		order.Price = input.Price
 	}
 	if input.YieldRate > 0 {
@@ -368,6 +381,9 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	}
 	if !input.DeliveryDate.IsZero() {
 		order.DeliveryDate = input.DeliveryDate
+	}
+	if !input.ProductionPlanDate.IsZero() {
+		order.ProductionPlanDate = optionalTime(input.ProductionPlanDate)
 	}
 	if input.ProductType != "" {
 		order.ProductType = input.ProductType
@@ -416,10 +432,12 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		"specification":        order.Specification,
 		"quality_requirement":  order.QualityRequirement,
 		"quantity":             order.Quantity,
+		"plan_quantity":        order.PlanQuantity,
 		"price":                order.Price,
 		"yield_rate":           order.YieldRate,
 		"start_date":           order.StartDate,
 		"delivery_date":        order.DeliveryDate,
+		"production_plan_date": order.ProductionPlanDate,
 		"product_type":         order.ProductType,
 		"process_id":           order.ProcessID,
 		"remark":               order.Remark,
@@ -462,6 +480,21 @@ func (s *ProductionOrderService) resolveProcessCatalogID(current int, product *m
 		return current
 	}
 	return catalog.CatalogID
+}
+
+func (s *ProductionOrderService) UpdateProductionPlanDate(id uint, planDate time.Time) (*models.ProductionOrder, error) {
+	if planDate.IsZero() {
+		return nil, fmt.Errorf("production plan date is required")
+	}
+	order, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	order.ProductionPlanDate = optionalTime(planDate)
+	if err := global.DB.Model(order).Update("production_plan_date", order.ProductionPlanDate).Error; err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(id)
 }
 
 func (s *ProductionOrderService) DeleteOrder(id uint) error {
@@ -816,7 +849,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 				continue
 			}
 
-			inputQty := task.PlanQuantity
+			inputQty := task.TargetQuantity
 			qualifiedQty := 0
 			passRate := "0.0%"
 			inspector := ""
@@ -825,7 +858,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 				if inputQty > 0 {
 					passRate = "100.0%"
 				}
-				inspector = task.OperatorName
+				// inspector can be aggregated from DispatchRecords if needed
 			}
 
 			result.ProdData = append(result.ProdData, ProductionQueryItem{
@@ -1087,10 +1120,15 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 			inRange = false
 		}
 
+<<<<<<< HEAD
 		if taskDate < compareStart {
 			groups[key].Delayed += t.PlanQuantity
+=======
+		if taskDate < today {
+			groups[key].Delayed += t.TargetQuantity
+>>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
 		} else if inRange {
-			groups[key].Dates[taskDate] += t.PlanQuantity
+			groups[key].Dates[taskDate] += t.TargetQuantity
 		}
 	}
 

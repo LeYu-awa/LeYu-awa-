@@ -68,7 +68,14 @@ func (r *EquipmentRepository) Create(item *models.Equipment) error {
 }
 
 func (r *EquipmentRepository) Update(item *models.Equipment) error {
-	return r.DB.Save(item).Error
+	return r.DB.Model(item).Updates(map[string]interface{}{
+		"equipment_code": item.EquipmentCode,
+		"equipment_name": item.EquipmentName,
+		"category":       item.Category,
+		"status":         item.Status,
+		"location":       item.Location,
+		"remark":         item.Remark,
+	}).Error
 }
 
 func (r *EquipmentRepository) Delete(id uint) error {

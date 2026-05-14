@@ -100,12 +100,12 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
 	return s.repo.List(repoQuery)
 }
 
-func (s *ProcessTaskService) Dispatch(id int, dispatchNo, shift, machine, operator string) error {
-	return s.repo.UpdateDispatch(id, dispatchNo, shift, machine, operator, time.Now())
+func (s *ProcessTaskService) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, execOperator string) error {
+	return s.repo.Dispatch(taskID, dispatchNo, qty, shift, machine, operator, time.Now(), execOperator)
 }
 
-func (s *ProcessTaskService) UpdateStatus(id int, status string) error {
-	return s.repo.UpdateStatusByTaskID(id, status)
+func (s *ProcessTaskService) UpdateStatus(id int, status string, operator string) error {
+	return s.repo.UpdateStatusByTaskID(id, status, operator)
 }
 
 func (s *ProcessTaskService) Save(items []struct {

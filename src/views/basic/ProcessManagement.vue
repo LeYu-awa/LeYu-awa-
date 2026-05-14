@@ -193,13 +193,12 @@ const rules = reactive<FormRules>({
   product_type: [{ required: true, message: '请选择产品类型', trigger: 'change' }]
 })
 
+import { useDict, getDictLabel } from '@/utils/dict'
+
+const productTypeOptions = useDict('product_type')
+
 const getProductTypeName = (type: string) => {
-  const map: Record<string, string> = {
-    double_polished: '双抛片',
-    single_polished: '单抛片',
-    raw: '毛坯片'
-  }
-  return map[type] || type
+  return getDictLabel(productTypeOptions.value, type, type)
 }
 
 const loadTableData = async () => {

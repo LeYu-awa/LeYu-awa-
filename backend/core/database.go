@@ -6,14 +6,15 @@ import (
 	"erp-new/backend/models"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
+	"time"
+
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
-	"os"
-	"strings"
-	"time"
 )
 
 func InitDB(cfg *config.Database) *gorm.DB {
@@ -124,6 +125,8 @@ func AutoMigrate() {
 		&models.Role{},
 		&models.Permission{},
 		&models.RolePermission{},
+		&models.SystemDict{},
+		&models.TaskLog{},
 		&models.Employee{},
 		&models.User{},
 		&models.Customer{},
@@ -133,6 +136,10 @@ func AutoMigrate() {
 		&models.ProcessParameter{},
 		&models.ProcessRoute{},
 		&models.ProcessTask{},
+<<<<<<< HEAD
+=======
+		&models.DispatchRecord{},
+>>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
 		&models.WorkReport{},
 		&models.ProcessScheduleMachine{},
 		&models.WorkOrder{},
@@ -181,6 +188,9 @@ func AutoMigrate() {
 	}
 	if err := backfillProductionOrderEntryTimes(); err != nil {
 		panic(fmt.Sprintf("failed to backfill production order entry times: %v", err))
+	}
+	if err := backfillProductionOrderPlanDates(); err != nil {
+		panic(fmt.Sprintf("failed to backfill production order plan dates: %v", err))
 	}
 
 	InitDefaultData()
@@ -350,6 +360,22 @@ WHERE entry_time IS NULL
 `).Error
 }
 
+func backfillProductionOrderPlanDates() error {
+	if !global.DB.Migrator().HasTable(&models.ProductionOrder{}) {
+		return nil
+	}
+	if !global.DB.Migrator().HasColumn(&models.ProductionOrder{}, "production_plan_date") {
+		return nil
+	}
+
+	return global.DB.Exec(`
+UPDATE production_orders
+SET production_plan_date = delivery_date
+WHERE production_plan_date IS NULL
+  AND delivery_date IS NOT NULL
+`).Error
+}
+
 func quoteIdentifier(name string) string {
 	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
@@ -364,6 +390,32 @@ func InitDefaultData() {
 	}
 	if err := ensureDefaultAdmin(adminRoleID); err != nil {
 		panic(fmt.Sprintf("failed to initialize default admin: %v", err))
+	}
+
+	initSystemDict()
+}
+
+func initSystemDict() {
+	dicts := []models.SystemDict{
+		{DictType: "defect_reason", DictCode: "chipping", DictValue: "缺角", SortOrder: 1},
+		{DictType: "defect_reason", DictCode: "scratch", DictValue: "划伤", SortOrder: 2},
+		{DictType: "defect_reason", DictCode: "crack", DictValue: "裂纹", SortOrder: 3},
+		{DictType: "defect_reason", DictCode: "broken", DictValue: "破损", SortOrder: 4},
+		{DictType: "defect_reason", DictCode: "impurity", DictValue: "杂质", SortOrder: 5},
+		{DictType: "defect_reason", DictCode: "out_of_tolerance", DictValue: "尺寸超差", SortOrder: 6},
+		{DictType: "defect_reason", DictCode: "other", DictValue: "其它", SortOrder: 7},
+
+		{DictType: "product_type", DictCode: "double_polished", DictValue: "双抛片", SortOrder: 1},
+		{DictType: "product_type", DictCode: "single_polished", DictValue: "单抛片", SortOrder: 2},
+		{DictType: "product_type", DictCode: "rough", DictValue: "毛坯片", SortOrder: 3},
+	}
+
+	for _, d := range dicts {
+		var count int64
+		global.DB.Model(&models.SystemDict{}).Where("dict_type = ? AND dict_code = ?", d.DictType, d.DictCode).Count(&count)
+		if count == 0 {
+			global.DB.Create(&d)
+		}
 	}
 }
 

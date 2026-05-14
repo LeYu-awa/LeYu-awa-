@@ -53,6 +53,14 @@
         </div>
 
         <el-alert
+          title="日期已拆分：客户要求日期只代表销售对客户承诺；生产计划日期才是生产部门执行和排程依据，生产可按产能修改。"
+          type="warning"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 20px"
+        />
+
+        <el-alert
           title="排班按订单对应的工艺路线逐道工序展开，机台从“设备机台管理”中选择，不再手工新增临时机台。"
           type="info"
           show-icon
@@ -109,6 +117,26 @@
             <el-col :span="6">
               <el-form-item label="订单日期">
                 <el-input v-model="orderForm.orderDate" readonly />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="销售承诺日期">
+                <el-input v-model="orderForm.deliveryDate" readonly class="sales-promise-input" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="生产计划日期">
+                <div class="production-plan-date-field">
+                  <el-date-picker
+                    v-model="orderForm.productionPlanDate"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    placeholder="选择生产计划日期"
+                    style="width: 100%"
+                    @change="handleProductionPlanDateChange"
+                  />
+                  <div class="production-plan-date-tip">生产执行以此日期为准</div>
+                </div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -530,6 +558,31 @@
   align-items: center;
 }
 
+.production-plan-date-field {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #67c23a;
+  border-radius: 8px;
+  background: #f0f9eb;
+}
+
+.production-plan-date-tip {
+  margin-top: 6px;
+  color: #3f8600;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sales-promise-input :deep(.el-input__wrapper) {
+  background: #fff7e6;
+  box-shadow: 0 0 0 1px #f3d19e inset;
+}
+
+.sales-promise-input :deep(.el-input__inner) {
+  color: #b26a00;
+  font-weight: 600;
+}
+
 .schedule-cell {
   display: flex;
   flex-direction: column;
@@ -584,7 +637,11 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
+<<<<<<< HEAD
 import { productionOrderList, productionOrderUncompleted, productionOrderUpdate } from '@/api/production'
+=======
+import { productionOrderList, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
+>>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -680,6 +737,7 @@ const orderForm = reactive({
   startDate: '',
   orderDate: '',
   deliveryDate: '',
+  productionPlanDate: '',
   processCode: '',
   yieldRate: 85,
   planInputQuantity: 0,
@@ -760,17 +818,45 @@ const handleConfirmBindProcess = async () => {
   }
 }
 
-const cellValues = reactive<Record<string, number | string>>({})
+async function handleProductionPlanDateChange(value: string) {
+  const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
+  const orderId = target?.raw?.order_id || target?.raw?.id
+  if (!orderId) {
+    ElMessage.error('订单ID缺失，无法修改生产计划日期')
+    return
+  }
+  if (!value) {
+    ElMessage.warning('请选择生产计划日期')
+    return
+  }
+  try {
+    const res = await productionPlanDateUpdate(orderId, value)
+    if (res.code === 200) {
+      ElMessage.success('生产计划日期已更新，后续排程按该日期执行')
+      if (target) {
+        target.raw = res.data
+      }
+      fillOrderForm(res.data)
+      dateWindowStart.value = value
+      dateWindowEnd.value = addDays(value, DATE_WINDOW_DAYS - 1)
+      planDateRange.value = [dateWindowStart.value, dateWindowEnd.value]
+      rebuildPlanTable()
+    } else {
+      ElMessage.error(res.message || '生产计划日期更新失败')
+    }
+  } catch (error) {
+    ElMessage.error('生产计划日期更新请求失败')
+  }
+}
 
 const totalScheduledQuantity = computed(() => {
   let total = 0
   
-  // 找到第一道工序的 sequence，排产进度以第一道工序为准
-  const firstSequence = processRoutes.value.length > 0 ? processRoutes.value[0].sequence : null;
+  const firstRoute = processRoutes.value[0]
+  const firstSequence = firstRoute ? firstRoute.sequence : null
 
-  if (firstSequence === null) return 0;
+  if (firstSequence === null) return 0
 
-  // 从 displayTaskMap 中统计所有非 unplanned 的数量
   displayTaskMap.value.forEach((assignment) => {
     if (assignment.dispatch_status !== 'unplanned' && assignment.sequence === firstSequence) {
       total += Number(assignment.plan_quantity) || 0
@@ -1175,13 +1261,12 @@ function resolveMachineDisplay(machineValue: string) {
   return resolveEquipmentText(machineValue, equipmentLookup.value)
 }
 
+import { useDict, getDictLabel } from '@/utils/dict'
+
+const productTypeOptions = useDict('product_type')
+
 function getProductTypeName(type: string) {
-  const map: Record<string, string> = {
-    'double_polished': '双抛片',
-    'single_polished': '单抛片',
-    'rough': '毛坯片'
-  }
-  return map[type] || type || '未知'
+  return getDictLabel(productTypeOptions.value, type, type || '未知')
 }
 
 async function loadEquipmentCatalog() {
@@ -1211,6 +1296,7 @@ function fillOrderForm(order: any) {
   orderForm.startDate = order?.start_date ? String(order.start_date).slice(0, 10) : ''
   orderForm.orderDate = order?.entry_time ? String(order.entry_time).slice(0, 10) : (order?.CreatedAt ? String(order.CreatedAt).slice(0, 10) : '')
   orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
+  orderForm.productionPlanDate = order?.production_plan_date ? String(order.production_plan_date).slice(0, 10) : orderForm.deliveryDate
   orderForm.processCode =
     order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
   orderForm.yieldRate = Number(order?.yield_rate || order?.yieldRate || 85)
@@ -1250,7 +1336,7 @@ function normalizeTaskRecord(task: any): ProcessTaskRecord {
 }
 
 function updateDateWindowStart(taskList: ProcessTaskRecord[]) {
-  const startDateISO = formatDateISO(orderForm.startDate as any)
+  const startDateISO = formatDateISO(orderForm.productionPlanDate as any) || formatDateISO(orderForm.startDate as any)
   if (startDateISO && startDateISO !== '1970-01-01' && startDateISO !== '0001-01-01') {
     dateWindowStart.value = startDateISO
     dateWindowEnd.value = addDays(startDateISO, DATE_WINDOW_DAYS - 1)
@@ -1461,7 +1547,8 @@ function rebuildPlanTable() {
 }
 
 const dateColumns = computed(() => {
-  return buildDateRange(dateWindowStart.value, dateWindowEnd.value)
+  const baseDate = orderForm.productionPlanDate || orderForm.startDate || getTodayISO()
+  return buildDateRange(dateWindowStart.value || baseDate, dateWindowEnd.value || addDays(baseDate, DATE_WINDOW_DAYS - 1))
 })
 
 const validationMessage = computed(() => validationErrors.value.join('；'))
@@ -1558,24 +1645,6 @@ function objectSpanMethod({ row, columnIndex }: { row: PlanRow; columnIndex: num
 function handleMaterialConfirmInDialog() {
   dialogStatusChoice.value = 'pending'
   ElMessage.success('物料已确认到齐 -> 状态已切换为待派工')
-}
-
-// 方案A：单元格快速确认物料
-function handleQuickMaterialConfirm(row: PlanRow, dateISO: string) {
-  const sequence = row.sequence
-  const cellKey = buildDraftCellKey(sequence, dateISO, row.shift, row.machineName)
-  
-  // 更新草稿状态为待派工
-  draftAssignments[cellKey] = {
-    key: cellKey,
-    sequence,
-    plan_date: dateISO,
-    shift: row.shift,
-    machine_name: row.machineName,
-    dispatch_status: 'pending'
-  }
-  
-  ElMessage.success(`订单 ${row.productionOrderNo} 物料已确认到齐`)
 }
 
 function confirmCellStatus() {
@@ -1789,7 +1858,13 @@ async function handleConfirmSchedule() {
 
     const res = await productionOrderUpdate(orderId, {
       order_status: 'in_production',
+<<<<<<< HEAD
       yield_rate: orderForm.yieldRate
+=======
+      yield_rate: orderForm.yieldRate,
+      quantity: orderForm.planQuantity,
+      production_plan_date: orderForm.productionPlanDate
+>>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
     })
 
     if (res.code === 200) {

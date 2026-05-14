@@ -15,3 +15,10 @@ export function salesTopTenList(params: any) {
     params
   })
 }
+
+export function getSystemDict(type: string) {
+  return request({
+    url: `/api/system_dict/${type}`,
+    method: 'get'
+  })
+}

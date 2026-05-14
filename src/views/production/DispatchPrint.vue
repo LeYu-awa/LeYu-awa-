@@ -160,7 +160,7 @@
 import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Printer, Search } from '@element-plus/icons-vue'
+import { Printer } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
 import { getDispatchOrders, printDispatchOrder } from '@/api/dispatchOrder'

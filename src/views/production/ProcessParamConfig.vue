@@ -63,7 +63,9 @@
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { paramTemplateList, paramValuesList, paramValuesSave } from '@/api/processParams'
+import { processStepsList } from '@/api/processRoute'
+import { processCatalogList } from '@/api/processCatalog'
+import { paramTemplateList, paramTemplateReplace, paramValuesList, paramValuesSave } from '@/api/processParams'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 
 const codeSelectOptions = computed(() => codeOptions.value.map(opt => ({ label: opt, value: opt })))
@@ -78,39 +80,29 @@ const groupedTemplates = reactive<Record<string, TemplateRow[]>>({})
 const groupedTemplatesKeys = ref<string[]>([])
 const paramValues = reactive<Record<string, Record<string, string>>>({})
 
-const mockRoutes: Record<string, StepRow[]> = {
-  'GY-001': [
-    { stepNo: 1, stepName: '开料', stepGroup: '开料组' },
-    { stepNo: 2, stepName: '研磨', stepGroup: '研磨组' },
-    { stepNo: 3, stepName: '抛光', stepGroup: '抛光组' },
-    { stepNo: 4, stepName: '清洗', stepGroup: '清洗组' }
-  ]
-}
-
-const loadRouteSteps = (code: string): StepRow[] => {
-  const key = `route_config:${code}`
-  const local = localStorage.getItem(key)
-  if (local) {
-    try {
-      const arr = JSON.parse(local) as Array<{ stepNo: number; stepName: string; stepGroup: string } | { sequence: number; step_name: string; step_group: string }>
-      if (Array.isArray(arr)) {
-        return arr.map((it: any) => ({
-          stepNo: it.stepNo ?? it.sequence ?? 0,
-          stepName: it.stepName ?? it.step_name ?? '',
-          stepGroup: it.stepGroup ?? it.step_group ?? ''
-        }))
-      }
-    } catch (_) {}
+const loadRouteSteps = async (code: string): Promise<StepRow[]> => {
+  try {
+    const res = await processStepsList(code)
+    if (res.code === 200 && Array.isArray(res.data)) {
+      return res.data.map((it: any) => ({
+        stepNo: it.sequence ?? 0,
+        stepName: it.step_name ?? '',
+        stepGroup: it.step_group ?? ''
+      }))
+    }
+  } catch (e) {
+    console.error(e)
   }
-  return mockRoutes[code] || []
+  return []
 }
 
-const handleLoad = () => {
+const handleLoad = async () => {
   if (!selectedCode.value) {
     ElMessage.warning('请选择工艺编码')
     return
   }
-  const steps = loadRouteSteps(selectedCode.value).map(s => s.stepName)
+  const routeSteps = await loadRouteSteps(selectedCode.value)
+  const steps = routeSteps.map(s => s.stepName)
   if (steps.length === 0) {
     ElMessage.info('未找到工序清单，请先在工艺路线配置中添加')
     return
@@ -141,12 +133,15 @@ const handleSave = () => {
   })
 }
 
-onMounted(() => {
-  const keys = Object.keys(localStorage).filter(k => k.startsWith('route_config:'))
-  const codes = keys.map(k => k.replace('route_config:', ''))
-  const set = new Set<string>(codes)
-  Object.keys(mockRoutes).forEach(c => set.add(c))
-  codeOptions.value = Array.from(set)
+onMounted(async () => {
+  try {
+    const res = await processCatalogList()
+    if (res.code === 200 && Array.isArray(res.data)) {
+      codeOptions.value = res.data.map((item: any) => item.process_code)
+    }
+  } catch (e) {
+    console.error('Failed to load catalog', e)
+  }
 })
 
 const parseOptions = (s?: string): string[] => {

@@ -115,6 +115,9 @@
         <el-form-item label="姓名">
           <el-input v-model="dialogForm.name" placeholder="请输入姓名" />
         </el-form-item>
+        <el-form-item label="工号">
+          <el-input v-model="dialogForm.employeeNo" placeholder="可不填，自动生成" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
@@ -169,7 +172,8 @@ const addRules = reactive<FormRules>({
 const dialogVisible = ref(false)
 const dialogForm = reactive({
   teamId: '' as number | string,
-  name: ''
+  name: '',
+  employeeNo: ''
 })
 
 // 新增班组表单
@@ -307,7 +311,8 @@ const submitAdd = async (formEl: FormInstance | undefined) => {
           ElMessage.error(res.message || '批量添加失败')
         }
       } catch (error: any) {
-        ElMessage.error(error.message || '批量添加报错')
+        const message = error.response?.data?.message || error.message || '批量添加报错'
+        ElMessage.error(message)
       }
     }
   })
@@ -320,6 +325,7 @@ const openAddDialog = () => {
   }
   dialogForm.teamId = Number(activeTeam.value) || ''
   dialogForm.name = ''
+  dialogForm.employeeNo = ''
   dialogVisible.value = true
 }
 
@@ -368,7 +374,7 @@ const submitDialogAdd = async () => {
     const payload = {
       employee_name: dialogForm.name,
       team_id: Number(dialogForm.teamId),
-      employee_no: '', // 传空字符串以匹配后端结构
+      employee_no: dialogForm.employeeNo.trim(),
       position: '' // 传空字符串以匹配后端结构
     }
     const res = await createEmployee(payload)
@@ -385,7 +391,8 @@ const submitDialogAdd = async () => {
       ElMessage.error(res.message || '添加失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '添加报错')
+    const message = error.response?.data?.message || error.message || '添加报错'
+    ElMessage.error(message)
   }
 }
 
