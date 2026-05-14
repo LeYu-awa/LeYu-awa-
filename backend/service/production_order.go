@@ -82,6 +82,7 @@ type UpdateProductionOrderInput struct {
 	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
 	ProductType        string                       `json:"product_type"`
 	ProcessID          int                          `json:"process_id"`
+	ProcessCode        string                       `json:"process_code"`
 	Remark             string                       `json:"remark"`
 }
 
@@ -351,6 +352,14 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 	}
 	if input.ProcessID > 0 {
 		order.ProcessID = input.ProcessID
+	} else if strings.TrimSpace(input.ProcessCode) != "" {
+		// 如果提供了工艺编码，尝试解析为工艺 ID
+		var catalog models.ProcessCatalog
+		if err := global.DB.Select("catalog_id").Where("process_code = ?", strings.TrimSpace(input.ProcessCode)).First(&catalog).Error; err == nil {
+			order.ProcessID = catalog.CatalogID
+			// 清除预加载的关联，强制 GORM 在保存后或下次查询时重新加载
+			order.ProcessCatalog = nil
+		}
 	}
 	if input.Remark != "" {
 		order.Remark = input.Remark
@@ -365,14 +374,38 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 				Quantity:  batch.Quantity,
 			}
 		}
+		// 如果有批次更新，先通过 repo 更新以处理关联
+		if err := s.repo.Update(order); err != nil {
+			return nil, err
+		}
 	}
 
-	err = s.repo.Update(order)
-	if err != nil {
+	// 使用 Updates 进行部分更新，确保 process_id 被保存
+	updateData := map[string]interface{}{
+		"customer_id":          order.CustomerID,
+		"customer_name":        order.CustomerName,
+		"customer_order_no":    order.CustomerOrderNo,
+		"customer_material_no": order.CustomerMaterialNo,
+		"product_id":           order.ProductID,
+		"product_name":         order.ProductName,
+		"specification":        order.Specification,
+		"quality_requirement":  order.QualityRequirement,
+		"quantity":             order.Quantity,
+		"price":                order.Price,
+		"yield_rate":           order.YieldRate,
+		"start_date":           order.StartDate,
+		"delivery_date":        order.DeliveryDate,
+		"product_type":         order.ProductType,
+		"process_id":           order.ProcessID,
+		"remark":               order.Remark,
+	}
+
+	if err := global.DB.Model(order).Updates(updateData).Error; err != nil {
 		return nil, err
 	}
 
-	return order, nil
+	// 重新加载完整信息返回
+	return s.repo.FindByID(order.ID)
 }
 
 func (s *ProductionOrderService) resolveProduct(productID int, productName, specification, productType string) (*models.Product, error) {

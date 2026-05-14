@@ -53,10 +53,34 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '采购申请', icon: 'ShoppingCart', parentTitle: '采购管理', parentIcon: 'Goods', roles: ['admin'] }
       },
       {
-        path: 'production/pending-shipment',
-        name: 'PendingShipment',
-        component: () => import('../views/production/PendingShipment.vue'),
-        meta: { title: '待发货明细', icon: 'Ship', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+        path: 'production/scheduling-center',
+        name: 'SchedulingCenter',
+        component: () => import('../views/production/SchedulingCenter.vue'),
+        meta: { title: '排产计划中心', icon: 'List', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/plan',
+        name: 'ProductionPlan',
+        component: () => import('../views/production/ProductionPlan.vue'),
+        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/dispatch-center',
+        name: 'DispatchCenter',
+        component: () => import('../views/production/DispatchCenter.vue'),
+        meta: { title: '派工计划中心', icon: 'Checked', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/today-task',
+        name: 'TodayTask',
+        component: () => import('../views/production/TodayTask.vue'),
+        meta: { title: '工序派工(今日任务)', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/reporting',
+        name: 'ReportingOperation',
+        component: () => import('../views/production/ReportingOperation.vue'),
+        meta: { title: '生产报工', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality', 'production'] }
       },
       {
         path: 'production/dashboard',
@@ -71,16 +95,22 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '生产进度看板', icon: 'DataLine', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
-        path: 'production/plan',
-        name: 'ProductionPlan',
-        component: () => import('../views/production/ProductionPlan.vue'),
-        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '订单管理', parentIcon: 'ShoppingCart', roles: ['admin', 'production'] }
+        path: 'production/task-query',
+        name: 'ProductionTaskQuery',
+        component: () => import('../views/production/ProductionTaskQuery.vue'),
+        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
-        path: 'production/today-task',
-        name: 'TodayTask',
-        component: () => import('../views/production/TodayTask.vue'),
-        meta: { title: '工序派工(今日任务)', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        path: 'production/sales-query',
+        name: 'SalesOrderQuery',
+        component: () => import('../views/production/SalesOrderQuery.vue'),
+        meta: { title: '销售订单查询', icon: 'Files', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+      },
+      {
+        path: 'production/pending-shipment',
+        name: 'PendingShipment',
+        component: () => import('../views/production/PendingShipment.vue'),
+        meta: { title: '待发货明细', icon: 'Ship', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
         path: 'production/dispatch-print',
@@ -93,24 +123,6 @@ const routes: Array<RouteRecordRaw> = [
         name: 'DispatchInbound',
         component: () => import('../views/stock/DispatchInbound.vue'),
         meta: { title: '派工单入库', icon: 'Download', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin', 'warehouse'] }
-      },
-      {
-        path: 'production/reporting',
-        name: 'ReportingOperation',
-        component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '生产报工', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality', 'production'] }
-      },
-      {
-        path: 'production/sales-query',
-        name: 'SalesOrderQuery',
-        component: () => import('../views/production/SalesOrderQuery.vue'),
-        meta: { title: '销售订单查询', icon: 'Files', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
-      },
-      {
-        path: 'production/task-query',
-        name: 'ProductionTaskQuery',
-        component: () => import('../views/production/ProductionTaskQuery.vue'),
-        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
         path: 'production/process-flow-entry',

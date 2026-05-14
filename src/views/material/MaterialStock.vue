@@ -40,6 +40,37 @@
           </template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="160" />
+        <el-table-column label="操作" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-popover placement="left" :width="240" trigger="click">
+              <template #reference>
+                <el-button type="primary" link>库存设置</el-button>
+              </template>
+              <div class="popover-content">
+                <div class="popover-title">最低库存预警</div>
+                <div class="popover-item">
+                  <span>启用预警</span>
+                  <el-switch
+                    v-model="row.isMinStockEnabled"
+                    @change="(val: boolean) => handleToggleMinStock(row, val)"
+                  />
+                </div>
+                <div v-if="row.isMinStockEnabled" class="popover-item">
+                  <span>最低数量</span>
+                  <el-input-number
+                    v-model="row.tempMinStock"
+                    :min="0"
+                    size="small"
+                    style="width: 120px"
+                  />
+                </div>
+                <div class="popover-actions">
+                  <el-button size="small" type="primary" @click="saveStockConfig(row)">保存</el-button>
+                </div>
+              </div>
+            </el-popover>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div class="footer-tip">
@@ -103,7 +134,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules, UploadProps } from 'element-plus'
 import * as XLSX from 'xlsx'
 import dayjs from 'dayjs'
-import { materialStockList, materialInCreate, type MaterialInboundPayload } from '@/api/material'
+import { materialStockList, materialInCreate, materialStockUpdate, type MaterialInboundPayload } from '@/api/material'
 
 const loading = ref(false)
 const tableData = ref<any[]>([])
@@ -135,7 +166,11 @@ const fetchList = async () => {
   try {
     const res = await materialStockList()
     if (res.code === 200) {
-      tableData.value = res.data || []
+      tableData.value = (res.data || []).map((item: any) => ({
+        ...item,
+        isMinStockEnabled: (item.minStock || 0) > 0,
+        tempMinStock: item.minStock || 0
+      }))
     } else {
       ElMessage.error(res.message || '获取库存列表失败')
     }
@@ -143,6 +178,31 @@ const fetchList = async () => {
     ElMessage.error(error.message || '获取库存列表报错')
   } finally {
     loading.value = false
+  }
+}
+
+const handleToggleMinStock = (row: any, val: boolean) => {
+  if (!val) {
+    row.tempMinStock = 0
+  } else if (row.tempMinStock === 0) {
+    row.tempMinStock = 10 // 默认值
+  }
+}
+
+const saveStockConfig = async (row: any) => {
+  try {
+    const minStock = row.isMinStockEnabled ? row.tempMinStock : 0
+    const res = await materialStockUpdate(row.id, { minStock })
+    if (res.code === 200) {
+      ElMessage.success('设置成功')
+      row.minStock = minStock
+      // 重新计算预警状态逻辑已经在后端处理，刷新前端数据或手动更新 row.alarm/warningStatus
+      await fetchList()
+    } else {
+      ElMessage.error(res.message || '设置失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '设置报错')
   }
 }
 
@@ -321,4 +381,9 @@ onUnmounted(() => {
 .guide-content p { margin: 0; color: #606266; line-height: 1.6; }
 .guide-tips { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: #f5f7fa; border-radius: 8px; }
 .footer-tip { margin-top: 20px; }
+
+.popover-content { padding: 4px; }
+.popover-title { font-weight: bold; margin-bottom: 12px; color: #303133; border-bottom: 1px solid #ebeef5; padding-bottom: 8px; }
+.popover-item { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 13px; color: #606266; }
+.popover-actions { display: flex; justify-content: flex-end; margin-top: 12px; border-top: 1px solid #ebeef5; padding-top: 8px; }
 </style>

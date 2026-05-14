@@ -125,6 +125,14 @@ export function materialStockList(params?: any) {
   })
 }
 
+export function materialStockUpdate(id: number, data: { minStock: number }) {
+  return request({
+    url: `/api/material/stock/${id}`,
+    method: 'put',
+    data
+  })
+}
+
 export function materialQueryList(params?: {
   manufacturer?: string
   materialCode?: string

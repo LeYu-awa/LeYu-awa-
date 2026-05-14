@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -498,6 +498,7 @@ async function loadData() {
   const [orderMetaMap] = await Promise.all([loadOrderMetaMap()])
   let rows: TodayRow[] = []
   const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
+  const queryOrderNo = String(route.query.orderNo || '')
 
   try {
     const res = await tasksAwaitingDispatch({
@@ -557,6 +558,10 @@ async function loadData() {
 
   const allRows = rows
   rows = allRows.filter(row => row.dispatchStatus === activeTab.value)
+  
+  if (queryOrderNo) {
+    rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
+  }
 
   pendingCount.value = allRows.filter(r => r.dispatchStatus === 'pending').length
   materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
