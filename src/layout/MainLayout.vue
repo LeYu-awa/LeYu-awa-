@@ -99,7 +99,7 @@
           <el-dropdown @command="handleCommand" class="user-dropdown">
             <span class="el-dropdown-link user-info">
               <el-avatar :size="32" :icon="UserFilled" class="user-avatar" />
-              <span v-show="!isMobile" class="username">{{ userInfo?.username || '用户' }}</span>
+              <span v-show="!isMobile" class="username">{{ userInfo?.username || '用户' }} · {{ currentRoleLabel }}</span>
               <el-icon class="el-icon--right">
                 <arrow-down />
               </el-icon>
@@ -162,6 +162,7 @@ import {
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
 import CustomIcon from '../components/CustomIcon.vue'
+import { ROLE_ADMIN, getRoleLabel, hasAnyRole, normalizeRoleName } from '@/constants/roles'
 
 const menuIconMap = {
   Avatar,
@@ -254,13 +255,11 @@ onUnmounted(() => {
 // 获取用户角色名称，判断是否为管理员
 const userRole = computed(() => {
   const userInfo = userStore.userInfo
-  if (!userInfo) return 'user'
-  if (userInfo.role?.role_name) return userInfo.role.role_name
-  if (userInfo.role_name) return userInfo.role_name
-  if (userInfo.role_id === 1) return 'admin'
-  if (userInfo.role_id === 2) return 'production'
-  if (userInfo.role_id === 3) return 'quality'
-  return 'user'
+  if (!userInfo) return ''
+  if (userInfo.role?.role_name) return normalizeRoleName(userInfo.role.role_name)
+  if (userInfo.role_name) return normalizeRoleName(userInfo.role_name)
+  if (userInfo.role_id === 1) return ROLE_ADMIN
+  return ''
 })
 
 const activeMenu = computed(() => route.path)
@@ -285,10 +284,8 @@ const filteredMenus = computed(() => {
     if (!r.meta || !r.meta.title || r.meta.hidden) return
     
     // 如果是管理员，不过滤权限；否则检查 roles
-    if (currentRole !== 'admin') {
-      if (r.meta.roles && !(r.meta.roles as string[]).includes(currentRole)) {
-        return
-      }
+    if (currentRole !== ROLE_ADMIN && !hasAnyRole(currentRole, (r.meta.roles as string[] | undefined) || [])) {
+      return
     }
 
     const parentTitle = r.meta.parentTitle as string
@@ -358,6 +355,8 @@ const handleCommand = (command: string) => {
     router.push('/user/set_password')
   }
 }
+
+const currentRoleLabel = computed(() => getRoleLabel(userRole.value, userStore.userInfo?.role_id))
 </script>
 
 <style scoped>

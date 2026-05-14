@@ -1,5 +1,14 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import MainLayout from '../layout/MainLayout.vue'
+import {
+  ROLE_ADMIN,
+  ROLE_PLANNER,
+  ROLE_WORKSHOP,
+  ROLE_QUALITY,
+  ROLE_WAREHOUSE,
+  hasAnyRole,
+  normalizeRoleName,
+} from '@/constants/roles'
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -26,7 +35,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'home',
         name: 'Home',
         component: () => import('../views/home/HomeView.vue'),
-        meta: { title: '系统首页', icon: 'House', roles: ['admin', 'production', 'quality'] }
+        meta: { title: '系统首页', icon: 'House', roles: [ROLE_ADMIN, ROLE_PLANNER, ROLE_WORKSHOP, ROLE_QUALITY, ROLE_WAREHOUSE] }
       },
       {
         path: 'order/entry',
@@ -62,25 +71,25 @@ const routes: Array<RouteRecordRaw> = [
         path: 'production/dashboard',
         name: 'WorkshopDashboard',
         component: () => import('../views/production/WorkshopDashboard.vue'),
-        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER, ROLE_WORKSHOP] }
       },
       {
         path: 'production/plan',
         name: 'ProductionPlan',
         component: () => import('../views/production/ProductionPlan.vue'),
-        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER] }
       },
       {
         path: 'production/today-task',
         name: 'TodayTask',
         component: () => import('../views/production/TodayTask.vue'),
-        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_WORKSHOP] }
       },
       {
         path: 'production/reporting',
         name: 'ReportingOperation',
         component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
+        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_WORKSHOP] }
       },
       {
         path: 'production/sales-query',
@@ -92,133 +101,133 @@ const routes: Array<RouteRecordRaw> = [
         path: 'production/task-query',
         name: 'ProductionTaskQuery',
         component: () => import('../views/production/ProductionTaskQuery.vue'),
-        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN] }
       },
       {
         path: 'production/process-flow-entry',
         name: 'ProcessFlowEntry',
         component: () => import('../views/production/ProcessFlowEntry.vue'),
-        meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER] }
       },
       {
         path: 'inspection/entry',
         name: 'InspectionEntry',
         component: () => import('../views/inspection/InspectionEntry.vue'),
-        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'quality'] }
+        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: [ROLE_ADMIN, ROLE_QUALITY] }
       },
       {
         path: 'stock/stock',
         name: 'ProductStock',
         component: () => import('../views/stock/ProductStock.vue'),
-        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'stock/in',
         name: 'ProductStockIn',
         component: () => import('../views/stock/ProductStockIn.vue'),
-        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'stock/out',
         name: 'ProductStockOut',
         component: () => import('../views/stock/ProductStockOut.vue'),
-        meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'stock/query',
         name: 'ProductQuery',
         component: () => import('../views/stock/ProductQuery.vue'),
-        meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'material/stock',
         name: 'MaterialStock',
         component: () => import('../views/material/MaterialStock.vue'),
-        meta: { title: '材料库存', icon: 'List', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '材料库存', icon: 'List', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'material/in',
         name: 'MaterialIn',
         component: () => import('../views/material/MaterialIn.vue'),
-        meta: { title: '材料入库', icon: 'Download', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '材料入库', icon: 'Download', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'material/out',
         name: 'MaterialOut',
         component: () => import('../views/material/MaterialOut.vue'),
-        meta: { title: '材料领用', icon: 'Upload', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '材料领用', icon: 'Upload', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'material/alarm',
         name: 'StockAlarm',
         component: () => import('../views/material/StockAlarm.vue'),
-        meta: { title: '库存报警', icon: 'Warning', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '库存报警', icon: 'Warning', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'material/query',
         name: 'MaterialQuery',
         component: () => import('../views/material/MaterialQuery.vue'),
-        meta: { title: '原辅材料查询', icon: 'Search', parentTitle: '材料管理', parentIcon: 'Files', roles: ['admin'] }
+        meta: { title: '原辅材料查询', icon: 'Search', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'query/comprehensive',
         name: 'ComprehensiveQuery',
         component: () => import('../views/query/ComprehensiveQuery.vue'),
-        meta: { title: '综合查询', icon: 'Search', parentTitle: '综合查询', parentIcon: 'Search', roles: ['admin'] }
+        meta: { title: '综合查询', icon: 'Search', parentTitle: '综合查询', parentIcon: 'Search', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/customer',
         name: 'CustomerManagement',
         component: () => import('../views/basic/CustomerManagement.vue'),
-        meta: { title: '客户管理', icon: 'User', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '客户管理', icon: 'User', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/product',
         name: 'ProductManagement',
         component: () => import('../views/basic/ProductManagement.vue'),
-        meta: { title: '产品资料', icon: 'Box', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '产品资料', icon: 'Box', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/equipment',
         name: 'EquipmentManagement',
         component: () => import('../views/basic/EquipmentManagement.vue'),
-        meta: { title: '设备机台管理', icon: 'Cpu', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '设备机台管理', icon: 'Cpu', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/team',
         name: 'TeamManagement',
         component: () => import('../views/basic/TeamManagement.vue'),
-        meta: { title: '班组人员', icon: 'Avatar', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '班组人员', icon: 'Avatar', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/contract-review',
         name: 'ContractReview',
         component: () => import('../views/basic/ContractReview.vue'),
-        meta: { title: '合同评审表', icon: 'DocumentChecked', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '合同评审表', icon: 'DocumentChecked', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/contract-review-list',
         name: 'ContractReviewList',
         component: () => import('../views/basic/ContractReviewList.vue'),
-        meta: { title: '合同评审', icon: 'Collection', parentTitle: '基础信息', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '合同评审', icon: 'Collection', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'system/user',
         name: 'UserManagement',
         component: () => import('../views/system/UserManagement.vue'),
-        meta: { title: '用户管理', icon: 'User', parentTitle: '系统管理', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '用户管理', icon: 'User', parentTitle: '系统管理', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'system/role',
         name: 'RoleManagement',
         component: () => import('../views/system/RoleManagement.vue'),
-        meta: { title: '角色管理', icon: 'Avatar', parentTitle: '系统管理', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '角色管理', icon: 'Avatar', parentTitle: '系统管理', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'system/menu',
         name: 'MenuManagement',
         component: () => import('../views/system/MenuManagement.vue'),
-        meta: { title: '菜单管理', icon: 'Menu', parentTitle: '系统管理', parentIcon: 'Setting', roles: ['admin'] }
+        meta: { title: '菜单管理', icon: 'Menu', parentTitle: '系统管理', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       }
     ]
   }
@@ -238,6 +247,28 @@ router.beforeEach((to) => {
 
   if (to.meta.requiresAuth && !token) {
     return '/login'
+  }
+
+  if (token && Array.isArray(to.meta.roles) && to.meta.roles.length > 0) {
+    const rawUserInfo = localStorage.getItem('userInfo')
+    if (!rawUserInfo) {
+      return '/login'
+    }
+
+    try {
+      const userInfo = JSON.parse(rawUserInfo)
+      const roleName = normalizeRoleName(userInfo?.role?.role_name || userInfo?.role_name || '')
+      const fallbackRoleName = userInfo?.role_id === 1 ? ROLE_ADMIN : ''
+      const currentRole = roleName || fallbackRoleName
+
+      if (!hasAnyRole(currentRole, to.meta.roles as string[])) {
+        return '/home'
+      }
+    } catch {
+      localStorage.removeItem('token')
+      localStorage.removeItem('userInfo')
+      return '/login'
+    }
   }
 
   return true

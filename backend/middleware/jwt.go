@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"erp-new/backend/core"
+	"erp-new/backend/models"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -74,11 +75,6 @@ func RoleOnly(roleIDs ...uint) gin.HandlerFunc {
 }
 
 func RoleNameOnly(roleNames ...string) gin.HandlerFunc {
-	allowed := make(map[string]struct{}, len(roleNames))
-	for _, roleName := range roleNames {
-		allowed[roleName] = struct{}{}
-	}
-
 	return func(c *gin.Context) {
 		roleName, exists := c.Get("role_name")
 		normalizedRoleName := normalizeRoleName(roleName)
@@ -87,7 +83,7 @@ func RoleNameOnly(roleNames ...string) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		if _, matched := allowed[normalizedRoleName]; !matched {
+		if !models.RoleMatchesAllowed(normalizedRoleName, roleNames...) {
 			c.JSON(http.StatusForbidden, gin.H{"code": 403, "message": "Insufficient role permissions"})
 			c.Abort()
 			return

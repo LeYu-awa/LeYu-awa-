@@ -7,6 +7,7 @@ interface UserInfo {
   username: string
   role_id: number
   role_name?: string
+  team_id?: number | null
   role?: {
     role_id: number
     role_name: string

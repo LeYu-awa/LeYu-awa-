@@ -368,33 +368,15 @@ func InitDefaultData() {
 
 func ensureDefaultRolesAndPermissions() (int, error) {
 	var adminRole models.Role
-	err := global.DB.Where("role_name = ?", "admin").First(&adminRole).Error
+	err := global.DB.Where("role_name = ?", models.RoleAdmin).First(&adminRole).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			adminRole = models.Role{RoleName: "admin", Description: "Administrator"}
+			adminRole = models.Role{RoleName: models.RoleAdmin, Description: "Administrator"}
 			if createErr := global.DB.Create(&adminRole).Error; createErr != nil {
 				return 0, createErr
 			}
 		} else {
 			return 0, err
-		}
-	}
-
-	roleDefaults := []models.Role{
-		{RoleName: "production", Description: "Production User"},
-		{RoleName: "quality", Description: "Quality User"},
-	}
-	for _, roleDefault := range roleDefaults {
-		var role models.Role
-		findErr := global.DB.Where("role_name = ?", roleDefault.RoleName).First(&role).Error
-		if findErr != nil {
-			if errors.Is(findErr, gorm.ErrRecordNotFound) {
-				if createErr := global.DB.Create(&roleDefault).Error; createErr != nil {
-					return 0, createErr
-				}
-			} else {
-				return 0, findErr
-			}
 		}
 	}
 
@@ -439,6 +421,41 @@ func ensureDefaultRolesAndPermissions() (int, error) {
 		return 0, err
 	}
 
+	roleSeeds := append(models.DefaultRoleSeeds(), models.LegacyRoleSeeds()...)
+	for _, roleSeed := range roleSeeds {
+		var role models.Role
+		findErr := global.DB.Where("role_name = ?", roleSeed.RoleName).First(&role).Error
+		if findErr != nil {
+			if errors.Is(findErr, gorm.ErrRecordNotFound) {
+				role = models.Role{
+					RoleName:    roleSeed.RoleName,
+					Description: roleSeed.Description,
+				}
+				if createErr := global.DB.Create(&role).Error; createErr != nil {
+					return 0, createErr
+				}
+			} else {
+				return 0, findErr
+			}
+		} else if role.Description != roleSeed.Description {
+			if updateErr := global.DB.Model(&role).Update("description", roleSeed.Description).Error; updateErr != nil {
+				return 0, updateErr
+			}
+		}
+
+		if len(roleSeed.PermissionCodes) == 0 {
+			continue
+		}
+
+		var rolePerms []models.Permission
+		if permErr := global.DB.Where("permission_code IN ?", roleSeed.PermissionCodes).Find(&rolePerms).Error; permErr != nil {
+			return 0, permErr
+		}
+		if assocErr := global.DB.Model(&role).Association("Permissions").Replace(rolePerms); assocErr != nil {
+			return 0, assocErr
+		}
+	}
+
 	return adminRole.RoleID, nil
 }
 
@@ -477,7 +494,7 @@ func ensureDefaultAdmin(adminRoleID int) error {
 }
 
 func ensureDefaultRegisterTeams() error {
-	teamNames := []string{"生产一部", "质检部"}
+	teamNames := models.DefaultRegisterTeamNames()
 	for _, teamName := range teamNames {
 		var team models.Team
 		err := global.DB.Where("team_name = ?", teamName).First(&team).Error

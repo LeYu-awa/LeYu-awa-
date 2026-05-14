@@ -1,8 +1,16 @@
 <template>
   <div class="order-entry-container">
     <el-card>
-      <div class="form-wrapper">
+      <div ref="formWrapperRef" class="form-wrapper">
         <div class="page-title">订单录入</div>
+        <el-alert
+          v-if="isEditMode"
+          class="edit-mode-alert"
+          type="info"
+          show-icon
+          :closable="false"
+          :title="'\u6b63\u5728\u4fee\u6539\u751f\u4ea7\u5355\uff1a' + (orderForm.orderNo || '-')"
+        />
         <el-form :model="orderForm" :rules="rules" ref="orderFormRef" label-width="120px" size="large" class="order-form">
           <el-row :gutter="100">
             <el-col :span="12">
@@ -156,7 +164,7 @@
                   <el-button type="primary" plain @click="addBatchDate" :disabled="orderForm.batchDates.length >= 3" class="action-btn">
                     + 添加批次
                   </el-button>
-                  <el-button type="primary" @click="submitForm(orderFormRef)" class="action-btn">提交订单</el-button>
+                  <el-button type="primary" @click="submitForm(orderFormRef)" class="action-btn">{{ isEditMode ? '保存修改' : '提交订单' }}</el-button>
                   <el-button @click="resetForm(orderFormRef)" class="action-btn">重置表单</el-button>
                 </div>
               </el-form-item>
@@ -209,11 +217,7 @@
         <!-- 操作鍒?-->
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="scope">
-            <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id)">
-              <template #reference>
-                <el-button type="danger" size="small" :icon="Delete" plain>删除</el-button>
-              </template>
-            </el-popconfirm>
+            <el-button type="primary" size="small" :icon="Edit" plain @click="handleEdit(scope.row)">修改</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -286,12 +290,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
-import { Delete, Search, Printer, Setting, Plus, QuestionFilled } from '@element-plus/icons-vue'
+import { Delete, Edit, Search, Printer, Setting, Plus, QuestionFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
+import { productionOrderCreate, productionOrderList, productionOrderUpdate } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
 import { customerPriceList } from '@/api/customerPrice'
 import { processCatalogList } from '@/api/processCatalog'
@@ -320,6 +324,9 @@ interface OrderForm {
 
 const router = useRouter()
 const orderFormRef = ref<FormInstance>()
+const formWrapperRef = ref<HTMLElement>()
+const isEditMode = ref(false)
+const editingOrderId = ref<number | null>(null)
 const orderForm = reactive<OrderForm>({
   orderNo: '',
   customerId: undefined,
@@ -455,9 +462,11 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           }))
         }
 
-        const res = await productionOrderCreate(payload)
+        const res = isEditMode.value && editingOrderId.value
+          ? await productionOrderUpdate(editingOrderId.value, payload)
+          : await productionOrderCreate(payload)
         if (res.code === 200) {
-          ElMessage.success('订单提交成功')
+          ElMessage.success(isEditMode.value ? '订单修改成功' : '订单提交成功')
           if ((res as any).warning) {
             ElMessage.warning((res as any).warning)
           }
@@ -480,6 +489,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 const resetForm = (formEl: FormInstance | undefined) => {
   if (!formEl) return
   formEl.resetFields()
+  isEditMode.value = false
+  editingOrderId.value = null
   orderForm.batchDates = ['']
   orderForm.quantity = undefined
   orderForm.startDate = ''
@@ -489,6 +500,8 @@ const resetForm = (formEl: FormInstance | undefined) => {
   orderForm.yieldRate = 85
   orderForm.qualityRequirement = ''
   orderForm.productId = undefined
+  orderForm.processId = ''
+  orderForm.unitPrice = undefined
 }
 const queryForm = reactive({
   orderNo: '',
@@ -532,6 +545,8 @@ const fetchList = async () => {
   loading.value = true
   try {
     const res = await productionOrderList({
+      page: currentPage.value,
+      pageSize: pageSize.value,
       productionNo: queryForm.orderNo,
       customerName: queryForm.customerName,
       startDate: queryForm.dateRange[0] || '',
@@ -543,9 +558,16 @@ const fetchList = async () => {
         orderNo: item.production_no || item.order_no,
         customerName: item.customer_name || item.customer?.customer_name || '未知客户',
         customerOrderNo: item.customer_order_no || '',
+        customerId: item.customer_id || item.customer?.customer_id || 0,
+        customerMaterialNo: item.customer_material_no || '',
         productName: item.product_name,
+        productId: item.product_id || item.product?.product_id || 0,
         startDate: item.start_date ? dayjs(item.start_date).format('YYYY-MM-DD') : '',
         productType: item.product_type,
+        processCode: item.process_catalog?.process_code || item.process?.process_code || '',
+        unitPrice: Number(item.price || 0),
+        yieldRate: Number(item.yield_rate || 85),
+        qualityRequirement: item.quality_requirement || '',
         processName: item.process_catalog?.process_code || item.process?.process_code || item.process?.process_name || '暂无工艺',
         orderDate: dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD'),
         batchInfo: (() => {
@@ -568,7 +590,7 @@ const fetchList = async () => {
         })(),
         status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
       }))
-      total.value = tableData.value.length
+      total.value = Number(res.total || 0)
     } else {
       ElMessage.error(res.message || '查询失败')
     }
@@ -711,6 +733,42 @@ const handleQuery = () => {
   fetchList()
 }
 
+const handleEdit = (row: any) => {
+  isEditMode.value = true
+  editingOrderId.value = Number(row.order_id || row.id || 0) || null
+
+  const batchDates = (row.batch_dates || row.BatchDates || [])
+    .map((item: any) => item.batch_date || item.BatchDate || '')
+    .filter(Boolean)
+    .map((dateText: string) => dayjs(dateText).format('YYYY-MM-DD'))
+
+  Object.assign(orderForm, {
+    orderNo: row.production_no || row.orderNo || '',
+    customerId: row.customerId || row.customer_name || row.customerName || undefined,
+    customerOrderNo: row.customer_order_no || row.customerOrderNo || '',
+    customerMaterialNo: row.customer_material_no || row.customerMaterialNo || '',
+    productId: row.productId || row.product_id || undefined,
+    productName: row.product_name || row.productName || '',
+    specification: row.specification || '',
+    productType: row.product_type || row.productType || 'double_polished',
+    processId: row.processCode || '',
+    unitPrice: Number(row.unitPrice || row.price || 0) || undefined,
+    yieldRate: Number(row.yieldRate || row.yield_rate || 85),
+    qualityRequirement: row.qualityRequirement || row.quality_requirement || '',
+    quantity: Number(row.quantity || 0) || undefined,
+    startDate: row.startDate || (row.start_date ? dayjs(row.start_date).format('YYYY-MM-DD') : ''),
+    batchDates: batchDates.length > 0
+      ? batchDates
+      : [row.delivery_date ? dayjs(row.delivery_date).format('YYYY-MM-DD') : '']
+  })
+
+  orderFormRef.value?.clearValidate()
+  ElMessage.success('\u5df2\u52a0\u8f7d\u5230\u7f16\u8f91\u72b6\u6001\uff1a' + (orderForm.orderNo || row.orderNo || ''))
+  nextTick(() => {
+    formWrapperRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
 const handleQueryDialog = () => {
   handleQuery()
   showQueryDialog.value = false
@@ -740,10 +798,13 @@ const handleDelete = async (id: number) => {
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  currentPage.value = 1
+  fetchList()
 }
 
 const handleCurrentChange = (val: number) => {
   currentPage.value = val
+  fetchList()
 }
 
 const printTable = () => {
@@ -908,6 +969,10 @@ const printTable = () => {
   color: #606266;
   font-size: 13px;
   line-height: 1.4;
+}
+
+.edit-mode-alert {
+  margin-bottom: 20px;
 }
 
 .price-file-help {

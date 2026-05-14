@@ -127,6 +127,7 @@ import { User, Lock } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '../../stores/user'
 import { register } from '@/api/user'
+import { REGISTER_OPTIONS } from '@/constants/roles'
 
 const router = useRouter()
 const { locale } = useI18n()
@@ -137,10 +138,7 @@ const loading = ref(false)
 const currentLocale = ref(localStorage.getItem('language') || 'zh-CN')
 const loginMode = ref('admin') // 'admin' | 'user'
 const isRegister = ref(false)
-const registerOptions = [
-  { label: '生产', value: 'production' },
-  { label: '质检', value: 'quality' }
-] as const
+const registerOptions = REGISTER_OPTIONS
 
 const loginForm = reactive({
   username: '',

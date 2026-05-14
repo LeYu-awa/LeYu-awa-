@@ -168,7 +168,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	processTaskGroup := r.Group("/api/process_task")
-	processTaskGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production", "quality"))
+	processTaskGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"))
 	{
 		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
 		processTaskGroup.GET("", controller.ListProcessTasks)
@@ -178,7 +178,7 @@ func InitRoutes(r *gin.Engine) {
 
 	// 兼容任务与排程路径
 	tasksGroup := r.Group("/api/tasks")
-	tasksGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production"))
+	tasksGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "production"))
 	{
 		tasksGroup.GET("/unscheduled", controller.ListUnscheduledTasks)
 		tasksGroup.GET("/awaiting-dispatch", controller.ListAwaitingDispatch)
@@ -186,7 +186,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	processScheduleGroup := r.Group("/api/process_schedule")
-	processScheduleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production"))
+	processScheduleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "production"))
 	{
 		processScheduleGroup.POST("/generate", controller.GenerateProcessSchedule)
 	}
@@ -201,7 +201,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	scheduleGroup := r.Group("/api/schedule")
-	scheduleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production"))
+	scheduleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "production"))
 	{
 		scheduleGroup.GET("/machines", controller.ListScheduleMachines)
 		scheduleGroup.POST("/machines", controller.SaveScheduleMachines)
@@ -223,7 +223,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	dispatchGroup := r.Group("/api/dispatch")
-	dispatchGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production"))
+	dispatchGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "production"))
 	{
 		dispatchGroup.GET("/reference", controller.GetDispatchReference)
 		dispatchGroup.POST("", controller.CreateDispatch)
@@ -244,7 +244,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	productionOrderGroup := r.Group("/api/production_order")
-	productionOrderGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production", "quality"))
+	productionOrderGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"))
 	{
 		productionOrderGroup.GET("", controller.ListProductionOrders)
 		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
@@ -258,7 +258,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	productionGroup := r.Group("/api/production")
-	productionGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "production"))
+	productionGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "warehouse", "production"))
 	{
 		productionGroup.GET("/pending_shipment", controller.PendingShipment)
 		productionGroup.POST("/pending_shipment/ship", controller.MarkShipment)
@@ -266,7 +266,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	productStockInGroup := r.Group("/api/product_stock_in")
-	productStockInGroup.Use(middleware.JWTAuth())
+	productStockInGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		productStockInGroup.GET("", controller.ListProductStockIns)
 		productStockInGroup.GET("/:id", controller.GetProductStockInByID)
@@ -280,7 +280,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	productStockOutGroup := r.Group("/api/product_stock_out")
-	productStockOutGroup.Use(middleware.JWTAuth())
+	productStockOutGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		productStockOutGroup.GET("", controller.ListProductStockOuts)
 		productStockOutGroup.GET("/:id", controller.GetProductStockOutByID)
@@ -316,7 +316,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	materialInGroup := r.Group("/api/material/in")
-	materialInGroup.Use(middleware.JWTAuth())
+	materialInGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		materialInGroup.GET("", controller.ListMaterialIn)
 		materialInGroup.POST("", controller.CreateMaterialIn)
@@ -325,7 +325,7 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	materialOutGroup := r.Group("/api/material/out")
-	materialOutGroup.Use(middleware.JWTAuth())
+	materialOutGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		materialOutGroup.GET("", controller.ListMaterialOut)
 		materialOutGroup.POST("/use", controller.MaterialUse)
@@ -333,19 +333,19 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	materialStockGroup := r.Group("/api/material/stock")
-	materialStockGroup.Use(middleware.JWTAuth())
+	materialStockGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		materialStockGroup.GET("", controller.ListMaterialStock)
 	}
 
 	materialQueryGroup := r.Group("/api/material/query")
-	materialQueryGroup.Use(middleware.JWTAuth())
+	materialQueryGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		materialQueryGroup.GET("", controller.ListMaterialQuery)
 	}
 
 	materialAlarmGroup := r.Group("/api/material/alarm")
-	materialAlarmGroup.Use(middleware.JWTAuth())
+	materialAlarmGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		materialAlarmGroup.GET("", controller.ListMaterialAlarm)
 	}

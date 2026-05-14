@@ -74,7 +74,11 @@ func (s *UserService) CreateUser(input CreateUserInput) (*models.User, error) {
 		Status:   1,
 	}
 	if user.RoleID == 0 {
-		user.RoleID = 2
+		roleID, err := s.resolveDefaultUserRoleID()
+		if err != nil {
+			return nil, err
+		}
+		user.RoleID = roleID
 	}
 	err := s.repo.Create(user)
 	return user, err
@@ -167,28 +171,19 @@ func (s *UserService) ChangePassword(input ChangePasswordInput) error {
 
 func (s *UserService) ResolveRegisterIdentity(module string) (uint, *int, error) {
 	normalized := strings.TrimSpace(strings.ToLower(module))
-	var roleName string
-	var teamNames []string
-
-	switch normalized {
-	case "production":
-		roleName = "production"
-		teamNames = []string{"生产一部", "???"}
-	case "quality":
-		roleName = "quality"
-		teamNames = []string{"质检部", "???"}
-	default:
-		return 0, nil, errors.New("module must be production or quality")
+	identity, ok := models.DefaultRegisterIdentities()[normalized]
+	if !ok {
+		return 0, nil, errors.New("module must be planner, workshop, quality, warehouse, or production")
 	}
 
 	var role models.Role
-	if err := s.repo.DB.Where("role_name = ?", roleName).First(&role).Error; err != nil {
+	if err := s.repo.DB.Where("role_name = ?", identity.RoleName).First(&role).Error; err != nil {
 		return 0, nil, err
 	}
 
 	var team models.Team
 	var lastErr error
-	for _, teamName := range teamNames {
+	for _, teamName := range identity.TeamNames {
 		if err := s.repo.DB.Where("team_name = ?", teamName).First(&team).Error; err == nil {
 			teamID := team.TeamID
 			return uint(role.RoleID), &teamID, nil
@@ -204,6 +199,19 @@ func (s *UserService) ResolveRegisterIdentity(module string) (uint, *int, error)
 	}
 
 	return 0, nil, errors.New("default team not found")
+}
+
+func (s *UserService) resolveDefaultUserRoleID() (uint, error) {
+	for _, roleName := range models.DefaultUserRoleLookupNames() {
+		var role models.Role
+		if err := s.repo.DB.Where("role_name = ?", roleName).First(&role).Error; err == nil {
+			return uint(role.RoleID), nil
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, err
+		}
+	}
+
+	return 0, errors.New("default user role not found")
 }
 
 func verifyPassword(plainText string, stored string) bool {

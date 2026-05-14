@@ -11,7 +11,7 @@
         <el-table-column label="角色" width="120" align="center">
           <template #default="scope">
             <el-tag :type="scope.row.role_id === 1 ? 'danger' : 'primary'">
-              {{ scope.row.role?.role_name || (scope.row.role_id === 1 ? '管理员' : '普通用户') }}
+              {{ getRoleLabel(scope.row.role?.role_name || scope.row.role_name, scope.row.role_id) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -47,8 +47,12 @@
         </el-form-item>
         <el-form-item label="角色权限" prop="role_id">
           <el-select v-model="userForm.role_id" placeholder="请选择角色" style="width: 100%">
-            <el-option label="管理员" :value="1" />
-            <el-option label="普通用户" :value="2" />
+            <el-option
+              v-for="role in roleOptions"
+              :key="role.role_id"
+              :label="getRoleLabel(role.role_name, role.role_id)"
+              :value="role.role_id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="所属组别" prop="team_id">
@@ -84,11 +88,13 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { getUserList, createUser, updateUser, deleteUser } from '@/api/user'
+import { getUserList, createUser, updateUser, deleteUser, getRoleList } from '@/api/user'
 import { getTeamList } from '@/api/team'
+import { ROLE_ADMIN, getRoleLabel } from '@/constants/roles'
 
 const userList = ref([])
 const teams = ref<any[]>([])
+const roleOptions = ref<any[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -99,7 +105,7 @@ const userForm = reactive({
   id: undefined as number | undefined,
   username: '',
   password: '',
-  role_id: 2,
+  role_id: 0,
   team_id: undefined as number | undefined,
   status: 1
 })
@@ -135,12 +141,30 @@ const fetchTeams = async () => {
   }
 }
 
+const fetchRoles = async () => {
+  try {
+    const res = await getRoleList()
+    if (res.code === 200) {
+      roleOptions.value = res.data || []
+      if (!userForm.role_id) {
+        const defaultRole = roleOptions.value.find((item: any) => item.role_name === 'workshop')
+          || roleOptions.value.find((item: any) => item.role_name !== ROLE_ADMIN)
+        userForm.role_id = defaultRole?.role_id || 0
+      }
+    }
+  } catch (error) {
+    console.error('获取角色失败', error)
+  }
+}
+
 const handleAdd = () => {
   isEdit.value = false
   userForm.id = undefined
   userForm.username = ''
   userForm.password = ''
-  userForm.role_id = 2
+  userForm.role_id = roleOptions.value.find((item: any) => item.role_name === 'workshop')?.role_id
+    || roleOptions.value.find((item: any) => item.role_name !== ROLE_ADMIN)?.role_id
+    || 0
   userForm.team_id = undefined
   userForm.status = 1
   dialogVisible.value = true
@@ -221,6 +245,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 onMounted(() => {
   fetchUsers()
   fetchTeams()
+  fetchRoles()
 })
 </script>
 
