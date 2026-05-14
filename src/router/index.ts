@@ -65,22 +65,40 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
+        path: 'production/progress-board',
+        name: 'ProgressBoard',
+        component: () => import('../views/production/ProgressBoard.vue'),
+        meta: { title: '生产进度看板', icon: 'DataLine', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
         path: 'production/plan',
         name: 'ProductionPlan',
         component: () => import('../views/production/ProductionPlan.vue'),
-        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '订单管理', parentIcon: 'ShoppingCart', roles: ['admin', 'production'] }
       },
       {
         path: 'production/today-task',
         name: 'TodayTask',
         component: () => import('../views/production/TodayTask.vue'),
-        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+        meta: { title: '工序派工(今日任务)', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/dispatch-print',
+        name: 'DispatchPrint',
+        component: () => import('../views/production/DispatchPrint.vue'),
+        meta: { title: '派工单打印', icon: 'Printer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'stock/dispatch-inbound',
+        name: 'DispatchInbound',
+        component: () => import('../views/stock/DispatchInbound.vue'),
+        meta: { title: '派工单入库', icon: 'Download', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin', 'warehouse'] }
       },
       {
         path: 'production/reporting',
         name: 'ReportingOperation',
         component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
+        meta: { title: '生产报工', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality', 'production'] }
       },
       {
         path: 'production/sales-query',
@@ -110,25 +128,25 @@ const routes: Array<RouteRecordRaw> = [
         path: 'stock/stock',
         name: 'ProductStock',
         component: () => import('../views/stock/ProductStock.vue'),
-        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品库存', icon: 'Box', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/in',
         name: 'ProductStockIn',
         component: () => import('../views/stock/ProductStockIn.vue'),
-        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品入库', icon: 'Download', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/out',
         name: 'ProductStockOut',
         component: () => import('../views/stock/ProductStockOut.vue'),
-        meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品出库', icon: 'Upload', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/query',
         name: 'ProductQuery',
         component: () => import('../views/stock/ProductQuery.vue'),
-        meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品查询', icon: 'Search', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'material/stock',

@@ -39,6 +39,30 @@ func (r *EquipmentRepository) FindByID(id uint) (*models.Equipment, error) {
 	return &item, err
 }
 
+func (r *EquipmentRepository) FindByName(name string) (*models.Equipment, error) {
+	var item models.Equipment
+	err := r.DB.Where("equipment_name = ?", name).First(&item).Error
+	return &item, err
+}
+
+func (r *EquipmentRepository) FindByCode(code string) (*models.Equipment, error) {
+	var item models.Equipment
+	err := r.DB.Where("equipment_code = ?", code).First(&item).Error
+	return &item, err
+}
+
+func (r *EquipmentRepository) FindByNameExceptID(name string, id uint) (*models.Equipment, error) {
+	var item models.Equipment
+	err := r.DB.Where("equipment_name = ? AND id <> ?", name, id).First(&item).Error
+	return &item, err
+}
+
+func (r *EquipmentRepository) FindByCodeExceptID(code string, id uint) (*models.Equipment, error) {
+	var item models.Equipment
+	err := r.DB.Where("equipment_code = ? AND id <> ?", code, id).First(&item).Error
+	return &item, err
+}
+
 func (r *EquipmentRepository) Create(item *models.Equipment) error {
 	return r.DB.Create(item).Error
 }

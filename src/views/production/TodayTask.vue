@@ -1,4 +1,4 @@
-﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -54,65 +54,58 @@
         <span class="hint-text">只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
       </div>
 
-      <div v-for="group in processGroups" :key="group" class="group-section">
-        <div class="group-header" @click="toggleGroup(group)">
-          <el-icon class="toggle-icon" :class="{ 'is-collapsed': collapsedGroups.includes(group) }">
+      <!-- 任务列表 -->
+      <div v-for="orderNo in orderGroups" :key="orderNo" class="group-section">
+        <div class="group-header" @click="toggleGroup(orderNo)">
+          <el-icon class="toggle-icon" :class="{ 'is-collapsed': collapsedGroups.includes(orderNo) }">
             <CaretBottom />
           </el-icon>
-          <span class="group-name">{{ group }}</span>
-          <el-tag v-if="(groupedData[group] || []).length > 0" size="small" type="success" style="margin-left: 10px">
-            {{ (groupedData[group] || []).length }} 条任务
+          <span class="group-name">订单：{{ orderNo }}</span>
+          <span class="product-info ml-20" v-if="groupedData[orderNo]?.[0]">
+            产品：{{ groupedData[orderNo][0].productName }} ({{ groupedData[orderNo][0].productSpec }})
+          </span>
+          <el-tag v-if="(groupedData[orderNo] || []).length > 0" size="small" type="success" style="margin-left: auto">
+            {{ (groupedData[orderNo] || []).length }} 道工序
           </el-tag>
         </div>
 
         <el-collapse-transition>
-          <div v-show="!collapsedGroups.includes(group)">
+          <div v-show="!collapsedGroups.includes(orderNo)">
             <el-table
-              :data="groupedData[group] || []"
+              :data="groupedData[orderNo] || []"
               border
               stripe
               style="width: 100%"
               class="dispatch-table"
               :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }"
-              :row-class-name="tableRowClassName"
             >
-              <template #empty>
-                <div class="empty-text">暂无数据</div>
-              </template>
-
-              <el-table-column prop="productionOrderNo" label="生产订单" min-width="150" />
               <el-table-column prop="processName" label="工序" min-width="120" />
-              <el-table-column prop="productName" label="产品名称" min-width="150" show-overflow-tooltip />
-              <el-table-column prop="productSpec" label="规格" min-width="160" show-overflow-tooltip />
-              <el-table-column prop="plannedShift" label="班次" width="110">
-                <template #default="scope">
-                  <span>{{ scope.row.plannedShift || '未指定' }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column prop="machineName" label="机台" width="130">
+              <el-table-column prop="plannedShift" label="计划班次" width="110" />
+              <el-table-column prop="machineName" label="计划机台" width="130">
                 <template #default="scope">
                   <span>{{ resolveMachineName(scope.row.machineName) }}</span>
                 </template>
               </el-table-column>
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
-              <el-table-column prop="completedQuantity" label="已完成" width="100" />
-              <el-table-column prop="remainingQuantity" label="剩余" width="100" />
-              <el-table-column prop="paramSummary" label="参数摘要" min-width="220" show-overflow-tooltip />
-              <el-table-column label="操作" width="160" fixed="right">
+              <el-table-column prop="remainingQuantity" label="待派工数量" width="120" />
+              <el-table-column label="操作" width="180" fixed="right">
                 <template #default="scope">
                   <div class="table-actions">
                     <el-button
                       v-if="scope.row.dispatchStatus !== 'done'"
                       type="primary"
-                      link
+                      size="small"
                       @click="openConfirm(scope.row)"
                     >
                       派工
                     </el-button>
+                    <el-tag v-else type="success">已派工</el-tag>
+
                     <el-button
                       v-if="scope.row.dispatchStatus === 'pending'"
                       type="warning"
+                      size="small"
                       link
                       @click="handleToPendingMaterial(scope.row)"
                     >
@@ -121,13 +114,12 @@
                     <el-button
                       v-if="scope.row.dispatchStatus === 'material_missing'"
                       type="success"
+                      size="small"
                       link
                       @click="handleMaterialArrived(scope.row)"
                     >
                       物料已齐
                     </el-button>
-                    <el-tag v-else-if="scope.row.dispatchStatus === 'done'" type="success" size="small">已派工</el-tag>
-                    <el-tag v-else-if="scope.row.dispatchStatus === 'material_missing'" type="danger" size="small">待料中</el-tag>
                   </div>
                 </template>
               </el-table-column>
@@ -136,7 +128,7 @@
         </el-collapse-transition>
       </div>
 
-      <div v-if="processGroups.length === 0" class="empty-state">
+      <div v-if="orderGroups.length === 0" class="empty-state">
         <el-empty description="暂无符合条件的任务" />
       </div>
     </el-card>
@@ -227,15 +219,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
-import { processTaskDispatch, processTaskList, processTaskStatusUpdate } from '@/api/processTask'
-import { processCatalogList } from '@/api/processCatalog'
-import { processRouteList } from '@/api/processRoute'
+import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch } from '@/api/processTask'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -270,16 +260,17 @@ type ProductionOrderMeta = {
 }
 
 const route = useRoute()
+const router = useRouter()
 const selectedDate = ref<string>(String(route.query.date || dayjs().format('YYYY-MM-DD')))
 const selectedDateDisplay = computed(() => dayjs(selectedDate.value).format('YYYY/MM/DD'))
 const activeTab = ref('pending')
-const totalTasks = computed(() => processGroups.value.reduce((sum, group) => sum + (groupedData[group]?.length || 0), 0))
+const totalTasks = computed(() => orderGroups.value.reduce((sum, orderNo) => sum + (groupedData[orderNo]?.length || 0), 0))
 
 // 统计各状态任务数
 const pendingCount = ref(0)
 const materialMissingCount = ref(0)
 
-const processGroups = ref<string[]>([])
+const orderGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
 const collapsedGroups = ref<string[]>([])
 const machineOptions = ref<EquipmentOption[]>([])
@@ -379,31 +370,6 @@ async function loadOrderMetaMap() {
     }
   } catch (_) {}
   return orderMetaMap
-}
-
-async function loadKnownGroups() {
-  const groupSet = new Set<string>()
-  try {
-    const catalogRes = await processCatalogList()
-    if (catalogRes.code === 200 && Array.isArray(catalogRes.data)) {
-      const routePromises = catalogRes.data.map((item: any) => processRouteList(item.process_code))
-      const routeResults = await Promise.all(routePromises)
-      routeResults.forEach((res: any) => {
-        if (res.code === 200 && Array.isArray(res.data)) {
-          res.data.forEach((route: any) => {
-            if (route.step_group) {
-              groupSet.add(route.step_group)
-            } else if (route.step_name) {
-              groupSet.add(route.step_name)
-            }
-          })
-        }
-      })
-    }
-  } catch (error) {
-    console.error('加载工艺分组失败', error)
-  }
-  return Array.from(groupSet).sort()
 }
 
 async function genDispatchNo() {
@@ -512,9 +478,12 @@ async function handleConfirm() {
       operator: confirmForm.operator
     })
     if (res.code === 200) {
-      ElMessage.success('派工成功')
+      ElMessage.success('派工成功，正在跳转打印页面...')
       confirmVisible.value = false
-      await loadData()
+      router.push({
+        name: 'DispatchPrint',
+        query: { dispatchNo: confirmForm.dispatchNo }
+      })
     } else {
       ElMessage.error(res.message || '派工失败')
     }
@@ -526,12 +495,15 @@ async function handleConfirm() {
 }
 
 async function loadData() {
-  const [orderMetaMap, knownGroups] = await Promise.all([loadOrderMetaMap(), loadKnownGroups()])
+  const [orderMetaMap] = await Promise.all([loadOrderMetaMap()])
   let rows: TodayRow[] = []
   const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
 
   try {
-    const res = await processTaskList({ date: selectedDateText })
+    const res = await tasksAwaitingDispatch({
+      date: selectedDateText,
+      status: activeTab.value
+    })
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
         const meta = orderMetaMap.get(task.production_order_no)
@@ -555,7 +527,32 @@ async function loadData() {
       })
     }
   } catch (_) {
-    rows = []
+    const res = await processTaskList({
+      date: selectedDateText,
+      status: activeTab.value
+    })
+    if (res.code === 200) {
+      rows = (res.data || []).map((task: any) => {
+        const meta = orderMetaMap.get(task.production_order_no)
+        const planQty = task.plan_quantity || 0
+        const completedQty = meta?.completedQuantity || 0
+        return {
+          taskId: task.task_id,
+          productionOrderNo: task.production_order_no,
+          productName: meta?.productName || '',
+          productSpec: meta?.productSpec || '',
+          processName: task.step_name,
+          processGroup: task.step_group || task.step_name || '未分组',
+          planQuantity: planQty,
+          completedQuantity: completedQty,
+          remainingQuantity: Math.max(planQty - completedQty, 0),
+          paramSummary: summarizeParams(task.process_params),
+          plannedShift: task.shift || '',
+          machineName: task.machine_name || '',
+          dispatchStatus: task.dispatch_status || 'pending'
+        }
+      })
+    }
   }
 
   const allRows = rows
@@ -564,24 +561,21 @@ async function loadData() {
   pendingCount.value = allRows.filter(r => r.dispatchStatus === 'pending').length
   materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
 
-  const byGroup: Record<string, TodayRow[]> = {}
-  knownGroups.forEach(group => {
-    byGroup[group] = []
-  })
+  const byOrder: Record<string, TodayRow[]> = {}
   rows.forEach(row => {
-    const key = row.processGroup || row.processName || '未分组'
-    if (!byGroup[key]) {
-      byGroup[key] = []
+    const key = row.productionOrderNo
+    if (!byOrder[key]) {
+      byOrder[key] = []
     }
-    byGroup[key].push(row)
+    byOrder[key].push(row)
   })
 
   Object.keys(groupedData).forEach(key => {
     delete groupedData[key]
   })
-  processGroups.value = Object.keys(byGroup).sort()
-  processGroups.value.forEach(group => {
-    groupedData[group] = byGroup[group] || []
+  orderGroups.value = Object.keys(byOrder).sort()
+  orderGroups.value.forEach(orderNo => {
+    groupedData[orderNo] = byOrder[orderNo] || []
   })
 }
 

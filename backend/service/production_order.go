@@ -36,25 +36,25 @@ func NewProductionOrderService(
 }
 
 type CreateProductionOrderInput struct {
-	OrderNo         string                       `json:"order_no" binding:"required"`
-	ProductionNo    string                       `json:"production_no" binding:"required"`
-	CustomerID      int                          `json:"customer_id"`
-	CustomerName    string                       `json:"customer_name"`
-	CustomerOrderNo string                       `json:"customer_order_no"`
-	CustomerMaterialNo string                    `json:"customer_material_no"`
-	ProductID       int                          `json:"product_id"`
-	ProductName     string                       `json:"product_name" binding:"required"`
-	Specification   string                       `json:"specification"`
-	QualityRequirement string                    `json:"quality_requirement"`
-	Quantity        int                          `json:"quantity" binding:"required,min=1"`
-	Price           float64                      `json:"price"`
-	YieldRate       float64                      `json:"yield_rate"`
-	StartDate       time.Time                    `json:"start_date"`
-	DeliveryDate    time.Time                    `json:"delivery_date" binding:"required"`
-	BatchDates      []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType     string                       `json:"product_type" binding:"required"`
-	ProcessID       int                          `json:"process_id"`
-	Remark          string                       `json:"remark"`
+	OrderNo            string                       `json:"order_no" binding:"required"`
+	ProductionNo       string                       `json:"production_no" binding:"required"`
+	CustomerID         int                          `json:"customer_id"`
+	CustomerName       string                       `json:"customer_name"`
+	CustomerOrderNo    string                       `json:"customer_order_no"`
+	CustomerMaterialNo string                       `json:"customer_material_no"`
+	ProductID          int                          `json:"product_id"`
+	ProductName        string                       `json:"product_name" binding:"required"`
+	Specification      string                       `json:"specification"`
+	QualityRequirement string                       `json:"quality_requirement"`
+	Quantity           int                          `json:"quantity" binding:"required,min=1"`
+	Price              float64                      `json:"price"`
+	YieldRate          float64                      `json:"yield_rate"`
+	StartDate          time.Time                    `json:"start_date"`
+	DeliveryDate       time.Time                    `json:"delivery_date" binding:"required"`
+	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType        string                       `json:"product_type" binding:"required"`
+	ProcessID          int                          `json:"process_id"`
+	Remark             string                       `json:"remark"`
 }
 
 type CreateProductionBatchInput struct {
@@ -64,25 +64,25 @@ type CreateProductionBatchInput struct {
 }
 
 type UpdateProductionOrderInput struct {
-	OrderNo         string                       `json:"order_no"`
-	ProductionNo    string                       `json:"production_no"`
-	CustomerID      int                          `json:"customer_id"`
-	CustomerName    string                       `json:"customer_name"`
-	CustomerOrderNo string                       `json:"customer_order_no"`
-	CustomerMaterialNo string                    `json:"customer_material_no"`
-	ProductID       int                          `json:"product_id"`
-	ProductName     string                       `json:"product_name"`
-	Specification   string                       `json:"specification"`
-	QualityRequirement string                    `json:"quality_requirement"`
-	Quantity        int                          `json:"quantity"`
-	Price           float64                      `json:"price"`
-	YieldRate       float64                      `json:"yield_rate"`
-	StartDate       time.Time                    `json:"start_date"`
-	DeliveryDate    time.Time                    `json:"delivery_date"`
-	BatchDates      []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType     string                       `json:"product_type"`
-	ProcessID       int                          `json:"process_id"`
-	Remark          string                       `json:"remark"`
+	OrderNo            string                       `json:"order_no"`
+	ProductionNo       string                       `json:"production_no"`
+	CustomerID         int                          `json:"customer_id"`
+	CustomerName       string                       `json:"customer_name"`
+	CustomerOrderNo    string                       `json:"customer_order_no"`
+	CustomerMaterialNo string                       `json:"customer_material_no"`
+	ProductID          int                          `json:"product_id"`
+	ProductName        string                       `json:"product_name"`
+	Specification      string                       `json:"specification"`
+	QualityRequirement string                       `json:"quality_requirement"`
+	Quantity           int                          `json:"quantity"`
+	Price              float64                      `json:"price"`
+	YieldRate          float64                      `json:"yield_rate"`
+	StartDate          time.Time                    `json:"start_date"`
+	DeliveryDate       time.Time                    `json:"delivery_date"`
+	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType        string                       `json:"product_type"`
+	ProcessID          int                          `json:"process_id"`
+	Remark             string                       `json:"remark"`
 }
 
 type OrderListQuery struct {
@@ -118,8 +118,9 @@ type PendingShipmentItem struct {
 }
 
 type PendingShipmentResult struct {
-	OverdueList []PendingShipmentItem `json:"overdueList"`
-	TodayList   []PendingShipmentItem `json:"todayList"`
+	OverdueList      []PendingShipmentItem `json:"overdueList"`
+	TodayList        []PendingShipmentItem `json:"todayList"`
+	TodayShippedList []PendingShipmentItem `json:"todayShippedList"`
 }
 
 type ProductionDashboardQuery struct {
@@ -226,30 +227,30 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 	processID := s.resolveProcessCatalogID(input.ProcessID, product)
 
 	order := &models.ProductionOrder{
-		OrderNo:           input.OrderNo,
-		ProductionNo:      input.ProductionNo,
-		EntryTime:         time.Now(),
-		StartDate:         optionalTime(input.StartDate),
-		CustomerID:        customer.CustomerID,
-		CustomerName:      customer.CustomerName,
-		CustomerOrderNo:   strings.TrimSpace(input.CustomerOrderNo),
+		OrderNo:            input.OrderNo,
+		ProductionNo:       input.ProductionNo,
+		EntryTime:          time.Now(),
+		StartDate:          optionalTime(input.StartDate),
+		CustomerID:         customer.CustomerID,
+		CustomerName:       customer.CustomerName,
+		CustomerOrderNo:    strings.TrimSpace(input.CustomerOrderNo),
 		CustomerMaterialNo: strings.TrimSpace(input.CustomerMaterialNo),
-		Customer:          customer,
-		ProductID:         product.ProductID,
-		Product:           product,
-		ProductName:       productName,
-		Specification:     specification,
+		Customer:           customer,
+		ProductID:          product.ProductID,
+		Product:            product,
+		ProductName:        productName,
+		Specification:      specification,
 		QualityRequirement: strings.TrimSpace(input.QualityRequirement),
-		Quantity:          input.Quantity,
-		Price:             input.Price,
-		YieldRate:         input.YieldRate,
-		DeliveryDate:      input.DeliveryDate,
-		ProductType:       productType,
-		ProcessID:         processID,
-		OrderStatus:       "pending",
-		CompletedQuantity: 0,
-		Remark:            input.Remark,
-		BatchDates:        make([]models.ProductionBatch, 0, len(input.BatchDates)),
+		Quantity:           input.Quantity,
+		Price:              input.Price,
+		YieldRate:          input.YieldRate,
+		DeliveryDate:       input.DeliveryDate,
+		ProductType:        productType,
+		ProcessID:          processID,
+		OrderStatus:        "pending",
+		CompletedQuantity:  0,
+		Remark:             input.Remark,
+		BatchDates:         make([]models.ProductionBatch, 0, len(input.BatchDates)),
 	}
 
 	for _, batch := range input.BatchDates {
@@ -494,8 +495,9 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 	}
 
 	result := &PendingShipmentResult{
-		OverdueList: make([]PendingShipmentItem, 0),
-		TodayList:   make([]PendingShipmentItem, 0),
+		OverdueList:      make([]PendingShipmentItem, 0),
+		TodayList:        make([]PendingShipmentItem, 0),
+		TodayShippedList: make([]PendingShipmentItem, 0),
 	}
 
 	for _, order := range orders {
@@ -525,12 +527,14 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 			Quantity:             order.Quantity,
 		}
 
-		// 今日交货明细：只看交货日期是选定日期的订单
 		if isSameDay(order.DeliveryDate, baseDate) {
-			result.TodayList = append(result.TodayList, item)
+			if order.OrderStatus == "shipped" {
+				result.TodayShippedList = append(result.TodayShippedList, item)
+			} else {
+				result.TodayList = append(result.TodayList, item)
+			}
 		}
 
-		// 待发货明细：显示所有未发货的订单（包括延期和未来的）
 		if order.OrderStatus != "shipped" {
 			result.OverdueList = append(result.OverdueList, item)
 		}
@@ -844,7 +848,6 @@ func endOfDay(t time.Time) time.Time {
 func isSameDay(a, b time.Time) bool {
 	return a.Year() == b.Year() && a.Month() == b.Month() && a.Day() == b.Day()
 }
-
 
 func buildProcessFilter(process, processTypes string) map[string]struct{} {
 	filter := make(map[string]struct{})

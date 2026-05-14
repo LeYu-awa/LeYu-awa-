@@ -207,7 +207,7 @@ const menuColorClassMap: Record<string, string> = {
   '采购管理': 'color-purchase',
   '生产管理': 'color-production',
   '质量检验': 'color-inspection',
-  '库存管理': 'color-stock',
+  '产品出入库管理': 'color-stock',
   '材料管理': 'color-material',
   '基础信息': 'color-basic',
   '综合查询': 'color-query',

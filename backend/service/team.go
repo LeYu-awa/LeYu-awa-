@@ -28,11 +28,11 @@ func (s *TeamService) GetAllTeams() ([]models.Team, error) {
 func (s *TeamService) CreateTeam(input CreateTeamInput) (*models.Team, error) {
 	name := strings.TrimSpace(input.TeamName)
 	if name == "" {
-		return nil, errors.New("team_name is required")
+		return nil, errors.New("班组名称不能为空")
 	}
 	_, err := s.repo.FindByName(name)
 	if err == nil {
-		return nil, errors.New("team already exists")
+		return nil, errors.New("班组名称已存在，请更换后再保存")
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err

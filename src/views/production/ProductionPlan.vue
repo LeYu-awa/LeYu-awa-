@@ -10,9 +10,13 @@
           </div>
         </div>
         <div class="header-right">
-          <el-button type="primary" @click="handleSave">
+          <el-button @click="handleSave">
             <el-icon><Check /></el-icon>
-            保存排程
+            保存草稿
+          </el-button>
+          <el-button type="primary" style="margin-left: 10px" @click="handleConfirmSchedule">
+            <el-icon><Promotion /></el-icon>
+            确认排产
           </el-button>
           <el-button type="success" style="margin-left: 10px" @click="generateTodayTasks">
             生成今日任务
@@ -38,108 +42,79 @@
           style="margin-bottom: 20px"
         />
 
-        <el-form :model="orderForm" label-width="120px" class="order-form">
+        <el-form :model="orderForm" label-width="100px" class="order-form">
           <el-row :gutter="20">
-            <el-col :span="8">
-              <el-form-item label="生产订单号">
+            <el-col :span="6">
+              <el-form-item label="生产单号">
                 <QuickCreateSelect
                   v-model="orderForm.productionOrderNo"
                   :options="orderSelectOptions"
-                  placeholder="选择或输入生产订单号"
-                  add-dialog-title="新增生产订单号"
-                  add-dialog-message="请输入生产订单号"
+                  placeholder="生产订单号"
                   @change="handleOrderChange"
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="客户名称">
                 <el-input v-model="orderForm.customerName" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="采购单号">
+            <el-col :span="6">
+              <el-form-item label="订单号">
                 <el-input v-model="orderForm.purchaseOrderNo" readonly />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="订单日期">
+                <el-input v-model="orderForm.orderDate" readonly />
               </el-form-item>
             </el-col>
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="产品名称">
                 <el-input v-model="orderForm.productName" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="产品规格">
+            <el-col :span="6">
+              <el-form-item label="产品类型">
+                <el-tag>{{ getProductTypeName(orderForm.productType) }}</el-tag>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="规格">
                 <el-input v-model="orderForm.productSpec" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="客户物料号">
-                <el-input v-model="orderForm.customerMaterialNo" readonly />
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row :gutter="20">
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="品质要求">
                 <el-input v-model="orderForm.qualityRequirement" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="5">
-              <el-form-item label="开始日期">
-                <el-date-picker v-model="orderForm.startDate" type="date" placeholder="选择开始日期" style="width: 100%" readonly disabled />
-              </el-form-item>
-            </el-col>
-            <el-col :span="5">
-              <el-form-item label="交期">
-                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择交期" style="width: 100%" readonly disabled />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="工艺编码">
-                <el-input v-model="orderForm.processCode" readonly placeholder="未绑定工艺" />
-              </el-form-item>
-            </el-col>
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="6">
-              <el-form-item label="订单数量">
-                <el-input v-model.number="orderForm.orderQuantity" type="number" readonly />
+            <el-col :span="5">
+              <el-form-item label="订单数">
+                <el-input v-model.number="orderForm.orderQuantity" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
-              <el-form-item label="良率(%)">
-                <el-input v-model.number="orderForm.yieldRate" type="number" readonly />
+            <el-col :span="5">
+              <el-form-item label="预计良率">
+                <el-input v-model.number="orderForm.yieldRate" type="number" @input="calculatePlanInput">
+                  <template #append>%</template>
+                </el-input>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
-              <el-form-item label="单价">
-                <el-input v-model="orderForm.price" readonly />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="计划投入数">
+            <el-col :span="5">
+              <el-form-item label="预计投入数">
                 <el-input v-model="orderForm.planInputQuantity" readonly />
               </el-form-item>
             </el-col>
-          </el-row>
-
-          <el-row :gutter="20">
             <el-col :span="6">
-              <el-form-item label="计划数量">
+              <el-form-item label="计划数">
                 <el-input-number v-model="orderForm.planQuantity" :min="0" style="width: 100%" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="已排/待排">
-                <div style="display: flex; gap: 10px">
-                  <el-input v-model="orderForm.scheduledQuantity" placeholder="已排" readonly />
-                  <el-input v-model="orderForm.pendingQuantity" placeholder="待排" readonly />
-                </div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -433,7 +408,7 @@
 </style>
 
 <script setup lang="ts">
-import { Check, InfoFilled, Minus, Plus, Calendar, Document } from '@element-plus/icons-vue'
+import { Check, InfoFilled, Minus, Plus, Calendar, Document, Promotion } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -449,7 +424,7 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
-import { productionOrderList } from '@/api/production'
+import { productionOrderList, productionOrderUpdate } from '@/api/production'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -537,10 +512,12 @@ const orderForm = reactive({
   customerMaterialNo: '',
   productName: '',
   productSpec: '',
+  productType: '',
   qualityRequirement: '',
   orderQuantity: 0,
   price: '',
   startDate: '',
+  orderDate: '',
   deliveryDate: '',
   processCode: '',
   yieldRate: 85,
@@ -812,6 +789,15 @@ function resolveMachineDisplay(machineValue: string) {
   return resolveEquipmentText(machineValue, equipmentLookup.value)
 }
 
+function getProductTypeName(type: string) {
+  const map: Record<string, string> = {
+    'double_polished': '双抛片',
+    'single_polished': '单抛片',
+    'rough': '毛坯片'
+  }
+  return map[type] || type
+}
+
 async function loadEquipmentCatalog() {
   try {
     const res = await getEquipmentList()
@@ -832,10 +818,12 @@ function fillOrderForm(order: any) {
   orderForm.customerMaterialNo = order?.customer_material_no || order?.customerMaterialNo || ''
   orderForm.productName = order?.product_name || ''
   orderForm.productSpec = order?.specification || ''
+  orderForm.productType = order?.product_type || ''
   orderForm.qualityRequirement = order?.quality_requirement || order?.qualityRequirement || ''
   orderForm.orderQuantity = order?.quantity || 0
   orderForm.price = order?.price != null ? String(order.price) : ''
   orderForm.startDate = order?.start_date ? String(order.start_date).slice(0, 10) : ''
+  orderForm.orderDate = order?.entry_time ? String(order.entry_time).slice(0, 10) : (order?.CreatedAt ? String(order.CreatedAt).slice(0, 10) : '')
   orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
   orderForm.processCode =
     order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
@@ -1428,31 +1416,30 @@ async function prepareSchedulePayload() {
 async function handleSave() {
   const hasDraftChanges = Object.keys(draftAssignments).length > 0
   if (!hasDraftChanges && !machineDirty.value) {
-    ElMessage.warning('没有需要保存的修改。')
-    return
+    return true
   }
 
   try {
     if (!validatePlanContext(true)) {
-      return
+      return false
     }
 
     const machineSaved = await saveMachineAllocationsIfNeeded()
     if (!machineSaved) {
-      return
+      return false
     }
 
     if (hasDraftChanges) {
       const prepared = await prepareSchedulePayload()
       if (!prepared.ok) {
         ElMessage.warning(prepared.message)
-        return
+        return false
       }
       const payload = prepared.payload
       const res = await scheduleSave(payload as any)
       if (res.code !== 200) {
         ElMessage.error(res.message || '保存失败')
-        return
+        return false
       }
     }
 
@@ -1462,8 +1449,44 @@ async function handleSave() {
     rebuildPlanTable()
     clearDraftAssignments()
     ElMessage.success('保存成功')
+    return true
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
+    return false
+  }
+}
+
+async function handleConfirmSchedule() {
+  if (!orderForm.productionOrderNo) {
+    ElMessage.warning('请先选择生产订单')
+    return
+  }
+
+  const saved = await handleSave()
+  if (!saved) return
+
+  try {
+    const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
+    const orderId = target?.raw?.order_id || target?.raw?.id
+    if (!orderId) {
+      ElMessage.error('无法找到订单ID，请刷新重试')
+      return
+    }
+
+    const res = await productionOrderUpdate(orderId, {
+      order_status: 'in_production',
+      yield_rate: orderForm.yieldRate,
+      quantity: orderForm.planQuantity
+    })
+
+    if (res.code === 200) {
+      ElMessage.success('排产成功，订单已转入生产中')
+      router.push({ name: 'TodayTask' })
+    } else {
+      ElMessage.error(res.message || '更新订单状态失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '确认排产报错')
   }
 }
 

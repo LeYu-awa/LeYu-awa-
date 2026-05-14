@@ -207,8 +207,15 @@
           </el-table-column>
         </template>
         <!-- 操作鍒?-->
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column label="操作" width="180" fixed="right">
           <template #default="scope">
+            <el-button 
+              type="primary" 
+              size="small" 
+              :icon="Calendar" 
+              plain
+              @click="handleSchedule(scope.row)"
+            >排产</el-button>
             <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id)">
               <template #reference>
                 <el-button type="danger" size="small" :icon="Delete" plain>删除</el-button>
@@ -289,7 +296,7 @@
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
-import { Delete, Search, Printer, Setting, Plus, QuestionFilled } from '@element-plus/icons-vue'
+import { Delete, Search, Printer, Setting, Plus, QuestionFilled, Calendar } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productionOrderCreate, productionOrderList, productionOrderDelete } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
@@ -349,7 +356,7 @@ const customerSelectOptions = computed(() => {
 const productOptions = ref<any[]>([])
 const productSelectOptions = computed(() => {
   return productOptions.value.map((item: any) => ({
-    label: `${item.product_name}${item.specification ? ` / ${item.specification}` : ''}`,
+    label: item.product_name,
     value: item.product_name
   }))
 })
@@ -709,6 +716,17 @@ const getStatusType = (status: string) => {
 const handleQuery = () => {
   currentPage.value = 1
   fetchList()
+}
+
+const handleSchedule = (row: any) => {
+  if (!row.orderNo) {
+    ElMessage.warning('订单号缺失，无法排产')
+    return
+  }
+  router.push({
+    name: 'ProductionPlan',
+    query: { orderNo: row.orderNo }
+  })
 }
 
 const handleQueryDialog = () => {
