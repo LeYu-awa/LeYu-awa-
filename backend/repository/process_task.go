@@ -289,10 +289,6 @@ func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time
 
 	clone := src
 	clone.TaskID = 0
-	clone.DispatchNo = ""
-	clone.DispatchShift = ""
-	clone.OperatorName = ""
-	clone.DispatchTime = nil
 
 	if planQty > 0 {
 		clone.TargetQuantity = planQty

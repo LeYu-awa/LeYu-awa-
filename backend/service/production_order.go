@@ -849,7 +849,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 				continue
 			}
 
-			inputQty := task.PlanQuantity
+			inputQty := task.TargetQuantity
 			qualifiedQty := 0
 			passRate := "0.0%"
 			inspector := ""
@@ -858,7 +858,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 				if inputQty > 0 {
 					passRate = "100.0%"
 				}
-				inspector = task.OperatorName
+				// inspector can be aggregated from DispatchRecords if needed
 			}
 
 			result.ProdData = append(result.ProdData, ProductionQueryItem{
@@ -1118,9 +1118,9 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 		}
 
 		if taskDate < today {
-			groups[key].Delayed += t.PlanQuantity
+			groups[key].Delayed += t.TargetQuantity
 		} else if inRange {
-			groups[key].Dates[taskDate] += t.PlanQuantity
+			groups[key].Dates[taskDate] += t.TargetQuantity
 		}
 	}
 

@@ -89,21 +89,21 @@ func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*Inspection
 
 	// 2) Otherwise, try to resolve from dispatch task + production order.
 	if s.taskRepo != nil {
-		if task, err := s.taskRepo.FindByDispatchNo(dispatchNo); err == nil {
+		if task, err := s.taskRepo.FindByDispatchNo(dispatchNo); err == nil && task.ProcessTask != nil {
 			vo := InspectionEntryVO{
 				DispatchNo:       task.DispatchNo,
-				OrderNo:          task.ProductionOrderNo,
-				DispatchQuantity: task.PlanQuantity,
-				ProcessName:      task.StepName,
-				StepName:         task.StepName,
+				OrderNo:          task.ProcessTask.ProductionOrderNo,
+				DispatchQuantity: task.DispatchQuantity,
+				ProcessName:      task.ProcessTask.StepName,
+				StepName:         task.ProcessTask.StepName,
 				OperatorName:     task.OperatorName,
 				Operator:         task.OperatorName,
-				DispatchDate:     task.TaskDate.Format("2006-01-02"),
-				ProcessParams:    task.ProcessParams,
+				DispatchDate:     task.ProcessTask.TaskDate.Format("2006-01-02"),
+				ProcessParams:    task.ProcessTask.ProcessParams,
 			}
 
-			if s.orderRepo != nil && strings.TrimSpace(task.ProductionOrderNo) != "" {
-				if order, err := s.orderRepo.FindByProductionNo(task.ProductionOrderNo); err == nil {
+			if s.orderRepo != nil && strings.TrimSpace(task.ProcessTask.ProductionOrderNo) != "" {
+				if order, err := s.orderRepo.FindByProductionNo(task.ProcessTask.ProductionOrderNo); err == nil {
 					vo.ProductName = order.ProductName
 					vo.Specification = order.Specification
 				}
@@ -405,15 +405,20 @@ func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
 	}
 }
 
-func applyDispatchDefaultsWithTask(input *InspectionEntryInput, task *models.ProcessTask, orderRepo *repository.ProductionOrderRepository) error {
+func applyDispatchDefaultsWithTask(input *InspectionEntryInput, record *models.DispatchRecord, orderRepo *repository.ProductionOrderRepository) error {
+	task := record.ProcessTask
+	if task == nil {
+		task = &models.ProcessTask{}
+	}
+
 	if strings.TrimSpace(input.OrderNo) == "" {
 		input.OrderNo = task.ProductionOrderNo
 	}
 	if input.DispatchQuantity == 0 {
-		input.DispatchQuantity = task.PlanQuantity
+		input.DispatchQuantity = record.DispatchQuantity
 	}
 	if strings.TrimSpace(input.OperatorName) == "" {
-		input.OperatorName = task.OperatorName
+		input.OperatorName = record.OperatorName
 	}
 	if strings.TrimSpace(input.ProcessParams) == "" {
 		input.ProcessParams = task.ProcessParams
@@ -435,15 +440,20 @@ func applyDispatchDefaultsWithTask(input *InspectionEntryInput, task *models.Pro
 	return nil
 }
 
-func applyDispatchDefaultsToExistingWithTask(item *models.InspectionEntry, input InspectionEntryInput, task *models.ProcessTask, orderRepo *repository.ProductionOrderRepository) error {
+func applyDispatchDefaultsToExistingWithTask(item *models.InspectionEntry, input InspectionEntryInput, record *models.DispatchRecord, orderRepo *repository.ProductionOrderRepository) error {
+	task := record.ProcessTask
+	if task == nil {
+		task = &models.ProcessTask{}
+	}
+
 	if strings.TrimSpace(item.OrderNo) == "" && strings.TrimSpace(input.OrderNo) == "" {
 		item.OrderNo = task.ProductionOrderNo
 	}
 	if item.DispatchQuantity == 0 && input.DispatchQuantity == 0 {
-		item.DispatchQuantity = task.PlanQuantity
+		item.DispatchQuantity = record.DispatchQuantity
 	}
 	if strings.TrimSpace(item.OperatorName) == "" && strings.TrimSpace(input.OperatorName) == "" {
-		item.OperatorName = task.OperatorName
+		item.OperatorName = record.OperatorName
 	}
 	if strings.TrimSpace(item.ProcessParams) == "" && strings.TrimSpace(input.ProcessParams) == "" {
 		item.ProcessParams = task.ProcessParams

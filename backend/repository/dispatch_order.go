@@ -23,17 +23,18 @@ type DispatchOrderQuery struct {
 	Offset      int
 }
 
-func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]models.ProcessTask, int64, error) {
-	var tasks []models.ProcessTask
+func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]models.DispatchRecord, int64, error) {
+	var records []models.DispatchRecord
 	var total int64
 
-	tx := r.DB.Model(&models.ProcessTask{}).Where("dispatch_status = ?", "done")
+	tx := r.DB.Model(&models.DispatchRecord{}).Preload("ProcessTask")
 
 	if q.DispatchNo != "" {
 		tx = tx.Where("dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
 	}
 	if q.PrintStatus != "" {
-		tx = tx.Where("print_status = ?", q.PrintStatus)
+		tx = tx.Joins("JOIN process_tasks pt ON pt.task_id = dispatch_records.task_id").
+			Where("pt.print_status = ?", q.PrintStatus)
 	}
 
 	err := tx.Count(&total).Error
@@ -41,8 +42,8 @@ func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]mo
 		return nil, 0, err
 	}
 
-	err = tx.Order("dispatch_time desc").Offset(q.Offset).Limit(q.Limit).Find(&tasks).Error
-	return tasks, total, err
+	err = tx.Order("dispatch_time desc").Offset(q.Offset).Limit(q.Limit).Find(&records).Error
+	return records, total, err
 }
 
 func (r *DispatchOrderRepository) GetTaskByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {
@@ -51,22 +52,23 @@ func (r *DispatchOrderRepository) GetTaskByDispatchNo(dispatchNo string) (*model
 	return &record, err
 }
 
-func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]models.ProcessTask, int64, error) {
-	var tasks []models.ProcessTask
+func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]models.DispatchRecord, int64, error) {
+	var records []models.DispatchRecord
 	var total int64
 
-	tx := r.DB.Model(&models.ProcessTask{}).Where("dispatch_status = ?", "done")
+	tx := r.DB.Model(&models.DispatchRecord{}).Preload("ProcessTask").
+		Joins("JOIN process_tasks pt ON pt.task_id = dispatch_records.task_id")
 
 	if q.DispatchNo != "" {
-		tx = tx.Where("dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
+		tx = tx.Where("dispatch_records.dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
 	}
 	if q.Status != "" {
 		if q.Status == "pending" {
-			tx = tx.Where("inbound_status IN (?, ?)", "none", "partial")
+			tx = tx.Where("pt.inbound_status IN (?, ?)", "none", "partial")
 		} else if q.Status == "completed" {
-			tx = tx.Where("inbound_status = ?", "completed")
+			tx = tx.Where("pt.inbound_status = ?", "completed")
 		} else {
-			tx = tx.Where("inbound_status = ?", q.Status)
+			tx = tx.Where("pt.inbound_status = ?", q.Status)
 		}
 	}
 
@@ -75,8 +77,8 @@ func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]
 		return nil, 0, err
 	}
 
-	err = tx.Order("dispatch_time desc").Offset(q.Offset).Limit(q.Limit).Find(&tasks).Error
-	return tasks, total, err
+	err = tx.Order("dispatch_records.dispatch_time desc").Offset(q.Offset).Limit(q.Limit).Find(&records).Error
+	return records, total, err
 }
 
 func (r *DispatchOrderRepository) MarkPrinted(id int) error {

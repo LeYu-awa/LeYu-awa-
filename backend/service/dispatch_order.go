@@ -37,22 +37,26 @@ type DispatchOrderDTO struct {
 	InboundQty        int    `json:"inbound_qty"`
 }
 
-func (s *DispatchOrderService) buildDTO(tasks []models.ProcessTask) ([]DispatchOrderDTO, error) {
-	if len(tasks) == 0 {
+func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
+	if len(records) == 0 {
 		return []DispatchOrderDTO{}, nil
 	}
 
 	var dtos []DispatchOrderDTO
-	for _, t := range tasks {
+	for _, r := range records {
+		t := r.ProcessTask
+		if t == nil {
+			t = &models.ProcessTask{}
+		}
 		dto := DispatchOrderDTO{
-			DispatchID:        t.TaskID,
-			DispatchNo:        t.DispatchNo,
+			DispatchID:        r.TaskID,
+			DispatchNo:        r.DispatchNo,
 			ProcessName:       t.StepName,
-			OperatorName:      t.OperatorName,
-			PlanQty:           t.TargetQuantity,
+			OperatorName:      r.OperatorName,
+			PlanQty:           r.DispatchQuantity,
 			PrintStatus:       t.PrintStatus,
 			InboundStatus:     t.InboundStatus,
-			ReportStatus:      t.ReportStatus,
+			ReportStatus:      r.Status,
 			ProductionOrderNo: t.ProductionOrderNo,
 			InboundQty:        t.InboundQty,
 		}
@@ -159,17 +163,12 @@ func (s *DispatchOrderService) GetWorkReportByDispatch(dispatchNo string) (map[s
 		return nil, errors.New("dispatch order not found")
 	}
 
-	task := *record.ProcessTask
-	task.DispatchNo = record.DispatchNo // 假装是为了复用以前的DTO逻辑
-
-	dtos, err := s.buildDTO([]models.ProcessTask{task})
+	dtos, err := s.buildDTO([]models.DispatchRecord{*record})
 	if err != nil || len(dtos) == 0 {
 		return nil, errors.New("failed to build dispatch info")
 	}
 
 	dto := dtos[0]
-	dto.PlanQty = record.DispatchQuantity // 修改为小派工单的派发数量
-
 	return map[string]interface{}{
 		"dispatch_order": dto,
 	}, nil

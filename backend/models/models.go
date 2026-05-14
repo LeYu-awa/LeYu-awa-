@@ -124,6 +124,7 @@ type ProcessTask struct {
 	ProcessParams     string     `gorm:"type:text;column:process_params;comment:工艺参数JSON" json:"process_params"`
 	TaskDate          time.Time  `gorm:"column:task_date;comment:任务日期" json:"task_date"`
 	Shift             string     `gorm:"size:20;column:shift;comment:计划班次" json:"shift"`
+	MachineName       string     `gorm:"size:50;column:machine_name;comment:计划机台" json:"machine_name"`
 	DispatchStatus    string     `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:派工状态" json:"dispatch_status"`
 	PrintStatus       string     `gorm:"size:20;not null;default:unprinted;column:print_status;comment:打印状态" json:"print_status"`
 	InboundStatus     string     `gorm:"size:20;not null;default:none;column:inbound_status;comment:入库状态" json:"inbound_status"`
