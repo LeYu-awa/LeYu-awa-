@@ -133,6 +133,7 @@ func AutoMigrate() {
 		&models.ProcessParameter{},
 		&models.ProcessRoute{},
 		&models.ProcessTask{},
+		&models.WorkReport{},
 		&models.ProcessScheduleMachine{},
 		&models.WorkOrder{},
 		&models.WorkOrderExec{},

@@ -149,7 +149,7 @@ func (r *ProcessTaskRepository) UpdateDispatch(id int, dispatchNo, shift, machin
 	return r.DB.Model(&models.ProcessTask{}).
 		Where("task_id = ?", id).
 		Updates(map[string]interface{}{
-			"dispatch_status": "done",
+			"dispatch_status": "in_progress",
 			"dispatch_no":     dispatchNo,
 			"dispatch_shift":  shift,
 			"machine_name":    machine,

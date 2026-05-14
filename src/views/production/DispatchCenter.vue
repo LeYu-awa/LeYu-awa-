@@ -78,16 +78,25 @@ const dateRange = ref<[string, string]>([
   dayjs().add(6, 'day').format('YYYY-MM-DD')
 ])
 
+const selectedDates = computed(() => {
+  const [startDate, endDate] = dateRange.value || ['', '']
+  if (!startDate || !endDate) return [] as string[]
+
+  const start = dayjs(startDate)
+  const end = dayjs(endDate)
+  if (!start.isValid() || !end.isValid()) return [] as string[]
+
+  const dates: string[] = []
+  let cursor = start
+  while (cursor.isBefore(end) || cursor.isSame(end, 'day')) {
+    dates.push(cursor.format('YYYY-MM-DD'))
+    cursor = cursor.add(1, 'day')
+  }
+  return dates
+})
+
 const dynamicDates = computed(() => {
-  const dates = new Set<string>()
-  tableData.value.forEach(row => {
-    Object.keys(row.dates || {}).forEach(date => {
-      dates.add(date)
-    })
-  })
-  
-  // Sort dates
-  return Array.from(dates).sort()
+  return selectedDates.value
 })
 
 const formatDateLabel = (dateStr: string) => {

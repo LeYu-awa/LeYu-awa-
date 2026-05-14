@@ -47,8 +47,8 @@
                   </el-tag>
                 </el-descriptions-item>
                 <el-descriptions-item label="报工状态">
-                  <el-tag :type="dispatchInfo?.dispatch_order?.report_status === 'reported' ? 'success' : 'info'">
-                    {{ dispatchInfo?.dispatch_order?.report_status === 'reported' ? '已报工' : '未报工' }}
+                  <el-tag :type="dispatchInfo?.dispatch_order?.reported_qty > 0 ? 'warning' : 'info'">
+                    {{ dispatchInfo?.dispatch_order?.reported_qty > 0 ? '已有报工' : '未报工' }}
                   </el-tag>
                 </el-descriptions-item>
               </el-descriptions>

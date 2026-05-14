@@ -27,7 +27,7 @@ func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]mo
 	var tasks []models.ProcessTask
 	var total int64
 
-	tx := r.DB.Model(&models.ProcessTask{}).Where("dispatch_status = ?", "done")
+	tx := r.DB.Model(&models.ProcessTask{}).Where("dispatch_no <> ''")
 
 	if q.DispatchNo != "" {
 		tx = tx.Where("dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
@@ -51,11 +51,17 @@ func (r *DispatchOrderRepository) GetTaskByDispatchNo(dispatchNo string) (*model
 	return &task, err
 }
 
+func (r *DispatchOrderRepository) GetTaskByID(id int) (*models.ProcessTask, error) {
+	var task models.ProcessTask
+	err := r.DB.Where("task_id = ?", id).First(&task).Error
+	return &task, err
+}
+
 func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]models.ProcessTask, int64, error) {
 	var tasks []models.ProcessTask
 	var total int64
 
-	tx := r.DB.Model(&models.ProcessTask{}).Where("dispatch_status = ?", "done")
+	tx := r.DB.Model(&models.ProcessTask{}).Where("dispatch_no <> ''")
 
 	if q.DispatchNo != "" {
 		tx = tx.Where("dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
@@ -77,6 +83,29 @@ func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]
 
 	err = tx.Order("dispatch_time desc").Offset(q.Offset).Limit(q.Limit).Find(&tasks).Error
 	return tasks, total, err
+}
+
+func (r *DispatchOrderRepository) ListTasksByViewStatus(status string) ([]models.ProcessTask, error) {
+	var tasks []models.ProcessTask
+	tx := r.DB.Model(&models.ProcessTask{})
+
+	switch status {
+	case "pending":
+		tx = tx.Where("dispatch_status = ?", "pending")
+	case "material_missing":
+		tx = tx.Where("dispatch_status = ?", "material_missing")
+	case "in_progress":
+		tx = tx.Where("dispatch_no <> '' AND inbound_status <> ?", "completed")
+	case "partial":
+		tx = tx.Where("dispatch_no <> ''").Where("(reported_qty > 0 AND reported_qty < plan_quantity) OR (inbound_qty > 0 AND inbound_qty < plan_quantity) OR dispatch_status = ?", "partial")
+	case "done":
+		tx = tx.Where("inbound_status = ? OR dispatch_status = ?", "completed", "done")
+	default:
+		tx = tx.Where("dispatch_status = ?", status)
+	}
+
+	err := tx.Order("task_date asc").Order("sequence asc").Order("machine_name asc").Find(&tasks).Error
+	return tasks, err
 }
 
 func (r *DispatchOrderRepository) MarkPrinted(id int) error {
@@ -102,11 +131,17 @@ func (r *DispatchOrderRepository) ConfirmInbound(id int, inboundQty int) error {
 		newStatus = "none"
 	}
 
+	dispatchStatus := task.DispatchStatus
+	if newStatus == "completed" {
+		dispatchStatus = "done"
+	}
+
 	return r.DB.Model(&models.ProcessTask{}).
 		Where("task_id = ?", id).
 		Updates(map[string]interface{}{
 			"inbound_qty":    newQty,
 			"inbound_status": newStatus,
+			"dispatch_status": dispatchStatus,
 		}).Error
 }
 
@@ -122,13 +157,81 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 		}
 
 		newReportedQty := task.ReportedQty + report.ReportQty
-		newStatus := "reported"
+		reportStatus := "reported"
+		dispatchStatus := "in_progress"
+		if newReportedQty >= task.PlanQuantity {
+			dispatchStatus = "done"
+		} else if newReportedQty > 0 {
+			dispatchStatus = "partial"
+		}
 
-		return tx.Model(&models.ProcessTask{}).
+		if err := tx.Model(&models.ProcessTask{}).
 			Where("task_id = ?", report.DispatchID).
 			Updates(map[string]interface{}{
-				"reported_qty":  newReportedQty,
-				"report_status": newStatus,
-			}).Error
+				"reported_qty":    newReportedQty,
+				"report_status":   reportStatus,
+				"dispatch_status": dispatchStatus,
+			}).Error; err != nil {
+			return err
+		}
+
+		if newReportedQty > 0 && newReportedQty < task.PlanQuantity {
+			remainingQty := task.PlanQuantity - newReportedQty
+			nextDay := task.TaskDate
+			if nextDay.IsZero() {
+				nextDay = time.Now()
+			}
+			nextDay = nextDay.Add(24 * time.Hour)
+
+			var nextTask models.ProcessTask
+			err := tx.
+				Where("production_order_no = ? AND sequence = ? AND task_date = ? AND shift = ? AND machine_name = ? AND dispatch_status = ? AND dispatch_no = ''",
+					task.ProductionOrderNo, task.Sequence, nextDay, task.Shift, task.MachineName, "pending").
+				First(&nextTask).Error
+			if err == nil {
+				return tx.Model(&models.ProcessTask{}).
+					Where("task_id = ?", nextTask.TaskID).
+					Update("plan_quantity", gorm.Expr("plan_quantity + ?", remainingQty)).Error
+			}
+			if err != nil && err != gorm.ErrRecordNotFound {
+				return err
+			}
+
+			followUpTask := models.ProcessTask{
+				ProductionOrderNo: task.ProductionOrderNo,
+				ProcessCode:       task.ProcessCode,
+				Sequence:          task.Sequence,
+				StepName:          task.StepName,
+				StepGroup:         task.StepGroup,
+				PlanQuantity:      remainingQty,
+				ProcessParams:     task.ProcessParams,
+				TaskDate:          nextDay,
+				Shift:             task.Shift,
+				DispatchStatus:    "pending",
+				DispatchNo:        "",
+				DispatchShift:     task.DispatchShift,
+				MachineName:       task.MachineName,
+				OperatorName:      "",
+				DispatchTime:      nil,
+				PrintStatus:       "unprinted",
+				InboundStatus:     "none",
+				ReportStatus:      "none",
+				InboundQty:        0,
+				ReportedQty:       0,
+				PrintedAt:         nil,
+			}
+			return tx.Create(&followUpTask).Error
+		}
+
+		return nil
 	})
+}
+
+func (r *DispatchOrderRepository) SumInboundQtyByProductionOrderNo(productionOrderNo string) (int, error) {
+	var total int
+	err := r.DB.Model(&models.ProcessTask{}).
+		Where("production_order_no = ?", productionOrderNo).
+		Select("COALESCE(SUM(inbound_qty), 0)").
+		Scan(&total).Error
+	return total, err
 }

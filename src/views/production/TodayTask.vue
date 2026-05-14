@@ -93,14 +93,15 @@
                 <template #default="scope">
                   <div class="table-actions">
                     <el-button
-                      v-if="scope.row.dispatchStatus !== 'done'"
+                      v-if="scope.row.dispatchStatus === 'pending'"
                       type="primary"
                       size="small"
                       @click="openConfirm(scope.row)"
                     >
                       派工
                     </el-button>
-                    <el-tag v-else type="success">已派工</el-tag>
+                    <el-tag v-else-if="scope.row.inboundStatus === 'completed' || scope.row.dispatchStatus === 'done'" type="success">已完成</el-tag>
+                    <el-tag v-else type="warning">进行中</el-tag>
 
                     <el-button
                       v-if="scope.row.dispatchStatus === 'pending'"
@@ -252,6 +253,10 @@ type TodayRow = {
   plannedShift: string
   machineName: string
   dispatchStatus: string
+  inboundStatus: string
+  reportedQty: number
+  inboundQty: number
+  hasDispatch: boolean
 }
 
 type ProductionOrderMeta = {
@@ -533,7 +538,11 @@ async function loadData() {
           paramSummary: summarizeParams(task.process_params),
           plannedShift: task.shift || '',
           machineName: task.machine_name || '',
-          dispatchStatus: task.dispatch_status || 'pending'
+          dispatchStatus: task.dispatch_status || 'pending',
+          inboundStatus: task.inbound_status || 'none',
+          reportedQty: task.reported_qty || 0,
+          inboundQty: task.inbound_qty || 0,
+          hasDispatch: Boolean(task.dispatch_no)
         }
       })
     }
@@ -560,20 +569,24 @@ async function loadData() {
           paramSummary: summarizeParams(task.process_params),
           plannedShift: task.shift || '',
           machineName: task.machine_name || '',
-          dispatchStatus: task.dispatch_status || 'pending'
+          dispatchStatus: task.dispatch_status || 'pending',
+          inboundStatus: task.inbound_status || 'none',
+          reportedQty: task.reported_qty || 0,
+          inboundQty: task.inbound_qty || 0,
+          hasDispatch: Boolean(task.dispatch_no)
         }
       })
     }
   }
 
   const allRows = rows
-  rows = allRows.filter(row => row.dispatchStatus === activeTab.value)
+  rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
   
   if (queryOrderNo) {
     rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
   }
 
-  pendingCount.value = allRows.filter(r => r.dispatchStatus === 'pending').length
+  pendingCount.value = allRows.filter(r => matchesActiveTab(r, 'pending')).length
   materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
 
   const byOrder: Record<string, TodayRow[]> = {}
@@ -592,6 +605,29 @@ async function loadData() {
   orderGroups.value.forEach(orderNo => {
     groupedData[orderNo] = byOrder[orderNo] || []
   })
+}
+
+function matchesActiveTab(row: TodayRow, tab: string) {
+  if (tab === 'material_missing') {
+    return row.dispatchStatus === 'material_missing'
+  }
+  if (tab === 'pending') {
+    return row.dispatchStatus === 'pending'
+  }
+  if (tab === 'in_progress') {
+    return row.hasDispatch && row.inboundStatus !== 'completed'
+  }
+  if (tab === 'partial') {
+    return row.hasDispatch && (
+      (row.reportedQty > 0 && row.reportedQty < row.planQuantity) ||
+      (row.inboundQty > 0 && row.inboundQty < row.planQuantity) ||
+      row.dispatchStatus === 'partial'
+    )
+  }
+  if (tab === 'done') {
+    return row.inboundStatus === 'completed' || row.dispatchStatus === 'done'
+  }
+  return row.dispatchStatus === tab
 }
 
 function refresh() {

@@ -1048,7 +1048,10 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 		return nil, err
 	}
 
-	today := time.Now().Format("2006-01-02")
+	compareStart := time.Now().Format("2006-01-02")
+	if strings.TrimSpace(startDate) != "" {
+		compareStart = strings.TrimSpace(startDate)
+	}
 	groups := make(map[string]*DispatchPlanResult)
 
 	for _, t := range tasks {
@@ -1084,7 +1087,7 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 			inRange = false
 		}
 
-		if taskDate < today {
+		if taskDate < compareStart {
 			groups[key].Delayed += t.PlanQuantity
 		} else if inRange {
 			groups[key].Dates[taskDate] += t.PlanQuantity

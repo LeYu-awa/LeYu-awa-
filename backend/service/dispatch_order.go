@@ -4,6 +4,7 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
+	"strings"
 )
 
 type DispatchOrderService struct {
@@ -150,7 +151,47 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int) error {
 	if inboundQty < 0 {
 		return errors.New("inbound quantity cannot be negative")
 	}
-	return s.repo.ConfirmInbound(id, inboundQty)
+	task, err := s.repo.GetTaskByID(id)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.ConfirmInbound(id, inboundQty); err != nil {
+		return err
+	}
+
+	if s.orderRepo == nil || strings.TrimSpace(task.ProductionOrderNo) == "" {
+		return nil
+	}
+
+	order, err := s.orderRepo.FindByProductionNo(task.ProductionOrderNo)
+	if err != nil || order == nil {
+		return err
+	}
+
+	totalInboundQty, err := s.repo.SumInboundQtyByProductionOrderNo(task.ProductionOrderNo)
+	if err != nil {
+		return err
+	}
+
+	completedQty := totalInboundQty
+	if completedQty > order.Quantity {
+		completedQty = order.Quantity
+	}
+
+	if err := s.orderRepo.UpdateCompletedQuantity(uint(order.OrderID), completedQty); err != nil {
+		return err
+	}
+
+	if completedQty >= order.Quantity {
+		return s.orderRepo.UpdateStatus(uint(order.OrderID), "completed")
+	}
+
+	if completedQty > 0 {
+		return s.orderRepo.UpdateStatus(uint(order.OrderID), "in_progress")
+	}
+
+	return nil
 }
 
 func (s *DispatchOrderService) GetWorkReportByDispatch(dispatchNo string) (map[string]interface{}, error) {

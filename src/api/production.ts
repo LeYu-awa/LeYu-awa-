@@ -117,6 +117,13 @@ export function productionOrderQuery(params?: any) {
   })
 }
 
+export function productionOrderUncompleted() {
+  return request({
+    url: '/api/production_order/uncompleted',
+    method: 'get'
+  })
+}
+
 export function getDispatchPlan(params?: any) {
   return request({
     url: '/api/production/dispatch-plan',

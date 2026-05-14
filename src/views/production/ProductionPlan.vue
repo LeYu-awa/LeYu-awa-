@@ -34,7 +34,7 @@
               style="width: 200px"
             />
             <span class="value ml-10">
-              已排产 {{ schedulingProgress.scheduled }} / 订单总数 {{ schedulingProgress.total }}
+              已排产 {{ schedulingProgress.scheduled }} / 总投产 {{ schedulingProgress.total }}
             </span>
           </div>
           <div class="stats-actions">
@@ -166,6 +166,16 @@
             <el-col :span="6">
               <el-form-item label="计划数">
                 <el-input-number v-model="orderForm.planQuantity" :min="0" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="4">
+              <el-form-item label="待排数">
+                <el-input v-model.number="orderForm.pendingQuantity" readonly />
+              </el-form-item>
+            </el-col>
+            <el-col :span="4">
+              <el-form-item label="已排数">
+                <el-input v-model.number="orderForm.scheduledQuantity" readonly />
               </el-form-item>
             </el-col>
           </el-row>
@@ -574,7 +584,7 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
-import { productionOrderList, productionOrderUpdate } from '@/api/production'
+import { productionOrderList, productionOrderUncompleted, productionOrderUpdate } from '@/api/production'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -769,12 +779,25 @@ const totalScheduledQuantity = computed(() => {
   return total
 })
 
+const effectivePlanQuantity = computed(() => {
+  const planQty = Number(orderForm.planQuantity) || 0
+  const inputQty = Number(orderForm.planInputQuantity) || 0
+  return planQty > 0 ? planQty : inputQty
+})
+
 const schedulingProgress = computed(() => {
-  const total = orderForm.orderQuantity || 0
+  const total = effectivePlanQuantity.value
   const scheduled = totalScheduledQuantity.value
   const percent = total > 0 ? Math.min(Math.round((scheduled / total) * 100), 100) : 0
   return { scheduled, total, percent }
 })
+
+function syncScheduleSummary() {
+  const total = effectivePlanQuantity.value
+  const scheduled = totalScheduledQuantity.value
+  orderForm.scheduledQuantity = scheduled
+  orderForm.pendingQuantity = Math.max(total - scheduled, 0)
+}
 
 const planDateRange = ref<[string, string]>([getTodayISO(), addDays(getTodayISO(), DATE_WINDOW_DAYS - 1)])
 
@@ -844,7 +867,7 @@ const handleCellInputChange = (row: PlanRow, dateISO: string, val: string) => {
   }
 
   // 业务逻辑：校验总排产数量不能超过计划总数
-  const totalQty = orderForm.orderQuantity || 0
+  const totalQty = effectivePlanQuantity.value || 0
   
   // 计算当前已排产总量（不含当前修改的这个单元格）
   let currentOtherTotal = 0
@@ -1111,6 +1134,14 @@ function calculatePlanInput() {
   const qty = Number(orderForm.orderQuantity) || 0
   const rate = Number(orderForm.yieldRate) || 0
   orderForm.planInputQuantity = qty > 0 && rate > 0 ? Math.ceil(qty / (rate / 100)) : 0
+  if (orderForm.planInputQuantity > 0) {
+    orderForm.planQuantity = orderForm.planInputQuantity
+  } else if (qty > 0) {
+    orderForm.planQuantity = qty
+  } else {
+    orderForm.planQuantity = 0
+  }
+  syncScheduleSummary()
 }
 
 function buildRowID(orderNo: string, sequence: number, machineName: string, shift: string) {
@@ -1183,9 +1214,9 @@ function fillOrderForm(order: any) {
   orderForm.processCode =
     order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
   orderForm.yieldRate = Number(order?.yield_rate || order?.yieldRate || 85)
-  orderForm.planQuantity = order?.quantity || 0
-  orderForm.pendingQuantity = Math.max((order?.quantity || 0) - (order?.completed_quantity || 0), 0)
-  orderForm.scheduledQuantity = (order?.quantity || 0) - orderForm.pendingQuantity
+  orderForm.planQuantity = 0
+  orderForm.pendingQuantity = 0
+  orderForm.scheduledQuantity = 0
   calculatePlanInput()
 }
 
@@ -1426,6 +1457,7 @@ function rebuildPlanTable() {
 
   calculateSpans(rows)
   planTableData.value = rows
+  syncScheduleSummary()
 }
 
 const dateColumns = computed(() => {
@@ -1757,8 +1789,7 @@ async function handleConfirmSchedule() {
 
     const res = await productionOrderUpdate(orderId, {
       order_status: 'in_production',
-      yield_rate: orderForm.yieldRate,
-      quantity: orderForm.planQuantity
+      yield_rate: orderForm.yieldRate
     })
 
     if (res.code === 200) {
@@ -1830,6 +1861,7 @@ async function loadOrderContext(order: any) {
     initializeMachineAllocations(savedMachineMap)
     refreshValidationErrors()
     rebuildPlanTable()
+    syncScheduleSummary()
   } finally {
     syncingOrderContext.value = false
   }
@@ -1867,7 +1899,10 @@ async function handleOrderChange(orderNo: string | number) {
 }
 
 async function loadOrders() {
-  const [orderRes, productRes] = await Promise.all([productionOrderList(), getProductList()])
+  const [orderRes, productRes] = await Promise.all([
+    productionOrderUncompleted(),
+    getProductList()
+  ])
   if (orderRes.code === 200) {
     orderOptions.value = (orderRes.data || []).map((item: any) => ({
       label: item.production_no,
