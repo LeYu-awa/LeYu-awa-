@@ -252,9 +252,24 @@
 
       <div class="records-preview">
         <div class="table-header">
-          <div>
-            <div class="section-title">近期入库记录</div>
+          <div class="header-left">
+            <div class="section-title">
+              入库明细
+              <span class="current-date-span">{{ currentDate }}</span>
+            </div>
             <div class="section-subtitle">便于核对最近录入的产品入库数据</div>
+          </div>
+          <div class="header-right">
+            <el-date-picker
+              v-model="searchDateRange"
+              type="daterange"
+              range-separator="-"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              value-format="YYYY-MM-DD"
+              class="search-date-picker"
+            />
+            <el-button type="primary" @click="handleSearch">查询</el-button>
           </div>
         </div>
         <el-table
@@ -264,6 +279,8 @@
           class="modern-table"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
+          show-summary
+          :summary-method="getSummaries"
         >
           <el-table-column prop="stockInNo" label="入库单号" width="180" />
           <el-table-column prop="productCode" label="产品编码" width="140" />
@@ -401,6 +418,42 @@ const recentRecords = ref<any[]>([])
 const orderList = ref<OrderOption[]>([])
 const globalProductList = ref<any[]>([])
 
+const searchDateRange = ref<[string, string] | null>(null)
+const currentDate = dayjs().format('YYYY-MM-DD')
+
+const handleSearch = () => {
+  fetchInitialData()
+}
+
+const getSummaries = (param: any) => {
+  const { columns, data } = param
+  const sums: string[] = []
+  columns.forEach((column: any, index: number) => {
+    if (index === 0) {
+      sums[index] = '汇总'
+      return
+    }
+    if (column.property === 'quantity') {
+      const values = data.map((item: any) => Number(item[column.property]))
+      if (!values.every((value: any) => Number.isNaN(value))) {
+        sums[index] = `${values.reduce((prev: number, curr: number) => {
+          const value = Number(curr)
+          if (!Number.isNaN(value)) {
+            return prev + curr
+          } else {
+            return prev
+          }
+        }, 0)}`
+      } else {
+        sums[index] = '0'
+      }
+    } else {
+      sums[index] = ''
+    }
+  })
+  return sums
+}
+
 const orderNoOptions = computed(() => toSelectOptions(orderList.value.map(item => item.orderNo)))
 const customerNameOptions = computed(() => toSelectOptions(orderList.value.map(item => item.customerName)))
 const productNameOptions = computed(() => {
@@ -525,7 +578,13 @@ const fetchInitialData = async () => {
       }))
     }
 
-    const recordsRes = await productStockInList()
+    const params: any = {}
+    if (searchDateRange.value && searchDateRange.value.length === 2) {
+      params.start_date = searchDateRange.value[0]
+      params.end_date = searchDateRange.value[1]
+    }
+
+    const recordsRes = await productStockInList(params)
     if (recordsRes.code === 200) {
       recentRecords.value = (recordsRes.data || []).map((r: any) => ({
         stockInNo: r.stock_in_no || `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.stock_in_id || r.id || 0).padStart(3, '0')}`,
@@ -972,6 +1031,23 @@ const handleCancel = () => {
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.current-date-span {
+  margin-left: 12px;
+  font-size: 14px;
+  font-weight: normal;
+  color: var(--text-muted);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.search-date-picker {
+  width: 240px !important;
 }
 
 .full-input {

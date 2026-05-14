@@ -10,9 +10,13 @@
           </div>
         </div>
         <div class="header-right">
-          <el-button type="primary" @click="handleSave">
+          <el-button @click="handleSave">
             <el-icon><Check /></el-icon>
-            保存排程
+            保存草稿
+          </el-button>
+          <el-button type="primary" style="margin-left: 10px" @click="handleConfirmSchedule">
+            <el-icon><Promotion /></el-icon>
+            确认排产
           </el-button>
           <el-button type="success" style="margin-left: 10px" @click="generateTodayTasks">
             生成今日任务
@@ -21,6 +25,33 @@
       </div>
 
       <div class="section-container">
+        <div class="scheduling-stats-bar">
+          <div class="stats-item">
+            <span class="label">排产进度：</span>
+            <el-progress 
+              :percentage="schedulingProgress.percent" 
+              :status="schedulingProgress.percent >= 100 ? 'success' : ''"
+              style="width: 200px"
+            />
+            <span class="value ml-10">
+              已排产 {{ schedulingProgress.scheduled }} / 订单总数 {{ schedulingProgress.total }}
+            </span>
+          </div>
+          <div class="stats-actions">
+            <span class="label">排产周期：</span>
+            <el-date-picker
+              v-model="planDateRange"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+              value-format="YYYY-MM-DD"
+              size="small"
+              @change="handleDateRangeChange"
+            />
+          </div>
+        </div>
+
         <el-alert
           title="排班按订单对应的工艺路线逐道工序展开，机台从“设备机台管理”中选择，不再手工新增临时机台。"
           type="info"
@@ -31,115 +62,110 @@
 
         <el-alert
           v-if="validationMessage"
-          :title="validationMessage"
           type="warning"
           show-icon
           :closable="false"
           style="margin-bottom: 20px"
-        />
+        >
+          <template #title>
+            <div class="flex-between">
+              <span>{{ validationMessage }}</span>
+              <el-button
+                v-if="validationMessage.includes('未绑定工艺流程')"
+                type="primary"
+                size="small"
+                plain
+                style="margin-left: 10px"
+                @click="handleOpenBindProcess"
+              >
+                立即配置工艺
+              </el-button>
+            </div>
+          </template>
+        </el-alert>
 
-        <el-form :model="orderForm" label-width="120px" class="order-form">
+        <el-form :model="orderForm" label-width="100px" class="order-form">
           <el-row :gutter="20">
-            <el-col :span="8">
-              <el-form-item label="生产订单号">
+            <el-col :span="6">
+              <el-form-item label="生产单号">
                 <QuickCreateSelect
                   v-model="orderForm.productionOrderNo"
                   :options="orderSelectOptions"
-                  placeholder="选择或输入生产订单号"
-                  add-dialog-title="新增生产订单号"
-                  add-dialog-message="请输入生产订单号"
+                  placeholder="生产订单号"
                   @change="handleOrderChange"
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="客户名称">
                 <el-input v-model="orderForm.customerName" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="采购单号">
+            <el-col :span="6">
+              <el-form-item label="订单号">
                 <el-input v-model="orderForm.purchaseOrderNo" readonly />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="订单日期">
+                <el-input v-model="orderForm.orderDate" readonly />
               </el-form-item>
             </el-col>
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="产品名称">
                 <el-input v-model="orderForm.productName" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="产品规格">
+            <el-col :span="6">
+              <el-form-item label="产品类型">
+                <el-tag>{{ getProductTypeName(orderForm.productType) }}</el-tag>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="规格">
                 <el-input v-model="orderForm.productSpec" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="8">
-              <el-form-item label="客户物料号">
-                <el-input v-model="orderForm.customerMaterialNo" readonly />
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <el-row :gutter="20">
-            <el-col :span="8">
+            <el-col :span="6">
               <el-form-item label="品质要求">
                 <el-input v-model="orderForm.qualityRequirement" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="5">
-              <el-form-item label="开始日期">
-                <el-date-picker v-model="orderForm.startDate" type="date" placeholder="选择开始日期" style="width: 100%" readonly disabled />
-              </el-form-item>
-            </el-col>
-            <el-col :span="5">
-              <el-form-item label="交期">
-                <el-date-picker v-model="orderForm.deliveryDate" type="date" placeholder="选择交期" style="width: 100%" readonly disabled />
-              </el-form-item>
-            </el-col>
             <el-col :span="6">
               <el-form-item label="工艺编码">
-                <el-input v-model="orderForm.processCode" readonly placeholder="未绑定工艺" />
+                <el-input v-model="orderForm.processCode" readonly>
+                  <template #append>
+                    <el-button @click="handleOpenBindProcess">配置</el-button>
+                  </template>
+                </el-input>
               </el-form-item>
             </el-col>
           </el-row>
 
           <el-row :gutter="20">
-            <el-col :span="6">
-              <el-form-item label="订单数量">
-                <el-input v-model.number="orderForm.orderQuantity" type="number" readonly />
+            <el-col :span="5">
+              <el-form-item label="订单数">
+                <el-input v-model.number="orderForm.orderQuantity" readonly />
               </el-form-item>
             </el-col>
-            <el-col :span="6">
-              <el-form-item label="良率(%)">
-                <el-input v-model.number="orderForm.yieldRate" type="number" readonly />
+            <el-col :span="5">
+              <el-form-item label="预计良率">
+                <el-input v-model.number="orderForm.yieldRate" type="number" @input="calculatePlanInput">
+                  <template #append>%</template>
+                </el-input>
               </el-form-item>
             </el-col>
-            <el-col :span="6">
-              <el-form-item label="单价">
-                <el-input v-model="orderForm.price" readonly />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="计划投入数">
+            <el-col :span="5">
+              <el-form-item label="预计投入数">
                 <el-input v-model="orderForm.planInputQuantity" readonly />
               </el-form-item>
             </el-col>
-          </el-row>
-
-          <el-row :gutter="20">
             <el-col :span="6">
-              <el-form-item label="计划数量">
+              <el-form-item label="计划数">
                 <el-input-number v-model="orderForm.planQuantity" :min="0" style="width: 100%" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="6">
-              <el-form-item label="已排/待排">
-                <div style="display: flex; gap: 10px">
-                  <el-input v-model="orderForm.scheduledQuantity" placeholder="已排" readonly />
-                  <el-input v-model="orderForm.pendingQuantity" placeholder="待排" readonly />
-                </div>
               </el-form-item>
             </el-col>
           </el-row>
@@ -231,16 +257,28 @@
               <div
                 class="schedule-cell"
                 :class="{
-                  'is-active': Boolean(resolveCellInfo(scope.row, date.iso).statusText),
-                  'is-unscheduled': resolveCellInfo(scope.row, date.iso).statusText === '不派工',
-                  'is-draft': resolveCellInfo(scope.row, date.iso).statusText === '待保存'
+                  'is-active': Boolean(getCellValue(scope.row, date.iso)),
+                  'is-draft': isDraftCell(scope.row, date.iso)
                 }"
-                @click="handleCellClick(scope.row, date.iso)"
               >
-                <div class="task-text">{{ resolveCellInfo(scope.row, date.iso).text }}</div>
-                <div class="task-hint">{{ resolveCellInfo(scope.row, date.iso).hint || '' }}</div>
+                <el-input
+                  :model-value="getCellValue(scope.row, date.iso)"
+                  placeholder="0"
+                  size="small"
+                  class="cell-input"
+                  @input="(val: string) => handleCellInputChange(scope.row, date.iso, val)"
+                />
                 
-                <div class="cell-actions-overlay" v-if="resolveCellInfo(scope.row, date.iso).statusText">
+                <div class="cell-status-tag" v-if="getCellValue(scope.row, date.iso)">
+                  <el-tag
+                    :type="getCellStatusType(scope.row, date.iso)"
+                    size="small"
+                  >
+                    {{ getCellStatusText(scope.row, date.iso) }}
+                  </el-tag>
+                </div>
+
+                <div class="cell-actions-overlay" v-if="getCellValue(scope.row, date.iso)">
                   <el-tooltip content="调整日期" placement="top">
                     <el-icon class="action-icon" @click.stop="handleReschedule(scope.row, date.iso)"><Calendar /></el-icon>
                   </el-tooltip>
@@ -248,28 +286,20 @@
                     <el-icon class="action-icon" @click.stop="showTaskLog(scope.row, date.iso)"><Document /></el-icon>
                   </el-tooltip>
                 </div>
-
-                <el-tag
-                  v-if="resolveCellInfo(scope.row, date.iso).statusText"
-                  :type="resolveCellInfo(scope.row, date.iso).statusType"
-                  size="small"
-                >
-                  {{ resolveCellInfo(scope.row, date.iso).statusText.includes('待料') ? '待料(缺料)' : resolveCellInfo(scope.row, date.iso).statusText }}
-                </el-tag>
-                <!-- 方案A：如果缺料，直接在单元格显示显眼的确认按钮，并隐藏状态标签以防混乱 -->
-                <el-button
-                  v-if="resolveCellInfo(scope.row, date.iso).statusText.includes('待料')"
-                  type="danger"
-                  size="small"
-                  class="mt-5"
-                  @click.stop="handleQuickMaterialConfirm(scope.row, date.iso)"
-                >
-                  物料已齐
-                </el-button>
               </div>
             </template>
           </el-table-column>
         </el-table>
+        </div>
+
+        <div class="bottom-actions-bar mt-20">
+          <el-button type="primary" size="large" class="save-plan-btn" @click="handleSave">
+            <el-icon><Check /></el-icon>
+            保存排产计划
+          </el-button>
+          <el-button type="success" size="large" @click="handleConfirmSchedule">
+            确认排产并发布
+          </el-button>
         </div>
       </div>
 
@@ -314,6 +344,38 @@
         <template #footer>
           <el-button @click="statusDialogVisible = false">取消</el-button>
           <el-button type="primary" @click="confirmCellStatus">确认</el-button>
+        </template>
+      </el-dialog>
+
+      <el-dialog v-model="bindProcessDialogVisible" title="绑定工艺流程" width="450px" destroy-on-close>
+        <el-form :model="bindProcessForm" label-width="100px">
+          <el-form-item label="生产单号">
+            <el-input v-model="orderForm.productionOrderNo" readonly />
+          </el-form-item>
+          <el-form-item label="选择工艺">
+            <el-select v-model="bindProcessForm.processCode" placeholder="请选择工艺流程" style="width: 100%" filterable>
+              <el-option
+                v-for="item in processCatalogOptions"
+                :key="item.id"
+                :label="item.process_code"
+                :value="item.process_code"
+              >
+                <span style="float: left">{{ item.process_code }}</span>
+                <span style="float: right; color: #8492a6; font-size: 13px">{{ item.remark }}</span>
+              </el-option>
+            </el-select>
+          </el-form-item>
+          <el-alert
+            title="提示：绑定工艺后，系统将根据该工艺的工序自动生成排产任务表。"
+            type="info"
+            :closable="false"
+            show-icon
+            style="margin-top: 10px"
+          />
+        </el-form>
+        <template #footer>
+          <el-button @click="bindProcessDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="handleConfirmBindProcess">确认绑定</el-button>
         </template>
       </el-dialog>
 
@@ -420,6 +482,44 @@
 </template>
 
 <style scoped>
+.scheduling-stats-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  background-color: #f0f7ff;
+  border: 1px solid #d0e8ff;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+.stats-item {
+  display: flex;
+  align-items: center;
+}
+.stats-item .label {
+  font-weight: bold;
+  margin-right: 10px;
+  color: #303133;
+}
+.stats-item .value {
+  font-weight: bold;
+  color: #409eff;
+}
+.stats-actions {
+  display: flex;
+  align-items: center;
+}
+.stats-actions .label {
+  font-weight: bold;
+  margin-right: 10px;
+}
+
+.flex-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .schedule-cell {
   display: flex;
   flex-direction: column;
@@ -427,13 +527,35 @@
   gap: 4px;
   padding: 4px 0;
 }
+
+.cell-input :deep(.el-input__inner) {
+  text-align: center;
+  font-weight: bold;
+  color: #409eff;
+}
+
+.cell-status-tag {
+  margin-top: 4px;
+}
+
+.bottom-actions-bar {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  padding: 30px 0;
+  border-top: 1px solid #ebeef5;
+}
+.save-plan-btn {
+  width: 200px;
+}
+
 .status-tag-container {
   margin: 2px 0;
 }
 </style>
 
 <script setup lang="ts">
-import { Check, InfoFilled, Minus, Plus, Calendar, Document } from '@element-plus/icons-vue'
+import { Check, InfoFilled, Minus, Plus, Calendar, Document, Promotion } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -441,6 +563,7 @@ import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 import { getEquipmentList } from '@/api/equipment'
 import { getProductList } from '@/api/product'
 import { processStepsList } from '@/api/processRoute'
+import { processCatalogList } from '@/api/processCatalog'
 import {
   processTaskGenerate,
   processTaskList,
@@ -449,7 +572,7 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
-import { productionOrderList } from '@/api/production'
+import { productionOrderList, productionOrderUpdate } from '@/api/production'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -519,6 +642,7 @@ interface DraftAssignment {
   plan_date: string
   shift: string
   machine_name: string
+  plan_quantity: number
   dispatch_status: 'pending' | 'unplanned' | 'material_missing' | 'in_progress' | 'partial' | 'done'
 }
 
@@ -537,10 +661,12 @@ const orderForm = reactive({
   customerMaterialNo: '',
   productName: '',
   productSpec: '',
+  productType: '',
   qualityRequirement: '',
   orderQuantity: 0,
   price: '',
   startDate: '',
+  orderDate: '',
   deliveryDate: '',
   processCode: '',
   yieldRate: 85,
@@ -558,10 +684,205 @@ const processRoutes = ref<ProcessRouteItem[]>([])
 const displayTasks = ref<ProcessTaskRecord[]>([])
 const planTableData = ref<PlanRow[]>([])
 const dateWindowStart = ref(getTodayISO())
+const dateWindowEnd = ref(addDays(getTodayISO(), DATE_WINDOW_DAYS - 1))
 const validationErrors = ref<string[]>([])
 const syncingOrderContext = ref(false)
 
-const draftAssignments = reactive<Record<string, DraftAssignment>>({})
+const bindProcessDialogVisible = ref(false)
+const processCatalogOptions = ref<any[]>([])
+const bindProcessForm = reactive({
+  processCode: ''
+})
+
+const handleOpenBindProcess = async () => {
+  if (!orderForm.productionOrderNo) {
+    ElMessage.warning('请先选择生产订单')
+    return
+  }
+  bindProcessDialogVisible.value = true
+  try {
+    const res = await processCatalogList()
+    if (res.code === 200) {
+      processCatalogOptions.value = res.data || []
+    }
+  } catch (error) {
+    ElMessage.error('获取工艺列表失败')
+  }
+}
+
+const handleConfirmBindProcess = async () => {
+  if (!bindProcessForm.processCode) {
+    ElMessage.warning('请选择工艺流程')
+    return
+  }
+  
+  const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
+  const orderId = target?.raw?.order_id || target?.raw?.id
+  
+  if (!orderId) {
+    ElMessage.error('订单ID缺失，无法绑定')
+    return
+  }
+
+  try {
+    const res = await productionOrderUpdate(orderId, {
+      process_code: bindProcessForm.processCode
+    })
+    if (res.code === 200) {
+      ElMessage.success('工艺绑定成功')
+      bindProcessDialogVisible.value = false
+      // 重新加载订单详情
+      const updatedOrderRes = await productionOrderList({ production_no: orderForm.productionOrderNo })
+      if (updatedOrderRes.code === 200 && updatedOrderRes.data?.length > 0) {
+        // 更新本地选项中的原始数据，防止切换回来时还是旧数据
+        if (target) {
+          target.raw = updatedOrderRes.data[0]
+        }
+        await loadOrderContext(updatedOrderRes.data[0])
+      }
+    } else {
+      ElMessage.error(res.message || '绑定失败')
+    }
+  } catch (error) {
+    ElMessage.error('绑定请求失败')
+  }
+}
+
+const cellValues = reactive<Record<string, number | string>>({})
+
+const totalScheduledQuantity = computed(() => {
+  let total = 0
+  // 从 displayTaskMap 中统计所有非 unplanned 的数量
+  displayTaskMap.value.forEach((assignment) => {
+    if (assignment.dispatch_status !== 'unplanned') {
+      total += Number(assignment.plan_quantity) || 0
+    }
+  })
+  return total
+})
+
+const schedulingProgress = computed(() => {
+  const total = orderForm.orderQuantity || 0
+  const scheduled = totalScheduledQuantity.value
+  const percent = total > 0 ? Math.min(Math.round((scheduled / total) * 100), 100) : 0
+  return { scheduled, total, percent }
+})
+
+const planDateRange = ref<[string, string]>([getTodayISO(), addDays(getTodayISO(), DATE_WINDOW_DAYS - 1)])
+
+const handleDateRangeChange = (val: [string, string] | null) => {
+  if (val) {
+    dateWindowStart.value = val[0]
+    dateWindowEnd.value = val[1]
+  }
+}
+
+const getCellValue = (row: PlanRow, dateISO: string) => {
+  const key = buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
+  const assignment = displayTaskMap.value.get(key)
+  return assignment ? (assignment.plan_quantity || '') : ''
+}
+
+const isDraftCell = (row: PlanRow, dateISO: string) => {
+  const key = buildDraftCellKey(row.sequence, dateISO, row.shift, row.machineName)
+  return draftCellMap.value.has(key)
+}
+
+const getCellStatusText = (row: PlanRow, dateISO: string) => {
+  const key = buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
+  const assignment = displayTaskMap.value.get(key)
+  if (!assignment) return ''
+  const statusMap: Record<string, string> = {
+    done: '已完成',
+    unplanned: '不派工',
+    pending: '待派工',
+    material_missing: '缺料',
+    in_progress: '进行中',
+    partial: '部分完成'
+  }
+  let text = statusMap[assignment.dispatch_status] || '待派工'
+  if (isDraftCell(row, dateISO)) {
+    text += '(草稿)'
+  }
+  return text
+}
+
+const getCellStatusType = (row: PlanRow, dateISO: string): TagType => {
+  const key = buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
+  const assignment = displayTaskMap.value.get(key)
+  if (!assignment) return 'info'
+  const statusMap: Record<string, TagType> = {
+    done: 'success',
+    unplanned: 'danger',
+    pending: 'warning',
+    material_missing: 'danger',
+    in_progress: 'primary',
+    partial: 'info'
+  }
+  return statusMap[assignment.dispatch_status] || 'warning'
+}
+
+const handleCellInputChange = (row: PlanRow, dateISO: string, val: string) => {
+  const sequence = row.sequence
+  const cellKey = buildDraftCellKey(sequence, dateISO, row.shift, row.machineName)
+  
+  // 过滤非数字字符，只允许正整数
+  const qtyStr = val.replace(/[^\d]/g, '')
+  let qty = Number(qtyStr)
+  
+  if (!qtyStr || qty <= 0) {
+    delete draftAssignments[cellKey]
+    return
+  }
+
+  // 业务逻辑：校验总排产数量不能超过计划总数
+  const totalQty = orderForm.orderQuantity || 0
+  
+  // 计算当前已排产总量（不含当前修改的这个单元格）
+  let currentOtherTotal = 0
+  
+  // 1. 来自已保存的任务
+  displayTasks.value.forEach(task => {
+    // 排除掉当前正在编辑的这个位置的任务（如果有的话）
+    const isCurrentCell = task.sequence === row.sequence && 
+                          task.taskDateISO === dateISO && 
+                          task.displayShift === row.shift && 
+                          task.machine_name === row.machineName
+    
+    if (!isCurrentCell && task.dispatch_status !== 'unplanned') {
+      currentOtherTotal += Number(task.plan_quantity) || 0
+    }
+  })
+
+  // 2. 来自其他的草稿
+  Object.keys(draftAssignments).forEach(key => {
+    if (key !== cellKey) {
+      currentOtherTotal += Number(draftAssignments[key].plan_quantity) || 0
+    }
+  })
+
+  const remaining = totalQty - currentOtherTotal
+  if (qty > remaining) {
+    ElMessage.warning(`输入数量超出剩余可排产数 (${remaining})，已自动调整。`)
+    qty = Math.max(0, remaining)
+    if (qty === 0) {
+      delete draftAssignments[cellKey]
+      return
+    }
+  }
+
+  draftAssignments[cellKey] = {
+    key: cellKey,
+    sequence,
+    plan_date: dateISO,
+    shift: row.shift,
+    machine_name: row.machineName,
+    dispatch_status: 'pending',
+    plan_quantity: qty
+  }
+}
+
+const draftAssignments = reactive<Record<string, any>>({})
 const machineAllocations = reactive<Record<number, string[]>>({})
 const machineDirty = ref(false)
 
@@ -812,6 +1133,15 @@ function resolveMachineDisplay(machineValue: string) {
   return resolveEquipmentText(machineValue, equipmentLookup.value)
 }
 
+function getProductTypeName(type: string) {
+  const map: Record<string, string> = {
+    'double_polished': '双抛片',
+    'single_polished': '单抛片',
+    'rough': '毛坯片'
+  }
+  return map[type] || type
+}
+
 async function loadEquipmentCatalog() {
   try {
     const res = await getEquipmentList()
@@ -832,10 +1162,12 @@ function fillOrderForm(order: any) {
   orderForm.customerMaterialNo = order?.customer_material_no || order?.customerMaterialNo || ''
   orderForm.productName = order?.product_name || ''
   orderForm.productSpec = order?.specification || ''
+  orderForm.productType = order?.product_type || ''
   orderForm.qualityRequirement = order?.quality_requirement || order?.qualityRequirement || ''
   orderForm.orderQuantity = order?.quantity || 0
   orderForm.price = order?.price != null ? String(order.price) : ''
   orderForm.startDate = order?.start_date ? String(order.start_date).slice(0, 10) : ''
+  orderForm.orderDate = order?.entry_time ? String(order.entry_time).slice(0, 10) : (order?.CreatedAt ? String(order.CreatedAt).slice(0, 10) : '')
   orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
   orderForm.processCode =
     order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
@@ -1081,18 +1413,7 @@ function rebuildPlanTable() {
 }
 
 const dateColumns = computed(() => {
-  const startDateISO = formatDateISO(orderForm.startDate as any)
-  const deliveryDateISO = formatDateISO(orderForm.deliveryDate as any)
-  const orderDateRange = buildDateRange(startDateISO, deliveryDateISO)
-
-  if (orderDateRange.length > 0) {
-    return orderDateRange
-  }
-
-  return Array.from({ length: DATE_WINDOW_DAYS }, (_, index) => {
-    const iso = addDays(dateWindowStart.value, index)
-    return { iso, label: formatDateLabel(iso) }
-  })
+  return buildDateRange(dateWindowStart.value, dateWindowEnd.value)
 })
 
 const validationMessage = computed(() => validationErrors.value.join('；'))
@@ -1151,7 +1472,7 @@ const displayTaskMap = computed(() => {
       plan_date: item.plan_date,
       shift: item.shift,
       machine_name: item.machine_name,
-      plan_quantity: Number(orderForm.planQuantity) || 0,
+      plan_quantity: item.plan_quantity || 0,
       dispatch_status: item.dispatch_status
     }
     result.set(
@@ -1161,58 +1482,6 @@ const displayTaskMap = computed(() => {
   })
   return result
 })
-
-function resolveCellInfo(row: PlanRow, dateISO: string): { text: string; hint?: string; statusText: string; statusType: TagType } {
-  if (row.machineName === UNASSIGNED_MACHINE) {
-    return { text: '', hint: '先配置机台', statusText: '', statusType: undefined }
-  }
-
-  const draftKey = buildDraftCellKey(row.sequence, dateISO, row.shift, row.machineName)
-  const draft = draftCellMap.value.get(draftKey)
-  
-  if (draft) {
-    const statusMap: Record<string, { text: string; type: TagType; hint: string }> = {
-      unplanned: { text: '不派工', type: 'danger', hint: '不派工(待保存)' },
-      pending: { text: '待派工', type: 'warning', hint: '待保存' },
-      material_missing: { text: '待料', type: 'danger', hint: '缺料(待保存)' },
-      in_progress: { text: '进行中', type: 'primary', hint: '进行中(待保存)' },
-      partial: { text: '部分完成', type: 'info', hint: '部分完成(待保存)' },
-      done: { text: '已完成', type: 'success', hint: '已完成(待保存)' }
-    }
-    const info = statusMap[draft.dispatch_status] || { text: '待保存', type: 'info', hint: '待保存' }
-    return { 
-      text: draft.dispatch_status === 'unplanned' ? '' : String(orderForm.planQuantity || ''), 
-      hint: info.hint, 
-      statusText: info.text + '(待保存)', 
-      statusType: info.type 
-    }
-  }
-
-  const assignment = displayTaskMap.value.get(
-    buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
-  )
-  if (!assignment) {
-    return { text: '', hint: '点击设置', statusText: '', statusType: undefined }
-  }
-
-  const statusMap: Record<string, { text: string; type: TagType; hint: string }> = {
-    done: { text: '已完成', type: 'success', hint: '已完成' },
-    unplanned: { text: '不派工', type: 'danger', hint: '不派工' },
-    pending: { text: '待派工', type: 'warning', hint: '待派工' },
-    material_missing: { text: '待料', type: 'danger', hint: '缺料' },
-    in_progress: { text: '进行中', type: 'primary', hint: '进行中' },
-    partial: { text: '部分完成', type: 'info', hint: '部分完成' }
-  }
-
-  const info = statusMap[assignment.dispatch_status] || { text: '待派工', type: 'warning', hint: '待派工' }
-
-  return {
-    text: assignment.dispatch_status === 'unplanned' ? '' : String(assignment.plan_quantity || ''),
-    hint: info.hint,
-    statusText: info.text,
-    statusType: info.type
-  }
-}
 
 function validatePlanContext(showMessage = false) {
   refreshValidationErrors()
@@ -1236,32 +1505,6 @@ function objectSpanMethod({ row, columnIndex }: { row: PlanRow; columnIndex: num
     return row.isFirstInMachine ? { rowspan: row.machineRowSpan, colspan: 1 } : { rowspan: 0, colspan: 0 }
   }
   return undefined
-}
-
-function handleCellClick(row: PlanRow, dateISO: string) {
-  if (row.machineName === UNASSIGNED_MACHINE) {
-    ElMessage.warning('请先为当前工序配置机台。')
-    return
-  }
-
-  const assignment = displayTaskMap.value.get(
-    buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
-  )
-  if (assignment && assignment.dispatch_status === 'done') {
-    ElMessage.warning('该排班已正式派工，不可修改。')
-    return
-  }
-
-  cellDialog.sequence = row.sequence
-  cellDialog.stepName = row.stepName
-  cellDialog.machineName = row.machineName
-  cellDialog.shift = row.shift
-  cellDialog.dateISO = dateISO
-
-  const currentStatus = assignment?.dispatch_status || 'unplanned'
-  dialogStatusChoice.value = (currentStatus as any) || 'pending'
-
-  statusDialogVisible.value = true
 }
 
 function handleMaterialConfirmInDialog() {
@@ -1385,7 +1628,7 @@ function buildSchedulePayload() {
         task_id: task.task_id,
         sequence: draft.sequence,
         plan_date: draft.plan_date,
-        plan_quantity: task.plan_quantity || Number(orderForm.planQuantity) || 0,
+        plan_quantity: draft.plan_quantity || task.plan_quantity || Number(orderForm.planQuantity) || 0,
         shift: draft.shift,
         machine_name: draft.machine_name,
         dispatch_status: draft.dispatch_status
@@ -1428,31 +1671,30 @@ async function prepareSchedulePayload() {
 async function handleSave() {
   const hasDraftChanges = Object.keys(draftAssignments).length > 0
   if (!hasDraftChanges && !machineDirty.value) {
-    ElMessage.warning('没有需要保存的修改。')
-    return
+    return true
   }
 
   try {
     if (!validatePlanContext(true)) {
-      return
+      return false
     }
 
     const machineSaved = await saveMachineAllocationsIfNeeded()
     if (!machineSaved) {
-      return
+      return false
     }
 
     if (hasDraftChanges) {
       const prepared = await prepareSchedulePayload()
       if (!prepared.ok) {
         ElMessage.warning(prepared.message)
-        return
+        return false
       }
       const payload = prepared.payload
       const res = await scheduleSave(payload as any)
       if (res.code !== 200) {
         ElMessage.error(res.message || '保存失败')
-        return
+        return false
       }
     }
 
@@ -1462,8 +1704,44 @@ async function handleSave() {
     rebuildPlanTable()
     clearDraftAssignments()
     ElMessage.success('保存成功')
+    return true
   } catch (error: any) {
     ElMessage.error(error.message || '保存报错')
+    return false
+  }
+}
+
+async function handleConfirmSchedule() {
+  if (!orderForm.productionOrderNo) {
+    ElMessage.warning('请先选择生产订单')
+    return
+  }
+
+  const saved = await handleSave()
+  if (!saved) return
+
+  try {
+    const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
+    const orderId = target?.raw?.order_id || target?.raw?.id
+    if (!orderId) {
+      ElMessage.error('无法找到订单ID，请刷新重试')
+      return
+    }
+
+    const res = await productionOrderUpdate(orderId, {
+      order_status: 'in_production',
+      yield_rate: orderForm.yieldRate,
+      quantity: orderForm.planQuantity
+    })
+
+    if (res.code === 200) {
+      ElMessage.success('排产成功，订单已转入生产中')
+      router.push({ name: 'TodayTask' })
+    } else {
+      ElMessage.error(res.message || '更新订单状态失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '确认排产报错')
   }
 }
 

@@ -563,6 +563,33 @@ func (s *MaterialInventoryService) ListAlarm() ([]MaterialStockVO, error) {
 	return out, nil
 }
 
+func (s *MaterialInventoryService) UpdateStockConfig(idStr string, minStock float64) (*MaterialStockVO, error) {
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		return nil, errors.New("invalid id")
+	}
+	var material *models.Material
+	err = s.repo.DB.Transaction(func(tx *gorm.DB) error {
+		txRepo := s.repo.WithTx(tx)
+		m, err := txRepo.FindMaterialByIDForUpdate(uint(id))
+		if err != nil {
+			return err
+		}
+		m.MinStock = minStock
+		m.WarningStatus = calculateWarningStatus(m.CurrentStock, m.MinStock)
+		if err := txRepo.SaveMaterial(m); err != nil {
+			return err
+		}
+		material = m
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	vo := toMaterialStockVO(*material)
+	return &vo, nil
+}
+
 func (s *MaterialInventoryService) ListQuery(filters map[string]string) ([]MaterialQueryVO, error) {
 	normFilters := normalizeFilterMap(filters)
 	inbounds, err := s.repo.ListInbounds(normFilters)

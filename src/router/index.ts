@@ -62,16 +62,10 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '采购申请', icon: 'ShoppingCart', parentTitle: '采购管理', parentIcon: 'Goods', roles: ['admin'] }
       },
       {
-        path: 'production/pending-shipment',
-        name: 'PendingShipment',
-        component: () => import('../views/production/PendingShipment.vue'),
-        meta: { title: '待发货明细', icon: 'Ship', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
-      },
-      {
-        path: 'production/dashboard',
-        name: 'WorkshopDashboard',
-        component: () => import('../views/production/WorkshopDashboard.vue'),
-        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER, ROLE_WORKSHOP] }
+        path: 'production/scheduling-center',
+        name: 'SchedulingCenter',
+        component: () => import('../views/production/SchedulingCenter.vue'),
+        meta: { title: '排产计划中心', icon: 'List', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
         path: 'production/plan',
@@ -80,16 +74,40 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '生产排程计划', icon: 'Calendar', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER] }
       },
       {
+        path: 'production/dispatch-center',
+        name: 'DispatchCenter',
+        component: () => import('../views/production/DispatchCenter.vue'),
+        meta: { title: '派工计划中心', icon: 'Checked', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
         path: 'production/today-task',
         name: 'TodayTask',
         component: () => import('../views/production/TodayTask.vue'),
-        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_WORKSHOP] }
+        meta: { title: '今日任务', icon: 'Timer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
         path: 'production/reporting',
         name: 'ReportingOperation',
         component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_WORKSHOP] }
+        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
+      },
+      {
+        path: 'production/dashboard',
+        name: 'WorkshopDashboard',
+        component: () => import('../views/production/WorkshopDashboard.vue'),
+        meta: { title: '车间今日看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/progress-board',
+        name: 'ProgressBoard',
+        component: () => import('../views/production/ProgressBoard.vue'),
+        meta: { title: '生产进度看板', icon: 'DataLine', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'production/task-query',
+        name: 'ProductionTaskQuery',
+        component: () => import('../views/production/ProductionTaskQuery.vue'),
+        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN] }
       },
       {
         path: 'production/sales-query',
@@ -98,10 +116,22 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '销售订单查询', icon: 'Files', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
       },
       {
-        path: 'production/task-query',
-        name: 'ProductionTaskQuery',
-        component: () => import('../views/production/ProductionTaskQuery.vue'),
-        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN] }
+        path: 'production/pending-shipment',
+        name: 'PendingShipment',
+        component: () => import('../views/production/PendingShipment.vue'),
+        meta: { title: '待发货明细', icon: 'Ship', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin'] }
+      },
+      {
+        path: 'production/dispatch-print',
+        name: 'DispatchPrint',
+        component: () => import('../views/production/DispatchPrint.vue'),
+        meta: { title: '派工单打印', icon: 'Printer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
+      },
+      {
+        path: 'stock/dispatch-inbound',
+        name: 'DispatchInbound',
+        component: () => import('../views/stock/DispatchInbound.vue'),
+        meta: { title: '派工单入库', icon: 'Download', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin', 'warehouse'] }
       },
       {
         path: 'production/process-flow-entry',
@@ -119,25 +149,25 @@ const routes: Array<RouteRecordRaw> = [
         path: 'stock/stock',
         name: 'ProductStock',
         component: () => import('../views/stock/ProductStock.vue'),
-        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
+        meta: { title: '产品库存', icon: 'Box', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/in',
         name: 'ProductStockIn',
         component: () => import('../views/stock/ProductStockIn.vue'),
-        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
+        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/out',
         name: 'ProductStockOut',
         component: () => import('../views/stock/ProductStockOut.vue'),
-        meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
+        meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/query',
         name: 'ProductQuery',
         component: () => import('../views/stock/ProductQuery.vue'),
-        meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
+        meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'material/stock',

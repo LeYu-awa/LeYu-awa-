@@ -44,10 +44,10 @@
       </el-table>
     </el-card>
 
-    <el-card>
+    <el-card class="mb-20">
       <div class="page-title-container">
         <div class="page-title">
-          今日交货明细
+          今日待交货明细
           <el-tag type="success" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ selectedDateDisplay }}</el-tag>
         </div>
         <div style="margin: 10px 0;">
@@ -73,12 +73,55 @@
         <el-table-column prop="contractNo" label="合同号" width="180" />
         <el-table-column prop="productName" label="产品名称" width="180" />
         <el-table-column prop="productSpec" label="产品规格" width="200" />
+        <el-table-column prop="quantity" label="数量" width="120" />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="scope">
             <el-button type="primary" link size="small" @click="handleShip(scope.row)">标记发货</el-button>
           </template>
         </el-table-column>
       </el-table>
+      <div class="table-summary-bar">
+        <span>合计</span>
+        <span>数量：{{ todayPendingTotalQuantity }}</span>
+      </div>
+    </el-card>
+
+    <el-card>
+      <div class="page-title-container">
+        <div class="page-title">
+          今日发货明细
+          <el-tag type="primary" effect="plain" style="margin-left: 10px; font-weight: normal;">{{ selectedDateDisplay }}</el-tag>
+        </div>
+      </div>
+
+      <el-table 
+        :data="todayShippedList" 
+        border 
+        style="width: 100%"
+        :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
+        :cell-style="{ textAlign: 'center' }"
+      >
+        <el-table-column prop="deliveryDate" label="交货日期" width="150" />
+        <el-table-column prop="customerName" label="客户名称" width="180" />
+        <el-table-column prop="productionOrderNo" label="生产单号" width="180">
+          <template #default="scope">
+            <el-link type="primary" @click="handleOrderClick(scope.row)">{{ scope.row.productionOrderNo }}</el-link>
+          </template>
+        </el-table-column>
+        <el-table-column prop="contractNo" label="合同号" width="180" />
+        <el-table-column prop="productName" label="产品名称" width="180" />
+        <el-table-column prop="productSpec" label="产品规格" width="200" />
+        <el-table-column prop="quantity" label="数量" width="120" />
+        <el-table-column label="操作" width="150" fixed="right">
+          <template #default="scope">
+            <el-button type="primary" link size="small" @click="handleSingleDeliveryNote(scope.row)">打印送货单</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="table-summary-bar">
+        <span>合计</span>
+        <span>数量：{{ todayShippedTotalQuantity }}</span>
+      </div>
     </el-card>
 
     <el-dialog v-model="deliveryDialogVisible" title="送货单预览" width="980px" class="delivery-dialog" top="4vh">
@@ -195,6 +238,7 @@ const userStore = useUserStore()
 
 const overdueList = ref<ShipmentRow[]>([])
 const todayList = ref<ShipmentRow[]>([])
+const todayShippedList = ref<ShipmentRow[]>([])
 const selectedRows = ref<ShipmentRow[]>([])
 const deliveryNotes = ref<DeliveryNote[]>([])
 const activeDocumentNo = ref('')
@@ -204,6 +248,10 @@ const shipperName = ref('')
 const selectedDate = ref<string | undefined>(dayjs().format('YYYY-MM-DD'))
 const selectedDateDisplay = computed(() => selectedDate.value ? dayjs(selectedDate.value).format('YYYY/MM/DD') : '')
 const visibleDeliveryNotes = computed(() => deliveryNotes.value)
+
+const sumQuantity = (rows: ShipmentRow[]) => rows.reduce((total, row) => total + Number(row.quantity || 0), 0)
+const todayPendingTotalQuantity = computed(() => sumQuantity(todayList.value))
+const todayShippedTotalQuantity = computed(() => sumQuantity(todayShippedList.value))
 
 const isOverdue = (dateStr: string) => {
   if (!dateStr) return false
@@ -232,6 +280,7 @@ const fetchList = async (date?: string) => {
       const data = res.data || {}
       overdueList.value = (data.overdueList || []).map(normalizeShipmentRow)
       todayList.value = (data.todayList || []).map(normalizeShipmentRow)
+      todayShippedList.value = (data.todayShippedList || []).map(normalizeShipmentRow)
     } else {
       ElMessage.error(res.message || '获取待发货数据失败')
     }
@@ -376,6 +425,18 @@ const handleShip = async (row: ShipmentRow) => {
 }
 .toolbar-actions {
   margin: 10px 0;
+}
+.table-summary-bar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 36px;
+  padding: 12px 18px;
+  border: 1px solid #ebeef5;
+  border-top: none;
+  background: #fafafa;
+  color: #303133;
+  font-size: 16px;
+  font-weight: 700;
 }
 .dialog-actions {
   display: flex;

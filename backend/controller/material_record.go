@@ -116,6 +116,23 @@ func ListMaterialStock(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
 }
 
+func UpdateMaterialStock(c *gin.Context) {
+	id := c.Param("id")
+	var input struct {
+		MinStock float64 `json:"minStock"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	item, err := materialInventoryService.UpdateStockConfig(id, input.MinStock)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Material stock config updated", "data": item})
+}
+
 func ListMaterialQuery(c *gin.Context) {
 	filters := map[string]string{
 		"materialCode": c.Query("materialCode"),

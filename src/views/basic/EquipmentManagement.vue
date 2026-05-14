@@ -341,9 +341,16 @@ async function submitForm(formEl?: FormInstance) {
       await fetchList()
       return
     }
-    ElMessage.error(res.message || '保存失败')
+    ElMessageBox.alert(res.message || '保存失败', '保存失败', {
+      type: 'error',
+      confirmButtonText: '我知道了'
+    })
   } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
+    const message = error.response?.data?.message || error.message || '保存失败'
+    ElMessageBox.alert(message, '保存失败', {
+      type: 'error',
+      confirmButtonText: '我知道了'
+    })
   } finally {
     submitLoading.value = false
   }

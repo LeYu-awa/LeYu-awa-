@@ -47,25 +47,26 @@ type CreateProductionBatchInput struct {
 }
 
 type UpdateProductionOrderInput struct {
-	OrderNo       string                       `json:"order_no"`
-	ProductionNo  string                       `json:"production_no"`
-	CustomerID    int                          `json:"customer_id"`
-	CustomerName  string                       `json:"customer_name"`
-	CustomerOrderNo string                     `json:"customer_order_no"`
-	CustomerMaterialNo string                  `json:"customer_material_no"`
-	ProductID     int                          `json:"product_id"`
-	ProductName   string                       `json:"product_name"`
-	Specification string                       `json:"specification"`
-	QualityRequirement string                  `json:"quality_requirement"`
-	Quantity      int                          `json:"quantity"`
-	Price         float64                      `json:"price"`
-	YieldRate     float64                      `json:"yield_rate"`
-	StartDate     string                       `json:"start_date"`
-	DeliveryDate  string                       `json:"delivery_date"`
-	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                       `json:"product_type"`
-	ProcessID     int                          `json:"process_id"`
-	Remark        string                       `json:"remark"`
+	OrderNo            string                       `json:"order_no"`
+	ProductionNo       string                       `json:"production_no"`
+	CustomerID         int                          `json:"customer_id"`
+	CustomerName       string                       `json:"customer_name"`
+	CustomerOrderNo    string                       `json:"customer_order_no"`
+	CustomerMaterialNo string                       `json:"customer_material_no"`
+	ProductID          int                          `json:"product_id"`
+	ProductName        string                       `json:"product_name"`
+	Specification      string                       `json:"specification"`
+	QualityRequirement string                       `json:"quality_requirement"`
+	Quantity           int                          `json:"quantity"`
+	Price              float64                      `json:"price"`
+	YieldRate          float64                      `json:"yield_rate"`
+	StartDate          string                       `json:"start_date"`
+	DeliveryDate       string                       `json:"delivery_date"`
+	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType        string                       `json:"product_type"`
+	ProcessID          int                          `json:"process_id"`
+	ProcessCode        string                       `json:"process_code"`
+	Remark             string                       `json:"remark"`
 }
 
 // ListProductionOrders ��ȡ���������б�
@@ -313,22 +314,23 @@ func UpdateProductionOrder(c *gin.Context) {
 	}
 
 	serviceInput := service.UpdateProductionOrderInput{
-		OrderNo:       input.OrderNo,
-		ProductionNo:  input.ProductionNo,
-		CustomerID:    input.CustomerID,
-		CustomerName:  input.CustomerName,
-		CustomerOrderNo: input.CustomerOrderNo,
+		OrderNo:            input.OrderNo,
+		ProductionNo:       input.ProductionNo,
+		CustomerID:         input.CustomerID,
+		CustomerName:       input.CustomerName,
+		CustomerOrderNo:    input.CustomerOrderNo,
 		CustomerMaterialNo: input.CustomerMaterialNo,
-		ProductID:     input.ProductID,
-		ProductName:   input.ProductName,
-		Specification: input.Specification,
+		ProductID:          input.ProductID,
+		ProductName:        input.ProductName,
+		Specification:      input.Specification,
 		QualityRequirement: input.QualityRequirement,
-		Quantity:      input.Quantity,
-		Price:         input.Price,
-		YieldRate:     input.YieldRate,
-		ProductType:   input.ProductType,
-		ProcessID:     input.ProcessID,
-		Remark:        input.Remark,
+		Quantity:           input.Quantity,
+		Price:              input.Price,
+		YieldRate:          input.YieldRate,
+		ProductType:        input.ProductType,
+		ProcessID:          input.ProcessID,
+		ProcessCode:        input.ProcessCode,
+		Remark:             input.Remark,
 	}
 
 	if input.StartDate != "" {

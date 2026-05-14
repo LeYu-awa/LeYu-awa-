@@ -1,0 +1,56 @@
+import request from '@/utils/request'
+
+export function getDispatchOrders(params?: any) {
+  return request({
+    url: '/api/dispatch_orders',
+    method: 'get',
+    params
+  })
+}
+
+export function printDispatchOrder(id: number | string, data?: any) {
+  return request({
+    url: `/api/dispatch_orders/${id}/print`,
+    method: 'post',
+    data
+  })
+}
+
+export function getDispatchInbounds(params?: any) {
+  return request({
+    url: '/api/dispatch_inbounds',
+    method: 'get',
+    params
+  })
+}
+
+export function confirmDispatchInbound(id: number | string, data: any) {
+  return request({
+    url: `/api/dispatch_inbounds/${id}/confirm`,
+    method: 'post',
+    data
+  })
+}
+
+export function getWorkReportByDispatch(dispatchNo: string) {
+  return request({
+    url: `/api/work_reports/dispatch/${dispatchNo}`,
+    method: 'get'
+  })
+}
+
+export function submitWorkReport(data: any) {
+  return request({
+    url: '/api/work_reports',
+    method: 'post',
+    data
+  })
+}
+
+export function getProgressBoard(params?: any) {
+  return request({
+    url: '/api/production/progress-board',
+    method: 'get',
+    params
+  })
+}

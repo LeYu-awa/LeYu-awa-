@@ -46,7 +46,7 @@ func CreateEquipment(c *gin.Context) {
 		return
 	}
 	if err := equipmentService.CreateEquipment(&item); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Equipment created", "data": item})
@@ -62,7 +62,7 @@ func UpdateEquipment(c *gin.Context) {
 	}
 	item.ID = uint(id)
 	if err := equipmentService.UpdateEquipment(&item); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Equipment updated", "data": item})

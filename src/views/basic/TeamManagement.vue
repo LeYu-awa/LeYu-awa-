@@ -340,10 +340,17 @@ const submitAddTeam = async () => {
       teamDialogVisible.value = false
       await fetchTeams()
     } else {
-      ElMessage.error(res.message || '班组创建失败')
+      ElMessageBox.alert(res.message || '班组创建失败', '班组创建失败', {
+        type: 'error',
+        confirmButtonText: '我知道了'
+      })
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '班组创建报错')
+    const message = error.response?.data?.message || error.message || '班组创建失败'
+    ElMessageBox.alert(message, '班组创建失败', {
+      type: 'error',
+      confirmButtonText: '我知道了'
+    })
   }
 }
 

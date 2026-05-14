@@ -336,6 +336,7 @@ func InitRoutes(r *gin.Engine) {
 	materialStockGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
 	{
 		materialStockGroup.GET("", controller.ListMaterialStock)
+		materialStockGroup.PUT("/:id", controller.UpdateMaterialStock)
 	}
 
 	materialQueryGroup := r.Group("/api/material/query")

@@ -215,9 +215,17 @@
           </el-table-column>
         </template>
         <!-- 操作鍒?-->
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="scope">
-            <el-button type="primary" size="small" :icon="Edit" plain @click="handleEdit(scope.row)">修改</el-button>
+            <div class="table-actions">
+              <el-button type="primary" size="small" :icon="Edit" plain @click="handleEdit(scope.row)">修改</el-button>
+              <el-button type="primary" size="small" :icon="Calendar" plain @click="handleSchedule(scope.row)">排产</el-button>
+              <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id || scope.row.id)">
+                <template #reference>
+                  <el-button type="danger" size="small" :icon="Delete" plain>删除</el-button>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -293,9 +301,9 @@
 import { ref, reactive, onMounted, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
-import { Delete, Edit, Search, Printer, Setting, Plus, QuestionFilled } from '@element-plus/icons-vue'
+import { Delete, Edit, Search, Printer, Setting, Plus, QuestionFilled, Calendar } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productionOrderCreate, productionOrderList, productionOrderUpdate } from '@/api/production'
+import { productionOrderCreate, productionOrderDelete, productionOrderList, productionOrderUpdate } from '@/api/production'
 import { getCustomerList } from '@/api/customer'
 import { customerPriceList } from '@/api/customerPrice'
 import { processCatalogList } from '@/api/processCatalog'
@@ -356,7 +364,7 @@ const customerSelectOptions = computed(() => {
 const productOptions = ref<any[]>([])
 const productSelectOptions = computed(() => {
   return productOptions.value.map((item: any) => ({
-    label: `${item.product_name}${item.specification ? ` / ${item.specification}` : ''}`,
+    label: item.product_name,
     value: item.product_name
   }))
 })
@@ -483,7 +491,6 @@ const submitForm = async (formEl: FormInstance | undefined) => {
     } else {
       console.log('error submit!', fields)
     }
-  })
 }
 
 const resetForm = (formEl: FormInstance | undefined) => {
@@ -763,9 +770,23 @@ const handleEdit = (row: any) => {
   })
 
   orderFormRef.value?.clearValidate()
-  ElMessage.success('\u5df2\u52a0\u8f7d\u5230\u7f16\u8f91\u72b6\u6001\uff1a' + (orderForm.orderNo || row.orderNo || ''))
+  ElMessage.success('已加载到编辑状态：' + (orderForm.orderNo || row.orderNo || ''))
   nextTick(() => {
     formWrapperRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
+const handleSchedule = (row: any) => {
+  const orderNo = row.orderNo || row.production_no || row.order_no
+  if (!orderNo) {
+    ElMessage.warning('订单号缺失，无法排产')
+    return
+  }
+  router.push({
+    name: 'ProductionPlan',
+    query: { orderNo }
+}
+
   })
 }
 
@@ -1230,5 +1251,3 @@ const printTable = () => {
   border-radius: 8px;
 }
 </style>
-
-
