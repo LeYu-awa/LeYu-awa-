@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -572,8 +572,8 @@ async function loadData() {
 
   try {
     const res = await tasksAwaitingDispatch({
-      date: selectedDateText,
-      status: activeTab.value
+      date: selectedDateText
+      // 移除 status: activeTab.value，以获取当天所有状态的数据进行全局统计
     })
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
@@ -601,8 +601,8 @@ async function loadData() {
     }
   } catch (_) {
     const res = await processTaskList({
-      date: selectedDateText,
-      status: activeTab.value
+      date: selectedDateText
+      // 移除 status: activeTab.value
     })
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
