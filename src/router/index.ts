@@ -104,10 +104,16 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '生产进度看板', icon: 'DataLine', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
+        path: 'inspection/entry',
+        name: 'InspectionEntry',
+        component: () => import('../views/inspection/InspectionEntry.vue'),
+        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'quality'] }
+      },
+      {
         path: 'production/task-query',
         name: 'ProductionTaskQuery',
         component: () => import('../views/production/ProductionTaskQuery.vue'),
-        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN] }
+        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '质量检验', parentIcon: 'Checked', roles: [ROLE_ADMIN, ROLE_QUALITY] }
       },
       {
         path: 'production/sales-query',
@@ -138,12 +144,6 @@ const routes: Array<RouteRecordRaw> = [
         name: 'ProcessFlowEntry',
         component: () => import('../views/production/ProcessFlowEntry.vue'),
         meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER] }
-      },
-      {
-        path: 'inspection/entry',
-        name: 'InspectionEntry',
-        component: () => import('../views/inspection/InspectionEntry.vue'),
-        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: [ROLE_ADMIN, ROLE_QUALITY] }
       },
       {
         path: 'stock/stock',

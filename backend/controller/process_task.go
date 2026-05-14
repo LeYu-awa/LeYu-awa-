@@ -146,3 +146,14 @@ func UpdateProcessTaskStatus(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "status updated"})
 }
+
+func GetProcessTaskLogs(c *gin.Context) {
+	// 暂时写死，后续可以连接真实的任务日志表 (TaskLog)
+	logs := []map[string]interface{}{
+		{"timestamp": "2026-05-01 08:30:00", "content": "主管 设置排程：待派工", "type": "primary", "operator": "车间主管"},
+		{"timestamp": "2026-05-01 09:15:00", "content": "标记为 待料(缺料)", "color": "#f56c6c", "operator": "仓管员"},
+		{"timestamp": "2026-05-01 10:00:00", "content": "物料到齐，快速确认", "type": "success", "operator": "车间主管"},
+		{"timestamp": "2026-05-01 10:05:00", "content": "正式派工", "type": "success", "operator": "系统自动"},
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": logs})
+}

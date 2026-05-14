@@ -119,13 +119,23 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 		tx = tx.Where("production_order_no = ?", query.ProductionOrderNo)
 	}
 	if query.Date != nil {
-		tx = tx.Where("task_date = ?", *query.Date)
+		startOfDay := time.Date(query.Date.Year(), query.Date.Month(), query.Date.Day(), 0, 0, 0, 0, query.Date.Location())
+		endOfDay := startOfDay.Add(24 * time.Hour)
+
+		if query.Status == "pending" || query.Status == "material_missing" {
+			// For pending or material_missing, include all past delayed tasks up to the end of the selected day
+			tx = tx.Where("task_date < ?", endOfDay)
+		} else {
+			// For other statuses (like done, in_progress), only show the exact day
+			tx = tx.Where("task_date >= ? AND task_date < ?", startOfDay, endOfDay)
+		}
 	} else {
 		if query.StartDate != nil {
 			tx = tx.Where("task_date >= ?", *query.StartDate)
 		}
 		if query.EndDate != nil {
-			tx = tx.Where("task_date <= ?", *query.EndDate)
+			endOfDay := time.Date(query.EndDate.Year(), query.EndDate.Month(), query.EndDate.Day(), 0, 0, 0, 0, query.EndDate.Location()).Add(24 * time.Hour)
+			tx = tx.Where("task_date < ?", endOfDay)
 		}
 	}
 	if query.Status != "" {

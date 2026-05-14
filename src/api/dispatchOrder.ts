@@ -39,6 +39,14 @@ export function getWorkReportByDispatch(dispatchNo: string) {
   })
 }
 
+export function getWorkReportList(params?: any) {
+  return request({
+    url: '/api/work_reports',
+    method: 'get',
+    params
+  })
+}
+
 export function submitWorkReport(data: any) {
   return request({
     url: '/api/work_reports',

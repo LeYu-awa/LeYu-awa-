@@ -172,6 +172,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
 		processTaskGroup.GET("", controller.ListProcessTasks)
+		processTaskGroup.GET("/:id/logs", controller.GetProcessTaskLogs)
 		processTaskGroup.PUT("/:id/dispatch", controller.DispatchProcessTask)
 		processTaskGroup.PUT("/:id/status", controller.UpdateProcessTaskStatus)
 	}
@@ -229,6 +230,28 @@ func InitRoutes(r *gin.Engine) {
 		dispatchGroup.POST("", controller.CreateDispatch)
 	}
 
+	dispatchOrderGroup := r.Group("/api/dispatch_orders")
+	dispatchOrderGroup.Use(middleware.JWTAuth())
+	{
+		dispatchOrderGroup.GET("", controller.ListDispatchOrders)
+		dispatchOrderGroup.POST("/:id/print", controller.PrintDispatchOrder)
+	}
+
+	dispatchInboundGroup := r.Group("/api/dispatch_inbounds")
+	dispatchInboundGroup.Use(middleware.JWTAuth())
+	{
+		dispatchInboundGroup.GET("", controller.ListDispatchInbounds)
+		dispatchInboundGroup.POST("/:id/confirm", controller.ConfirmDispatchInbound)
+	}
+
+	workReportGroup := r.Group("/api/work_reports")
+	workReportGroup.Use(middleware.JWTAuth())
+	{
+		workReportGroup.GET("", controller.ListWorkReports)
+		workReportGroup.GET("/dispatch/:dispatchNo", controller.GetWorkReportByDispatch)
+		workReportGroup.POST("", controller.SubmitWorkReport)
+	}
+
 	purchaseRequestGroup := r.Group("/api/purchase_request")
 	purchaseRequestGroup.Use(middleware.JWTAuth())
 	{
@@ -247,6 +270,7 @@ func InitRoutes(r *gin.Engine) {
 	productionOrderGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"))
 	{
 		productionOrderGroup.GET("", controller.ListProductionOrders)
+		productionOrderGroup.GET("/schedule_detail", controller.GetScheduleDetail)
 		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
 		productionOrderGroup.POST("", controller.CreateProductionOrder)
 		productionOrderGroup.PUT("/:id", controller.UpdateProductionOrder)
@@ -263,6 +287,8 @@ func InitRoutes(r *gin.Engine) {
 		productionGroup.GET("/pending_shipment", controller.PendingShipment)
 		productionGroup.POST("/pending_shipment/ship", controller.MarkShipment)
 		productionGroup.GET("/query/dashboard", controller.ProductionDashboardQuery)
+		productionGroup.GET("/progress-board", controller.ProgressBoard)
+		productionGroup.GET("/dispatch-plan", controller.DispatchPlan)
 	}
 
 	productStockInGroup := r.Group("/api/product_stock_in")
@@ -310,6 +336,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		inspectionGroup.GET("", controller.ListInspectionEntries)
 		inspectionGroup.GET("/dispatch/:dispatchNo", controller.GetInspectionDispatch)
+		inspectionGroup.GET("/defect_reasons", controller.GetDefectReasons)
 		inspectionGroup.POST("", controller.CreateInspectionEntry)
 		inspectionGroup.PUT("/:id", controller.UpdateInspectionEntry)
 		inspectionGroup.DELETE("/:id", controller.DeleteInspectionEntry)

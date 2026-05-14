@@ -214,11 +214,12 @@
             </template>
           </el-table-column>
         </template>
-        <!-- 操作鍒?-->
-        <el-table-column label="操作" width="260" fixed="right">
+        <!-- 操作列 -->
+        <el-table-column label="操作" width="340" fixed="right">
           <template #default="scope">
             <div class="table-actions">
               <el-button type="primary" size="small" :icon="Edit" plain @click="handleEdit(scope.row)">修改</el-button>
+              <el-button type="warning" size="small" :icon="Edit" plain @click="handleEditStatus(scope.row)">改状态</el-button>
               <el-button type="primary" size="small" :icon="Calendar" plain @click="handleSchedule(scope.row)">排产</el-button>
               <el-popconfirm title="确定要删除这条订单吗？" @confirm="handleDelete(scope.row.order_id || scope.row.id)">
                 <template #reference>
@@ -291,6 +292,26 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button type="primary" @click="showPriceFileHelp = false">知道了</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 修改状态弹窗 -->
+    <el-dialog v-model="showStatusDialog" title="修改订单状态" width="400px">
+      <el-form label-width="100px">
+        <el-form-item label="订单状态">
+          <el-select v-model="currentEditStatus" placeholder="请选择状态" style="width: 100%">
+            <el-option label="待排产" value="pending" />
+            <el-option label="待料" value="pending_material" />
+            <el-option label="生产中" value="in_production" />
+            <el-option label="已完成" value="completed" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showStatusDialog = false">取消</el-button>
+          <el-button type="primary" @click="confirmStatusUpdate">确定</el-button>
         </div>
       </template>
     </el-dialog>
@@ -491,6 +512,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
     } else {
       console.log('error submit!', fields)
     }
+  })
 }
 
 const resetForm = (formEl: FormInstance | undefined) => {
@@ -595,7 +617,7 @@ const fetchList = async () => {
           })
           return batches
         })(),
-        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'pending_material' ? '待料' : (item.order_status === 'completed' ? '已完成' : '生产中'))
       }))
       total.value = Number(res.total || 0)
     } else {
@@ -732,6 +754,7 @@ const getStatusType = (status: string) => {
   if (status === '已完成') return 'success'
   if (status === '生产中') return 'primary'
   if (status === '待排产') return 'info'
+  if (status === '待料') return 'warning'
   return undefined
 }
 
@@ -785,9 +808,39 @@ const handleSchedule = (row: any) => {
   router.push({
     name: 'ProductionPlan',
     query: { orderNo }
+  })
 }
 
-  })
+const showStatusDialog = ref(false)
+const currentEditId = ref<number | null>(null)
+const currentEditStatus = ref('')
+
+const handleEditStatus = (row: any) => {
+  if (!row.order_id && !row.id) {
+    ElMessage.warning('订单号缺失，无法修改')
+    return
+  }
+  currentEditId.value = row.order_id || row.id
+  currentEditStatus.value = row.order_status || 'pending'
+  showStatusDialog.value = true
+}
+
+const confirmStatusUpdate = async () => {
+  if (!currentEditId.value) return
+  try {
+    const res = await productionOrderUpdate(currentEditId.value, {
+      order_status: currentEditStatus.value
+    })
+    if (res.code === 200) {
+      ElMessage.success('状态修改成功')
+      showStatusDialog.value = false
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '修改失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '修改报错')
+  }
 }
 
 const handleQueryDialog = () => {

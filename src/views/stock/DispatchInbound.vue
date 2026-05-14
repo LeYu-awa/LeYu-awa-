@@ -48,17 +48,17 @@
             {{ formatDate(scope.row.printed_at) }}
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="inbound_status" label="状态" width="100">
           <template #default="scope">
-            <el-tag :type="scope.row.status === 'completed' ? 'success' : 'warning'">
-              {{ scope.row.status === 'completed' ? '已入库' : '待入库' }}
+            <el-tag :type="scope.row.inbound_status === 'completed' ? 'success' : (scope.row.inbound_status === 'partial' ? 'warning' : 'info')">
+              {{ scope.row.inbound_status === 'completed' ? '已入库' : (scope.row.inbound_status === 'partial' ? '部分入库' : '待入库') }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="scope">
             <el-button
-              v-if="scope.row.status === 'pending'"
+              v-if="scope.row.inbound_status !== 'completed'"
               type="primary"
               link
               @click="openInboundDialog(scope.row)"
@@ -144,23 +144,11 @@ const loadData = async () => {
     if (res.code === 200) {
       tableData.value = res.data || []
       total.value = res.total || 0
+    } else {
+      ElMessage.error(res.message || '加载失败')
     }
   } catch (error: any) {
-    // mock data
-    tableData.value = [
-      {
-        inbound_id: 1,
-        dispatch_id: 1,
-        dispatch_no: 'DP2603001',
-        product_name: '测试产品A',
-        process_name: '组装',
-        plan_qty: 100,
-        inbound_qty: 0,
-        printed_at: new Date().toISOString(),
-        status: 'pending'
-      }
-    ]
-    total.value = 1
+    ElMessage.error(error.message || '请求异常')
   } finally {
     loading.value = false
   }
@@ -184,7 +172,7 @@ const formatDate = (dateStr: string) => {
 const inboundDialogVisible = ref(false)
 const submitting = ref(false)
 const inboundForm = reactive({
-  inboundId: 0,
+  dispatchId: 0,
   dispatchNo: '',
   productName: '',
   planQty: 0,
@@ -193,11 +181,11 @@ const inboundForm = reactive({
 })
 
 const openInboundDialog = (row: any) => {
-  inboundForm.inboundId = row.inbound_id || row.dispatch_id // depends on backend implementation
+  inboundForm.dispatchId = row.dispatch_id
   inboundForm.dispatchNo = row.dispatch_no
   inboundForm.productName = row.product_name
   inboundForm.planQty = row.plan_qty
-  inboundForm.inboundQty = row.plan_qty // 默认全部入库
+  inboundForm.inboundQty = Math.max(0, row.plan_qty - (row.inbound_qty || 0))
   inboundForm.remark = ''
   inboundDialogVisible.value = true
 }
@@ -210,17 +198,19 @@ const submitInbound = async () => {
   
   submitting.value = true
   try {
-    await confirmDispatchInbound(inboundForm.inboundId, {
+    const res = await confirmDispatchInbound(inboundForm.dispatchId, {
       inbound_qty: inboundForm.inboundQty,
       remark: inboundForm.remark
     })
-    ElMessage.success('入库成功')
-    inboundDialogVisible.value = false
-    loadData()
+    if (res.code === 200) {
+      ElMessage.success('入库成功')
+      inboundDialogVisible.value = false
+      loadData()
+    } else {
+      ElMessage.error(res.message || '入库失败')
+    }
   } catch (error: any) {
-    ElMessage.success('入库操作已提交(模拟)')
-    inboundDialogVisible.value = false
-    loadData()
+    ElMessage.error(error.message || '入库异常')
   } finally {
     submitting.value = false
   }

@@ -5,11 +5,12 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/service"
 	"erp-new/backend/utils"
-	"github.com/gin-gonic/gin"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 var productionOrderService *service.ProductionOrderService
@@ -19,25 +20,25 @@ func InitProductionOrderService(svc *service.ProductionOrderService) {
 }
 
 type CreateProductionOrderInput struct {
-	OrderNo       string                       `json:"order_no" binding:"required"`
-	ProductionNo  string                       `json:"production_no" binding:"required"`
-	CustomerID    int                          `json:"customer_id"`
-	CustomerName  string                       `json:"customer_name"`
-	CustomerOrderNo string                     `json:"customer_order_no"`
-	CustomerMaterialNo string                  `json:"customer_material_no"`
-	ProductID     int                          `json:"product_id"`
-	ProductName   string                       `json:"product_name" binding:"required"`
-	Specification string                       `json:"specification"`
-	QualityRequirement string                  `json:"quality_requirement"`
-	Quantity      int                          `json:"quantity" binding:"required,min=1"`
-	Price         float64                      `json:"price"`
-	YieldRate     float64                      `json:"yield_rate"`
-	StartDate     string                       `json:"start_date"`
-	DeliveryDate  string                       `json:"delivery_date" binding:"required"`
-	BatchDates    []CreateProductionBatchInput `json:"batch_dates"`
-	ProductType   string                       `json:"product_type" binding:"required"`
-	ProcessID     int                          `json:"process_id"`
-	Remark        string                       `json:"remark"`
+	OrderNo            string                       `json:"order_no" binding:"required"`
+	ProductionNo       string                       `json:"production_no" binding:"required"`
+	CustomerID         int                          `json:"customer_id"`
+	CustomerName       string                       `json:"customer_name"`
+	CustomerOrderNo    string                       `json:"customer_order_no"`
+	CustomerMaterialNo string                       `json:"customer_material_no"`
+	ProductID          int                          `json:"product_id"`
+	ProductName        string                       `json:"product_name" binding:"required"`
+	Specification      string                       `json:"specification"`
+	QualityRequirement string                       `json:"quality_requirement"`
+	Quantity           int                          `json:"quantity" binding:"required,min=1"`
+	Price              float64                      `json:"price"`
+	YieldRate          float64                      `json:"yield_rate"`
+	StartDate          string                       `json:"start_date"`
+	DeliveryDate       string                       `json:"delivery_date" binding:"required"`
+	BatchDates         []CreateProductionBatchInput `json:"batch_dates"`
+	ProductType        string                       `json:"product_type" binding:"required"`
+	ProcessID          int                          `json:"process_id"`
+	Remark             string                       `json:"remark"`
 }
 
 type CreateProductionBatchInput struct {
@@ -66,6 +67,7 @@ type UpdateProductionOrderInput struct {
 	ProductType        string                       `json:"product_type"`
 	ProcessID          int                          `json:"process_id"`
 	ProcessCode        string                       `json:"process_code"`
+	OrderStatus        string                       `json:"order_status"`
 	Remark             string                       `json:"remark"`
 }
 
@@ -136,7 +138,33 @@ func ListProductionOrders(c *gin.Context) {
 	})
 }
 
-// GetProductionOrderByID ���� ID ��ȡ��������
+// GetScheduleDetail 获取排产计划明细(已排产的订单)
+func GetScheduleDetail(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
+
+	// 查询状态为 in_production 的订单，作为排产明细的基础
+	orders, total, err := productionOrderService.ListOrders(service.OrderListQuery{
+		Page:     page,
+		PageSize: pageSize,
+		Status:   "in_production",
+	})
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":      200,
+		"data":      orders,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
+}
+
+// GetProductionOrderByID  ID ȡ��������
 // @Summary ���� ID ��ȡ��������
 // @Description ���� ID ��ȡ������������
 // @Tags production_order
@@ -191,25 +219,25 @@ func CreateProductionOrder(c *gin.Context) {
 	}
 
 	serviceInput := service.CreateProductionOrderInput{
-		OrderNo:       input.OrderNo,
-		ProductionNo:  input.ProductionNo,
-		CustomerID:    input.CustomerID,
-		CustomerName:  input.CustomerName,
-		CustomerOrderNo: input.CustomerOrderNo,
+		OrderNo:            input.OrderNo,
+		ProductionNo:       input.ProductionNo,
+		CustomerID:         input.CustomerID,
+		CustomerName:       input.CustomerName,
+		CustomerOrderNo:    input.CustomerOrderNo,
 		CustomerMaterialNo: input.CustomerMaterialNo,
-		ProductID:     input.ProductID,
-		ProductName:   input.ProductName,
-		Specification: input.Specification,
+		ProductID:          input.ProductID,
+		ProductName:        input.ProductName,
+		Specification:      input.Specification,
 		QualityRequirement: input.QualityRequirement,
-		Quantity:      input.Quantity,
-		Price:         input.Price,
-		YieldRate:     input.YieldRate,
-		StartDate:     startDate,
-		DeliveryDate:  deliveryDate,
-		ProductType:   input.ProductType,
-		ProcessID:     input.ProcessID,
-		Remark:        input.Remark,
-		BatchDates:    make([]service.CreateProductionBatchInput, len(input.BatchDates)),
+		Quantity:           input.Quantity,
+		Price:              input.Price,
+		YieldRate:          input.YieldRate,
+		StartDate:          startDate,
+		DeliveryDate:       deliveryDate,
+		ProductType:        input.ProductType,
+		ProcessID:          input.ProcessID,
+		Remark:             input.Remark,
+		BatchDates:         make([]service.CreateProductionBatchInput, len(input.BatchDates)),
 	}
 
 	for i, batch := range input.BatchDates {
@@ -330,6 +358,7 @@ func UpdateProductionOrder(c *gin.Context) {
 		ProductType:        input.ProductType,
 		ProcessID:          input.ProcessID,
 		ProcessCode:        input.ProcessCode,
+		OrderStatus:        input.OrderStatus,
 		Remark:             input.Remark,
 	}
 
@@ -544,4 +573,39 @@ func ProductionDashboardQuery(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
+}
+
+func ProgressBoard(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	orderNo := c.Query("order_no")
+	processName := c.Query("process_name")
+
+	items, total, err := productionOrderService.GetProgressBoard(page, pageSize, orderNo, processName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":  200,
+		"data":  items,
+		"total": total,
+	})
+}
+
+func DispatchPlan(c *gin.Context) {
+	startDate := c.Query("start_date")
+	endDate := c.Query("end_date")
+
+	result, err := productionOrderService.GetDispatchPlan(startDate, endDate)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 200,
+		"data": result,
+	})
 }

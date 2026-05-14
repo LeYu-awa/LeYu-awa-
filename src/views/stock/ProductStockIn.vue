@@ -72,7 +72,30 @@
               </div>
             </div>
             <el-row :gutter="18">
-              <el-col :xs="24" :md="8">
+              <el-col :xs="24" :md="8" v-if="stockInForm.category === 'self_made'">
+                <el-form-item label="质检合格单" prop="dispatchNo">
+                  <el-select
+                    v-model="stockInForm.dispatchNo"
+                    placeholder="请选择已质检合格的派工单"
+                    filterable
+                    style="width: 100%"
+                    @change="handleDispatchChange"
+                  >
+                    <el-option
+                      v-for="item in dispatchOptions"
+                      :key="item.dispatchNo"
+                      :label="item.dispatchNo + (item.orderNo ? ` (${item.orderNo})` : '')"
+                      :value="item.dispatchNo"
+                    >
+                      <span style="float: left">{{ item.dispatchNo }}</span>
+                      <span style="float: right; color: var(--text-muted); font-size: 13px">
+                        合格数量: {{ item.qualifiedQty }}
+                      </span>
+                    </el-option>
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :md="8" v-else>
                 <el-form-item label="生产单号" prop="orderNo">
                   <QuickCreateSelect
                     v-model="stockInForm.orderNo"
@@ -325,6 +348,7 @@ import dayjs from 'dayjs'
 import { useRouter } from 'vue-router'
 import { productionOrderList } from '@/api/production'
 import { productStockInBatchCreate, productStockInCreate, productStockInList } from '@/api/stock'
+import { inspectionList } from '@/api/inspection'
 import { getEmployeeList } from '@/api/employee'
 import { getProductList } from '@/api/product'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
@@ -338,10 +362,20 @@ const importGuideVisible = ref(false)
 interface StockInForm {
   stockInNo: string
   category: string
+  dispatchNo: string
   orderNo: string
   stockDate: string
   quantity: number
   remark: string
+  operator: string
+}
+
+interface DispatchOption {
+  dispatchNo: string
+  orderNo: string
+  productName: string
+  specification: string
+  qualifiedQty: number
   operator: string
 }
 
@@ -369,6 +403,7 @@ interface SelectOption {
 const stockInForm = reactive<StockInForm>({
   stockInNo: '',
   category: 'self_made',
+  dispatchNo: '',
   orderNo: '',
   stockDate: dayjs().format('YYYY-MM-DD'),
   quantity: 0,
@@ -416,6 +451,7 @@ const toSelectOptions = (values: Array<string | number | undefined | null>) => {
 const userList = ref<any[]>([])
 const recentRecords = ref<any[]>([])
 const orderList = ref<OrderOption[]>([])
+const dispatchOptions = ref<DispatchOption[]>([])
 const globalProductList = ref<any[]>([])
 
 const searchDateRange = ref<[string, string] | null>(null)
@@ -578,6 +614,24 @@ const fetchInitialData = async () => {
       }))
     }
 
+    try {
+      const inspectionRes = await inspectionList()
+      if (inspectionRes.code === 200) {
+        dispatchOptions.value = (inspectionRes.data || [])
+          .filter((i: any) => i.result === '合格' || i.result === '部分合格')
+          .map((i: any) => ({
+            dispatchNo: i.dispatch_no,
+            orderNo: i.order_no,
+            productName: i.product_name,
+            specification: i.specification,
+            qualifiedQty: i.qualified_qty || 0,
+            operator: i.operator_name || i.operator
+          }))
+      }
+    } catch (e) {
+      console.error('Fetch inspection error', e)
+    }
+
     const params: any = {}
     if (searchDateRange.value && searchDateRange.value.length === 2) {
       params.start_date = searchDateRange.value[0]
@@ -713,26 +767,35 @@ const handleImportFileChange = async (uploadFile: any) => {
   }
 }
 
-const rules = reactive<FormRules>({
-  category: [{ required: true, message: '请选择入库类别', trigger: 'change' }],
-  orderNo: [{ required: true, message: '请选择或输入生产单号', trigger: 'change' }],
-  quantity: [
-    { required: true, message: '请输入入库数量', trigger: 'blur' },
-    {
-      validator: (_rule: any, value: number, callback: any) => {
-        if (value <= 0) {
-          callback(new Error('入库数量必须大于 0'))
-        } else if (!isManualOrder.value && value > remainingQty.value) {
-          callback(new Error(`当前入库数量超出剩余可入库量 ${remainingQty.value} 件，请调整`))
-        } else {
-          callback()
-        }
-      },
-      trigger: 'blur'
-    }
-  ],
-  stockDate: [{ required: true, message: '请选择入库日期', trigger: 'change' }],
-  operator: [{ required: true, message: '请选择或输入操作员', trigger: 'change' }]
+const rules = computed<FormRules>(() => {
+  const baseRules: FormRules = {
+    category: [{ required: true, message: '请选择入库类别', trigger: 'change' }],
+    quantity: [
+      { required: true, message: '请输入入库数量', trigger: 'blur' },
+      {
+        validator: (_rule: any, value: number, callback: any) => {
+          if (value <= 0) {
+            callback(new Error('入库数量必须大于 0'))
+          } else if (!isManualOrder.value && value > remainingQty.value) {
+            callback(new Error(`当前入库数量超出剩余可入库量 ${remainingQty.value} 件，请调整`))
+          } else {
+            callback()
+          }
+        },
+        trigger: 'blur'
+      }
+    ],
+    stockDate: [{ required: true, message: '请选择入库日期', trigger: 'change' }],
+    operator: [{ required: true, message: '请选择或输入操作员', trigger: 'change' }]
+  }
+
+  if (stockInForm.category === 'self_made') {
+    baseRules.dispatchNo = [{ required: true, message: '请选择质检合格单', trigger: 'change' }]
+  } else {
+    baseRules.orderNo = [{ required: true, message: '请选择或输入生产单号', trigger: 'change' }]
+  }
+
+  return baseRules
 })
 
 const generateStockInNo = () => {
@@ -745,6 +808,23 @@ onMounted(() => {
   generateStockInNo()
   fetchInitialData()
 })
+
+const handleDispatchChange = (val: string) => {
+  const dispatch = dispatchOptions.value.find(d => d.dispatchNo === val)
+  if (!dispatch) {
+    stockInForm.dispatchNo = ''
+    return
+  }
+  
+  if (dispatch.orderNo) {
+    handleOrderChange(dispatch.orderNo)
+  }
+  
+  stockInForm.quantity = dispatch.qualifiedQty
+  if (dispatch.operator) {
+    stockInForm.operator = dispatch.operator
+  }
+}
 
 const handleOrderChange = (val: string | number) => {
   const selectedOrderNo = String(val || '').trim()
@@ -809,16 +889,17 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const payload = {
           stock_in_date: stockInForm.stockDate,
           production_no: stockInForm.orderNo,
+          remark: stockInForm.dispatchNo ? `关联派工质检单: ${stockInForm.dispatchNo} | ` + stockInForm.remark : stockInForm.remark,
           customer_code: currentOrder.customerCode || currentOrder.customerName,
+          customer_name: currentOrder.customerName,
           product_id: currentOrder.productId,
           product_code: currentOrder.productCode,
           material_name: currentOrder.productName,
-          product_type: currentOrder.productType,
           specification: currentOrder.specification,
+          product_type: currentOrder.productType,
           unit: currentOrder.unit,
           stock_in_quantity: stockInForm.quantity,
           total_quantity: currentOrder.totalQty,
-          remark: stockInForm.remark,
           operator_id: operatorPayload.operator_id,
           operator_name: operatorPayload.operator_name
         }

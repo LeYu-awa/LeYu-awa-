@@ -192,25 +192,8 @@ const handleSearch = async () => {
       dispatchInfo.value = null
     }
   } catch (error: any) {
-    // mock data
-    dispatchInfo.value = {
-      dispatch_order: {
-        dispatch_id: 1,
-        dispatch_no: searchDispatchNo.value.trim(),
-        product_name: '测试产品B',
-        process_name: '包装',
-        operator_name: '李四',
-        plan_qty: 200,
-        plan_start_at: new Date().toISOString(),
-        inbound_status: 'completed',
-        report_status: 'none'
-      }
-    }
-    reportForm.reportQty = 200
-    reportForm.qualifiedQty = 200
-    reportForm.remark = ''
-    calculateRate()
-    ElMessage.success('查询成功(模拟数据)')
+    ElMessage.error(error.message || '查询异常')
+    dispatchInfo.value = null
   }
 }
 
@@ -268,8 +251,7 @@ const submitReport = async () => {
         ElMessage.success('报工成功')
         resetForm()
       } catch (error: any) {
-        ElMessage.success('报工成功(模拟)')
-        resetForm()
+        ElMessage.error(error.message || '报工异常')
       } finally {
         submitting.value = false
       }

@@ -30,6 +30,11 @@ components.d.ts
 backend/erp
 backend/main.exe
 backend/main.exe~
+backend/erp.exe
+backend/test_build
+backend/test_build.exe
+backend/tmp.exe
+backend/*.db
 .run/
 .runtime/
 tmp/mariadb/

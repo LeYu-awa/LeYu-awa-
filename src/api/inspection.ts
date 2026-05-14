@@ -38,3 +38,10 @@ export function inspectionList(params?: { dispatchNo?: string; orderNo?: string 
     params
   })
 }
+
+export function getDefectReasons() {
+  return request({
+    url: '/api/inspection/defect_reasons',
+    method: 'get'
+  })
+}

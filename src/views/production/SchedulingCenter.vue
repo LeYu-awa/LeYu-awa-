@@ -22,7 +22,7 @@
             <span :class="{ 'highlight-cell': row.isHighlighted }">{{ row.production_no }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="customer_name" label="客户名称" width="150" show-overflow-tooltip />
+        <el-table-column prop="customer_name" label="客户名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="customer_order_no" label="订单号" width="120" />
         <el-table-column prop="entry_time" label="订单日期" width="110">
           <template #default="{ row }">
@@ -30,7 +30,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="product_type_label" label="产品类型" width="100" />
-        <el-table-column prop="specification" label="规格" width="120" show-overflow-tooltip />
+        <el-table-column prop="specification" label="规格" min-width="120" show-overflow-tooltip />
         <el-table-column prop="quantity" label="订单数量" width="90" />
         <el-table-column prop="yield_rate" label="预计良率" width="90">
           <template #default="{ row }">
@@ -53,6 +53,18 @@
           </template>
         </el-table-column>
       </el-table>
+      <!-- 分页控制 -->
+      <div class="pagination-container" v-if="pendingTotal > 0">
+        <el-pagination
+          v-model:current-page="pendingPage"
+          v-model:page-size="pendingPageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="pendingTotal"
+          @size-change="handlePendingSizeChange"
+          @current-change="handlePendingCurrentChange"
+        />
+      </div>
       <div class="footer-note">以上仅显示接到订单，尚未进入生产信息</div>
     </el-card>
 
@@ -74,55 +86,42 @@
           @change="fetchScheduleDetail"
         />
       </div>
-      <el-table
-        v-loading="detailLoading"
-        :data="detailData"
-        border
-        style="width: 100%"
-        class="matrix-table"
-        show-summary
-        :summary-method="getSummaries"
-      >
-        <el-table-column prop="order_date" label="订单日期" width="100" />
-        <el-table-column prop="order_no" label="订单号" width="120" />
-        <el-table-column prop="production_no" label="生产单号" width="120">
+      <el-table :data="detailData" border style="width: 100%" v-loading="detailLoading">
+        <el-table-column prop="order_date" label="订单日期" width="100">
           <template #default="{ row }">
-            <span :class="{ 'highlight-yellow': row.production_no === 'PN2605001' }">{{ row.production_no }}</span>
+            {{ formatDate(row.entry_time || row.CreatedAt) }}
           </template>
         </el-table-column>
-        <el-table-column prop="product_name" label="产品名称" width="120" />
-        <el-table-column prop="order_qty" label="订单数量" width="90" />
-        <el-table-column prop="scheduled_qty" label="已排数量" width="90" />
-        <el-table-column prop="delivered_qty" label="已交货" width="80">
-          <template #header>
-            <div class="header-with-triangle">已交货</div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="pending_qty" label="待完成" width="80">
-          <template #header>
-            <div class="header-with-triangle">待完成</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="结束订单" width="100">
+        <el-table-column prop="customer_order_no" label="订单号" width="120" />
+        <el-table-column prop="production_no" label="生产单号" width="120" />
+        <el-table-column prop="product_name" label="产品名称" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="quantity" label="订单数量" width="90" />
+        <el-table-column prop="scheduledQty" label="已排产数量" width="100" />
+        <el-table-column prop="completed_quantity" label="已交付数量" width="100" />
+        <el-table-column prop="progress" label="生产进度" width="150">
           <template #default="{ row }">
-            <el-button v-if="row.production_no === 'PN2605001'" type="info" link disabled>结束订单</el-button>
+            <el-progress :percentage="calculateProgress(row)" />
           </template>
         </el-table-column>
-
-        <!-- 动态日期列 -->
-        <el-table-column v-for="date in dynamicDates" :key="date" :label="formatDateLabel(date)" align="center">
-          <el-table-column label="研磨" width="60" align="center">
-            <template #default="{ row }">
-              <span class="cell-val">{{ getScheduleVal(row, date, '研磨') }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="抛光" width="60" align="center">
-            <template #default="{ row }">
-              <span class="cell-val">{{ getScheduleVal(row, date, '抛光') }}</span>
-            </template>
-          </el-table-column>
+        <el-table-column label="操作" width="100" fixed="right" align="center">
+          <template #default="{ row }">
+            <el-button type="primary" link @click="handleSchedule(row)">继续排产</el-button>
+          </template>
         </el-table-column>
       </el-table>
+
+      <!-- 分页控制 -->
+      <div class="pagination-container" v-if="detailTotal > 0">
+        <el-pagination
+          v-model:current-page="detailPage"
+          v-model:page-size="detailPageSize"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          :total="detailTotal"
+          @size-change="handleDetailSizeChange"
+          @current-change="handleDetailCurrentChange"
+        />
+      </div>
     </el-card>
   </div>
 </template>
@@ -132,7 +131,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
-import { productionOrderList } from '@/api/production'
+import { productionOrderList, scheduleDetailList } from '@/api/production'
 import { processTaskList } from '@/api/processTask'
 
 const router = useRouter()
@@ -140,6 +139,9 @@ const router = useRouter()
 // 待排产计划
 const pendingLoading = ref(false)
 const pendingOrders = ref<any[]>([])
+const pendingPage = ref(1)
+const pendingPageSize = ref(10)
+const pendingTotal = ref(0)
 
 const formatDate = (date: any) => {
   if (!date) return '-'
@@ -155,19 +157,34 @@ const calculateInput = (row: any) => {
 const fetchPending = async () => {
   pendingLoading.value = true
   try {
-    const res = await productionOrderList({ status: 'pending' })
+    const res = await productionOrderList({ 
+      status: 'pending',
+      page: pendingPage.value,
+      page_size: pendingPageSize.value
+    })
     if (res.code === 200) {
       pendingOrders.value = (res.data || []).map((item: any) => ({
         ...item,
         product_type_label: item.product_type === 'double_polished' ? '双抛片' : '单抛片',
         isHighlighted: item.production_no === 'PN2605001'
       }))
+      pendingTotal.value = res.total || 0
     }
   } catch (error: any) {
     ElMessage.error('加载待排产计划失败')
   } finally {
     pendingLoading.value = false
   }
+}
+
+const handlePendingSizeChange = (val: number) => {
+  pendingPageSize.value = val
+  fetchPending()
+}
+
+const handlePendingCurrentChange = (val: number) => {
+  pendingPage.value = val
+  fetchPending()
 }
 
 const handleSchedule = (row: any) => {
@@ -177,67 +194,31 @@ const handleSchedule = (row: any) => {
 // 排产计划明细
 const detailLoading = ref(false)
 const detailData = ref<any[]>([])
+const detailPage = ref(1)
+const detailPageSize = ref(10)
+const detailTotal = ref(0)
 const dateRange = ref<[string, string]>([
-  dayjs().startOf('month').format('YYYY-MM-DD'),
-  dayjs().startOf('month').add(6, 'day').format('YYYY-MM-DD')
+  dayjs().format('YYYY-MM-DD'),
+  dayjs().add(6, 'day').format('YYYY-MM-DD')
 ])
 
-const dynamicDates = computed(() => {
-  const start = dayjs(dateRange.value[0])
-  const dates = []
-  for (let i = 0; i < 7; i++) {
-    dates.push(start.add(i, 'day').format('YYYY-MM-DD'))
-  }
-  return dates
-})
-
-const formatDateLabel = (date: string) => {
-  return dayjs(date).format('M月D日')
-}
-
-const getScheduleVal = (row: any, date: string, process: string) => {
-  const key = `${date}_${process}`
-  return row.schedules?.[key] || ''
+const calculateProgress = (row: any) => {
+  if (!row.quantity || row.quantity <= 0) return 0
+  const completed = row.completed_quantity || 0
+  const rate = Math.floor((completed / row.quantity) * 100)
+  return rate > 100 ? 100 : rate
 }
 
 const fetchScheduleDetail = async () => {
   detailLoading.value = true
   try {
-    // 模拟数据聚合逻辑
-    const orderRes = await productionOrderList()
-    const taskRes = await processTaskList({
-      start_date: dateRange.value[0],
-      end_date: dateRange.value[1]
+    const res = await scheduleDetailList({
+      page: detailPage.value,
+      page_size: detailPageSize.value
     })
-
-    if (orderRes.code === 200 && taskRes.code === 200) {
-      const orders = orderRes.data || []
-      const tasks = taskRes.data || []
-
-      detailData.value = orders.map((o: any) => {
-        const orderTasks = tasks.filter((t: any) => t.production_order_no === o.production_no)
-        const schedules: any = {}
-        orderTasks.forEach((t: any) => {
-          const d = dayjs(t.task_date).format('YYYY-MM-DD')
-          const p = t.step_name.includes('研磨') ? '研磨' : t.step_name.includes('抛光') ? '抛光' : ''
-          if (p) {
-            const key = `${d}_${p}`
-            schedules[key] = (schedules[key] || 0) + (t.plan_quantity || 0)
-          }
-        })
-
-        return {
-          order_date: formatDate(o.entry_time || o.CreatedAt),
-          order_no: o.customer_order_no || o.order_no,
-          production_no: o.production_no,
-          product_name: o.product_name,
-          order_qty: o.quantity,
-          scheduled_qty: orderTasks.reduce((sum: number, t: any) => sum + (t.plan_quantity || 0), 0),
-          delivered_qty: 0,
-          pending_qty: 0,
-          schedules
-        }
-      })
+    if (res.code === 200) {
+      detailData.value = res.data || []
+      detailTotal.value = res.total || 0
     }
   } catch (error: any) {
     ElMessage.error('加载排产明细失败')
@@ -246,30 +227,14 @@ const fetchScheduleDetail = async () => {
   }
 }
 
-const getSummaries = (param: any) => {
-  const { columns, data } = param
-  const sums: string[] = []
-  columns.forEach((column: any, index: number) => {
-    if (index === 0) {
-      sums[index] = '统计：'
-      return
-    }
-    if (['order_qty', 'scheduled_qty', 'delivered_qty', 'pending_qty'].includes(column.property)) {
-      const values = data.map((item: any) => Number(item[column.property]))
-      sums[index] = values.reduce((prev: number, curr: number) => prev + curr, 0)
-      return
-    }
-    // 日期列合计
-    if (column.label === '研磨' || column.label === '抛光') {
-      const date = dynamicDates.value[Math.floor((index - 9) / 2)]
-      const process = column.label
-      const values = data.map((item: any) => Number(item.schedules?.[`${date}_${process}`] || 0))
-      sums[index] = values.reduce((prev: number, curr: number) => prev + curr, 0)
-      return
-    }
-    sums[index] = ''
-  })
-  return sums
+const handleDetailSizeChange = (val: number) => {
+  detailPageSize.value = val
+  fetchScheduleDetail()
+}
+
+const handleDetailCurrentChange = (val: number) => {
+  detailPage.value = val
+  fetchScheduleDetail()
 }
 
 onMounted(() => {

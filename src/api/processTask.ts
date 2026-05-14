@@ -38,6 +38,13 @@ export function processTaskStatusUpdate(id: number, data: { dispatch_status: 'pe
   })
 }
 
+export function processTaskLogs(id: number) {
+  return request({
+    url: `/api/process_task/${id}/logs`,
+    method: 'get'
+  })
+}
+
 // 兼容新路径
 export function tasksUnscheduled() {
   return request({

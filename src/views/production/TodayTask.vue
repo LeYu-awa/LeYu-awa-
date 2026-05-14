@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -226,6 +226,7 @@ import { ElMessage } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
 import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch } from '@/api/processTask'
+import { getEmployeeList } from '@/api/employee'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -274,7 +275,7 @@ const orderGroups = ref<string[]>([])
 const groupedData = reactive<Record<string, TodayRow[]>>({})
 const collapsedGroups = ref<string[]>([])
 const machineOptions = ref<EquipmentOption[]>([])
-const operatorOptions = ref<string[]>(['操作员A', '操作员B', '操作员C', '操作员D', '操作员E'])
+const operatorOptions = ref<string[]>([])
 const shiftOptions = ['白班', '中班', '夜班']
 const equipmentList = ref<EquipmentRecord[]>([])
 const equipmentLookup = computed(() => buildEquipmentLookup(equipmentList.value))
@@ -349,6 +350,15 @@ async function loadEquipmentCatalog() {
     }
   } catch (_) {}
   equipmentList.value = []
+}
+
+async function loadOperatorOptions() {
+  try {
+    const res = await getEmployeeList()
+    if (res.code === 200) {
+      operatorOptions.value = res.data.map((emp: any) => emp.name || emp.employee_name)
+    }
+  } catch (_) {}
 }
 
 async function loadOrderMetaMap() {
@@ -589,7 +599,7 @@ function refresh() {
 }
 
 onMounted(() => {
-  loadEquipmentCatalog().finally(() => {
+  Promise.all([loadEquipmentCatalog(), loadOperatorOptions()]).finally(() => {
     loadData()
   })
 })

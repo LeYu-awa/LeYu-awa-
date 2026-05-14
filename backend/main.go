@@ -96,6 +96,10 @@ func main() {
 	controller.InitPurchaseRequestService(purchaseRequestService)
 
 	productionOrderRepo := repository.NewProductionOrderRepository(global.DB)
+
+	dispatchOrderRepo := repository.NewDispatchOrderRepository(global.DB)
+	controller.InitDispatchOrderService(dispatchOrderRepo, productionOrderRepo)
+
 	inspectionEntryRepo := repository.NewInspectionEntryRepository(global.DB)
 	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, customerService, productService)
 	controller.InitProductionOrderService(productionOrderService)

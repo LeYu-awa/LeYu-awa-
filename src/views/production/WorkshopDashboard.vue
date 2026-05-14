@@ -189,7 +189,6 @@ import {
 } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import { tasksAwaitingDispatch, processTaskList } from '@/api/processTask'
-import { productionOrderList } from '@/api/production'
 
 const router = useRouter()
 const updateTime = ref(dayjs().format('HH:mm:ss'))
@@ -227,10 +226,10 @@ const loadAllData = async () => {
   
   try {
     const today = dayjs().format('YYYY-MM-DD')
-    const [allTasksRes, inProgressRes, ordersRes] = await Promise.all([
+    const [allTasksRes, inProgressRes, doneTasksRes] = await Promise.all([
       tasksAwaitingDispatch({ date: today }),
-      processTaskList({ status: 'in_progress' }),
-      productionOrderList()
+      processTaskList({ status: 'in_progress', date: today }),
+      processTaskList({ status: 'done', date: today })
     ])
 
     if (allTasksRes.code === 200) {
@@ -268,8 +267,8 @@ const loadAllData = async () => {
       }))
     }
 
-    if (ordersRes.code === 200) {
-      stats.completed = ordersRes.data.reduce((sum: number, o: any) => sum + (o.completed_quantity || 0), 0)
+    if (doneTasksRes.code === 200) {
+      stats.completed = doneTasksRes.data.reduce((sum: number, t: any) => sum + (t.completed_quantity || t.plan_quantity || 0), 0)
     }
 
     stats.remaining = stats.total - stats.completed
