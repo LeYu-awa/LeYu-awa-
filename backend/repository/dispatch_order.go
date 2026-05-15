@@ -28,6 +28,10 @@ func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]mo
 	var total int64
 
 	tx := r.DB.Model(&models.DispatchRecord{}).Preload("ProcessTask")
+<<<<<<< HEAD
+=======
+
+>>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
 	if q.DispatchNo != "" {
 		tx = tx.Where("dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
 	}
@@ -142,6 +146,10 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			return err
 		}
 
+<<<<<<< HEAD
+=======
+		// 更新小派工单
+>>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
 		if err := tx.Model(&models.DispatchRecord{}).
 			Where("record_id = ?", record.RecordID).
 			Updates(map[string]interface{}{
@@ -153,6 +161,10 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			return err
 		}
 
+<<<<<<< HEAD
+=======
+		// 查大派工单
+>>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
 		var task models.ProcessTask
 		if err := tx.Where("task_id = ?", record.TaskID).First(&task).Error; err != nil {
 			return err
@@ -187,6 +199,7 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			if nextDay.IsZero() {
 				nextDay = time.Now()
 			}
+<<<<<<< HEAD
 			nextDay = nextDay.Add(24 * time.Hour)
 
 			var nextTask models.ProcessTask
@@ -221,6 +234,8 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 				InboundQty:        0,
 			}
 			return tx.Create(&followUpTask).Error
+=======
+>>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
 		}
 
 		return nil
