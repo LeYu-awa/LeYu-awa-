@@ -1120,13 +1120,8 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 			inRange = false
 		}
 
-<<<<<<< HEAD
 		if taskDate < compareStart {
-			groups[key].Delayed += t.PlanQuantity
-=======
-		if taskDate < today {
 			groups[key].Delayed += t.TargetQuantity
->>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
 		} else if inRange {
 			groups[key].Dates[taskDate] += t.TargetQuantity
 		}

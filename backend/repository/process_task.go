@@ -146,19 +146,6 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	return tasks, err
 }
 
-<<<<<<< HEAD
-func (r *ProcessTaskRepository) UpdateDispatch(id int, dispatchNo, shift, machine, operator string, when time.Time) error {
-	return r.DB.Model(&models.ProcessTask{}).
-		Where("task_id = ?", id).
-		Updates(map[string]interface{}{
-			"dispatch_status": "in_progress",
-			"dispatch_no":     dispatchNo,
-			"dispatch_shift":  shift,
-			"machine_name":    machine,
-			"operator_name":   operator,
-			"dispatch_time":   when,
-		}).Error
-=======
 func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, when time.Time, execOperator string) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
 		// 1. 获取大派工单
@@ -201,7 +188,6 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 		}
 		return tx.Create(&log).Error
 	})
->>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
 }
 
 func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {
