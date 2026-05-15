@@ -94,7 +94,7 @@ func (r *ProductionOrderRepository) ListByStatus(status string) ([]models.Produc
 func (r *ProductionOrderRepository) ListUncompleted() ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
 	err := r.applyDefaultOrdering(
-		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+		r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").
 			Where("order_status != ?", "completed"),
 	).Find(&orders).Error
 	return orders, err

@@ -637,11 +637,7 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
-<<<<<<< HEAD
-import { productionOrderList, productionOrderUncompleted, productionOrderUpdate } from '@/api/production'
-=======
-import { productionOrderList, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
->>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
+import { productionOrderList, productionOrderUncompleted, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -685,6 +681,7 @@ interface ProcessTaskRecord {
   step_name: string
   step_group: string
   plan_quantity: number
+  target_quantity?: number
   task_date?: string
   shift?: string
   machine_name?: string
@@ -1326,9 +1323,12 @@ function normalizeTaskRecord(task: any): ProcessTaskRecord {
   const rawShift = String(task?.shift || '').trim()
   const rawDispatchShift = String(task?.dispatch_shift || '').trim()
   const scheduleShift = taskStatus === 'done' ? rawDispatchShift || rawShift : rawShift
+  const normalizedPlanQuantity = Number(task?.plan_quantity ?? task?.target_quantity ?? 0) || 0
 
   return {
     ...task,
+    plan_quantity: normalizedPlanQuantity,
+    target_quantity: Number(task?.target_quantity ?? normalizedPlanQuantity) || 0,
     taskDateISO: formatDateISO(task?.task_date),
     displayShift: scheduleShift,
     displayMachine: task?.machine_name || ''
@@ -1858,13 +1858,7 @@ async function handleConfirmSchedule() {
 
     const res = await productionOrderUpdate(orderId, {
       order_status: 'in_production',
-<<<<<<< HEAD
       yield_rate: orderForm.yieldRate
-=======
-      yield_rate: orderForm.yieldRate,
-      quantity: orderForm.planQuantity,
-      production_plan_date: orderForm.productionPlanDate
->>>>>>> f4857591e6b07ed7fa3b9366a0ccb011f96bd3e5
     })
 
     if (res.code === 200) {

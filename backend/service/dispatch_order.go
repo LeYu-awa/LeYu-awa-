@@ -21,15 +21,20 @@ func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo
 
 type DispatchOrderDTO struct {
 	DispatchID        int    `json:"dispatch_id"`
+	TaskID            int    `json:"task_id"`
 	DispatchNo        string `json:"dispatch_no"`
 	ProductName       string `json:"product_name"`
 	ProcessName       string `json:"process_name"`
 	OperatorName      string `json:"operator_name"`
 	PlanQty           int    `json:"plan_qty"`
+	ReportedQty       int    `json:"reported_qty"`
+	QualifiedQty      int    `json:"qualified_qty"`
+	RemainingQty      int    `json:"remaining_qty"`
 	PlanStartAt       string `json:"plan_start_at"`
 	PrintStatus       string `json:"print_status"`
 	InboundStatus     string `json:"inbound_status"`
 	ReportStatus      string `json:"report_status"`
+	DispatchStatus    string `json:"dispatch_status"`
 	ProductionOrderNo string `json:"production_order_no"`
 	ProductSpec       string `json:"product_spec"`
 	Thickness         string `json:"thickness"`
@@ -49,15 +54,25 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		if t == nil {
 			t = &models.ProcessTask{}
 		}
+		reportedQty := r.GoodQuantity + r.DefectQuantity
+		remainingQty := r.DispatchQuantity - reportedQty
+		if remainingQty < 0 {
+			remainingQty = 0
+		}
 		dto := DispatchOrderDTO{
-			DispatchID:        r.TaskID,
+			DispatchID:        r.RecordID,
+			TaskID:            r.TaskID,
 			DispatchNo:        r.DispatchNo,
 			ProcessName:       t.StepName,
 			OperatorName:      r.OperatorName,
 			PlanQty:           r.DispatchQuantity,
+			ReportedQty:       reportedQty,
+			QualifiedQty:      r.GoodQuantity,
+			RemainingQty:      remainingQty,
 			PrintStatus:       t.PrintStatus,
 			InboundStatus:     t.InboundStatus,
 			ReportStatus:      r.Status,
+			DispatchStatus:    t.DispatchStatus,
 			ProductionOrderNo: t.ProductionOrderNo,
 			InboundQty:        t.InboundQty,
 		}

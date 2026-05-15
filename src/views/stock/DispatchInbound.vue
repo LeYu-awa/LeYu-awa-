@@ -111,13 +111,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { getDispatchInbounds, confirmDispatchInbound } from '@/api/dispatchOrder'
 
+const route = useRoute()
 const searchForm = reactive({
-  dispatchNo: '',
+  dispatchNo: String(route.query.dispatchNo || ''),
   status: 'pending'
 })
 
@@ -132,6 +134,15 @@ onMounted(() => {
   loadData()
 })
 
+watch(
+  () => route.query.dispatchNo,
+  newVal => {
+    searchForm.dispatchNo = String(newVal || '')
+    page.value = 1
+    loadData()
+  }
+)
+
 const loadData = async () => {
   loading.value = true
   try {
@@ -144,6 +155,9 @@ const loadData = async () => {
     if (res.code === 200) {
       tableData.value = res.data || []
       total.value = res.total || 0
+      if (searchForm.dispatchNo && tableData.value.length === 1) {
+        openInboundDialog(tableData.value[0])
+      }
     } else {
       ElMessage.error(res.message || '加载失败')
     }

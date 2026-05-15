@@ -925,38 +925,55 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 			Sequence:          taskSeed.Sequence,
 			StepName:          taskSeed.StepName,
 			StepGroup:         taskSeed.StepGroup,
-			PlanQuantity:      taskSeed.PlanQty,
+			TargetQuantity:    taskSeed.PlanQty,
 			ProcessParams:     taskSeed.ProcessParams,
 			TaskDate:          taskSeed.TaskDate,
 			Shift:             taskSeed.Shift,
-			DispatchStatus:    taskSeed.DispatchStatus,
-			DispatchNo:        taskSeed.DispatchNo,
-			DispatchShift:     taskSeed.Shift,
 			MachineName:       taskSeed.MachineCode,
-			OperatorName:      employee.Name,
+			DispatchStatus:    taskSeed.DispatchStatus,
 			PrintStatus:       defaultString(taskSeed.PrintStatus, "unprinted"),
 			InboundStatus:     defaultString(taskSeed.InboundStatus, "none"),
 			ReportStatus:      defaultString(taskSeed.ReportStatus, "none"),
 			InboundQty:        taskSeed.InboundQty,
-			ReportedQty:       taskSeed.ReportedQty,
-			DispatchTime:      taskSeed.DispatchTime,
+			ReportedQuantity:  taskSeed.ReportedQty,
+			GoodQuantity:      maxInt(taskSeed.ReportedQty-3, 0),
+			DefectQuantity:    func() int { if taskSeed.ReportedQty > 0 { return minInt(3, taskSeed.ReportedQty) }; return 0 }(),
 			PrintedAt:         taskSeed.PrintedAt,
 		}
 		if err := ctx.db.Create(&task).Error; err != nil {
 			return err
 		}
 
-		if task.DispatchNo != "" && task.ReportedQty > 0 {
-			qualifiedQty := task.ReportedQty
+		if taskSeed.DispatchNo != "" {
+			record := models.DispatchRecord{
+				TaskID:           task.TaskID,
+				DispatchNo:       taskSeed.DispatchNo,
+				DispatchQuantity: taskSeed.PlanQty,
+				GoodQuantity:     maxInt(taskSeed.ReportedQty-3, 0),
+				DefectQuantity:   func() int { if taskSeed.ReportedQty > 0 { return minInt(3, taskSeed.ReportedQty) }; return 0 }(),
+				DefectReason:     "边崩",
+				MachineName:      taskSeed.MachineCode,
+				OperatorName:     employee.Name,
+				Shift:            taskSeed.Shift,
+				DispatchTime:     taskSeed.DispatchTime,
+				Status:           func() string { if taskSeed.ReportedQty > 0 { return "reported" }; return "pending" }(),
+			}
+			if err := ctx.db.Create(&record).Error; err != nil {
+				return err
+			}
+		}
+
+		if taskSeed.DispatchNo != "" && task.ReportedQuantity > 0 {
+			qualifiedQty := task.ReportedQuantity
 			unqualifiedQty := 0
-			if task.DispatchStatus == "done" && task.ReportedQty > 80 {
+			if task.DispatchStatus == "done" && task.ReportedQuantity > 80 {
 				unqualifiedQty = 3
-				qualifiedQty = task.ReportedQty - unqualifiedQty
+				qualifiedQty = task.ReportedQuantity - unqualifiedQty
 			}
 			report := models.WorkReport{
 				DispatchID:       task.TaskID,
-				DispatchNo:       task.DispatchNo,
-				ReportQty:        task.ReportedQty,
+				DispatchNo:       taskSeed.DispatchNo,
+				ReportQty:        task.ReportedQuantity,
 				QualifiedQty:     qualifiedQty,
 				DefectiveQty:     unqualifiedQty,
 				DefectiveReasons: defaultString(func() string {
@@ -966,10 +983,10 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 					return ""
 				}(), ""),
 				QualifiedRate: func() float64 {
-					if task.ReportedQty == 0 {
+					if task.ReportedQuantity == 0 {
 						return 100
 					}
-					return float64(qualifiedQty) * 100 / float64(task.ReportedQty)
+					return float64(qualifiedQty) * 100 / float64(task.ReportedQuantity)
 				}(),
 				Remark: "演示报工记录",
 			}
@@ -978,21 +995,21 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 			}
 		}
 
-		if task.DispatchNo != "" && (task.DispatchStatus == "done" || task.DispatchStatus == "in_progress") {
+		if taskSeed.DispatchNo != "" && (task.DispatchStatus == "done" || task.DispatchStatus == "in_progress") {
 			inspectionResult := "qualified"
 			qualifiedQty := task.InboundQty
 			unqualifiedQty := 0
-			if task.InboundQty > 0 && task.InboundQty < task.PlanQuantity {
+			if task.InboundQty > 0 && task.InboundQty < task.TargetQuantity {
 				inspectionResult = "partially_qualified"
 				unqualifiedQty = 2
 				qualifiedQty = maxInt(task.InboundQty-unqualifiedQty, 0)
 			}
 			entry := models.InspectionEntry{
-				DispatchNo:       task.DispatchNo,
+				DispatchNo:       taskSeed.DispatchNo,
 				OrderNo:          seed.ProductionNo,
 				ProductName:      product.Name,
 				Specification:    product.Spec,
-				DispatchQuantity: task.PlanQuantity,
+				DispatchQuantity: task.TargetQuantity,
 				TeamName:         employee.Team.Name,
 				OperatorName:     employee.Name,
 				Result:           inspectionResult,
@@ -1173,6 +1190,13 @@ func defaultString(value, fallback string) string {
 
 func maxInt(a, b int) int {
 	if a > b {
+		return a
+	}
+	return b
+}
+
+func minInt(a, b int) int {
+	if a < b {
 		return a
 	}
 	return b
