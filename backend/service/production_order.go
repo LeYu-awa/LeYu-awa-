@@ -979,83 +979,148 @@ func optionalTime(value time.Time) *time.Time {
 	return &v
 }
 
-func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, processName string) ([]ProgressBoardItem, int64, error) {
+func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, processName string) ([]ProgressBoardItem, int64, map[string]interface{}, error) {
 	var items []ProgressBoardItem
 	var total int64
-
-	// Query from process_tasks, grouping by production_order_no and step_name
-	db := global.DB.Model(&models.ProcessTask{})
-	if orderNo != "" {
-		db = db.Where("production_order_no LIKE ?", "%"+orderNo+"%")
-	}
-	if processName != "" {
-		db = db.Where("step_name LIKE ?", "%"+processName+"%")
+	summary := map[string]interface{}{
+		"totalPlanQty":    0,
+		"totalInboundQty": 0,
+		"totalReportQty":  0,
+		"totalQualQty":    0,
 	}
 
-	db.Select("production_order_no").Group("production_order_no").Count(&total)
-
-	offset := (page - 1) * pageSize
-	if offset < 0 {
-		offset = 0
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
 	}
 
-	type resultType struct {
+	taskFilter := global.DB.Table("process_tasks").Where("process_tasks.deleted_at IS NULL")
+	if strings.TrimSpace(orderNo) != "" {
+		taskFilter = taskFilter.Where("production_order_no LIKE ?", "%"+strings.TrimSpace(orderNo)+"%")
+	}
+	if strings.TrimSpace(processName) != "" {
+		taskFilter = taskFilter.Where("step_name LIKE ?", "%"+strings.TrimSpace(processName)+"%")
+	}
+
+	type progressGroup struct {
 		ProductionOrderNo string
 		StepName          string
 		PlanQuantity      int
 		DispatchedQty     int
 		InboundQty        int
 		ReportedQty       int
+		QualifiedQty      int
 	}
 
-	var results []resultType
-	err := db.Select(`
-		production_order_no, 
-		step_name, 
-		SUM(plan_quantity) as plan_quantity,
-		SUM(CASE WHEN dispatch_status != 'pending' AND dispatch_status != 'material_missing' THEN plan_quantity ELSE 0 END) as dispatched_qty,
-		SUM(inbound_qty) as inbound_qty,
-		SUM(reported_qty) as reported_qty
-	`).
-		Group("production_order_no, step_name").
+	baseSQL := taskFilter.Select(`
+		process_tasks.production_order_no,
+		process_tasks.step_name,
+		MAX(CASE WHEN process_tasks.target_quantity > 0 THEN process_tasks.target_quantity ELSE COALESCE(order_summary.plan_quantity, 0) END) AS plan_quantity,
+		COALESCE(SUM(COALESCE(dispatch_summary.dispatched_qty, 0)), 0) AS dispatched_qty,
+		MAX(COALESCE(inbound_summary.inbound_qty, process_tasks.inbound_qty, 0)) AS inbound_qty,
+		COALESCE(SUM(COALESCE(report_summary.reported_qty, process_tasks.reported_quantity, dispatch_summary.reported_qty, 0)), 0) AS reported_qty,
+		COALESCE(SUM(COALESCE(report_summary.qualified_qty, process_tasks.good_quantity, dispatch_summary.good_qty, 0)), 0) AS qualified_qty
+	`).Joins(`
+		LEFT JOIN (
+			SELECT production_no, MAX(CASE WHEN plan_quantity > 0 THEN plan_quantity ELSE quantity END) AS plan_quantity
+			FROM production_orders
+			WHERE deleted_at IS NULL
+			GROUP BY production_no
+		) order_summary ON order_summary.production_no = process_tasks.production_order_no
+	`).Joins(`
+		LEFT JOIN (
+			SELECT task_id,
+				SUM(dispatch_quantity) AS dispatched_qty,
+				SUM(reported_quantity) AS reported_qty,
+				SUM(good_quantity) AS good_qty
+			FROM dispatch_records
+			WHERE deleted_at IS NULL
+			GROUP BY task_id
+		) dispatch_summary ON dispatch_summary.task_id = process_tasks.task_id
+	`).Joins(`
+		LEFT JOIN (
+			SELECT production_no, SUM(stock_in_quantity) AS inbound_qty
+			FROM product_stock_ins
+			WHERE deleted_at IS NULL
+			GROUP BY production_no
+		) inbound_summary ON inbound_summary.production_no = process_tasks.production_order_no
+	`).Joins(`
+		LEFT JOIN (
+			SELECT dr.task_id, SUM(wr.report_qty) AS reported_qty, SUM(wr.qualified_qty) AS qualified_qty
+			FROM work_reports wr
+			JOIN dispatch_records dr ON dr.dispatch_no = wr.dispatch_no AND dr.deleted_at IS NULL
+			WHERE wr.deleted_at IS NULL
+			GROUP BY dr.task_id
+		) report_summary ON report_summary.task_id = process_tasks.task_id
+	`).Group("process_tasks.production_order_no, process_tasks.step_name")
+
+	countDB := global.DB.Table("(?) AS progress_rows", baseSQL)
+	if err := countDB.Count(&total).Error; err != nil {
+		return nil, 0, nil, err
+	}
+
+	var summaryData struct {
+		PlanQuantity int
+		InboundQty   int
+		ReportedQty  int
+		QualifiedQty int
+	}
+	if err := global.DB.Table("(?) AS progress_rows", baseSQL).
+		Select(`
+			COALESCE(SUM(plan_quantity), 0) AS plan_quantity,
+			COALESCE(SUM(inbound_qty), 0) AS inbound_qty,
+			COALESCE(SUM(reported_qty), 0) AS reported_qty,
+			COALESCE(SUM(qualified_qty), 0) AS qualified_qty
+		`).Scan(&summaryData).Error; err != nil {
+		return nil, 0, nil, err
+	}
+
+	summary["totalPlanQty"] = summaryData.PlanQuantity
+	summary["totalInboundQty"] = summaryData.InboundQty
+	summary["totalReportQty"] = summaryData.ReportedQty
+	summary["totalQualQty"] = summaryData.QualifiedQty
+
+	var results []progressGroup
+	offset := (page - 1) * pageSize
+	if err := global.DB.Table("(?) AS progress_rows", baseSQL).
 		Order("production_order_no DESC, step_name").
 		Offset(offset).Limit(pageSize).
-		Scan(&results).Error
-
-	if err != nil {
-		return nil, 0, err
+		Scan(&results).Error; err != nil {
+		return nil, 0, nil, err
 	}
 
 	for _, r := range results {
-		// Get qualified qty from WorkReport
-		var qualifiedQty int
-		global.DB.Model(&models.WorkReport{}).
-			Joins("JOIN process_tasks on process_tasks.task_id = work_reports.dispatch_id").
-			Where("process_tasks.production_order_no = ? AND process_tasks.step_name = ?", r.ProductionOrderNo, r.StepName).
-			Select("COALESCE(SUM(work_reports.qualified_qty), 0)").Scan(&qualifiedQty)
-
 		qualifiedRate := 0.0
 		if r.ReportedQty > 0 {
-			qualifiedRate = float64(qualifiedQty) / float64(r.ReportedQty) * 100
+			qualifiedRate = float64(r.QualifiedQty) / float64(r.ReportedQty) * 100
 		}
 
 		completionRate := 0.0
 		if r.PlanQuantity > 0 {
-			completionRate = float64(r.ReportedQty) / float64(r.PlanQuantity) * 100
+			completionRate = float64(r.InboundQty) / float64(r.PlanQuantity) * 100
 			if completionRate > 100 {
 				completionRate = 100
 			}
 		}
 
-		tags := []string{}
-		if r.DispatchedQty < r.PlanQuantity {
-			tags = append(tags, fmt.Sprintf("未派工(%d)", r.PlanQuantity-r.DispatchedQty))
+		remainingQty := r.DispatchedQty - r.ReportedQty
+		if remainingQty < 0 {
+			remainingQty = 0
 		}
+
+		tags := []string{}
+		if remainingQty == 0 && r.DispatchedQty > 0 {
+			tags = append(tags, "已完成")
+		} else if r.DispatchedQty < r.PlanQuantity {
+			tags = append(tags, "未派完")
+		} else if remainingQty > 0 {
+			tags = append(tags, "未完成")
+		}
+
 		if qualifiedRate > 0 && qualifiedRate < 95 {
 			tags = append(tags, "合格率偏低")
-		}
-		if r.DispatchedQty > 0 && r.InboundQty == 0 {
-			tags = append(tags, "已派工未入库")
 		}
 
 		items = append(items, ProgressBoardItem{
@@ -1065,20 +1130,73 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 			DispatchedQty:  r.DispatchedQty,
 			InboundQty:     r.InboundQty,
 			ReportQty:      r.ReportedQty,
-			QualifiedQty:   qualifiedQty,
-			QualifiedRate:  float64(int(qualifiedRate*100)) / 100,
-			CompletionRate: float64(int(completionRate*100)) / 100,
+			QualifiedQty:   r.QualifiedQty,
+			QualifiedRate:  float64(int(qualifiedRate*10)) / 10,
+			CompletionRate: float64(int(completionRate*10)) / 10,
 			ExceptionTags:  tags,
 		})
 	}
 
-	return items, total, nil
+	return items, total, summary, nil
 }
 
-func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]DispatchPlanResult, error) {
+func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionNo, processName string, page, pageSize int) ([]DispatchPlanResult, int64, error) {
 	var tasks []models.ProcessTask
-	if err := global.DB.Where("dispatch_status IN ?", []string{"pending", "material_missing"}).Find(&tasks).Error; err != nil {
-		return nil, err
+	query := global.DB.Model(&models.ProcessTask{}).
+		Joins("JOIN production_orders ON production_orders.production_no = process_tasks.production_order_no").
+		Where("process_tasks.dispatch_status IN ?", []string{"pending", "material_missing"}).
+		Where("production_orders.order_status = ?", "in_production")
+	productionNo = strings.TrimSpace(productionNo)
+	processName = strings.TrimSpace(processName)
+	if productionNo != "" {
+		query = query.Where("process_tasks.production_order_no LIKE ?", "%"+productionNo+"%")
+	}
+	if processName != "" {
+		query = query.Where("process_tasks.step_name = ?", processName)
+	}
+
+	// We first need to get the unique production order numbers with pagination
+	var orderNos []string
+	orderQuery := global.DB.Model(&models.ProcessTask{}).
+		Joins("JOIN production_orders ON production_orders.production_no = process_tasks.production_order_no").
+		Where("process_tasks.dispatch_status IN ?", []string{"pending", "material_missing"}).
+		Where("production_orders.order_status = ?", "in_production")
+	if productionNo != "" {
+		orderQuery = orderQuery.Where("process_tasks.production_order_no LIKE ?", "%"+productionNo+"%")
+	}
+	if processName != "" {
+		orderQuery = orderQuery.Where("process_tasks.step_name = ?", processName)
+	}
+
+	var total int64
+	if err := global.DB.Table("(?) as u", orderQuery.Select("DISTINCT process_tasks.production_order_no")).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	if err := orderQuery.Select("DISTINCT process_tasks.production_order_no").
+		Order("process_tasks.production_order_no DESC").
+		Offset(offset).Limit(pageSize).
+		Pluck("production_order_no", &orderNos).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if len(orderNos) == 0 {
+		return []DispatchPlanResult{}, 0, nil
+	}
+
+	// Fetch tasks only for these paginated orders
+	query = query.Where("process_tasks.production_order_no IN ?", orderNos)
+
+	if err := query.Select("process_tasks.*").Find(&tasks).Error; err != nil {
+		return nil, 0, err
 	}
 
 	compareStart := time.Now().Format("2006-01-02")
@@ -1120,10 +1238,23 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 			inRange = false
 		}
 
+		quantity := t.TargetQuantity
+		if quantity <= 0 {
+			var order models.ProductionOrder
+			global.DB.Select("plan_quantity, quantity").Where("production_no = ?", orderNo).First(&order)
+			quantity = order.PlanQuantity
+			if quantity <= 0 {
+				quantity = order.Quantity
+			}
+		}
+		if quantity <= 0 {
+			continue
+		}
+
 		if taskDate < compareStart {
-			groups[key].Delayed += t.TargetQuantity
+			groups[key].Delayed += quantity
 		} else if inRange {
-			groups[key].Dates[taskDate] += t.TargetQuantity
+			groups[key].Dates[taskDate] += quantity
 		}
 	}
 
@@ -1141,5 +1272,5 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate string) ([]D
 		return results[i].ProcessName < results[j].ProcessName
 	})
 
-	return results, nil
+	return results, total, nil
 }

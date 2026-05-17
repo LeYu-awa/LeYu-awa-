@@ -339,6 +339,8 @@ func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, pla
 			Order("task_id desc").
 			First(&matched).Error
 		if err == nil {
+			// If we matched an existing scheduled task, we update its quantity directly to the new requested quantity,
+			// instead of cloning or adding to it, to ensure idempotency.
 			return r.UpdateTaskSchedule(matched.TaskID, planDate, planQty, shift, machine, dispatchStatus)
 		}
 		if err != nil && err != gorm.ErrRecordNotFound {
@@ -346,6 +348,14 @@ func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, pla
 		}
 	}
 
+	// 如果源任务尚未分配机台，或者状态为未计划（即它是原始占位任务），直接更新它，避免产生多余的克隆数据
+	if src.DispatchStatus == "unplanned" || (src.MachineName == "" && src.Shift == "") || (src.MachineName == "机台1" && src.Shift == "白班") {
+		return r.UpdateTaskSchedule(src.TaskID, planDate, planQty, shift, machine, dispatchStatus)
+	}
+
+	// Make sure we only clone if it's really necessary to split a task. But normally, saving schedule should be idempotent.
+	// Since we already matched existing by date+shift+machine above, if it reaches here it means it's a new date/shift/machine combination
+	// that we are splitting from an existing pending task.
 	return r.CloneTaskWithSchedule(id, planDate, planQty, shift, machine, dispatchStatus)
 }
 

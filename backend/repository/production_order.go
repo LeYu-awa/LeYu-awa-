@@ -86,7 +86,7 @@ func (r *ProductionOrderRepository) Delete(id uint) error {
 func (r *ProductionOrderRepository) ListByStatus(status string) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
 	err := r.applyDefaultOrdering(
-		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").Where("order_status = ?", status),
+		r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").Where("order_status = ?", status),
 	).Find(&orders).Error
 	return orders, err
 }
@@ -94,7 +94,7 @@ func (r *ProductionOrderRepository) ListByStatus(status string) ([]models.Produc
 func (r *ProductionOrderRepository) ListUncompleted() ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
 	err := r.applyDefaultOrdering(
-		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+		r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").
 			Where("order_status != ?", "completed"),
 	).Find(&orders).Error
 	return orders, err
@@ -103,7 +103,7 @@ func (r *ProductionOrderRepository) ListUncompleted() ([]models.ProductionOrder,
 func (r *ProductionOrderRepository) ListByDateRange(startDate, endDate time.Time) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
 	err := r.applyDefaultOrdering(
-		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+		r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").
 			Where("COALESCE(production_plan_date, delivery_date) BETWEEN ? AND ?", startDate, endDate),
 	).Find(&orders).Error
 	return orders, err
@@ -112,7 +112,7 @@ func (r *ProductionOrderRepository) ListByDateRange(startDate, endDate time.Time
 func (r *ProductionOrderRepository) ListByCustomerID(customerID uint) ([]models.ProductionOrder, error) {
 	var orders []models.ProductionOrder
 	err := r.applyDefaultOrdering(
-		r.DB.Preload("Customer").Preload("Product").Preload("BatchDates").
+		r.DB.Preload("Customer").Preload("Product").Preload("ProcessCatalog").Preload("BatchDates").
 			Where("customer_id = ?", customerID),
 	).Find(&orders).Error
 	return orders, err

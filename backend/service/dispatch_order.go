@@ -4,18 +4,22 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 )
 
 type DispatchOrderService struct {
-	repo      *repository.DispatchOrderRepository
-	orderRepo *repository.ProductionOrderRepository
+	repo           *repository.DispatchOrderRepository
+	orderRepo      *repository.ProductionOrderRepository
+	stockInService *ProductStockInService
 }
 
-func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository) *DispatchOrderService {
+func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository, stockInService *ProductStockInService) *DispatchOrderService {
 	return &DispatchOrderService{
-		repo:      repo,
-		orderRepo: orderRepo,
+		repo:           repo,
+		orderRepo:      orderRepo,
+		stockInService: stockInService,
 	}
 }
 
@@ -36,6 +40,9 @@ type DispatchOrderDTO struct {
 	Tolerance         string `json:"tolerance"`
 	PrintedAt         string `json:"printed_at"`
 	InboundQty        int    `json:"inbound_qty"`
+	ReportedQty       int    `json:"reported_qty"`
+	GoodQty           int    `json:"good_qty"`
+	TargetQty         int    `json:"target_qty"`
 }
 
 func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
@@ -60,6 +67,9 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			ReportStatus:      r.Status,
 			ProductionOrderNo: t.ProductionOrderNo,
 			InboundQty:        t.InboundQty,
+			ReportedQty:       r.ReportedQuantity,
+			GoodQty:           r.GoodQuantity,
+			TargetQty:         t.TargetQuantity,
 		}
 
 		if t.TaskDate.IsZero() {
@@ -151,7 +161,7 @@ func (s *DispatchOrderService) ListDispatchInbounds(page, pageSize int, dispatch
 	}, nil
 }
 
-func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int) error {
+func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int, operator string) error {
 	if inboundQty < 0 {
 		return errors.New("inbound quantity cannot be negative")
 	}
@@ -163,6 +173,17 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int) error {
 	if err := s.repo.ConfirmInbound(id, inboundQty); err != nil {
 		return err
 	}
+
+	// 记录任务日志
+	logContent := fmt.Sprintf("确认入库: %d", inboundQty)
+	_ = s.repo.DB.Create(&models.TaskLog{
+		TaskID:    id,
+		Timestamp: time.Now(),
+		Content:   logContent,
+		Type:      "success",
+		Color:     "",
+		Operator:  operator,
+	})
 
 	if s.orderRepo == nil || strings.TrimSpace(task.ProductionOrderNo) == "" {
 		return nil
@@ -188,11 +209,41 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int) error {
 	}
 
 	if completedQty >= order.Quantity {
-		return s.orderRepo.UpdateStatus(uint(order.OrderID), "completed")
+		s.orderRepo.UpdateStatus(uint(order.OrderID), "completed")
+	} else if completedQty > 0 {
+		s.orderRepo.UpdateStatus(uint(order.OrderID), "in_progress")
 	}
 
-	if completedQty > 0 {
-		return s.orderRepo.UpdateStatus(uint(order.OrderID), "in_progress")
+	if s.stockInService != nil && inboundQty > 0 {
+		unit := "PCS"
+		if order.Product != nil && order.Product.Unit != "" {
+			unit = order.Product.Unit
+		}
+
+		_, err := s.stockInService.CreateStockIn(CreateProductStockInInput{
+			StockInDate:  time.Now().Format("2006-01-02"),
+			ProductionNo: order.ProductionNo,
+			CustomerCode: order.CustomerName,
+			ProductID:    order.ProductID,
+			ProductCode: func() string {
+				if order.Product != nil {
+					return order.Product.ProductCode
+				}
+				return ""
+			}(),
+			MaterialName:    order.ProductName,
+			ProductType:     order.ProductType,
+			Specification:   order.Specification,
+			Unit:            unit,
+			StockInQuantity: inboundQty,
+			TotalQuantity:   order.Quantity,
+			Remark:          "派工单自动入库",
+			OperatorName:    operator,
+		})
+		if err != nil {
+			fmt.Printf("CreateStockIn error: %v\n", err)
+			return err
+		}
 	}
 
 	return nil

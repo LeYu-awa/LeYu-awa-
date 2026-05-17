@@ -1,3 +1,5 @@
+//go:build ignore
+
 package main
 
 import (
@@ -12,7 +14,7 @@ import (
 
 func main() {
 	fmt.Println("Starting to generate dashboard test data...")
-	
+
 	// 初始化配置和数据库连接
 	v := core.InitViper()
 	var cfg config.Config
@@ -48,13 +50,13 @@ func main() {
 	fmt.Println("正在为过去 30 天生成销售订单...")
 	for i := 0; i <= 30; i++ {
 		date := time.Now().AddDate(0, 0, -i)
-		
+
 		// 每天随机 1 到 3 个订单
 		numOrders := rand.Intn(3) + 1
 		for j := 0; j < numOrders; j++ {
 			customer := customers[rand.Intn(len(customers))]
 			orderNo := fmt.Sprintf("SO-MOCK-%s-%04d", date.Format("20060102"), rand.Intn(10000))
-			
+
 			order := models.Order{
 				OrderNo:      orderNo,
 				CustomerID:   customer.CustomerID,
@@ -62,12 +64,12 @@ func main() {
 				DeliveryDate: date.AddDate(0, 0, rand.Intn(10)+5),
 				OrderStatus:  "pending",
 			}
-			
+
 			// 随机添加 1-4 个订单项
 			numItems := rand.Intn(4) + 1
 			for k := 0; k < numItems; k++ {
 				product := products[rand.Intn(len(products))]
-				
+
 				item := models.OrderItem{
 					ProductID:         product.ProductID,
 					Quantity:          rand.Intn(500) + 10,

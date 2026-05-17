@@ -3,125 +3,111 @@
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
-          <div class="page-title">生产报工</div>
+          <div class="page-title">生产退库</div>
         </div>
         <div class="header-right">
           <el-button link type="primary" @click="resetForm">重置</el-button>
         </div>
       </div>
 
-      <!-- 扫码/查询区 -->
-      <div class="scan-area mb-20">
-        <el-input
-          v-model="searchDispatchNo"
-          placeholder="请使用扫码枪扫描或手动输入派工单号，回车查询"
-          size="large"
-          clearable
-          @keyup.enter="handleSearch"
-        >
-          <template #prefix>
-            <el-icon class="el-input__icon"><FullScreen /></el-icon>
-          </template>
-          <template #append>
-            <el-button @click="handleSearch">查询</el-button>
-          </template>
-        </el-input>
+      <!-- 查询区 -->
+      <div class="search-area mb-20">
+        <div class="search-form">
+          <span class="search-label">派工单号：</span>
+          <el-input
+            v-model="searchDispatchNo"
+            placeholder="请输入派工单号"
+            class="search-input"
+            clearable
+            @keyup.enter="handleSearch"
+          />
+          <el-button type="primary" @click="handleSearch">查询</el-button>
+        </div>
       </div>
 
       <!-- 派工信息卡片 -->
-      <el-collapse-transition>
-        <div v-show="dispatchInfo" class="info-card mb-20">
-          <div class="section-title">派工与排产信息</div>
-          <el-descriptions :model-value="['1']">
-            <el-descriptions-item title="派工单号" name="1">
-              <el-descriptions border :column="3">
-                <el-descriptions-item label="派工单号">{{ dispatchInfo?.dispatch_order?.dispatch_no }}</el-descriptions-item>
-                <el-descriptions-item label="产品名称">{{ dispatchInfo?.dispatch_order?.product_name }}</el-descriptions-item>
-                <el-descriptions-item label="工序名称">{{ dispatchInfo?.dispatch_order?.process_name }}</el-descriptions-item>
-                <el-descriptions-item label="人员/班组">{{ dispatchInfo?.dispatch_order?.operator_name || dispatchInfo?.dispatch_order?.team_name || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="计划数量">{{ dispatchInfo?.dispatch_order?.plan_qty }}</el-descriptions-item>
-                <el-descriptions-item label="排产时间">{{ formatDate(dispatchInfo?.dispatch_order?.plan_start_at) }}</el-descriptions-item>
-                <el-descriptions-item label="入库状态">
-                  <el-tag :type="getInboundStatusType(dispatchInfo?.dispatch_order?.inbound_status)">
-                    {{ getInboundStatusText(dispatchInfo?.dispatch_order?.inbound_status) }}
-                  </el-tag>
-                </el-descriptions-item>
-                <el-descriptions-item label="报工状态">
-                  <el-tag :type="dispatchInfo?.dispatch_order?.reported_qty > 0 ? 'warning' : 'info'">
-                    {{ dispatchInfo?.dispatch_order?.reported_qty > 0 ? '已有报工' : '未报工' }}
-                  </el-tag>
-                </el-descriptions-item>
-              </el-descriptions>
-            </el-descriptions-item>
-          </el-descriptions>
-        </div>
-      </el-collapse-transition>
+      <div class="info-card mb-20">
+        <div class="section-title">查询结果（退库信息）</div>
+        <el-descriptions border :column="2" class="custom-descriptions">
+          <el-descriptions-item label="派工单号">{{ dispatchInfo?.dispatch_order?.dispatch_no || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="生产单号">{{ dispatchInfo?.dispatch_order?.production_order_no || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="产品名称">{{ dispatchInfo?.dispatch_order?.product_name || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="工序">{{ dispatchInfo?.dispatch_order?.process_name || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="派工数量">{{ dispatchInfo?.dispatch_order?.plan_qty || 0 }}</el-descriptions-item>
+          <el-descriptions-item label="已退库数量">{{ dispatchInfo?.dispatch_order?.reported_qty || 0 }}</el-descriptions-item>
+          <el-descriptions-item label="剩余可退库">
+            <span style="color: #f56c6c; font-weight: bold;">
+              {{ remainQty }}
+            </span>
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
 
-      <!-- 报工录入表单 -->
-      <el-collapse-transition>
-        <div v-show="dispatchInfo" class="report-form-area">
-          <div class="section-title">报工录入</div>
-          <el-form :model="reportForm" :rules="rules" ref="reportFormRef" label-width="120px" class="report-form">
-            <el-row :gutter="20">
-              <el-col :span="6">
-                <el-form-item label="完工数量" prop="reportQty">
-                  <el-input-number v-model="reportForm.reportQty" :min="1" style="width: 100%" @change="handleReportQtyChange" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="6">
-                <el-form-item label="合格数量" prop="qualifiedQty">
-                  <el-input-number v-model="reportForm.qualifiedQty" :min="0" :max="reportForm.reportQty" style="width: 100%" @change="handleQualifiedQtyChange" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="6">
-                <el-form-item label="不良数量">
-                  <el-input-number v-model="reportForm.defectiveQty" readonly style="width: 100%" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="6">
-                <el-form-item label="合格率(%)">
-                  <el-input v-model="reportForm.qualifiedRate" readonly>
-                    <template #append>%</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-row :gutter="20">
-              <el-col :span="24">
-                <el-form-item label="不良原因" v-if="reportForm.defectiveQty > 0">
-                  <el-checkbox-group v-model="reportForm.defectiveReasons">
-                    <el-checkbox label="裂纹" />
-                    <el-checkbox label="破损" />
-                    <el-checkbox label="厚度超差" />
-                    <el-checkbox label="崩边" />
-                    <el-checkbox label="划伤" />
-                    <el-checkbox label="脏污" />
-                    <el-checkbox label="其他" />
-                  </el-checkbox-group>
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-row>
-              <el-col :span="24">
-                <el-form-item label="备注">
-                  <el-input v-model="reportForm.remark" type="textarea" placeholder="选填，异常情况或说明" />
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-row>
-              <el-col :span="24" style="text-align: center; margin-top: 20px;">
-                <el-button type="primary" size="large" @click="submitReport" :loading="submitting">
-                  确认报工
-                </el-button>
-              </el-col>
-            </el-row>
-          </el-form>
-        </div>
-      </el-collapse-transition>
-      
-      <!-- 提示信息 -->
-      <div v-if="!dispatchInfo" class="empty-hint">
-        <el-empty description="请先扫描或输入派工单号查询派工信息" />
+      <!-- 退库录入表单 -->
+      <div class="report-form-area">
+        <div class="section-title">退库录入</div>
+        <el-form :model="reportForm" :rules="rules" ref="reportFormRef" label-width="120px" class="report-form">
+          <el-row :gutter="20">
+            <el-col :span="6">
+              <el-form-item label="本次完工数量" prop="reportQty">
+                <el-input-number v-model="reportForm.reportQty" :min="0" :max="maxReportQty" :disabled="!dispatchInfo || remainQty === 0" placeholder="默认全数完成" style="width: 100%" @change="handleReportQtyChange" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="合格数量" prop="qualifiedQty">
+                <el-input-number v-model="reportForm.qualifiedQty" :min="0" :max="reportForm.reportQty || remainQty" :disabled="!dispatchInfo || remainQty === 0" placeholder="默认全数合格" style="width: 100%" @change="handleQualifiedQtyChange" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="不良数量">
+                <el-input v-model="reportForm.defectiveQty" readonly disabled style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="合格率(%)">
+                <el-input v-model="reportForm.qualifiedRate" readonly disabled>
+                  <template #append>%</template>
+                </el-input>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="20">
+            <el-col :span="12">
+              <el-form-item label="不良原因" v-if="reportForm.defectiveQty > 0">
+                <el-select v-model="reportForm.defectiveReasons" placeholder="请选择不良原因" clearable style="width: 100%" :disabled="!dispatchInfo || remainQty === 0">
+                  <el-option label="裂纹" value="裂纹" />
+                  <el-option label="破损" value="破损" />
+                  <el-option label="厚度超差" value="厚度超差" />
+                  <el-option label="其他" value="其他" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="操作人" prop="operatorName">
+                <el-select v-model="reportForm.operatorName" placeholder="请选择或输入操作人" filterable allow-create clearable :disabled="!dispatchInfo || remainQty === 0" style="width: 100%">
+                  <el-option v-for="emp in employeeList" :key="emp.id" :label="emp.name" :value="emp.name" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row>
+            <el-col :span="24">
+              <el-form-item label="备注">
+                <el-input v-model="reportForm.remark" type="textarea" placeholder="选填，异常情况或说明" :disabled="!dispatchInfo || remainQty === 0" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row>
+            <el-col :span="24" style="text-align: center; margin-top: 20px;">
+              <el-button type="primary" size="large" @click="submitReport" :loading="submitting" :disabled="!dispatchInfo || remainQty === 0">
+                保存退库
+              </el-button>
+              <el-button size="large" @click="resetForm" :disabled="submitting || !dispatchInfo">
+                重置
+              </el-button>
+            </el-col>
+          </el-row>
+        </el-form>
       </div>
 
     </el-card>
@@ -129,35 +115,56 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { FullScreen } from '@element-plus/icons-vue'
-import dayjs from 'dayjs'
 import { getWorkReportByDispatch, submitWorkReport } from '@/api/dispatchOrder'
+import { getEmployeeList } from '@/api/employee'
 import type { FormInstance } from 'element-plus'
 
 const searchDispatchNo = ref('')
 const dispatchInfo = ref<any>(null)
 const submitting = ref(false)
 const reportFormRef = ref<FormInstance>()
+const employeeList = ref<any[]>([])
+
+onMounted(async () => {
+  try {
+    const res = await getEmployeeList()
+    if (res.code === 200) {
+      employeeList.value = res.data || []
+    }
+  } catch (error) {
+    console.error('获取员工列表失败', error)
+  }
+})
 
 const reportForm = reactive({
-  reportQty: 0,
-  qualifiedQty: 0,
+  reportQty: undefined as number | undefined,
+  qualifiedQty: undefined as number | undefined,
   defectiveQty: 0,
   qualifiedRate: '100.00',
-  defectiveReasons: [] as string[],
+  defectiveReasons: '',
+  operatorName: '',
   remark: ''
+})
+
+const remainQty = computed(() => {
+  if (!dispatchInfo.value?.dispatch_order) return 0
+  const planQty = dispatchInfo.value.dispatch_order.plan_qty || 0
+  const reportedQty = dispatchInfo.value.dispatch_order.reported_qty || 0
+  return Math.max(0, planQty - reportedQty)
+})
+
+const maxReportQty = computed(() => {
+  return Math.max(1, remainQty.value)
 })
 
 const rules = {
   reportQty: [
-    { required: true, message: '请输入完工数量', trigger: 'blur' },
     {
       validator: (_rule: any, value: any, callback: any) => {
-        const dispatchQty = dispatchInfo.value?.dispatch_order?.plan_qty || 0
-        if (value > dispatchQty) {
-          callback(new Error(`完工数量不能超过本次派发数量(${dispatchQty})`))
+        if (value !== undefined && value > remainQty.value) {
+          callback(new Error(`完工数量不能超过剩余可退库数量(${remainQty.value})`))
         } else {
           callback()
         }
@@ -165,8 +172,8 @@ const rules = {
       trigger: 'blur'
     }
   ],
-  qualifiedQty: [
-    { required: true, message: '请输入合格数量', trigger: 'blur' }
+  operatorName: [
+    { required: false, message: '请输入操作人', trigger: 'blur' }
   ]
 }
 
@@ -180,12 +187,19 @@ const handleSearch = async () => {
     const res = await getWorkReportByDispatch(searchDispatchNo.value.trim())
     if (res.code === 200 && res.data) {
       dispatchInfo.value = res.data
-      
-      // 初始化表单
       const planQty = res.data.dispatch_order?.plan_qty || 0
-      reportForm.reportQty = planQty
-      reportForm.qualifiedQty = planQty
+      const reportedQty = res.data.dispatch_order?.reported_qty || 0
+      const rQty = Math.max(0, planQty - reportedQty)
+      
+      if (rQty === 0) {
+        ElMessage.warning('该派工单已全部退库')
+        // Do not return here, we still want to show the dispatch info
+      }
+      
+      reportForm.reportQty = undefined
+      reportForm.qualifiedQty = undefined
       reportForm.remark = ''
+      reportForm.operatorName = res.data.dispatch_order?.operator_name || ''
       calculateRate()
     } else {
       ElMessage.error('未查询到对应的派工单信息')
@@ -198,7 +212,7 @@ const handleSearch = async () => {
 }
 
 const handleReportQtyChange = () => {
-  if (reportForm.qualifiedQty > reportForm.reportQty) {
+  if (reportForm.reportQty !== undefined && reportForm.qualifiedQty !== undefined && reportForm.qualifiedQty > reportForm.reportQty) {
     reportForm.qualifiedQty = reportForm.reportQty
   }
   calculateRate()
@@ -209,26 +223,30 @@ const handleQualifiedQtyChange = () => {
 }
 
 const calculateRate = () => {
-  reportForm.defectiveQty = reportForm.reportQty - reportForm.qualifiedQty
+  const rQty = reportForm.reportQty ?? remainQty.value
+  const qQty = reportForm.qualifiedQty ?? rQty
+
+  reportForm.defectiveQty = Math.max(0, rQty - qQty)
   if (reportForm.defectiveQty <= 0) {
-    reportForm.defectiveReasons = []
+    reportForm.defectiveReasons = ''
   }
   
-  if (reportForm.reportQty === 0) {
+  if (rQty === 0) {
     reportForm.qualifiedRate = '0.00'
     return
   }
-  const rate = (reportForm.qualifiedQty / reportForm.reportQty) * 100
+  const rate = (qQty / rQty) * 100
   reportForm.qualifiedRate = rate.toFixed(2)
 }
 
 const resetForm = () => {
-  searchDispatchNo.value = ''
-  dispatchInfo.value = null
-  reportForm.defectiveReasons = []
   if (reportFormRef.value) {
     reportFormRef.value.resetFields()
   }
+  searchDispatchNo.value = ''
+  dispatchInfo.value = null
+  reportForm.defectiveReasons = ''
+  reportForm.operatorName = ''
 }
 
 const submitReport = async () => {
@@ -238,20 +256,25 @@ const submitReport = async () => {
     if (valid) {
       submitting.value = true
       try {
+        const finalReportQty = reportForm.reportQty ?? remainQty.value
+        const finalQualifiedQty = reportForm.qualifiedQty ?? finalReportQty
+        const finalDefectiveQty = Math.max(0, finalReportQty - finalQualifiedQty)
+
         await submitWorkReport({
           dispatch_id: dispatchInfo.value.dispatch_order.dispatch_id,
           dispatch_no: dispatchInfo.value.dispatch_order.dispatch_no,
-          report_qty: reportForm.reportQty,
-          qualified_qty: reportForm.qualifiedQty,
-          defective_qty: reportForm.defectiveQty,
-          defective_reasons: reportForm.defectiveReasons.join(','),
+          report_qty: finalReportQty,
+          qualified_qty: finalQualifiedQty,
+          defective_qty: finalDefectiveQty,
+          defective_reasons: reportForm.defectiveReasons,
+          operator_name: reportForm.operatorName,
           qualified_rate: parseFloat(reportForm.qualifiedRate),
           remark: reportForm.remark
         })
-        ElMessage.success('报工成功')
+        ElMessage.success('退库成功')
         resetForm()
       } catch (error: any) {
-        ElMessage.error(error.message || '报工异常')
+        ElMessage.error(error.message || '退库异常')
       } finally {
         submitting.value = false
       }
@@ -259,28 +282,7 @@ const submitReport = async () => {
   })
 }
 
-const formatDate = (dateStr: string) => {
-  if (!dateStr) return '-'
-  return dayjs(dateStr).format('YYYY-MM-DD HH:mm')
-}
-
-const getInboundStatusType = (status: string): "info" | "warning" | "success" => {
-  const map: Record<string, "info" | "warning" | "success"> = {
-    none: 'info',
-    pending: 'warning',
-    completed: 'success'
-  }
-  return map[status] || 'info'
-}
-
-const getInboundStatusText = (status: string) => {
-  const map: Record<string, string> = {
-    none: '未入库',
-    pending: '待入库',
-    completed: '已入库'
-  }
-  return map[status] || '未知'
-}
+// 状态工具函数已移除，因为新的界面布局不再需要显示入库状态和排产时间等信息
 </script>
 
 <style scoped>
@@ -310,9 +312,21 @@ const getInboundStatusText = (status: string) => {
 .mb-20 {
   margin-bottom: 20px;
 }
-.scan-area {
-  max-width: 600px;
-  margin: 0 auto;
+.search-area {
+  margin-bottom: 20px;
+}
+.search-form {
+  display: flex;
+  align-items: center;
+}
+.search-label {
+  font-size: 14px;
+  color: #606266;
+  margin-right: 8px;
+}
+.search-input {
+  width: 300px;
+  margin-right: 12px;
 }
 .empty-hint {
   margin-top: 60px;

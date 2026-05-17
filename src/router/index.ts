@@ -89,7 +89,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'production/reporting',
         name: 'ReportingOperation',
         component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '报工操作', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
+        meta: { title: '生产退库', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
       },
       {
         path: 'production/dashboard',

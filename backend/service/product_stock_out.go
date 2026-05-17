@@ -279,7 +279,7 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 		return nil, err
 	}
 
-	// 按入库单维度汇总真实可用库存
+	// 按产品维度汇总真实可用库存
 	summary := make(map[string]map[string]interface{})
 	for _, si := range stockIns {
 		outQuantity := outQuantityMap[si.StockInID]
@@ -288,18 +288,15 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 			availableQuantity = 0
 		}
 
-		key := fmt.Sprintf("%d", si.StockInID)
+		key := fmt.Sprintf("%d_%s_%s_%s", si.ProductID, si.MaterialName, si.Specification, si.CustomerCode)
 		if existing, ok := summary[key]; ok {
 			existing["stock_in_quantity"] = existing["stock_in_quantity"].(int) + si.StockInQuantity
 			existing["out_quantity"] = existing["out_quantity"].(int) + outQuantity
 			existing["stock_quantity"] = existing["stock_quantity"].(int) + availableQuantity
 		} else {
 			summary[key] = map[string]interface{}{
-				"stock_in_date":    si.StockInDate,
-				"stock_in_id":    si.StockInID,
-				"stock_in_no":    si.StockInNo,
 				"customer_code":  si.CustomerCode,
-				"production_no":  si.ProductionNo,
+				"production_no":  si.ProductionNo, // Note: this will just be the first production_no
 				"product_id":     si.ProductID,
 				"product_code":   si.ProductCode,
 				"material_code":  "",

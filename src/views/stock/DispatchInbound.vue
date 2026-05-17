@@ -42,6 +42,7 @@
         <el-table-column prop="product_name" label="产品名称" min-width="150" show-overflow-tooltip />
         <el-table-column prop="process_name" label="工序" width="120" />
         <el-table-column prop="plan_qty" label="派工数量" width="100" />
+        <el-table-column prop="good_qty" label="合格数量" width="100" />
         <el-table-column prop="inbound_qty" label="已入库数量" width="100" />
         <el-table-column prop="printed_at" label="打印时间" width="160">
           <template #default="scope">
@@ -95,8 +96,14 @@
         <el-form-item label="派工数量">
           <el-input v-model="inboundForm.planQty" readonly />
         </el-form-item>
+        <el-form-item label="合格数量">
+          <el-input v-model="inboundForm.goodQty" readonly />
+        </el-form-item>
+        <el-form-item label="可入库上限">
+          <el-input v-model="inboundForm.maxInbound" readonly />
+        </el-form-item>
         <el-form-item label="入库数量">
-          <el-input-number v-model="inboundForm.inboundQty" :min="0" style="width: 100%" />
+          <el-input-number v-model="inboundForm.inboundQty" :min="0" :max="inboundForm.maxInbound" style="width: 100%" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="inboundForm.remark" type="textarea" placeholder="选填，入库备注" />
@@ -176,6 +183,8 @@ const inboundForm = reactive({
   dispatchNo: '',
   productName: '',
   planQty: 0,
+  goodQty: 0,
+  maxInbound: 0,
   inboundQty: 0,
   remark: ''
 })
@@ -185,7 +194,15 @@ const openInboundDialog = (row: any) => {
   inboundForm.dispatchNo = row.dispatch_no
   inboundForm.productName = row.product_name
   inboundForm.planQty = row.plan_qty
-  inboundForm.inboundQty = Math.max(0, row.plan_qty - (row.inbound_qty || 0))
+  inboundForm.goodQty = row.good_qty || 0
+  
+  // 确保入库数量不能超过合格数量
+  const currentPlanQty = Number(row.plan_qty) || 0
+  const currentGoodQty = Number(row.good_qty) || 0
+  const maxInboundBase = row.report_status === 'pending' ? currentPlanQty : currentGoodQty
+  inboundForm.maxInbound = Math.max(0, maxInboundBase - Number(row.inbound_qty || 0))
+  
+  inboundForm.inboundQty = inboundForm.maxInbound
   inboundForm.remark = ''
   inboundDialogVisible.value = true
 }
