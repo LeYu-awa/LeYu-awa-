@@ -638,7 +638,29 @@ func ProgressBoard(c *gin.Context) {
 	orderNo := c.Query("order_no")
 	processName := c.Query("process_name")
 
-	items, total, err := productionOrderService.GetProgressBoard(page, pageSize, orderNo, processName)
+	items, total, summary, err := productionOrderService.GetProgressBoard(page, pageSize, orderNo, processName)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    200,
+		"data":    items,
+		"total":   total,
+		"summary": summary,
+	})
+}
+
+func DispatchPlan(c *gin.Context) {
+	startDate := c.Query("start_date")
+	endDate := c.Query("end_date")
+	productionNo := c.Query("production_no")
+	processName := c.Query("process_name")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	result, total, err := productionOrderService.GetDispatchPlan(startDate, endDate, productionNo, processName, page, pageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -646,23 +668,7 @@ func ProgressBoard(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":  200,
-		"data":  items,
+		"data":  result,
 		"total": total,
-	})
-}
-
-func DispatchPlan(c *gin.Context) {
-	startDate := c.Query("start_date")
-	endDate := c.Query("end_date")
-
-	result, err := productionOrderService.GetDispatchPlan(startDate, endDate)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"code": 200,
-		"data": result,
 	})
 }

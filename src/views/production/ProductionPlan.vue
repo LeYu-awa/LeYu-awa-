@@ -10,15 +10,15 @@
           </div>
         </div>
         <div class="header-right">
-          <el-button @click="handleSave">
+          <el-button @click="handleSave" :disabled="isSubmitting">
             <el-icon><Check /></el-icon>
             保存草稿
           </el-button>
-          <el-button type="primary" style="margin-left: 10px" @click="handleConfirmSchedule">
+          <el-button type="primary" style="margin-left: 10px" @click="handleConfirmSchedule" :loading="isSubmitting">
             <el-icon><Promotion /></el-icon>
             确认排产
           </el-button>
-          <el-button type="success" style="margin-left: 10px" @click="generateTodayTasks">
+          <el-button type="success" style="margin-left: 10px" @click="generateTodayTasks" :disabled="isSubmitting">
             生成今日任务
           </el-button>
         </div>
@@ -331,11 +331,11 @@
         </div>
 
         <div class="bottom-actions-bar mt-20">
-          <el-button type="primary" size="large" class="save-plan-btn" @click="handleSave">
+          <el-button type="primary" size="large" class="save-plan-btn" @click="handleSave" :disabled="isSubmitting">
             <el-icon><Check /></el-icon>
             保存排产计划
           </el-button>
-          <el-button type="success" size="large" @click="handleConfirmSchedule">
+          <el-button type="success" size="large" @click="handleConfirmSchedule" :loading="isSubmitting">
             确认排产并发布
           </el-button>
         </div>
@@ -637,7 +637,11 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
+<<<<<<< HEAD
 import { productionOrderList, productionOrderUncompleted, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
+=======
+import { productionOrderDetail, productionOrderList, productionOrderUncompleted, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -680,7 +684,11 @@ interface ProcessTaskRecord {
   sequence: number
   step_name: string
   step_group: string
+<<<<<<< HEAD
   plan_quantity: number
+=======
+  plan_quantity?: number
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
   target_quantity?: number
   task_date?: string
   shift?: string
@@ -761,17 +769,27 @@ const bindProcessForm = reactive({
   processCode: ''
 })
 
-const handleOpenBindProcess = async () => {
-  if (!orderForm.productionOrderNo) {
-    ElMessage.warning('请先选择生产订单')
+async function ensureProcessCatalogOptions() {
+  if (processCatalogOptions.value.length > 0) {
     return
   }
-  bindProcessDialogVisible.value = true
   try {
     const res = await processCatalogList()
     if (res.code === 200) {
       processCatalogOptions.value = res.data || []
     }
+  } catch (_) {}
+}
+
+const handleOpenBindProcess = async () => {
+  if (!orderForm.productionOrderNo) {
+    ElMessage.warning('请先选择生产订单')
+    return
+  }
+  bindProcessForm.processCode = orderForm.processCode
+  bindProcessDialogVisible.value = true
+  try {
+    await ensureProcessCatalogOptions()
   } catch (error) {
     ElMessage.error('获取工艺列表失败')
   }
@@ -888,10 +906,21 @@ const handleDateRangeChange = (val: [string, string] | null) => {
   if (val) {
     dateWindowStart.value = val[0]
     dateWindowEnd.value = val[1]
+    localStorage.setItem('production-plan:date-range', JSON.stringify(val))
+  } else {
+    const defaultRange = [getTodayISO(), addDays(getTodayISO(), DATE_WINDOW_DAYS - 1)] as [string, string]
+    planDateRange.value = defaultRange
+    dateWindowStart.value = defaultRange[0]
+    dateWindowEnd.value = defaultRange[1]
+    localStorage.removeItem('production-plan:date-range')
   }
 }
 
 const getCellValue = (row: PlanRow, dateISO: string) => {
+  const draftKey = buildDraftCellKey(row.sequence, dateISO, row.shift, row.machineName)
+  if (draftAssignments[draftKey] !== undefined) {
+    return draftAssignments[draftKey].plan_quantity
+  }
   const key = buildTaskCellKey(row.productionOrderNo, dateISO, row.sequence, row.machineName, row.shift)
   const assignment = displayTaskMap.value.get(key)
   return assignment ? (assignment.plan_quantity || '') : ''
@@ -1235,6 +1264,10 @@ function buildTaskCellKey(orderNo: string, dateISO: string, sequence: number, ma
   return `${orderNo}__${dateISO}__${sequence}__${machineName || UNASSIGNED_MACHINE}__${shift}`
 }
 
+function getTaskPlanQuantity(task: { plan_quantity?: number; target_quantity?: number }) {
+  return Number(task.plan_quantity ?? task.target_quantity ?? 0) || 0
+}
+
 function buildDraftCellKey(sequence: number, dateISO: string, shift: string, machineName: string) {
   return `pending|${sequence}|${dateISO}|${shift}|${machineName || UNASSIGNED_MACHINE}`
 }
@@ -1279,6 +1312,41 @@ async function loadEquipmentCatalog() {
   equipmentList.value = []
 }
 
+function getOrderProcessCode(order: any) {
+  return String(
+    order?.process_catalog?.process_code ||
+    order?.process?.process_code ||
+    order?.process_code ||
+    order?.processCode ||
+    ''
+  ).trim()
+}
+
+function findProcessCodeByCatalogID(catalogID: number) {
+  const match = processCatalogOptions.value.find(item => Number(item.catalog_id || item.id || 0) === catalogID)
+  return String(match?.process_code || '').trim()
+}
+
+async function hydrateOrderDetail(order: any) {
+  await ensureProcessCatalogOptions()
+  const orderId = Number(order?.order_id || order?.id || 0)
+  if (!orderId) {
+    return order
+  }
+  if (getOrderProcessCode(order)) {
+    return order
+  }
+  try {
+    const res = await productionOrderDetail(orderId)
+    if (res.code === 200 && res.data) {
+      const detail = { ...order, ...res.data }
+      const fallbackProcessCode = findProcessCodeByCatalogID(Number(detail?.process_id || 0))
+      return fallbackProcessCode ? { ...detail, process_code: fallbackProcessCode } : detail
+    }
+  } catch (_) {}
+  return order
+}
+
 function fillOrderForm(order: any) {
   orderForm.productionOrderNo = order?.production_no || ''
   orderForm.customerName = order?.customer_name || order?.customer?.customer_name || ''
@@ -1294,8 +1362,7 @@ function fillOrderForm(order: any) {
   orderForm.orderDate = order?.entry_time ? String(order.entry_time).slice(0, 10) : (order?.CreatedAt ? String(order.CreatedAt).slice(0, 10) : '')
   orderForm.deliveryDate = order?.delivery_date ? String(order.delivery_date).slice(0, 10) : ''
   orderForm.productionPlanDate = order?.production_plan_date ? String(order.production_plan_date).slice(0, 10) : orderForm.deliveryDate
-  orderForm.processCode =
-    order?.process_catalog?.process_code || order?.process?.process_code || order?.process_code || order?.processCode || ''
+  orderForm.processCode = getOrderProcessCode(order)
   orderForm.yieldRate = Number(order?.yield_rate || order?.yieldRate || 85)
   orderForm.planQuantity = 0
   orderForm.pendingQuantity = 0
@@ -1336,6 +1403,19 @@ function normalizeTaskRecord(task: any): ProcessTaskRecord {
 }
 
 function updateDateWindowStart(taskList: ProcessTaskRecord[]) {
+  const savedRange = localStorage.getItem('production-plan:date-range')
+  if (savedRange) {
+    try {
+      const parsed = JSON.parse(savedRange)
+      if (Array.isArray(parsed) && parsed.length === 2) {
+        dateWindowStart.value = parsed[0]
+        dateWindowEnd.value = parsed[1]
+        planDateRange.value = parsed as [string, string]
+        return
+      }
+    } catch (e) {}
+  }
+
   const startDateISO = formatDateISO(orderForm.productionPlanDate as any) || formatDateISO(orderForm.startDate as any)
   if (startDateISO && startDateISO !== '1970-01-01' && startDateISO !== '0001-01-01') {
     dateWindowStart.value = startDateISO
@@ -1584,7 +1664,7 @@ const displayTaskMap = computed(() => {
       plan_date: task.taskDateISO,
       shift: task.displayShift,
       machine_name: task.displayMachine,
-      plan_quantity: task.plan_quantity || 0,
+      plan_quantity: getTaskPlanQuantity(task),
       dispatch_status: task.dispatch_status || 'pending'
     }
     const key = buildTaskCellKey(
@@ -1664,6 +1744,7 @@ function confirmCellStatus() {
       plan_date: cellDialog.dateISO,
       shift: cellDialog.shift,
       machine_name: cellDialog.machineName,
+      plan_quantity: Number(orderForm.planQuantity) || 0,
       dispatch_status: dialogStatusChoice.value
     }
   }
@@ -1737,7 +1818,9 @@ function buildSchedulePayload() {
           task.displayShift === draft.shift &&
           task.machine_name === draft.machine_name
       )
-      const task = matchedTask || taskLookupBySequence.value.get(draft.sequence)
+      // Look for a task to update/clone from. We prefer the matched task on the same machine/shift/date.
+      // If none, we pick the first task of that sequence as a template.
+      const task = matchedTask || displayTasks.value.find(t => t.sequence === draft.sequence)
       if (!task) {
         return null
       }
@@ -1745,7 +1828,7 @@ function buildSchedulePayload() {
         task_id: task.task_id,
         sequence: draft.sequence,
         plan_date: draft.plan_date,
-        plan_quantity: draft.plan_quantity || task.plan_quantity || Number(orderForm.planQuantity) || 0,
+        plan_quantity: draft.plan_quantity,
         shift: draft.shift,
         machine_name: draft.machine_name,
         dispatch_status: draft.dispatch_status
@@ -1828,33 +1911,59 @@ async function handleSave() {
   }
 }
 
+const isSubmitting = ref(false)
+
 async function handleConfirmSchedule() {
   if (!orderForm.productionOrderNo) {
     ElMessage.warning('请先选择生产订单')
     return
   }
 
-  const saved = await handleSave()
-  if (!saved) return
+  if (isSubmitting.value) return
+  isSubmitting.value = true
 
-  // 自动生成今日任务(如果没有现有任务且没有报错的话)
-  const hasExistingTasks = hasExistingProcessTasks()
-  if (!hasExistingTasks && orderForm.processCode) {
+  try {
+    const saved = await handleSave()
+    if (!saved) return
+
+    const targetDate = orderForm.productionPlanDate || getTodayISO()
+
+    // 始终尝试将未计划的任务转为待派工
     try {
-      await ensureProcessTasks()
-      await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: getTodayISO() })
+      const hasExistingTasks = hasExistingProcessTasks()
+      if (!hasExistingTasks && orderForm.processCode) {
+        await ensureProcessTasks()
+      }
+      await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: targetDate })
     } catch (e) {
       console.warn('Auto-generate tasks failed:', e)
     }
-  }
 
-  try {
-    const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
-    const orderId = target?.raw?.order_id || target?.raw?.id
-    if (!orderId) {
-      ElMessage.error('无法找到订单ID，请刷新重试')
-      return
+    try {
+      const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
+      const orderId = target?.raw?.order_id || target?.raw?.id
+      if (!orderId) {
+        ElMessage.error('无法找到订单ID，请刷新重试')
+        return
+      }
+
+      const res = await productionOrderUpdate(orderId, {
+        order_status: 'in_production',
+        yield_rate: orderForm.yieldRate,
+        plan_quantity: orderForm.planQuantity,
+        production_plan_date: orderForm.productionPlanDate
+      })
+
+      if (res.code === 200) {
+        ElMessage.success('排产成功，订单已转入生产中')
+        router.push({ name: 'TodayTask', query: { date: targetDate, orderNo: orderForm.productionOrderNo } })
+      } else {
+        ElMessage.error(res.message || '更新订单状态失败')
+      }
+    } catch (error: any) {
+      ElMessage.error(error.message || '确认排产报错')
     }
+<<<<<<< HEAD
 
     const res = await productionOrderUpdate(orderId, {
       order_status: 'in_production',
@@ -1869,6 +1978,10 @@ async function handleConfirmSchedule() {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '确认排产报错')
+=======
+  } finally {
+    isSubmitting.value = false
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
   }
 }
 
@@ -1909,12 +2022,30 @@ async function generateTodayTasks() {
       }
     }
 
-    const res = await scheduleGenerateToday({ production_order_no: orderForm.productionOrderNo, date: todayISO })
+    const targetDate = orderForm.productionPlanDate || todayISO
+    const res = await scheduleGenerateToday({
+      production_order_no: orderForm.productionOrderNo,
+      date: targetDate
+    })
     if (res.code !== 200) {
-        ElMessage.error((res as any).message || '生成今日任务失败')
+      ElMessage.error((res as any).message || '生成今日任务失败')
       return
     }
-    router.push({ name: 'TodayTask', query: { date: todayISO } })
+
+    // 同时将订单状态更新为生产中
+    const target = orderOptions.value.find(item => item.value === orderForm.productionOrderNo)
+    const orderId = target?.raw?.order_id || target?.raw?.id
+    if (orderId) {
+      await productionOrderUpdate(orderId, {
+        order_status: 'in_production',
+        yield_rate: orderForm.yieldRate,
+        plan_quantity: orderForm.planQuantity,
+        production_plan_date: targetDate
+      })
+    }
+
+    ElMessage.success('已生成任务并同步状态')
+    router.push({ name: 'TodayTask', query: { date: targetDate, orderNo: orderForm.productionOrderNo } })
   } catch (error: any) {
     ElMessage.error(error.message || '生成今日任务报错')
   }
@@ -1923,7 +2054,8 @@ async function generateTodayTasks() {
 async function loadOrderContext(order: any) {
   syncingOrderContext.value = true
   try {
-    fillOrderForm(order)
+    const hydratedOrder = await hydrateOrderDetail(order)
+    fillOrderForm(hydratedOrder)
     clearDraftAssignments()
     await Promise.allSettled([fetchProcessRoutes(orderForm.processCode), loadOrderScheduleData()])
     const savedMachineMap = await fetchSavedMachines()
@@ -2026,6 +2158,17 @@ watch(
 )
 
 onMounted(async () => {
+  const savedRange = localStorage.getItem('production-plan:date-range')
+  if (savedRange) {
+    try {
+      const parsed = JSON.parse(savedRange)
+      if (Array.isArray(parsed) && parsed.length === 2) {
+        dateWindowStart.value = parsed[0]
+        dateWindowEnd.value = parsed[1]
+        planDateRange.value = parsed as [string, string]
+      }
+    } catch (e) {}
+  }
   await loadEquipmentCatalog()
   await loadOrders()
 })

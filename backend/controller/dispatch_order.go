@@ -12,8 +12,8 @@ import (
 
 var dispatchOrderService *service.DispatchOrderService
 
-func InitDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository) {
-	dispatchOrderService = service.NewDispatchOrderService(repo, orderRepo)
+func InitDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository, stockInService *service.ProductStockInService) {
+	dispatchOrderService = service.NewDispatchOrderService(repo, orderRepo, stockInService)
 }
 
 func ListDispatchOrders(c *gin.Context) {
@@ -77,7 +77,9 @@ func ConfirmDispatchInbound(c *gin.Context) {
 		return
 	}
 
-	if err := dispatchOrderService.ConfirmInbound(id, req.InboundQty); err != nil {
+	operator := c.GetString("username")
+
+	if err := dispatchOrderService.ConfirmInbound(id, req.InboundQty, operator); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}

@@ -72,7 +72,7 @@ func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]
 	}
 	if q.Status != "" {
 		if q.Status == "pending" {
-			tx = tx.Where("pt.inbound_status IN (?, ?)", "none", "partial")
+			tx = tx.Where("pt.inbound_status IN (?, ?, ?)", "none", "pending", "partial")
 		} else if q.Status == "completed" {
 			tx = tx.Where("pt.inbound_status = ?", "completed")
 		} else {
@@ -118,7 +118,11 @@ func (r *DispatchOrderRepository) ConfirmInbound(id int, inboundQty int) error {
 	if newQty >= task.TargetQuantity {
 		newStatus = "completed"
 	} else if newQty == 0 {
-		newStatus = "none"
+		if task.InboundStatus == "pending" {
+			newStatus = "pending"
+		} else {
+			newStatus = "none"
+		}
 	}
 
 	dispatchStatus := task.DispatchStatus
@@ -149,14 +153,36 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 <<<<<<< HEAD
 =======
 		// 更新小派工单
+<<<<<<< HEAD
 >>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
+=======
+		newRecordReportedQty := record.ReportedQuantity + report.ReportQty
+		newRecordGoodQty := record.GoodQuantity + report.QualifiedQty
+		newRecordDefectQty := record.DefectQuantity + report.DefectiveQty
+
+		recordStatus := "pending"
+		if newRecordReportedQty >= record.DispatchQuantity {
+			recordStatus = "reported"
+		} else if newRecordReportedQty > 0 {
+			recordStatus = "partial_reported"
+		}
+
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 		if err := tx.Model(&models.DispatchRecord{}).
 			Where("record_id = ?", record.RecordID).
 			Updates(map[string]interface{}{
+<<<<<<< HEAD
 				"good_quantity":   gorm.Expr("good_quantity + ?", report.QualifiedQty),
 				"defect_quantity": gorm.Expr("defect_quantity + ?", report.DefectiveQty),
 				"defect_reason":   report.DefectiveReasons,
 				"status":          "reported",
+=======
+				"reported_quantity": newRecordReportedQty,
+				"good_quantity":     newRecordGoodQty,
+				"defect_quantity":   newRecordDefectQty,
+				"defect_reason":     report.DefectiveReasons,
+				"status":            recordStatus,
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 			}).Error; err != nil {
 			return err
 		}
@@ -174,8 +200,18 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 		newGoodQty := task.GoodQuantity + report.QualifiedQty
 		newDefectQty := task.DefectQuantity + report.DefectiveQty
 
+<<<<<<< HEAD
+=======
+		// 如果累计报工数量已经达到或超过原来的派工目标数量，说明本工序已经全数完工
+		// 此时，需要将实际的合格数量作为新的 TargetQuantity（为了让后续工序和入库上限正确）
+		finalTargetQty := task.TargetQuantity
+		if newReportedQty >= task.TargetQuantity {
+			finalTargetQty = newGoodQty
+		}
+
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 		dispatchStatus := "partial"
-		if newGoodQty >= task.TargetQuantity {
+		if newGoodQty >= finalTargetQty {
 			dispatchStatus = "done"
 		} else if newReportedQty == 0 {
 			dispatchStatus = "in_progress"
@@ -189,10 +225,12 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 				"defect_quantity":   newDefectQty,
 				"dispatch_status":   dispatchStatus,
 				"report_status":     "reported",
+				"target_quantity":   finalTargetQty,
 			}).Error; err != nil {
 			return err
 		}
 
+<<<<<<< HEAD
 		if newGoodQty > 0 && newGoodQty < task.TargetQuantity {
 			remainingQty := task.TargetQuantity - newGoodQty
 			nextDay := task.TaskDate
@@ -236,6 +274,31 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			return tx.Create(&followUpTask).Error
 =======
 >>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
+=======
+		// 级联更新下一道工序的目标数量 (如果是完成)
+		var nextTask models.ProcessTask
+		errNext := tx.Where("production_order_no = ? AND sequence > ?", task.ProductionOrderNo, task.Sequence).
+			Order("sequence asc").
+			First(&nextTask).Error
+
+		if errNext == nil { // 找到了下一道工序
+			if dispatchStatus == "done" {
+				tx.Model(&models.ProcessTask{}).
+					Where("task_id = ?", nextTask.TaskID).
+					Updates(map[string]interface{}{
+						"target_quantity": newGoodQty,
+					})
+			}
+		} else { // 找不到下一道工序，说明是最后一道工序
+			// 如果是最后一道工序，自动生成待入库记录 (inbound_status 更新为 pending)
+			if task.InboundStatus == "none" {
+				tx.Model(&models.ProcessTask{}).
+					Where("task_id = ?", task.TaskID).
+					Updates(map[string]interface{}{
+						"inbound_status": "pending",
+					})
+			}
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 		}
 
 		return nil

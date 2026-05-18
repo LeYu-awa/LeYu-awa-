@@ -141,6 +141,7 @@ type DispatchRecord struct {
 	ProcessTask      *ProcessTask `gorm:"foreignKey:TaskID;references:TaskID" json:"process_task,omitempty"`
 	DispatchNo       string       `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
 	DispatchQuantity int          `gorm:"not null;column:dispatch_quantity;comment:本次派发数量" json:"dispatch_quantity"`
+	ReportedQuantity int          `gorm:"not null;default:0;column:reported_quantity;comment:已报工数量" json:"reported_quantity"`
 	GoodQuantity     int          `gorm:"not null;default:0;column:good_quantity;comment:合格数量" json:"good_quantity"`
 	DefectQuantity   int          `gorm:"not null;default:0;column:defect_quantity;comment:不良数量" json:"defect_quantity"`
 	DefectReason     string       `gorm:"size:255;column:defect_reason;comment:不良原因" json:"defect_reason"`
@@ -173,6 +174,7 @@ type WorkReport struct {
 	QualifiedQty     int     `gorm:"not null;column:qualified_qty;comment:合格数量" json:"qualified_qty"`
 	DefectiveQty     int     `gorm:"not null;column:defective_qty;comment:不良数量" json:"defective_qty"`
 	DefectiveReasons string  `gorm:"size:255;column:defective_reasons;comment:不良原因" json:"defective_reasons"`
+	OperatorName     string  `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
 	QualifiedRate    float64 `gorm:"type:decimal(5,2);column:qualified_rate;comment:合格率" json:"qualified_rate"`
 	Remark           string  `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }

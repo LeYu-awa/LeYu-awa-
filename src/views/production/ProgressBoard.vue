@@ -14,7 +14,22 @@
       <div class="search-bar mb-20">
         <el-form :inline="true" :model="searchForm">
           <el-form-item label="生产单号">
-            <el-input v-model="searchForm.orderNo" placeholder="请输入生产单号" clearable />
+            <el-select 
+                v-model="searchForm.orderNo" 
+                placeholder="请选择或搜索生产单号" 
+                filterable 
+                allow-create
+                default-first-option
+                clearable 
+                style="width: 200px"
+              >
+              <el-option 
+                v-for="item in productionOrders" 
+                :key="item.production_no" 
+                :label="item.production_no + (item.product_name ? ` (${item.product_name})` : '')" 
+                :value="item.production_no" 
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="工序">
             <el-input v-model="searchForm.processName" placeholder="请输入工序名称" clearable />
@@ -126,6 +141,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getProgressBoard } from '@/api/dispatchOrder'
+import { productionOrderList } from '@/api/production'
 
 const router = useRouter()
 
@@ -136,6 +152,7 @@ const searchForm = reactive({
 
 const loading = ref(false)
 const tableData = ref<any[]>([])
+const productionOrders = ref<any[]>([])
 const summaryData = reactive({
   totalPlanQty: 0,
   totalInboundQty: 0,
@@ -148,8 +165,20 @@ const pageSize = ref(20)
 const total = ref(0)
 
 onMounted(() => {
+  fetchProductionOrders()
   loadData()
 })
+
+const fetchProductionOrders = async () => {
+  try {
+    const res = await productionOrderList({ page: 1, page_size: 1000 })
+    if (res.code === 200) {
+      productionOrders.value = res.data || []
+    }
+  } catch (error) {
+    console.error('Failed to load production orders:', error)
+  }
+}
 
 const loadData = async () => {
   loading.value = true
@@ -163,7 +192,16 @@ const loadData = async () => {
     if (res.code === 200) {
       tableData.value = res.data || []
       total.value = res.total || 0
-      calculateSummary(res.data || [])
+      if (res.summary) {
+        summaryData.totalPlanQty = res.summary.totalPlanQty || 0
+        summaryData.totalInboundQty = res.summary.totalInboundQty || 0
+        summaryData.totalReportQty = res.summary.totalReportQty || 0
+        const qual = res.summary.totalQualQty || 0
+        const report = summaryData.totalReportQty
+        summaryData.avgQualifiedRate = report > 0 ? Number(((qual / report) * 100).toFixed(2)) : 0
+      } else {
+        calculateSummary(res.data || [])
+      }
     }
   } catch (error: any) {
     console.error('Failed to load progress board data:', error)

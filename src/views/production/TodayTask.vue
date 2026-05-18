@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never">
       <div class="page-header">
@@ -397,7 +397,8 @@ async function handleMaterialArrived(row: TodayRow) {
 }
 
 function resolveMachineName(machineValue: string) {
-  return resolveEquipmentDisplay(machineValue, equipmentLookup.value)
+  if (!machineValue) return '未配置机台'
+  return machineValue.split(',').map(m => resolveEquipmentDisplay(m.trim(), equipmentLookup.value)).join(', ')
 }
 
 function tableRowClassName({ row }: { row: TodayRow }) {
@@ -619,9 +620,45 @@ async function loadData() {
     rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
   }
 
+<<<<<<< HEAD
   pendingCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'pending')).length
   materialMissingCount.value = currentDateRows.filter(r => r.dispatchStatus === 'material_missing').length
   inProgressCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'in_progress')).length
+=======
+  // 聚合：按 生产单号+工序 去重，合并计划数量和机台显示
+  const aggregatedRows: TodayRow[] = []
+  const rowMap = new Map<string, TodayRow>()
+  rows.forEach(row => {
+    const key = `${row.productionOrderNo}_${row.processName}`
+    if (rowMap.has(key)) {
+      const existing = rowMap.get(key)!
+      existing.targetQuantity += row.targetQuantity
+      existing.goodQuantity += row.goodQuantity
+      existing.planQuantity += row.planQuantity
+      existing.completedQuantity += row.completedQuantity
+      existing.remainingQuantity += row.remainingQuantity
+      existing.reportedQty += row.reportedQty
+      existing.inboundQty += row.inboundQty
+      if (existing.machineName !== row.machineName && row.machineName && row.machineName !== '机台1') {
+        if (!existing.machineName.includes(row.machineName)) {
+          existing.machineName = existing.machineName ? `${existing.machineName}, ${row.machineName}` : row.machineName
+        }
+      }
+      if (existing.plannedShift !== row.plannedShift && row.plannedShift && row.plannedShift !== '白班') {
+        if (!existing.plannedShift.includes(row.plannedShift)) {
+          existing.plannedShift = existing.plannedShift ? `${existing.plannedShift}, ${row.plannedShift}` : row.plannedShift
+        }
+      }
+    } else {
+      rowMap.set(key, { ...row })
+    }
+  })
+  rows = Array.from(rowMap.values())
+
+  pendingCount.value = allRows.filter(r => matchesActiveTab(r, 'pending')).length
+  materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
+  inProgressCount.value = allRows.filter(r => r.dispatchStatus === 'in_progress').length
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 
   stats.total = currentDateRows.length
   stats.completed = currentDateRows.filter(r => matchesActiveTab(r, 'done')).length
