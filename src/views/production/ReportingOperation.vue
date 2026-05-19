@@ -12,6 +12,7 @@
       </div>
 
 <<<<<<< HEAD
+<<<<<<< HEAD
       <div class="top-tools mb-20">
         <div class="scan-area">
           <el-input
@@ -166,21 +167,34 @@
       </el-collapse-transition>
 =======
       <!-- 查询区 -->
+=======
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
       <div class="search-area mb-20">
         <div class="search-form">
           <span class="search-label">派工单号：</span>
-          <el-input
+          <el-select
             v-model="searchDispatchNo"
-            placeholder="请输入派工单号"
+            placeholder="请选择或搜索派工单号"
             class="search-input"
+            filterable
+            remote
             clearable
-            @keyup.enter="handleSearch"
-          />
+            reserve-keyword
+            :remote-method="loadDispatchOptions"
+            :loading="dispatchOptionLoading"
+            @change="handleSearch"
+          >
+            <el-option
+              v-for="item in dispatchOptions"
+              :key="item.dispatch_no"
+              :label="`${item.dispatch_no} / ${item.production_order_no || '-'} / ${item.process_name || '-'}`"
+              :value="item.dispatch_no"
+            />
+          </el-select>
           <el-button type="primary" @click="handleSearch">查询</el-button>
         </div>
       </div>
 
-      <!-- 派工信息卡片 -->
       <div class="info-card mb-20">
         <div class="section-title">查询结果（退库信息）</div>
         <el-descriptions border :column="2" class="custom-descriptions">
@@ -198,7 +212,6 @@
         </el-descriptions>
       </div>
 
-      <!-- 退库录入表单 -->
       <div class="report-form-area">
         <div class="section-title">退库录入</div>
         <el-form :model="reportForm" :rules="rules" ref="reportFormRef" label-width="120px" class="report-form">
@@ -283,7 +296,8 @@ import dayjs from 'dayjs'
 =======
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getWorkReportByDispatch, submitWorkReport } from '@/api/dispatchOrder'
+import { useRoute } from 'vue-router'
+import { getDispatchOrders, getWorkReportByDispatch, submitWorkReport } from '@/api/dispatchOrder'
 import { getEmployeeList } from '@/api/employee'
 >>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 import type { FormInstance } from 'element-plus'
@@ -305,6 +319,7 @@ type DispatchOrderOption = {
   plan_start_at?: string
 }
 
+const route = useRoute()
 const searchDispatchNo = ref('')
 const dispatchInfo = ref<any>(null)
 const dispatchOrderOptions = ref<DispatchOrderOption[]>([])
@@ -314,6 +329,8 @@ const reportFormRef = ref<FormInstance>()
 const router = useRouter()
 =======
 const employeeList = ref<any[]>([])
+const dispatchOptions = ref<any[]>([])
+const dispatchOptionLoading = ref(false)
 
 onMounted(async () => {
   try {
@@ -323,6 +340,13 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('获取员工列表失败', error)
+  }
+
+  await loadDispatchOptions('')
+  const queryDispatchNo = String(route.query.dispatchNo || '').trim()
+  if (queryDispatchNo) {
+    searchDispatchNo.value = queryDispatchNo
+    await handleSearch()
   }
 })
 >>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
@@ -389,6 +413,7 @@ const rules = {
 >>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 }
 
+<<<<<<< HEAD
 function initReportForm(order: any) {
   const remaining = Number(order?.remaining_qty ?? 0)
   const fallbackRemaining = Math.max(Number(order?.plan_qty || 0) - Number(order?.reported_qty || 0), 0)
@@ -424,6 +449,29 @@ async function loadDispatchOrders() {
 async function handleSearch() {
   const dispatchNo = searchDispatchNo.value.trim()
   if (!dispatchNo) {
+=======
+const loadDispatchOptions = async (keyword: string) => {
+  dispatchOptionLoading.value = true
+  try {
+    const res = await getDispatchOrders({
+      page: 1,
+      page_size: 50,
+      dispatch_no: keyword,
+      report_status: 'pending'
+    })
+    if (res.code === 200) {
+      dispatchOptions.value = res.data || []
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取派工单列表失败')
+  } finally {
+    dispatchOptionLoading.value = false
+  }
+}
+
+const handleSearch = async () => {
+  if (!searchDispatchNo.value.trim()) {
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
     ElMessage.warning('请输入派工单号')
     return
   }
@@ -442,7 +490,6 @@ async function handleSearch() {
       
       if (rQty === 0) {
         ElMessage.warning('该派工单已全部退库')
-        // Do not return here, we still want to show the dispatch info
       }
       
       reportForm.reportQty = undefined
@@ -613,6 +660,7 @@ const submitReport = async () => {
 }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 function formatDate(dateStr: string) {
   if (!dateStr) return '-'
   return dayjs(dateStr).format('YYYY-MM-DD')
@@ -666,6 +714,8 @@ onMounted(() => {
 =======
 // 状态工具函数已移除，因为新的界面布局不再需要显示入库状态和排产时间等信息
 >>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
+=======
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 </script>
 
 <style scoped>

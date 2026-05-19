@@ -1633,17 +1633,6 @@ const dateColumns = computed(() => {
 
 const validationMessage = computed(() => validationErrors.value.join('；'))
 
-const taskLookupBySequence = computed(() => {
-  const taskMap = new Map<number, ProcessTaskRecord>()
-  displayTasks.value.forEach(task => {
-    const existing = taskMap.get(task.sequence)
-    if (shouldPreferTask(task, existing)) {
-      taskMap.set(task.sequence, task)
-    }
-  })
-  return taskMap
-})
-
 const draftCellMap = computed(() => {
   const result = new Map<string, DraftAssignment>()
   Object.values(draftAssignments).forEach(item => {

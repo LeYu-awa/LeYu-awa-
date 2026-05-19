@@ -21,8 +21,10 @@ func ListDispatchOrders(c *gin.Context) {
 	pageSize, _ := strconv.Atoi(c.Query("page_size"))
 	dispatchNo := c.Query("dispatch_no")
 	printStatus := c.Query("print_status")
+	productionOrderNo := c.Query("production_order_no")
+	reportStatus := c.Query("report_status")
 
-	res, err := dispatchOrderService.ListDispatchOrders(page, pageSize, dispatchNo, printStatus)
+	res, err := dispatchOrderService.ListDispatchOrders(page, pageSize, dispatchNo, printStatus, productionOrderNo, reportStatus)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

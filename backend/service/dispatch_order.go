@@ -24,6 +24,7 @@ func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo
 }
 
 type DispatchOrderDTO struct {
+<<<<<<< HEAD
 	DispatchID        int    `json:"dispatch_id"`
 	TaskID            int    `json:"task_id"`
 	DispatchNo        string `json:"dispatch_no"`
@@ -48,6 +49,33 @@ type DispatchOrderDTO struct {
 	ReportedQty       int    `json:"reported_qty"`
 	GoodQty           int    `json:"good_qty"`
 	TargetQty         int    `json:"target_qty"`
+=======
+	DispatchID           int    `json:"dispatch_id"`
+	DispatchNo           string `json:"dispatch_no"`
+	ProductName          string `json:"product_name"`
+	ProcessName          string `json:"process_name"`
+	OperatorName         string `json:"operator_name"`
+	PlanQty              int    `json:"plan_qty"`
+	PlanStartAt          string `json:"plan_start_at"`
+	PrintStatus          string `json:"print_status"`
+	InboundStatus        string `json:"inbound_status"`
+	ReportStatus         string `json:"report_status"`
+	ProductionOrderNo    string `json:"production_order_no"`
+	ProductSpec          string `json:"product_spec"`
+	Thickness            string `json:"thickness"`
+	Tolerance            string `json:"tolerance"`
+	PrintedAt            string `json:"printed_at"`
+	InboundQty           int    `json:"inbound_qty"`
+	ReportedQty          int    `json:"reported_qty"`
+	GoodQty              int    `json:"good_qty"`
+	TargetQty            int    `json:"target_qty"`
+	CustomerName         string `json:"customer_name"`
+	DeliveryDate         string `json:"delivery_date"`
+	CustomerContractNo   string `json:"customer_contract_no"`
+	CustomerMaterialCode string `json:"customer_material_code"`
+	Unit                 string `json:"unit"`
+	Remark               string `json:"remark"`
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 }
 
 func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
@@ -102,7 +130,14 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			if order != nil {
 				dto.ProductName = order.ProductName
 				dto.ProductSpec = order.Specification
-				// simplified thickness and tolerance
+				dto.CustomerName = order.CustomerName
+				dto.CustomerContractNo = order.CustomerOrderNo
+				dto.CustomerMaterialCode = order.CustomerMaterialNo
+				dto.DeliveryDate = order.DeliveryDate.Format("2006-01-02")
+				dto.Remark = order.Remark
+				if order.Product != nil {
+					dto.Unit = order.Product.Unit
+				}
 				dto.Thickness = "-"
 				dto.Tolerance = "-"
 			}
@@ -114,7 +149,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 	return dtos, nil
 }
 
-func (s *DispatchOrderService) ListDispatchOrders(page, pageSize int, dispatchNo, printStatus string) (map[string]interface{}, error) {
+func (s *DispatchOrderService) ListDispatchOrders(page, pageSize int, dispatchNo, printStatus string, productionOrderNo string, reportStatus string) (map[string]interface{}, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -123,10 +158,12 @@ func (s *DispatchOrderService) ListDispatchOrders(page, pageSize int, dispatchNo
 	}
 
 	tasks, total, err := s.repo.ListDispatchOrders(repository.DispatchOrderQuery{
-		DispatchNo:  dispatchNo,
-		PrintStatus: printStatus,
-		Offset:      (page - 1) * pageSize,
-		Limit:       pageSize,
+		DispatchNo:        dispatchNo,
+		PrintStatus:       printStatus,
+		ProductionOrderNo: productionOrderNo,
+		ReportStatus:      reportStatus,
+		Offset:            (page - 1) * pageSize,
+		Limit:             pageSize,
 	})
 	if err != nil {
 		return nil, err

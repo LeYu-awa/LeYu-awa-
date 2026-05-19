@@ -155,8 +155,8 @@
               <el-table-column label="日期任务" min-width="220">
                 <template #default="{ row }">
                   <div class="date-chip-wrap">
-                    <el-tag v-for="item in rowDateChips(row)" :key="item.date" effect="plain" type="primary">
-                      {{ item.label }}：{{ item.quantity }}
+                    <el-tag v-for="item in rowDateChips(row)" :key="item.date" effect="plain" :type="item.statusType">
+                      {{ item.label }}：{{ item.quantity }} / {{ item.statusText }}
                     </el-tag>
                     <span v-if="rowDateChips(row).length === 0" class="muted-text">当前日期范围无任务</span>
                   </div>
@@ -208,8 +208,10 @@
           <el-table-column v-for="date in dynamicDates" :key="date" :label="formatDateLabel(date)" align="center" width="120">
             <template #default="{ row }">
               <div class="action-cell">
-                <span class="qty" v-if="row.dates?.[date]">{{ row.dates[date] }}</span>
-                <el-button v-if="row.dates?.[date]" type="primary" link @click="handleDispatch(row, date)">派工</el-button>
+                <el-tag v-if="row.dates?.[date]" :type="resolveDateTaskStatusType(row, date)" effect="plain" size="small">
+                  {{ row.dates[date] }} / {{ resolveDateTaskStatusText(row, date) }}
+                </el-tag>
+                <el-button v-if="row.dates?.[date]" type="primary" link @click="handleDispatch(row, date)">处理</el-button>
               </div>
             </template>
           </el-table-column>
@@ -226,12 +228,21 @@ import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { getDispatchPlan } from '@/api/production'
 
+type DispatchPlanTaskInfo = {
+  task_id: number
+  quantity: number
+  dispatch_status: string
+  shift: string
+  machine_name: string
+}
+
 type DispatchPlanRow = {
   production_no: string
   product_name: string
   process_name: string
   delayed: number
   dates: Record<string, number>
+  date_tasks?: Record<string, DispatchPlanTaskInfo[]>
 }
 
 type OrderCard = {
@@ -327,7 +338,35 @@ const formatDateLabel = (dateStr: string) => {
 function rowDateChips(row: DispatchPlanRow) {
   return dynamicDates.value
     .filter(date => Number(row.dates?.[date] || 0) > 0)
-    .map(date => ({ date, label: formatDateLabel(date), quantity: Number(row.dates[date]) }))
+    .map(date => ({
+      date,
+      label: formatDateLabel(date),
+      quantity: Number(row.dates[date]),
+      statusText: resolveDateTaskStatusText(row, date),
+      statusType: resolveDateTaskStatusType(row, date)
+    }))
+}
+
+function resolveDateTaskStatusText(row: DispatchPlanRow, date: string) {
+  const tasks = row.date_tasks?.[date] || []
+  if (tasks.some(task => task.dispatch_status === 'material_missing')) return '待料'
+  if (tasks.some(task => task.dispatch_status === 'pending')) return '待派工'
+  if (tasks.some(task => task.dispatch_status === 'in_progress')) return '进行中'
+  if (tasks.some(task => task.dispatch_status === 'partial')) return '部分完成'
+  if (tasks.some(task => task.dispatch_status === 'done')) return '已完成'
+  return '待派工'
+}
+
+function resolveDateTaskStatusType(row: DispatchPlanRow, date: string): 'danger' | 'warning' | 'success' | 'primary' {
+  const text = resolveDateTaskStatusText(row, date)
+  if (text === '待料') return 'danger'
+  if (text === '进行中' || text === '部分完成') return 'warning'
+  if (text === '已完成') return 'success'
+  return 'primary'
+}
+
+function firstDateTask(row: DispatchPlanRow, date: string) {
+  return row.date_tasks?.[date]?.[0]
 }
 
 function rowTotalQuantity(row: DispatchPlanRow) {
@@ -404,11 +443,17 @@ const fetchData = async () => {
 }
 
 const handleDispatch = (row: DispatchPlanRow, targetDate: string) => {
+  const task = firstDateTask(row, targetDate)
   router.push({
     name: 'TodayTask',
     query: {
       orderNo: row.production_no,
-      date: targetDate === 'delayed' ? undefined : targetDate
+      date: targetDate === 'delayed' ? undefined : targetDate,
+      processName: row.process_name,
+      taskId: task?.task_id,
+      shift: task?.shift,
+      machineName: task?.machine_name,
+      status: task?.dispatch_status
     }
   })
 }

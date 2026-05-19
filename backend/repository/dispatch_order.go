@@ -16,11 +16,13 @@ func NewDispatchOrderRepository(db *gorm.DB) *DispatchOrderRepository {
 }
 
 type DispatchOrderQuery struct {
-	DispatchNo  string
-	PrintStatus string
-	Status      string
-	Limit       int
-	Offset      int
+	DispatchNo        string
+	PrintStatus       string
+	Status            string
+	ProductionOrderNo string
+	ReportStatus      string
+	Limit             int
+	Offset            int
 }
 
 func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]models.DispatchRecord, int64, error) {
@@ -34,6 +36,13 @@ func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]mo
 >>>>>>> df9ace52b99e2eb99b54732e21d7256ffc0ae00e
 	if q.DispatchNo != "" {
 		tx = tx.Where("dispatch_no LIKE ?", "%"+q.DispatchNo+"%")
+	}
+	if q.ProductionOrderNo != "" {
+		tx = tx.Joins("JOIN process_tasks pto ON pto.task_id = dispatch_records.task_id").
+			Where("pto.production_order_no LIKE ?", "%"+q.ProductionOrderNo+"%")
+	}
+	if q.ReportStatus != "" {
+		tx = tx.Where("dispatch_records.status = ?", q.ReportStatus)
 	}
 	if q.PrintStatus != "" {
 		tx = tx.Joins("JOIN process_tasks pt ON pt.task_id = dispatch_records.task_id").

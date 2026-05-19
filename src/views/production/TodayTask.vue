@@ -1,6 +1,6 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
-    <el-card shadow="never">
+    <el-card shadow="never" v-loading="loading">
       <div class="page-header">
         <div class="page-title-wrap">
           <div class="page-title">
@@ -39,7 +39,7 @@
         <el-col :span="6">
           <div class="metric-card">
             <div class="metric-content">
-              <div class="metric-label">今日已报工</div>
+              <div class="metric-label">今日已入库</div>
               <div class="metric-value success">{{ stats.completed }}</div>
             </div>
           </div>
@@ -88,7 +88,7 @@
       </div>
 
       <!-- 任务列表 -->
-      <div v-for="orderNo in orderGroups" :key="orderNo" class="group-section">
+      <div v-for="orderNo in orderGroups" :key="orderNo" class="group-section" :class="{ 'is-highlighted': highlightedTaskId && (groupedData[orderNo] || []).some(item => item.taskId === highlightedTaskId) }">
         <div class="group-header" @click="toggleGroup(orderNo)">
           <el-icon class="toggle-icon" :class="{ 'is-collapsed': collapsedGroups.includes(orderNo) }">
             <CaretBottom />
@@ -113,7 +113,14 @@
               :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }"
               :row-class-name="tableRowClassName"
+              row-key="taskId"
             >
+              <el-table-column label="定位" width="70">
+                <template #default="scope">
+                  <el-tag v-if="scope.row.taskId === highlightedTaskId" type="danger" effect="dark">当前</el-tag>
+                  <span v-else class="muted-text">-</span>
+                </template>
+              </el-table-column>
               <el-table-column prop="processName" label="工序" min-width="120" />
               <el-table-column prop="plannedShift" label="计划班次" width="110" />
               <el-table-column prop="machineName" label="计划机台" width="130">
@@ -122,10 +129,29 @@
                 </template>
               </el-table-column>
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
-              <el-table-column prop="remainingQuantity" label="待派工数量" width="120" />
-              <el-table-column label="操作" width="180" fixed="right">
+              <el-table-column prop="dispatchedQuantity" label="已派工" width="90" />
+              <el-table-column prop="remainingDispatchQuantity" label="待派工" width="90" />
+              <el-table-column prop="reportedQty" label="已退库" width="90" />
+              <el-table-column prop="goodQuantity" label="合格" width="80" />
+              <el-table-column prop="inboundQty" label="已入库" width="90" />
+              <el-table-column label="当前卡点" min-width="130">
+                <template #default="scope">
+                  <el-tag :type="scope.row.stageType" effect="plain">{{ scope.row.stageText }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="dispatchNo" label="派工单号" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="operatorName" label="操作人" width="120" show-overflow-tooltip />
+              <el-table-column label="操作" width="340" fixed="right">
                 <template #default="scope">
                   <div class="table-actions">
+                    <el-button
+                      v-if="scope.row.dispatchStatus === 'pending'"
+                      type="info"
+                      size="small"
+                      @click="handleMaterialCheck(scope.row)"
+                    >
+                      物料检查
+                    </el-button>
                     <el-button
                       v-if="scope.row.dispatchStatus === 'pending'"
                       type="primary"
@@ -134,8 +160,18 @@
                     >
                       派工
                     </el-button>
-                    <el-tag v-else-if="scope.row.inboundStatus === 'completed' || scope.row.dispatchStatus === 'done'" type="success">已完成</el-tag>
-                    <el-tag v-else type="warning">进行中</el-tag>
+                    <el-button
+                      v-if="scope.row.hasDispatch"
+                      type="success"
+                      size="small"
+                      link
+                      @click="goReporting(scope.row)"
+                    >
+                      去退库
+                    </el-button>
+                    <el-tag v-else-if="scope.row.inboundStatus === 'completed'" type="success">已完成</el-tag>
+                    <el-tag v-else-if="scope.row.dispatchStatus === 'material_missing'" type="danger">待料</el-tag>
+                    <el-tag v-else type="warning">{{ scope.row.stageText }}</el-tag>
 
                     <el-button
                       v-if="scope.row.dispatchStatus === 'pending'"
@@ -266,14 +302,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
+<<<<<<< HEAD
 import { processTaskDispatch, processTaskList, processTaskStatusUpdate } from '@/api/processTask'
+=======
+import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch, processTaskMaterialCheck } from '@/api/processTask'
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 import { getEmployeeList } from '@/api/employee'
 import {
   buildEquipmentLookup,
@@ -307,6 +347,12 @@ type TodayRow = {
   reportedQty: number
   inboundQty: number
   hasDispatch: boolean
+  dispatchedQuantity: number
+  remainingDispatchQuantity: number
+  dispatchNo: string
+  operatorName: string
+  stageText: string
+  stageType: 'success' | 'warning' | 'danger' | 'primary' | 'info'
 }
 
 type ProductionOrderMeta = {
@@ -319,7 +365,9 @@ const route = useRoute()
 const router = useRouter()
 const selectedDate = ref<string>(String(route.query.date || dayjs().format('YYYY-MM-DD')))
 const selectedDateDisplay = computed(() => dayjs(selectedDate.value).format('YYYY/MM/DD'))
-const activeTab = ref('pending')
+const activeTab = ref(String(route.query.status || 'pending'))
+const loading = ref(false)
+const highlightedTaskId = ref<number | null>(route.query.taskId ? Number(route.query.taskId) : null)
 const totalTasks = computed(() => orderGroups.value.reduce((sum, orderNo) => sum + (groupedData[orderNo]?.length || 0), 0))
 
 // 统计各状态任务数
@@ -362,13 +410,42 @@ const confirmForm = reactive({
   remainingQuantity: 0
 })
 
-function handleTabChange() {
+function handleTabChange(tabName: string | number) {
+  activeTab.value = String(tabName)
   loadData()
+}
+
+async function handleMaterialCheck(row: TodayRow) {
+  try {
+    const res = await processTaskMaterialCheck(row.taskId, { auto_update: true })
+    const result = res.data
+    if (result?.is_enough) {
+      ElMessage.success(result.message || '物料齐套，可派工')
+    } else {
+      ElMessage.warning(result?.message || '物料不足，已标记待料')
+    }
+    await loadData()
+  } catch (error: any) {
+    ElMessage.error(error.message || '物料检查失败')
+  }
 }
 
 async function handleToPendingMaterial(row: TodayRow) {
   try {
-    const res = await processTaskStatusUpdate(row.taskId, { dispatch_status: 'material_missing' })
+    const { value } = await ElMessageBox.prompt('请填写待料原因，便于采购/仓库追踪处理', '转待料确认', {
+      confirmButtonText: '确认转待料',
+      cancelButtonText: '取消',
+      inputType: 'textarea',
+      inputPlaceholder: '例如：主材未到、辅料不足、仓库未备料',
+      inputValidator: value => Boolean(value && value.trim()),
+      inputErrorMessage: '待料原因不能为空'
+    })
+    const reason = String(value || '').trim()
+    const res = await processTaskStatusUpdate(row.taskId, {
+      dispatch_status: 'material_missing',
+      reason,
+      material_info: reason
+    })
     if (res.code !== 200) {
       ElMessage.error(res.message || '标记待料失败')
       return
@@ -377,6 +454,9 @@ async function handleToPendingMaterial(row: TodayRow) {
     ElMessage.warning(`订单 ${row.productionOrderNo} 已转入“待料”`)
     await loadData()
   } catch (error: any) {
+    if (error === 'cancel' || error === 'close') {
+      return
+    }
     ElMessage.error(error.message || '标记待料失败')
   }
 }
@@ -402,10 +482,14 @@ function resolveMachineName(machineValue: string) {
 }
 
 function tableRowClassName({ row }: { row: TodayRow }) {
+  const classNames: string[] = []
   if (row.dispatchStatus === 'material_missing') {
-    return 'material-missing-row'
+    classNames.push('material-missing-row')
   }
-  return ''
+  if (row.taskId === highlightedTaskId.value) {
+    classNames.push('highlighted-task-row')
+  }
+  return classNames.join(' ')
 }
 
 async function loadEquipmentCatalog() {
@@ -460,6 +544,33 @@ async function genDispatchNo() {
   confirmForm.dispatchNo = `DP-${dayjs().format('YYYYMMDDHHmmss')}`
 }
 
+function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'dispatchedQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
+  if (row.dispatchStatus === 'material_missing') {
+    return { stageText: '待料', stageType: 'danger' as const }
+  }
+  if (row.inboundStatus === 'completed') {
+    return { stageText: '已入库完成', stageType: 'success' as const }
+  }
+  if (row.dispatchedQuantity > 0 && row.dispatchedQuantity < row.planQuantity && row.reportedQty > 0) {
+    return { stageText: '部分派工', stageType: 'warning' as const }
+  }
+  if (row.reportedQty > 0 && row.reportedQty < row.dispatchedQuantity) {
+    return { stageText: '部分退库', stageType: 'warning' as const }
+  }
+  if (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) {
+    return { stageText: '待入库', stageType: 'warning' as const }
+  }
+  if (row.hasDispatch) {
+    return { stageText: '生产进行中', stageType: 'warning' as const }
+  }
+  return { stageText: '待派工', stageType: 'primary' as const }
+}
+
+function goReporting(row: TodayRow) {
+  const dispatchNo = row.dispatchNo.split(',').map(item => item.trim()).find(Boolean)
+  router.push({ name: 'ReportingOperation', query: dispatchNo ? { dispatchNo } : { orderNo: row.productionOrderNo } })
+}
+
 function summarizeParams(jsonStr?: string) {
   if (!jsonStr) {
     return ''
@@ -477,6 +588,13 @@ function summarizeParams(jsonStr?: string) {
   } catch (_) {
     return jsonStr || ''
   }
+}
+
+function mergeTextList(source: string, incoming: string) {
+  const items = new Set<string>()
+  source.split(',').map(item => item.trim()).filter(Boolean).forEach(item => items.add(item))
+  incoming.split(',').map(item => item.trim()).filter(Boolean).forEach(item => items.add(item))
+  return Array.from(items).join(', ')
 }
 
 function toggleGroup(group: string) {
@@ -518,8 +636,8 @@ async function openConfirm(row: TodayRow) {
   confirmForm.shiftLocked = Boolean(row.plannedShift)
   confirmForm.planQuantity = row.planQuantity
   confirmForm.targetQuantity = row.targetQuantity
-  confirmForm.remainingQuantity = row.remainingQuantity
-  confirmForm.dispatchQuantity = row.remainingQuantity
+  confirmForm.remainingQuantity = row.remainingDispatchQuantity
+  confirmForm.dispatchQuantity = row.remainingDispatchQuantity
   confirmForm.scanCode = ''
   confirmForm.operator = operatorOptions.value[0] || ''
 
@@ -574,7 +692,9 @@ async function handleConfirm() {
 }
 
 async function loadData() {
-  const [orderMetaMap] = await Promise.all([loadOrderMetaMap()])
+  loading.value = true
+  try {
+    const [orderMetaMap] = await Promise.all([loadOrderMetaMap()])
   let rows: TodayRow[] = []
   const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
   const queryOrderNo = String(route.query.orderNo || '')
@@ -610,11 +730,92 @@ async function loadData() {
         hasDispatch: ['in_progress', 'partial', 'done'].includes(String(task.dispatch_status || '')) || Number(task.reported_quantity || task.reported_qty || 0) > 0
       }
     })
+<<<<<<< HEAD
   }
 
   const allRows = rows
   const currentDateRows = allRows.filter(row => row.taskDate === selectedDateText)
   rows = currentDateRows.filter(row => matchesActiveTab(row, activeTab.value))
+=======
+    if (res.code === 200) {
+      rows = (res.data || []).map((task: any) => {
+        const meta = orderMetaMap.get(task.production_order_no)
+        const targetQty = task.target_quantity || 0
+        const goodQty = task.good_quantity || 0
+        return {
+          taskId: task.task_id,
+          productionOrderNo: task.production_order_no,
+          productName: meta?.productName || '',
+          productSpec: meta?.productSpec || '',
+          processName: task.step_name,
+          processGroup: task.step_group || task.step_name || '未分组',
+          targetQuantity: targetQty,
+          goodQuantity: goodQty,
+          planQuantity: targetQty, // backward compatibility
+          completedQuantity: goodQty, // backward compatibility
+          remainingQuantity: Math.max(targetQty - goodQty, 0),
+          paramSummary: summarizeParams(task.process_params),
+          plannedShift: task.shift || '',
+          machineName: task.machine_name || '',
+          dispatchStatus: task.dispatch_status || 'pending',
+          inboundStatus: task.inbound_status || 'none',
+          reportedQty: task.reported_quantity || task.reported_qty || 0,
+          inboundQty: task.inbound_qty || 0,
+          hasDispatch: Boolean(task.dispatch_no || task.dispatched_quantity),
+          dispatchedQuantity: task.dispatched_quantity || 0,
+          remainingDispatchQuantity: Math.max(targetQty - (task.dispatched_quantity || 0), 0),
+          dispatchNo: task.dispatch_no || '',
+          operatorName: task.operator_name || '',
+          stageText: '',
+          stageType: 'info'
+        } as TodayRow
+      })
+    }
+  } catch (_) {
+    const res = await processTaskList({
+      date: selectedDateText
+      // 移除 status: activeTab.value
+    })
+    if (res.code === 200) {
+      rows = (res.data || []).map((task: any) => {
+        const meta = orderMetaMap.get(task.production_order_no)
+        const targetQty = task.target_quantity || 0
+        const goodQty = task.good_quantity || 0
+        return {
+          taskId: task.task_id,
+          productionOrderNo: task.production_order_no,
+          productName: meta?.productName || '',
+          productSpec: meta?.productSpec || '',
+          processName: task.step_name,
+          processGroup: task.step_group || task.step_name || '未分组',
+          targetQuantity: targetQty,
+          goodQuantity: goodQty,
+          planQuantity: targetQty, // backward compatibility
+          completedQuantity: goodQty, // backward compatibility
+          remainingQuantity: Math.max(targetQty - goodQty, 0),
+          paramSummary: summarizeParams(task.process_params),
+          plannedShift: task.shift || '',
+          machineName: task.machine_name || '',
+          dispatchStatus: task.dispatch_status || 'pending',
+          inboundStatus: task.inbound_status || 'none',
+          reportedQty: task.reported_quantity || task.reported_qty || 0,
+          inboundQty: task.inbound_qty || 0,
+          hasDispatch: Boolean(task.dispatch_no || task.dispatched_quantity),
+          dispatchedQuantity: task.dispatched_quantity || 0,
+          remainingDispatchQuantity: Math.max(targetQty - (task.dispatched_quantity || 0), 0),
+          dispatchNo: task.dispatch_no || '',
+          operatorName: task.operator_name || '',
+          stageText: '',
+          stageType: 'info'
+        } as TodayRow
+      })
+    }
+  }
+
+  const allRows = rows
+  applyRouteTarget(allRows)
+  rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
   
   if (queryOrderNo) {
     rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
@@ -626,7 +827,6 @@ async function loadData() {
   inProgressCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'in_progress')).length
 =======
   // 聚合：按 生产单号+工序 去重，合并计划数量和机台显示
-  const aggregatedRows: TodayRow[] = []
   const rowMap = new Map<string, TodayRow>()
   rows.forEach(row => {
     const key = `${row.productionOrderNo}_${row.processName}`
@@ -639,6 +839,15 @@ async function loadData() {
       existing.remainingQuantity += row.remainingQuantity
       existing.reportedQty += row.reportedQty
       existing.inboundQty += row.inboundQty
+      existing.dispatchedQuantity += row.dispatchedQuantity
+      existing.remainingDispatchQuantity += row.remainingDispatchQuantity
+      existing.hasDispatch = existing.hasDispatch || row.hasDispatch
+      if (row.dispatchNo) {
+        existing.dispatchNo = mergeTextList(existing.dispatchNo, row.dispatchNo)
+      }
+      if (row.operatorName) {
+        existing.operatorName = mergeTextList(existing.operatorName, row.operatorName)
+      }
       if (existing.machineName !== row.machineName && row.machineName && row.machineName !== '机台1') {
         if (!existing.machineName.includes(row.machineName)) {
           existing.machineName = existing.machineName ? `${existing.machineName}, ${row.machineName}` : row.machineName
@@ -653,8 +862,15 @@ async function loadData() {
       rowMap.set(key, { ...row })
     }
   })
-  rows = Array.from(rowMap.values())
+  rows = Array.from(rowMap.values()).map(row => {
+    const stage = getTaskStage(row)
+    return {
+      ...row,
+      ...stage
+    }
+  })
 
+<<<<<<< HEAD
   pendingCount.value = allRows.filter(r => matchesActiveTab(r, 'pending')).length
   materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
   inProgressCount.value = allRows.filter(r => r.dispatchStatus === 'in_progress').length
@@ -663,6 +879,23 @@ async function loadData() {
   stats.total = currentDateRows.length
   stats.completed = currentDateRows.filter(r => matchesActiveTab(r, 'done')).length
   stats.remaining = stats.total - stats.completed
+=======
+  const enrichedAllRows = allRows.map(row => {
+    const stage = getTaskStage(row)
+    return {
+      ...row,
+      ...stage
+    }
+  })
+
+  pendingCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'pending')).length
+  materialMissingCount.value = enrichedAllRows.filter(r => r.dispatchStatus === 'material_missing').length
+  inProgressCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'in_progress')).length
+
+  stats.total = enrichedAllRows.reduce((sum, row) => sum + row.planQuantity, 0)
+  stats.completed = enrichedAllRows.reduce((sum, row) => sum + row.inboundQty, 0)
+  stats.remaining = Math.max(stats.total - stats.completed, 0)
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 
   const byOrder: Record<string, TodayRow[]> = {}
   rows.forEach(row => {
@@ -680,6 +913,50 @@ async function loadData() {
   orderGroups.value.forEach(orderNo => {
     groupedData[orderNo] = byOrder[orderNo] || []
   })
+    await nextTick()
+    scrollToHighlightedTask()
+  } finally {
+    loading.value = false
+  }
+}
+
+function resolveTabByStatus(status: string) {
+  if (status === 'material_missing') return 'material_missing'
+  if (status === 'in_progress') return 'in_progress'
+  if (status === 'partial') return 'partial'
+  if (status === 'done') return 'done'
+  return 'pending'
+}
+
+function resolveTabByRow(row: TodayRow) {
+  if (row.dispatchStatus === 'material_missing') return 'material_missing'
+  if (matchesActiveTab(row, 'done')) return 'done'
+  if (matchesActiveTab(row, 'partial')) return 'partial'
+  if (matchesActiveTab(row, 'in_progress')) return 'in_progress'
+  return 'pending'
+}
+
+function applyRouteTarget(rows: TodayRow[]) {
+  const routeTaskId = route.query.taskId ? Number(route.query.taskId) : null
+  highlightedTaskId.value = routeTaskId
+  const targetRow = routeTaskId ? rows.find(row => row.taskId === routeTaskId) : null
+  if (targetRow) {
+    activeTab.value = resolveTabByRow(targetRow)
+    collapsedGroups.value = collapsedGroups.value.filter(orderNo => orderNo !== targetRow.productionOrderNo)
+    return
+  }
+  const routeStatus = String(route.query.status || '')
+  if (routeStatus) {
+    activeTab.value = resolveTabByStatus(routeStatus)
+  }
+}
+
+function scrollToHighlightedTask() {
+  if (!highlightedTaskId.value) return
+  const element = document.querySelector('.highlighted-task-row')
+  if (element instanceof HTMLElement) {
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 }
 
 function matchesActiveTab(row: TodayRow, tab: string) {
@@ -687,20 +964,21 @@ function matchesActiveTab(row: TodayRow, tab: string) {
     return row.dispatchStatus === 'material_missing'
   }
   if (tab === 'pending') {
-    return row.dispatchStatus === 'pending'
+    return row.dispatchStatus === 'pending' && row.remainingDispatchQuantity > 0 && !row.hasDispatch
   }
   if (tab === 'in_progress') {
-    return row.hasDispatch && row.inboundStatus !== 'completed'
+    return row.hasDispatch && row.inboundStatus !== 'completed' && row.reportedQty < row.dispatchedQuantity && row.dispatchStatus !== 'partial'
   }
   if (tab === 'partial') {
-    return row.hasDispatch && (
-      (row.reportedQty > 0 && row.reportedQty < row.planQuantity) ||
-      (row.inboundQty > 0 && row.inboundQty < row.planQuantity) ||
+    return row.hasDispatch && row.inboundStatus !== 'completed' && (
+      row.remainingDispatchQuantity > 0 ||
+      (row.reportedQty > 0 && row.reportedQty < row.dispatchedQuantity) ||
+      (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) ||
       row.dispatchStatus === 'partial'
     )
   }
   if (tab === 'done') {
-    return row.inboundStatus === 'completed' || row.dispatchStatus === 'done'
+    return row.inboundStatus === 'completed'
   }
   return row.dispatchStatus === tab
 }
@@ -789,6 +1067,16 @@ onMounted(() => {
 .group-section:hover {
   box-shadow: 0 4px 16px rgba(80, 121, 158, 0.06);
 }
+.group-section.is-highlighted {
+  border-color: #f56c6c;
+  box-shadow: 0 0 0 2px rgba(245, 108, 108, 0.12);
+}
+.dispatch-table :deep(.highlighted-task-row) {
+  --el-table-tr-bg-color: #fff1f0;
+}
+.muted-text {
+  color: #c0c4cc;
+}
 .group-header {
   padding: 12px 18px;
   background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
@@ -822,7 +1110,8 @@ onMounted(() => {
 }
 .table-actions {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: center;
 }
 .dialog-actions {

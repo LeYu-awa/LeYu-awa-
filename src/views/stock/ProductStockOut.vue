@@ -89,8 +89,18 @@
 
       <!-- 表格区域 -->
       <div class="table-section">
-        <div style="margin-bottom: 15px;">
-          <el-button type="primary" :disabled="selectedRows.length === 0" @click="handleBatchDeliveryNote">批量打印送货单</el-button>
+        <div class="delivery-toolbar">
+          <div class="delivery-toolbar-info">
+            已选择 {{ selectedRows.length }} 条出库记录
+          </div>
+          <div class="delivery-toolbar-actions">
+            <el-button type="primary" :disabled="selectedRows.length !== 1" @click="handleSelectedDeliveryPreview">
+              打印送货单
+            </el-button>
+            <el-button type="success" :disabled="selectedRows.length === 0" @click="handleBatchDeliveryNote">
+              批量打印送货单
+            </el-button>
+          </div>
         </div>
         <el-table
           v-loading="loading"
@@ -128,8 +138,8 @@
               <el-button type="danger" size="small" plain :disabled="!scope.row.id" @click="openReturnDialog(scope.row)">
                 退库
               </el-button>
-              <el-button v-if="Number(scope.row.outboundQuantity) > 0" type="success" size="small" plain @click="reprintDeliveryNote(scope.row)">
-                打印送单
+              <el-button v-if="Number(scope.row.outboundQuantity) > 0" type="success" size="small" plain @click="previewDeliveryNote(scope.row)">
+                预览送货单
               </el-button>
             </template>
           </el-table-column>
@@ -291,7 +301,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { productAvailableStock, productStockOutCreate, productStockReturnCreate } from '@/api/stock'
 import { useUserStore } from '@/stores/user'
@@ -392,6 +402,26 @@ const deliveryDialogVisible = ref(false)
 const shipperName = ref('')
 const visibleDeliveryNotes = computed(() => deliveryNotes.value)
 const selectedRows = ref<StockOutItem[]>([])
+const deliveryPrintStyle = `
+  @page { size: A4 portrait; margin: 8mm; }
+  body { margin: 0; color: #111827; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
+  .delivery-print-area { background: #fff; padding: 0; }
+  .delivery-note { width: 194mm; min-height: 275mm; margin: 0 auto; padding: 10mm 8mm; box-sizing: border-box; page-break-after: always; background: #fff; }
+  .delivery-header { text-align: center; margin-bottom: 26px; }
+  .delivery-header h1 { margin: 0 0 12px; font-size: 26px; font-weight: 700; }
+  .delivery-header h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 10px; }
+  .delivery-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; margin-bottom: 18px; font-size: 16px; font-weight: 700; }
+  .delivery-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+  .delivery-table th, .delivery-table td { border: 1px solid #111827; padding: 6px 4px; text-align: center; word-break: break-all; }
+  .delivery-table th { font-weight: 700; background: #f8fafc; }
+  .delivery-table th:nth-child(1) { width: 40px; }
+  .delivery-table th:nth-child(2) { width: 92px; }
+  .delivery-table th:nth-child(7), .delivery-table th:nth-child(8) { width: 52px; }
+  .delivery-table th:nth-child(9) { width: 68px; }
+  .delivery-terms { margin-top: 34px; line-height: 1.9; font-size: 15px; }
+  .delivery-terms p { margin: 0 0 8px; }
+  .signature-area { display: flex; justify-content: space-between; margin-top: 70px; padding: 0 40px; font-size: 16px; font-weight: 700; }
+`
 
 const handleSelectionChange = (rows: StockOutItem[]) => {
   selectedRows.value = rows
@@ -513,8 +543,37 @@ const openDeliveryDialog = (rows: ShipmentRow[], outboundOrderNo?: string) => {
   deliveryDialogVisible.value = true
 }
 
-const printDeliveryNotes = () => {
-  window.print()
+const printDeliveryNotes = async () => {
+  await nextTick()
+  const printArea = document.querySelector('.delivery-print-area')
+  if (!printArea || !printArea.innerHTML.trim()) {
+    ElMessage.warning('未找到送货单内容，请重新打开预览后再打印')
+    return
+  }
+
+  const printWindow = window.open('', '_blank', 'width=1100,height=800')
+  if (!printWindow) {
+    ElMessage.warning('浏览器拦截了打印窗口，请允许弹出窗口后重试')
+    return
+  }
+
+  printWindow.document.open()
+  printWindow.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>送货单打印</title>
+  <style>${deliveryPrintStyle}</style>
+</head>
+<body>
+  <div class="delivery-print-area">${printArea.innerHTML}</div>
+</body>
+</html>`)
+  printWindow.document.close()
+  printWindow.focus()
+  setTimeout(() => {
+    printWindow.print()
+  }, 300)
 }
 
 const exportCurrentPdf = async () => {
@@ -631,20 +690,34 @@ const handleReturnSubmit = async () => {
   }
 }
 
-const reprintDeliveryNote = (row: StockOutItem) => {
-  const shipmentRow: ShipmentRow = {
-    deliveryDate: row.outboundDate || dayjs().format('YYYY-MM-DD'),
-    customerName: row.customer || '未知客户',
-    productionOrderNo: row.workOrderNo,
-    contractNo: row.purchaseOrderNo || '',
-    customerContractNo: row.purchaseOrderNo || '',
-    customerMaterialCode: row.customerMaterialCode,
-    productName: row.materialName,
-    productSpec: row.specification,
-    unit: row.unit,
-    quantity: Number(row.outboundQuantity) || 0
+const buildShipmentRow = (row: StockOutItem): ShipmentRow => ({
+  deliveryDate: row.outboundDate || dayjs().format('YYYY-MM-DD'),
+  customerName: row.customer || '未知客户',
+  productionOrderNo: row.workOrderNo,
+  contractNo: row.purchaseOrderNo || '',
+  customerContractNo: row.purchaseOrderNo || '',
+  customerMaterialCode: row.customerMaterialCode,
+  productName: row.materialName,
+  productSpec: row.specification,
+  unit: row.unit,
+  quantity: Number(row.outboundQuantity) || 0
+})
+
+const previewDeliveryNote = (row: StockOutItem) => {
+  openDeliveryDialog([buildShipmentRow(row)], row.outboundOrderNo)
+}
+
+const handleSelectedDeliveryPreview = () => {
+  if (selectedRows.value.length !== 1) {
+    ElMessage.warning('请选择一条出库记录后再打印送货单')
+    return
   }
-  openDeliveryDialog([shipmentRow], row.outboundOrderNo)
+  const row = selectedRows.value[0]
+  if (!row) {
+    ElMessage.warning('请选择一条出库记录后再打印送货单')
+    return
+  }
+  previewDeliveryNote(row)
 }
 
 const handleBatchDeliveryNote = () => {
@@ -652,20 +725,8 @@ const handleBatchDeliveryNote = () => {
     ElMessage.warning('请先勾选需要生成送货单的记录')
     return
   }
-  
-  const shipmentRows: ShipmentRow[] = selectedRows.value.map(row => ({
-    deliveryDate: row.outboundDate || dayjs().format('YYYY-MM-DD'),
-    customerName: row.customer || '未知客户',
-    productionOrderNo: row.workOrderNo,
-    contractNo: row.purchaseOrderNo || '',
-    customerContractNo: row.purchaseOrderNo || '',
-    customerMaterialCode: row.customerMaterialCode,
-    productName: row.materialName,
-    productSpec: row.specification,
-    unit: row.unit,
-    quantity: Number(row.outboundQuantity) || 0
-  }))
 
+  const shipmentRows: ShipmentRow[] = selectedRows.value.map(buildShipmentRow)
   openDeliveryDialog(shipmentRows)
 }
 
@@ -707,6 +768,28 @@ const handleCurrentChange = (val: number) => {
 
 .table-section {
   margin-top: 20px;
+}
+
+.delivery-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.delivery-toolbar-info {
+  color: #606266;
+  font-size: 14px;
+}
+
+.delivery-toolbar-actions {
+  display: flex;
+  gap: 10px;
 }
 
 .mt-20 {

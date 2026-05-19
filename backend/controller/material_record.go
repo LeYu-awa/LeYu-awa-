@@ -108,7 +108,13 @@ func MaterialReturn(c *gin.Context) {
 }
 
 func ListMaterialStock(c *gin.Context) {
-	list, err := materialInventoryService.ListStock()
+	filters := map[string]string{
+		"materialCode": c.Query("materialCode"),
+		"materialName": c.Query("materialName"),
+		"productType":  c.Query("productType"),
+		"spec":         c.Query("spec"),
+	}
+	list, err := materialInventoryService.ListStockWithFilters(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
