@@ -79,7 +79,9 @@ func main() {
 	controller.InitDispatchService(dispatchRepo)
 
 	processTaskRepo := repository.NewProcessTaskRepository(global.DB)
+	processMaterialRuleRepo := repository.NewProcessMaterialRuleRepository(global.DB)
 	controller.InitProcessRouteService(processRouteRepo, processParamRepo)
+	controller.InitProcessMaterialRuleService(processMaterialRuleRepo)
 	processScheduleMachineRepo := repository.NewProcessScheduleMachineRepository(global.DB)
 	controller.InitProcessTaskService(processTaskRepo, processRouteRepo, processParamRepo)
 	controller.InitProcessScheduleService(processTaskRepo, processScheduleMachineRepo)

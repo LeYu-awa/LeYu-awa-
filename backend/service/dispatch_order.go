@@ -99,7 +99,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 	return dtos, nil
 }
 
-func (s *DispatchOrderService) ListDispatchOrders(page, pageSize int, dispatchNo, printStatus string) (map[string]interface{}, error) {
+func (s *DispatchOrderService) ListDispatchOrders(page, pageSize int, dispatchNo, printStatus string, productionOrderNo string, reportStatus string) (map[string]interface{}, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -108,10 +108,12 @@ func (s *DispatchOrderService) ListDispatchOrders(page, pageSize int, dispatchNo
 	}
 
 	tasks, total, err := s.repo.ListDispatchOrders(repository.DispatchOrderQuery{
-		DispatchNo:  dispatchNo,
-		PrintStatus: printStatus,
-		Offset:      (page - 1) * pageSize,
-		Limit:       pageSize,
+		DispatchNo:        dispatchNo,
+		PrintStatus:       printStatus,
+		ProductionOrderNo: productionOrderNo,
+		ReportStatus:      reportStatus,
+		Offset:            (page - 1) * pageSize,
+		Limit:             pageSize,
 	})
 	if err != nil {
 		return nil, err

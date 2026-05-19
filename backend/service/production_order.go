@@ -185,12 +185,21 @@ type ProgressBoardItem struct {
 	ExceptionTags  []string `json:"exception_tags"`
 }
 
+type DispatchPlanTaskInfo struct {
+	TaskID         int    `json:"task_id"`
+	Quantity       int    `json:"quantity"`
+	DispatchStatus string `json:"dispatch_status"`
+	Shift          string `json:"shift"`
+	MachineName    string `json:"machine_name"`
+}
+
 type DispatchPlanResult struct {
-	ProductionNo string         `json:"production_no"`
-	ProductName  string         `json:"product_name"`
-	ProcessName  string         `json:"process_name"`
-	Delayed      int            `json:"delayed"`
-	Dates        map[string]int `json:"dates"`
+	ProductionNo string                            `json:"production_no"`
+	ProductName  string                            `json:"product_name"`
+	ProcessName  string                            `json:"process_name"`
+	Delayed      int                               `json:"delayed"`
+	Dates        map[string]int                    `json:"dates"`
+	DateTasks    map[string][]DispatchPlanTaskInfo `json:"date_tasks"`
 }
 
 func (s *ProductionOrderService) GetAllOrders() ([]models.ProductionOrder, error) {
@@ -1224,6 +1233,7 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 				ProcessName:  processName,
 				Delayed:      0,
 				Dates:        make(map[string]int),
+				DateTasks:    make(map[string][]DispatchPlanTaskInfo),
 			}
 		}
 
@@ -1251,10 +1261,20 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 			continue
 		}
 
+		taskInfo := DispatchPlanTaskInfo{
+			TaskID:         t.TaskID,
+			Quantity:       quantity,
+			DispatchStatus: t.DispatchStatus,
+			Shift:          t.Shift,
+			MachineName:    t.MachineName,
+		}
+
 		if taskDate < compareStart {
 			groups[key].Delayed += quantity
+			groups[key].DateTasks["delayed"] = append(groups[key].DateTasks["delayed"], taskInfo)
 		} else if inRange {
 			groups[key].Dates[taskDate] += quantity
+			groups[key].DateTasks[taskDate] = append(groups[key].DateTasks[taskDate], taskInfo)
 		}
 	}
 

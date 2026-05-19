@@ -10,22 +10,32 @@
         </div>
       </div>
 
-      <!-- 查询区 -->
       <div class="search-area mb-20">
         <div class="search-form">
           <span class="search-label">派工单号：</span>
-          <el-input
+          <el-select
             v-model="searchDispatchNo"
-            placeholder="请输入派工单号"
+            placeholder="请选择或搜索派工单号"
             class="search-input"
+            filterable
+            remote
             clearable
-            @keyup.enter="handleSearch"
-          />
+            reserve-keyword
+            :remote-method="loadDispatchOptions"
+            :loading="dispatchOptionLoading"
+            @change="handleSearch"
+          >
+            <el-option
+              v-for="item in dispatchOptions"
+              :key="item.dispatch_no"
+              :label="`${item.dispatch_no} / ${item.production_order_no || '-'} / ${item.process_name || '-'}`"
+              :value="item.dispatch_no"
+            />
+          </el-select>
           <el-button type="primary" @click="handleSearch">查询</el-button>
         </div>
       </div>
 
-      <!-- 派工信息卡片 -->
       <div class="info-card mb-20">
         <div class="section-title">查询结果（退库信息）</div>
         <el-descriptions border :column="2" class="custom-descriptions">
@@ -43,7 +53,6 @@
         </el-descriptions>
       </div>
 
-      <!-- 退库录入表单 -->
       <div class="report-form-area">
         <div class="section-title">退库录入</div>
         <el-form :model="reportForm" :rules="rules" ref="reportFormRef" label-width="120px" class="report-form">
@@ -117,15 +126,19 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getWorkReportByDispatch, submitWorkReport } from '@/api/dispatchOrder'
+import { useRoute } from 'vue-router'
+import { getDispatchOrders, getWorkReportByDispatch, submitWorkReport } from '@/api/dispatchOrder'
 import { getEmployeeList } from '@/api/employee'
 import type { FormInstance } from 'element-plus'
 
+const route = useRoute()
 const searchDispatchNo = ref('')
 const dispatchInfo = ref<any>(null)
 const submitting = ref(false)
 const reportFormRef = ref<FormInstance>()
 const employeeList = ref<any[]>([])
+const dispatchOptions = ref<any[]>([])
+const dispatchOptionLoading = ref(false)
 
 onMounted(async () => {
   try {
@@ -135,6 +148,13 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('获取员工列表失败', error)
+  }
+
+  await loadDispatchOptions('')
+  const queryDispatchNo = String(route.query.dispatchNo || '').trim()
+  if (queryDispatchNo) {
+    searchDispatchNo.value = queryDispatchNo
+    await handleSearch()
   }
 })
 
@@ -177,6 +197,25 @@ const rules = {
   ]
 }
 
+const loadDispatchOptions = async (keyword: string) => {
+  dispatchOptionLoading.value = true
+  try {
+    const res = await getDispatchOrders({
+      page: 1,
+      page_size: 50,
+      dispatch_no: keyword,
+      report_status: 'pending'
+    })
+    if (res.code === 200) {
+      dispatchOptions.value = res.data || []
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取派工单列表失败')
+  } finally {
+    dispatchOptionLoading.value = false
+  }
+}
+
 const handleSearch = async () => {
   if (!searchDispatchNo.value.trim()) {
     ElMessage.warning('请输入派工单号')
@@ -193,7 +232,6 @@ const handleSearch = async () => {
       
       if (rQty === 0) {
         ElMessage.warning('该派工单已全部退库')
-        // Do not return here, we still want to show the dispatch info
       }
       
       reportForm.reportQty = undefined
@@ -282,7 +320,6 @@ const submitReport = async () => {
   })
 }
 
-// 状态工具函数已移除，因为新的界面布局不再需要显示入库状态和排产时间等信息
 </script>
 
 <style scoped>

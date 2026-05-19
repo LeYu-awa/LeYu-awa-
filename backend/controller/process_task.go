@@ -31,9 +31,6 @@ func ListUnscheduledTasks(c *gin.Context) {
 func ListAwaitingDispatch(c *gin.Context) {
 	dateStr := c.Query("date")
 	status := c.Query("status")
-	if status == "" {
-		status = "pending"
-	}
 	list, err := processTaskService.List(service.ProcessTaskQuery{
 		Date:   dateStr,
 		Status: status,
@@ -150,6 +147,8 @@ func UpdateProcessTaskStatus(c *gin.Context) {
 
 	var body struct {
 		DispatchStatus string `json:"dispatch_status"`
+		Reason         string `json:"reason"`
+		MaterialInfo   string `json:"material_info"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
@@ -160,18 +159,49 @@ func UpdateProcessTaskStatus(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid dispatch_status"})
 		return
 	}
+	if body.DispatchStatus == "material_missing" && body.Reason == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "待料原因不能为空"})
+		return
+	}
 
 	operator := "系统操作"
 	if username, exists := c.Get("username"); exists {
 		operator = username.(string)
 	}
 
-	if err := processTaskService.UpdateStatus(id, body.DispatchStatus, operator); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
-		return
+	if body.DispatchStatus == "material_missing" {
+		if err := processTaskService.UpdateStatusWithMaterialWait(id, body.DispatchStatus, operator, body.Reason, body.MaterialInfo); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+			return
+		}
+	} else {
+		if err := processTaskService.UpdateStatus(id, body.DispatchStatus, operator); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+			return
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "status updated"})
+}
+
+func CheckProcessTaskMaterial(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
+	operator := "系统操作"
+	if username, exists := c.Get("username"); exists {
+		operator = username.(string)
+	}
+	autoUpdate := c.Query("auto_update") != "false"
+	result, err := processTaskService.CheckMaterial(id, operator, autoUpdate)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result})
 }
 
 func GetProcessTaskLogs(c *gin.Context) {

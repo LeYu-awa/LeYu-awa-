@@ -179,6 +179,7 @@ func InitRoutes(r *gin.Engine) {
 		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
 		processTaskGroup.GET("", controller.ListProcessTasks)
 		processTaskGroup.GET("/:id/logs", controller.GetProcessTaskLogs)
+		processTaskGroup.POST("/:id/material-check", controller.CheckProcessTaskMaterial)
 		processTaskGroup.PUT("/:id/dispatch", controller.DispatchProcessTask)
 		processTaskGroup.PUT("/:id/status", controller.UpdateProcessTaskStatus)
 	}
@@ -205,6 +206,13 @@ func InitRoutes(r *gin.Engine) {
 		processParamGroup.POST("/template", controller.ReplaceProcessParamTemplates)
 		processParamGroup.GET("/values", controller.ListProcessParamValues)
 		processParamGroup.POST("/values", controller.SaveProcessParamValues)
+	}
+
+	processMaterialRuleGroup := r.Group("/api/process_material_rule")
+	processMaterialRuleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "production"))
+	{
+		processMaterialRuleGroup.GET("", controller.ListProcessMaterialRules)
+		processMaterialRuleGroup.POST("", controller.ReplaceProcessMaterialRules)
 	}
 
 	scheduleGroup := r.Group("/api/schedule")

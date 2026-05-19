@@ -106,7 +106,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'inspection/entry',
         name: 'InspectionEntry',
         component: () => import('../views/inspection/InspectionEntry.vue'),
-        meta: { title: '检验录入', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'quality'] }
+        meta: { title: '检验报工', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'quality'] }
       },
       {
         path: 'production/task-query',
@@ -143,6 +143,12 @@ const routes: Array<RouteRecordRaw> = [
         name: 'ProcessFlowEntry',
         component: () => import('../views/production/ProcessFlowEntry.vue'),
         meta: { title: '工艺流程录入', icon: 'Edit', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER] }
+      },
+      {
+        path: 'production/process-material-rule',
+        name: 'ProcessMaterialRule',
+        component: () => import('../views/production/ProcessMaterialRule.vue'),
+        meta: { title: '工序用料维护', icon: 'Goods', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_PLANNER] }
       },
       {
         path: 'stock/stock',

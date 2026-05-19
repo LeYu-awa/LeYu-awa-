@@ -108,6 +108,14 @@ func (s *ProcessTaskService) UpdateStatus(id int, status string, operator string
 	return s.repo.UpdateStatusByTaskID(id, status, operator)
 }
 
+func (s *ProcessTaskService) UpdateStatusWithMaterialWait(id int, status string, operator string, reason string, materialInfo string) error {
+	return s.repo.UpdateStatusByTaskIDWithMaterialWait(id, status, operator, reason, materialInfo)
+}
+
+func (s *ProcessTaskService) CheckMaterial(id int, operator string, autoUpdate bool) (*repository.MaterialCheckResult, error) {
+	return s.repo.CheckMaterialByTaskID(id, operator, autoUpdate)
+}
+
 func (s *ProcessTaskService) Save(items []struct {
 	TaskID         int
 	PlanDate       string

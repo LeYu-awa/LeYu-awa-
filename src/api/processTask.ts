@@ -30,7 +30,7 @@ export function processTaskDispatch(id: number, data: { dispatch_no?: string; di
   })
 }
 
-export function processTaskStatusUpdate(id: number, data: { dispatch_status: 'pending' | 'material_missing' | 'unplanned' }) {
+export function processTaskStatusUpdate(id: number, data: { dispatch_status: 'pending' | 'material_missing' | 'unplanned'; reason?: string; material_info?: string }) {
   return request({
     url: `/api/process_task/${id}/status`,
     method: 'put',
@@ -42,6 +42,14 @@ export function processTaskLogs(id: number) {
   return request({
     url: `/api/process_task/${id}/logs`,
     method: 'get'
+  })
+}
+
+export function processTaskMaterialCheck(id: number, params?: { auto_update?: boolean }) {
+  return request({
+    url: `/api/process_task/${id}/material-check`,
+    method: 'post',
+    params
   })
 }
 

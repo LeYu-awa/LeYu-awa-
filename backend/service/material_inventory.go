@@ -537,7 +537,11 @@ func (s *MaterialInventoryService) ReturnMaterial(input MaterialReturnInput) (*M
 }
 
 func (s *MaterialInventoryService) ListStock() ([]MaterialStockVO, error) {
-	materials, err := s.repo.ListMaterials(map[string]string{})
+	return s.ListStockWithFilters(map[string]string{})
+}
+
+func (s *MaterialInventoryService) ListStockWithFilters(filters map[string]string) ([]MaterialStockVO, error) {
+	materials, err := s.repo.ListMaterials(normalizeFilterMap(filters))
 	if err != nil {
 		return nil, err
 	}
