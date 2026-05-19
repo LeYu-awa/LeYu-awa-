@@ -68,34 +68,11 @@
             <div class="section-head">
               <div>
                 <div class="section-title">订单关联</div>
-                <div class="section-subtitle">选择生产单后自动带出产品资料，也支持手动补充</div>
+                <div class="section-subtitle">选择生产单后自动带出产品资料，入库数量按实际入库填写</div>
               </div>
             </div>
             <el-row :gutter="18">
-              <el-col :xs="24" :md="8" v-if="stockInForm.category === 'self_made'">
-                <el-form-item label="质检合格单" prop="dispatchNo">
-                  <el-select
-                    v-model="stockInForm.dispatchNo"
-                    placeholder="请选择已质检合格的派工单"
-                    filterable
-                    style="width: 100%"
-                    @change="handleDispatchChange"
-                  >
-                    <el-option
-                      v-for="item in dispatchOptions"
-                      :key="item.dispatchNo"
-                      :label="item.dispatchNo + (item.orderNo ? ` (${item.orderNo})` : '')"
-                      :value="item.dispatchNo"
-                    >
-                      <span style="float: left">{{ item.dispatchNo }}</span>
-                      <span style="float: right; color: var(--text-muted); font-size: 13px">
-                        合格数量: {{ item.qualifiedQty }}
-                      </span>
-                    </el-option>
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :md="8" v-else>
+              <el-col :xs="24" :md="6">
                 <el-form-item label="生产单号" prop="orderNo">
                   <QuickCreateSelect
                     v-model="stockInForm.orderNo"
@@ -107,7 +84,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="8">
+              <el-col :xs="24" :md="6">
                 <el-form-item label="客户名称">
                   <QuickCreateSelect
                     v-model="currentOrder.customerName"
@@ -118,7 +95,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="8">
+              <el-col :xs="24" :md="6">
                 <el-form-item label="产品名称">
                   <QuickCreateSelect
                     v-model="currentOrder.productName"
@@ -306,8 +283,11 @@
           :summary-method="getSummaries"
         >
           <el-table-column prop="stockInNo" label="入库单号" width="180" />
-          <el-table-column prop="productCode" label="产品编码" width="140" />
+          <el-table-column prop="productionNo" label="生产单号" width="160" />
+          <el-table-column prop="customerName" label="客户名称" width="140" />
           <el-table-column prop="productName" label="产品名称" min-width="150" />
+          <el-table-column prop="specification" label="规格(mm)" width="140" />
+          <el-table-column prop="unit" label="单位" width="80" />
           <el-table-column prop="quantity" label="入库数量" width="120" />
           <el-table-column prop="operator" label="操作员" width="120" />
           <el-table-column prop="stockDate" label="入库日期" width="150" />
@@ -351,9 +331,11 @@ import { productStockInBatchCreate, productStockInCreate, productStockInList } f
 import { inspectionList } from '@/api/inspection'
 import { getEmployeeList } from '@/api/employee'
 import { getProductList } from '@/api/product'
+import { useUserStore } from '@/stores/user'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 
 const router = useRouter()
+const userStore = useUserStore()
 const stockInFormRef = ref<FormInstance>()
 const importUploadRef = ref<UploadInstance>()
 const importing = ref(false)
@@ -377,6 +359,11 @@ interface DispatchOption {
   specification: string
   qualifiedQty: number
   operator: string
+}
+
+interface CurrentUserOption {
+  label: string
+  value: string
 }
 
 interface OrderOption {
@@ -410,6 +397,8 @@ const stockInForm = reactive<StockInForm>({
   remark: '',
   operator: ''
 })
+
+const currentUserName = computed(() => userStore.userInfo?.username || '')
 
 const currentOrder = reactive({
   customerCode: '',
@@ -449,6 +438,7 @@ const toSelectOptions = (values: Array<string | number | undefined | null>) => {
 }
 
 const userList = ref<any[]>([])
+const currentUserOption = ref<CurrentUserOption | null>(null)
 const recentRecords = ref<any[]>([])
 const orderList = ref<OrderOption[]>([])
 const dispatchOptions = ref<DispatchOption[]>([])
@@ -524,13 +514,15 @@ const unitOptions = computed(() => {
 })
 const operatorOptions = computed<SelectOption[]>(() => {
   const seen = new Set<string>()
-  return userList.value
-    .map(item => ({ label: String(item.label || '').trim(), value: String(item.value || '').trim() }))
-    .filter(item => {
-      if (!item.label || !item.value || seen.has(item.value)) return false
-      seen.add(item.value)
-      return true
-    })
+  const options = userList.value.map(item => ({ label: String(item.label || '').trim(), value: String(item.value || '').trim() }))
+  if (currentUserOption.value) {
+    options.unshift(currentUserOption.value)
+  }
+  return options.filter(item => {
+    if (!item.label || !item.value || seen.has(item.value)) return false
+    seen.add(item.value)
+    return true
+  })
 })
 
 const resetCurrentOrder = (overrides: Partial<OrderOption> = {}) => {
@@ -583,6 +575,15 @@ const fetchInitialData = async () => {
         label: u.name || u.employee_name || u.username,
         value: u.id
       }))
+      const matchedUser = userList.value.find((u: any) => String(u.label || '') === currentUserName.value || String(u.value || '') === currentUserName.value || String(u.value || '') === String(userStore.userInfo?.id || ''))
+      currentUserOption.value = matchedUser
+        ? { label: String(matchedUser.label), value: String(matchedUser.value) }
+        : currentUserName.value
+          ? { label: currentUserName.value, value: currentUserName.value }
+          : null
+      if (!stockInForm.operator && currentUserOption.value) {
+        stockInForm.operator = String(currentUserOption.value.value)
+      }
     }
 
     const productRes = await getProductList()
@@ -642,8 +643,11 @@ const fetchInitialData = async () => {
     if (recordsRes.code === 200) {
       recentRecords.value = (recordsRes.data || []).map((r: any) => ({
         stockInNo: r.stock_in_no || `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.stock_in_id || r.id || 0).padStart(3, '0')}`,
-        productCode: r.product_code || r.product?.product_code || '',
+        productionNo: r.production_no || '',
+        customerName: r.customer_name || r.customer_code || '',
         productName: r.material_name || '',
+        specification: r.specification || '',
+        unit: r.unit || '',
         quantity: r.stock_in_quantity || 0,
         operator: r.operator_name || r.operator?.employee_name || (r.operator_id ? String(r.operator_id) : ''),
         stockDate: dayjs(r.stock_in_date).format('YYYY-MM-DD')
@@ -786,13 +790,8 @@ const rules = computed<FormRules>(() => {
       }
     ],
     stockDate: [{ required: true, message: '请选择入库日期', trigger: 'change' }],
-    operator: [{ required: true, message: '请选择或输入操作员', trigger: 'change' }]
-  }
-
-  if (stockInForm.category === 'self_made') {
-    baseRules.dispatchNo = [{ required: true, message: '请选择质检合格单', trigger: 'change' }]
-  } else {
-    baseRules.orderNo = [{ required: true, message: '请选择或输入生产单号', trigger: 'change' }]
+    operator: [{ required: true, message: '请选择或输入操作员', trigger: 'change' }],
+    orderNo: [{ required: true, message: '请选择或输入生产单号', trigger: 'change' }]
   }
 
   return baseRules
@@ -808,23 +807,6 @@ onMounted(() => {
   generateStockInNo()
   fetchInitialData()
 })
-
-const handleDispatchChange = (val: string) => {
-  const dispatch = dispatchOptions.value.find(d => d.dispatchNo === val)
-  if (!dispatch) {
-    stockInForm.dispatchNo = ''
-    return
-  }
-  
-  if (dispatch.orderNo) {
-    handleOrderChange(dispatch.orderNo)
-  }
-  
-  stockInForm.quantity = dispatch.qualifiedQty
-  if (dispatch.operator) {
-    stockInForm.operator = dispatch.operator
-  }
-}
 
 const handleOrderChange = (val: string | number) => {
   const selectedOrderNo = String(val || '').trim()

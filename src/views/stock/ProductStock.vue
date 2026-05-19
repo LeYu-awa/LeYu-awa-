@@ -24,8 +24,7 @@
         <el-table-column prop="customerName" label="客户名称" width="140" />
         <el-table-column prop="productionNo" label="生产单号" width="160" />
         <el-table-column prop="productCode" label="产品编码" width="140" />
-        <el-table-column prop="productName" label="产品名称" width="140" />
-        <el-table-column prop="productType" label="产品类型" width="110" />
+        <el-table-column prop="productName" label="产品名称" width="160" />
         <el-table-column prop="specification" label="规格(mm)" min-width="150" />
         <el-table-column prop="unit" label="单位" width="80" />
         <el-table-column prop="currentStock" label="当前库存" width="110" />
