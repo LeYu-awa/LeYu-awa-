@@ -301,8 +301,19 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if input.QualifiedQty < 0 || input.QualifiedQty > input.ReportQty {
 		return errors.New("invalid qualified quantity")
 	}
-	// We need to route this to the new reporting logic
-	// The repo.SaveWorkReport needs to be updated or we need to call a new function.
-	// We will implement this shortly.
+
+	input.DefectiveQty = input.CrackQty + input.ScratchQty + input.MissingCornerQty + input.DirtyQty + input.OtherDefectQty
+	if input.ShortageQty == 0 {
+		input.ShortageQty = input.ReportQty - input.QualifiedQty - input.DefectiveQty
+	}
+	if input.ShortageQty < 0 {
+		return errors.New("invalid shortage quantity")
+	}
+	if input.StockInQty < 0 || input.StockInQty > input.QualifiedQty {
+		return errors.New("invalid stock in quantity")
+	}
+	if input.StockInQty == 0 {
+		input.StockInQty = input.QualifiedQty
+	}
 	return s.repo.SaveWorkReport(&input)
 }

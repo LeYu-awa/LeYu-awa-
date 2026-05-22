@@ -6,6 +6,7 @@ import (
 	"erp-new/backend/repository"
 	"erp-new/backend/service"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -42,6 +43,17 @@ func ListInspectionEntries(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+}
+
+func ListInspectionDispatches(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "30"))
+	list, total, err := inspectionEntryService.ListDispatches(c.Query("keyword"), page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
 func CreateInspectionEntry(c *gin.Context) {

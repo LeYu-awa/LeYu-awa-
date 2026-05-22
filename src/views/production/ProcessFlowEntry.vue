@@ -642,14 +642,14 @@ const tableData = ref<any[]>([])
 const saving = ref(false)
 
 const processStats = computed(() => {
-  const totalCount = tableData.value.length
+  const currentCount = tableData.value.length
   const reusableCount = tableData.value.filter(item => item.routes?.length || item.param_templates?.length).length
   const routeCount = tableData.value.filter(item => item.routes?.length).length
   const productTypeCount = new Set(tableData.value.map(item => item.productType).filter(Boolean)).size
   return {
-    total: totalCount,
+    total: total.value,
     reusable: reusableCount,
-    routeRate: totalCount ? Math.round((routeCount / totalCount) * 100) : 0,
+    routeRate: currentCount ? Math.round((routeCount / currentCount) * 100) : 0,
     productTypes: productTypeCount
   }
 })
@@ -778,11 +778,13 @@ const fetchList = async () => {
       material_code: queryForm.materialCode,
       product_type: queryForm.productType,
       customer: queryForm.customer,
-      specification: queryForm.spec
+      specification: queryForm.spec,
+      page: currentPage.value,
+      page_size: pageSize.value
     })
     if (res.code === 200) {
       tableData.value = (res.data || []).map(toProcessRow)
-      total.value = tableData.value.length
+      total.value = Number(res.total || tableData.value.length)
     } else {
       ElMessage.error(res.message || '获取列表失败')
     }
@@ -1169,16 +1171,15 @@ const handleProcessTableImportFileChange = async (uploadFile: any) => {
       type: 'warning'
     }).catch(() => false)
     if (!result) return
-    const listRes: any = await processList({})
-    const existingRows = listRes.code === 200 ? (listRes.data || []).map(toProcessRow) : tableData.value
-    const existedMap = new Map<string, number>(existingRows.map((item: any) => [normalizeProcessCode(item.processCode), Number(item.id)]))
     let createdCount = 0
     let updatedCount = 0
     let failedCount = 0
     for (const item of items) {
       try {
         const payload = buildProcessPayloadFromImportItem(item)
-        const existedId = existedMap.get(normalizeProcessCode(item.processCode))
+        const lookupRes: any = await processList({ process_code: item.processCode, page: 1, page_size: 1 })
+        const existed = lookupRes.code === 200 ? (lookupRes.data || []).map(toProcessRow).find((row: any) => normalizeProcessCode(row.processCode) === normalizeProcessCode(item.processCode)) : null
+        const existedId = existed?.id
         const res: any = existedId
           ? await processUpdate(existedId, payload)
           : await processCreate(payload)
@@ -1487,20 +1488,29 @@ const handleQuickImport = () => {
   dialogVisible.value = true
 }
 
-const handleEdit = (row: any) => {
-  dialogTitle.value = '编辑工艺流程'
-  Object.assign(form, row)
-  originalProcessCode.value = row.processCode || ''
-  activeTab.value = 'base'
-  routeRows.value = Array.isArray(row.routes)
-    ? row.routes.map((item: any) => ({
-        stepNo: item.sequence || item.stepNo || 0,
-        stepName: item.step_name || item.stepName || '',
-        stepGroup: item.step_group || item.stepGroup || ''
-      }))
-    : []
-  fillParamData(row.param_templates || [], row.param_values || [])
-  dialogVisible.value = true
+const handleEdit = async (row: any) => {
+  try {
+    loading.value = true
+    const detail = await fetchProcessByCode(row.processCode)
+    const current = detail || row
+    dialogTitle.value = '编辑工艺流程'
+    Object.assign(form, current)
+    originalProcessCode.value = current.processCode || ''
+    activeTab.value = 'base'
+    routeRows.value = Array.isArray(current.routes)
+      ? current.routes.map((item: any) => ({
+          stepNo: item.sequence || item.stepNo || 0,
+          stepName: item.step_name || item.stepName || '',
+          stepGroup: item.step_group || item.stepGroup || ''
+        }))
+      : []
+    fillParamData(current.param_templates || [], current.param_values || [])
+    dialogVisible.value = true
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取工艺详情失败')
+  } finally {
+    loading.value = false
+  }
 }
 
 const handleDelete = (row: any) => {
@@ -1653,6 +1663,7 @@ const handleSaveAs = async () => {
 
 const handleSizeChange = (val: number) => {
   pageSize.value = val
+  currentPage.value = 1
   fetchList()
 }
 

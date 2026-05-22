@@ -220,10 +220,18 @@ type WorkReport struct {
 	ReportID         int     `gorm:"primaryKey;autoIncrement;column:report_id;comment:报工ID" json:"report_id"`
 	DispatchID       int     `gorm:"not null;index;column:dispatch_id;comment:派工ID(对应TaskID)" json:"dispatch_id"`
 	DispatchNo       string  `gorm:"size:50;index;column:dispatch_no;comment:派工单号" json:"dispatch_no"`
-	ReportQty        int     `gorm:"not null;column:report_qty;comment:完工数量" json:"report_qty"`
+	ReportQty        int     `gorm:"not null;column:report_qty;comment:投入数量" json:"report_qty"`
 	QualifiedQty     int     `gorm:"not null;column:qualified_qty;comment:合格数量" json:"qualified_qty"`
-	DefectiveQty     int     `gorm:"not null;column:defective_qty;comment:不良数量" json:"defective_qty"`
+	DefectiveQty     int     `gorm:"not null;column:defective_qty;comment:不良合计" json:"defective_qty"`
+	CrackQty         int     `gorm:"not null;default:0;column:crack_qty;comment:裂纹数量" json:"crack_qty"`
+	ScratchQty       int     `gorm:"not null;default:0;column:scratch_qty;comment:划伤数量" json:"scratch_qty"`
+	MissingCornerQty int     `gorm:"not null;default:0;column:missing_corner_qty;comment:缺角数量" json:"missing_corner_qty"`
+	DirtyQty         int     `gorm:"not null;default:0;column:dirty_qty;comment:脏污数量" json:"dirty_qty"`
+	OtherDefectQty   int     `gorm:"not null;default:0;column:other_defect_qty;comment:其他不良数量" json:"other_defect_qty"`
+	ShortageQty      int     `gorm:"not null;default:0;column:shortage_qty;comment:少数" json:"shortage_qty"`
+	StockInQty       int     `gorm:"not null;default:0;column:stock_in_qty;comment:入库数量" json:"stock_in_qty"`
 	DefectiveReasons string  `gorm:"size:255;column:defective_reasons;comment:不良原因" json:"defective_reasons"`
+	DefectDetails    string  `gorm:"size:500;column:defect_details;comment:不良明细" json:"defect_details"`
 	OperatorName     string  `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
 	QualifiedRate    float64 `gorm:"type:decimal(5,2);column:qualified_rate;comment:合格率" json:"qualified_rate"`
 	Remark           string  `gorm:"size:500;column:remark;comment:备注" json:"remark"`

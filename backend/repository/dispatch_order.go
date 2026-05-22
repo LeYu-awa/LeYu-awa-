@@ -2,6 +2,7 @@ package repository
 
 import (
 	"erp-new/backend/models"
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -183,6 +184,27 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			return err
 		}
 
+		if report.StockInQty > 0 {
+			newTaskInboundQty := task.InboundQty + report.StockInQty
+			newInboundStatus := "partial"
+			if newTaskInboundQty >= task.TargetQuantity {
+				newInboundStatus = "completed"
+			}
+			if err := tx.Model(&models.ProcessTask{}).
+				Where("task_id = ?", record.TaskID).
+				Updates(map[string]interface{}{
+					"inbound_qty":    newTaskInboundQty,
+					"inbound_status": newInboundStatus,
+				}).Error; err != nil {
+				return err
+			}
+			task.InboundQty = newTaskInboundQty
+			task.InboundStatus = newInboundStatus
+			if err := r.createStockInFromWorkReport(tx, report, task); err != nil {
+				return err
+			}
+		}
+
 		newReportedQty := task.ReportedQuantity + report.ReportQty
 		newGoodQty := task.GoodQuantity + report.QualifiedQty
 		newDefectQty := task.DefectQuantity + report.DefectiveQty
@@ -214,7 +236,8 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 
 		var nextTask models.ProcessTask
 		errNext := tx.Where("production_order_no = ? AND sequence > ?", task.ProductionOrderNo, task.Sequence).
-			Order("sequence asc").
+			Order("sequence ASC").
+			Limit(1).
 			First(&nextTask).Error
 
 		if errNext == nil {
@@ -227,17 +250,7 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 					return err
 				}
 			}
-		} else if errNext == gorm.ErrRecordNotFound {
-			if task.InboundStatus == "none" {
-				if err := tx.Model(&models.ProcessTask{}).
-					Where("task_id = ?", task.TaskID).
-					Updates(map[string]interface{}{
-						"inbound_status": "pending",
-					}).Error; err != nil {
-					return err
-				}
-			}
-		} else {
+		} else if errNext != gorm.ErrRecordNotFound {
 			return errNext
 		}
 
@@ -252,4 +265,39 @@ func (r *DispatchOrderRepository) SumInboundQtyByProductionOrderNo(productionOrd
 		Select("COALESCE(SUM(inbound_qty), 0)").
 		Scan(&total).Error
 	return total, err
+}
+
+func (r *DispatchOrderRepository) createStockInFromWorkReport(tx *gorm.DB, report *models.WorkReport, task models.ProcessTask) error {
+	var order models.ProductionOrder
+	if err := tx.Preload("Product").Where("production_no = ?", task.ProductionOrderNo).First(&order).Error; err != nil {
+		return err
+	}
+
+	unit := "PCS"
+	productCode := ""
+	if order.Product != nil {
+		if order.Product.Unit != "" {
+			unit = order.Product.Unit
+		}
+		productCode = order.Product.ProductCode
+	}
+
+	stockIn := models.ProductStockIn{
+		StockInNo:       fmt.Sprintf("RK%s", time.Now().Format("20060102150405")),
+		StockInDate:     time.Now(),
+		ProductionNo:    order.ProductionNo,
+		CustomerCode:    order.CustomerName,
+		ProductID:       order.ProductID,
+		ProductCode:     productCode,
+		MaterialName:    order.ProductName,
+		ProductType:     order.ProductType,
+		Specification:   order.Specification,
+		Unit:            unit,
+		StockInQuantity: report.StockInQty,
+		TotalQuantity:   order.Quantity,
+		Remark:          fmt.Sprintf("生产退库自动入库，来源=%s", report.DispatchNo),
+		OperatorName:    report.OperatorName,
+	}
+
+	return tx.Create(&stockIn).Error
 }

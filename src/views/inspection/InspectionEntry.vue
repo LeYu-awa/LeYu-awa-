@@ -6,28 +6,12 @@
       <div class="page-header">
         <div class="header-left">
           <div class="page-title">检测录入</div>
-          <div v-if="currentOrderNo" class="current-order">
-            当前订单：<el-tag type="primary">{{ currentOrderNo }}</el-tag>
+          <div v-if="currentDispatchNo" class="current-order">
+            当前派工单：<el-tag type="primary">{{ currentDispatchNo }}</el-tag>
           </div>
         </div>
         <div class="header-right">
           <el-button class="manual-entry-btn" icon="Plus" @click="showManualEntry">手动录入</el-button>
-        </div>
-      </div>
-
-      <!-- 派工任务选择 (当选中订单后显示) -->
-      <div v-if="currentOrderNo && orderTasks.length > 0" class="task-selector">
-        <div class="section-label">选择待检工序：</div>
-        <div class="task-tags">
-          <el-check-tag
-            v-for="task in orderTasks"
-            :key="task.dispatch_no"
-            :checked="currentDispatchNo === task.dispatch_no"
-            @change="selectTask(task)"
-            class="task-tag"
-          >
-            {{ task.step_name }} ({{ task.dispatch_no }})
-          </el-check-tag>
         </div>
       </div>
 
@@ -57,13 +41,17 @@
           <!-- 第四行：加工厚度 -->
           <div class="report-row">
             <div class="report-cell label">加工厚度</div>
-            <div class="report-cell value center">{{ dispatchInfo.thickness }}</div>
+            <div class="report-cell value full-width editable-param-cell">
+              <el-input v-model="dispatchInfo.thickness" placeholder="请输入加工厚度" class="report-param-input" />
+            </div>
             <div class="report-cell unit">mm</div>
           </div>
           <!-- 第五行：加工公差 -->
           <div class="report-row">
             <div class="report-cell label">加工公差</div>
-            <div class="report-cell value center">{{ dispatchInfo.tolerance }}</div>
+            <div class="report-cell value full-width editable-param-cell">
+              <el-input v-model="dispatchInfo.tolerance" placeholder="请输入加工公差" class="report-param-input" />
+            </div>
             <div class="report-cell unit">mm</div>
           </div>
           <!-- 第六行：扫描报工区 -->
@@ -86,12 +74,12 @@
             <div class="report-cell">检验数量</div>
             <div class="report-cell">合格数</div>
             <div class="report-cell">合格率</div>
-            <div class="report-cell">不良品</div>
+            <div class="report-cell">不良项目</div>
           </div>
           <!-- 第八行：检验数据录入 -->
           <div class="report-row input-row">
-            <div class="report-cell">
-              <el-input v-model="entryForm.inspector" placeholder="姓名" class="no-border-input" />
+            <div class="report-cell inspector-cell">
+              <el-input v-model.trim="entryForm.inspector" placeholder="姓名" class="no-border-input inspector-input" />
             </div>
             <div class="report-cell">
               <el-input-number v-model="entryForm.totalQty" :min="0" controls-position="right" class="report-number" @change="handleQtyChange" />
@@ -102,8 +90,23 @@
             <div class="report-cell">
               <span class="pass-rate" :class="passRateStatus">{{ passRateDisplay }}</span>
             </div>
-            <div class="report-cell">
-              <el-input v-model="entryForm.defects" placeholder="不良描述" class="no-border-input" />
+            <div class="report-cell defect-cell">
+              <el-select
+                v-model="entryForm.defects"
+                multiple
+                filterable
+                allow-create
+                default-first-option
+                placeholder="裂纹、缺角、划伤、脏污、其它"
+                class="defect-select"
+              >
+                <el-option
+                  v-for="reason in defectReasonOptions"
+                  :key="reason"
+                  :label="reason"
+                  :value="reason"
+                />
+              </el-select>
             </div>
           </div>
         </div>
@@ -114,12 +117,12 @@
         </div>
       </div>
 
-      <div v-else-if="!currentOrderNo" class="empty-guide">
-        <el-empty description="请从右侧选择生产单号，或直接扫描派工单" />
+      <div v-else-if="!currentDispatchNo" class="empty-guide">
+        <el-empty description="请从右侧选择派工单号，或直接扫描派工单" />
       </div>
 
       <!-- 历史记录列表 -->
-      <div class="history-section" v-if="currentOrderNo">
+      <div class="history-section">
         <div class="section-title">
           <el-icon><Clock /></el-icon>
           <span>最近检验记录</span>
@@ -133,16 +136,20 @@
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
         >
-          <el-table-column prop="inspection_date" label="派工时间" width="110" />
+          <el-table-column label="派工时间" width="155">
+            <template #default="scope">
+              {{ scope.row.dispatch_time || scope.row.dispatch_date || '' }}
+            </template>
+          </el-table-column>
           <el-table-column prop="dispatch_no" label="派工单号" width="120" />
           <el-table-column label="加工厚度" width="105">
             <template #default="scope">
-              {{ extractParam(scope.row.process_params, '厚度') || '-' }}
+              {{ extractParam(scope.row.process_params, '厚度') }}
             </template>
           </el-table-column>
           <el-table-column label="加工公差" width="105">
             <template #default="scope">
-              {{ extractParam(scope.row.process_params, '公差') || '-' }}
+              {{ extractParam(scope.row.process_params, '公差') }}
             </template>
           </el-table-column>
           <el-table-column prop="operator_name" label="检测员" width="87" />
@@ -166,7 +173,7 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column prop="remark" label="备注" min-width="87" show-overflow-tooltip />
+          <el-table-column prop="remark" label="不良项目" min-width="120" show-overflow-tooltip />
         </el-table>
       </div>
       </div>
@@ -267,13 +274,13 @@
       </template>
     </el-dialog>
 
-    <!-- 右侧侧边栏：生产单号列表 -->
+    <!-- 右侧侧边栏：派工单号列表 -->
     <div class="sidebar">
       <div class="sidebar-header">
-        <div class="search-title">生产单号检索</div>
+        <div class="search-title">派工单号检索</div>
         <el-input
           v-model="orderSearch"
-          placeholder="请输入生产单号查询..."
+          placeholder="请输入派工单号查询..."
           prefix-icon="Search"
           clearable
           class="sidebar-search-input"
@@ -281,19 +288,19 @@
       </div>
       <div class="order-list" v-loading="orderLoading">
         <div
-          v-for="order in orderList"
-          :key="order.production_no"
+          v-for="dispatch in orderList"
+          :key="dispatch.dispatch_no"
           class="order-item"
-          :class="{ active: currentOrderNo === order.production_no }"
-          @click="selectOrder(order.production_no)"
+          :class="{ active: currentDispatchNo === dispatch.dispatch_no }"
+          @click="selectDispatch(dispatch)"
         >
-          <div class="order-no">{{ order.production_no }}</div>
+          <div class="order-no">{{ dispatch.dispatch_no }}</div>
           <div class="order-info">
-            <span class="product-name">{{ order.product_name }}</span>
-            <span class="qty-tag">数量: {{ order.quantity }}</span>
+            <span class="product-name">{{ dispatch.order_no }} {{ dispatch.step_name }}</span>
+            <span class="qty-tag">数量: {{ dispatch.dispatch_quantity }}</span>
           </div>
         </div>
-        <el-empty v-if="!orderLoading && orderList.length === 0" description="暂无匹配订单" :image-size="80" />
+        <el-empty v-if="!orderLoading && orderList.length === 0" description="暂无匹配派工单" :image-size="80" />
       </div>
       <div v-if="orderTotal > 0" class="sidebar-pagination">
         <div class="sidebar-pagination-summary">
@@ -322,9 +329,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Search, Clock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { inspectionDispatch, inspectionCreate, inspectionList, getDefectReasons } from '@/api/inspection'
-import { productionOrderList } from '@/api/production'
-import { processTaskList } from '@/api/processTask'
+import { inspectionDispatch, inspectionCreate, inspectionList, inspectionDispatchList, getDefectReasons } from '@/api/inspection'
 import dayjs from 'dayjs'
 
 const route = useRoute()
@@ -341,7 +346,6 @@ const orderPageSize = 30
 const orderTotal = ref(0)
 const currentOrderNo = ref('')
 const currentDispatchNo = ref('')
-const orderTasks = ref<any[]>([])
 const orderPageCount = computed(() => Math.max(1, Math.ceil(orderTotal.value / orderPageSize)))
 const orderJumpPageInput = ref('1')
 
@@ -506,7 +510,7 @@ const entryForm = reactive({
   inspector: '',
   totalQty: 0,
   qualifiedQty: 0,
-  defects: '',
+  defects: [] as string[],
   remark: ''
 })
 
@@ -527,10 +531,10 @@ const passRateStatus = computed(() => {
 const fetchOrders = async () => {
   orderLoading.value = true
   try {
-    const res = await productionOrderList({
+    const res = await inspectionDispatchList({
       page: orderPage.value,
       page_size: orderPageSize,
-      production_no: orderSearch.value.trim() || undefined
+      keyword: orderSearch.value.trim() || undefined
     })
     if (res.code === 200) {
       orderList.value = res.data || []
@@ -571,26 +575,9 @@ const jumpToOrderPage = () => {
   }
 }
 
-const selectOrder = async (orderNo: string) => {
-  currentOrderNo.value = orderNo
-  currentDispatchNo.value = ''
-  isInfoLoaded.value = false
-  fetchHistory(orderNo)
-  
-  try {
-    // 获取该订单下的派工任务
-    const res = await processTaskList({ production_order_no: orderNo, status: 'done' })
-    if (res.code === 200) {
-      orderTasks.value = res.data || []
-    }
-  } catch (e) {
-    ElMessage.error('获取订单任务失败')
-  }
-}
-
-const selectTask = (task: any) => {
-  currentDispatchNo.value = task.dispatch_no
-  scanDispatchNo.value = task.dispatch_no
+const selectDispatch = (dispatch: any) => {
+  currentDispatchNo.value = dispatch.dispatch_no
+  scanDispatchNo.value = dispatch.dispatch_no
   handleScan()
 }
 
@@ -614,12 +601,12 @@ const handleScan = async () => {
         orderNo: data.order_no,
         processName: data.process_name || data.step_name,
         operatorName: data.operator_name || data.operator,
-        dispatchDate: data.dispatch_date ? dayjs(data.dispatch_date).format('YYYY-MM-DD') : '-',
+        dispatchDate: data.dispatch_time || data.dispatch_date || '',
         productName: data.product_name,
         specification: data.specification,
         dispatchQuantity: data.dispatch_quantity || 0,
-        thickness: extractParam(data.process_params, '厚度') || '-',
-        tolerance: extractParam(data.process_params, '公差') || '-'
+        thickness: extractParam(data.process_params, '厚度'),
+        tolerance: extractParam(data.process_params, '公差')
       })
       
       entryForm.totalQty = dispatchInfo.dispatchQuantity
@@ -629,10 +616,9 @@ const handleScan = async () => {
       // 如果扫描的单号不在当前列表，尝试定位订单
       if (dispatchInfo.orderNo && currentOrderNo.value !== dispatchInfo.orderNo) {
         currentOrderNo.value = dispatchInfo.orderNo
-        fetchOrderTasks(dispatchInfo.orderNo)
       }
-      fetchHistory(dispatchInfo.orderNo)
       currentDispatchNo.value = data.dispatch_no
+      fetchHistory(dispatchInfo.orderNo, data.dispatch_no)
       
       ElMessage.success('数据加载成功')
     } else {
@@ -645,15 +631,6 @@ const handleScan = async () => {
   } finally {
     loading.value = false
   }
-}
-
-const fetchOrderTasks = async (orderNo: string) => {
-  try {
-    const res = await processTaskList({ production_order_no: orderNo, status: 'done' })
-    if (res.code === 200) {
-      orderTasks.value = res.data || []
-    }
-  } catch (e) {}
 }
 
 const extractParam = (paramsJson: any, key: string) => {
@@ -672,7 +649,7 @@ const submitEntry = async () => {
     ElMessage.warning('请先扫描或选择派工单号')
     return
   }
-  if (!entryForm.inspector) {
+  if (!entryForm.inspector.trim()) {
     ElMessage.warning('请输入检验员姓名')
     return
   }
@@ -689,29 +666,44 @@ const submitEntry = async () => {
       orderNo: dispatchInfo.orderNo,
       productName: dispatchInfo.productName,
       specification: dispatchInfo.specification,
-      dispatchQuantity: dispatchInfo.dispatchQuantity,
+      dispatchQuantity: entryForm.totalQty,
       teamName: dispatchInfo.processName,
-      operatorName: entryForm.inspector,
+      operatorName: entryForm.inspector.trim(),
+      processParams: JSON.stringify({ 厚度: dispatchInfo.thickness, 公差: dispatchInfo.tolerance }),
       result: parseFloat(passRateDisplay.value) >= 98 ? '合格' : '不合格',
       qualifiedQty: entryForm.qualifiedQty,
       unqualifiedQty: unqualifiedQty,
-      remark: entryForm.defects,
+      remark: entryForm.defects.join('、'),
       inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
     }
 
     const res = await inspectionCreate(payload)
     if (res.code === 200) {
       ElMessage.success('提交成功')
-      resetForm()
-      fetchHistory(dispatchInfo.orderNo || currentOrderNo.value)
+      const submittedOrderNo = dispatchInfo.orderNo || currentOrderNo.value
+      const submittedDispatchNo = dispatchInfo.dispatchNo || currentDispatchNo.value
+      await fetchHistory(submittedOrderNo, submittedDispatchNo)
+      await fetchOrders()
+      resetEntryOnly()
     } else {
       ElMessage.error(res.message || '提交失败')
     }
   } catch (error: any) {
-    ElMessage.error('系统错误: ' + error.message)
+    const backendMsg = error?.response?.data?.message
+    ElMessage.error(backendMsg || ('系统错误: ' + error.message))
   } finally {
     submitLoading.value = false
   }
+}
+
+const resetEntryOnly = () => {
+  Object.assign(entryForm, {
+    inspector: '',
+    totalQty: 0,
+    qualifiedQty: 0,
+    defects: [],
+    remark: ''
+  })
 }
 
 const resetForm = () => {
@@ -733,15 +725,17 @@ const resetForm = () => {
     inspector: '',
     totalQty: 0,
     qualifiedQty: 0,
-    defects: '',
+    defects: [],
     remark: ''
   })
 }
 
-const fetchHistory = async (orderNo?: string) => {
+const fetchHistory = async (orderNo?: string, dispatchNo?: string) => {
   try {
     const targetOrderNo = orderNo || currentOrderNo.value
-    const res = await inspectionList(targetOrderNo ? { orderNo: targetOrderNo } : undefined)
+    const targetDispatchNo = dispatchNo || currentDispatchNo.value
+    const params = targetDispatchNo ? { dispatchNo: targetDispatchNo } : (targetOrderNo ? { orderNo: targetOrderNo } : undefined)
+    const res = await inspectionList(params)
     if (res.code === 200) {
       historyList.value = res.data || []
     }
@@ -768,7 +762,8 @@ const fetchDefectReasons = async () => {
   try {
     const res = await getDefectReasons()
     if (res.code === 200) {
-      defectReasonOptions.value = res.data || []
+      const defaults = ['裂纹', '缺角', '划伤', '脏污', '其它']
+      defectReasonOptions.value = Array.from(new Set([...(res.data || []), ...defaults]))
     }
   } catch (e) {}
 }
@@ -1119,10 +1114,34 @@ watch(orderPage, () => {
 
 .no-border-input :deep(.el-input__wrapper) {
   box-shadow: none !important;
+  min-height: 58px;
 }
 
 .no-border-input :deep(.el-input__inner) {
   font-size: 18px;
+}
+
+.inspector-cell {
+  align-items: stretch;
+}
+
+.inspector-input {
+  width: 100%;
+}
+
+.report-param-input {
+  width: 100%;
+}
+
+.report-param-input :deep(.el-input__wrapper) {
+  box-shadow: none !important;
+  min-height: 58px;
+  border-radius: 0;
+}
+
+.report-param-input :deep(.el-input__inner) {
+  text-align: center;
+  font-size: 20px;
 }
 
 .report-number {
@@ -1137,6 +1156,20 @@ watch(orderPage, () => {
 .report-number :deep(.el-input__inner) {
   font-size: 20px;
   font-weight: bold;
+}
+
+.defect-cell {
+  align-items: stretch;
+}
+
+.defect-select {
+  width: 100%;
+}
+
+.defect-select :deep(.el-select__wrapper) {
+  min-height: 58px;
+  border-radius: 0;
+  box-shadow: none !important;
 }
 
 .pass-rate {

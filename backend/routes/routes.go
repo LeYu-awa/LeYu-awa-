@@ -350,6 +350,7 @@ func InitRoutes(r *gin.Engine) {
 	inspectionGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "quality"))
 	{
 		inspectionGroup.GET("", controller.ListInspectionEntries)
+		inspectionGroup.GET("/dispatches", controller.ListInspectionDispatches)
 		inspectionGroup.GET("/dispatch/:dispatchNo", controller.GetInspectionDispatch)
 		inspectionGroup.GET("/defect_reasons", controller.GetDefectReasons)
 		inspectionGroup.POST("", controller.CreateInspectionEntry)

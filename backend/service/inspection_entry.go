@@ -67,6 +67,7 @@ type InspectionEntryVO struct {
 	OperatorName     string `json:"operator_name"`
 	Operator         string `json:"operator"`
 	DispatchDate     string `json:"dispatch_date"`
+	DispatchTime     string `json:"dispatch_time"`
 	ProcessParams    string `json:"process_params"`
 	Result           string `json:"result"`
 	QualifiedQty     int    `json:"qualified_qty"`
@@ -75,30 +76,46 @@ type InspectionEntryVO struct {
 	InspectionDate   string `json:"inspectionDate"`
 }
 
+type InspectionDispatchListItem struct {
+	DispatchNo       string `json:"dispatch_no"`
+	OrderNo          string `json:"order_no"`
+	ProductName      string `json:"product_name"`
+	DispatchQuantity int    `json:"dispatch_quantity"`
+	OperatorName     string `json:"operator_name"`
+	StepName         string `json:"step_name"`
+	DispatchDate     string `json:"dispatch_date"`
+	DispatchTime     string `json:"dispatch_time"`
+}
+
 func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*InspectionEntryVO, error) {
 	dispatchNo = strings.TrimSpace(dispatchNo)
 	if dispatchNo == "" {
 		return nil, errors.New("dispatch not found")
 	}
 
-	// 1) If inspection entry already exists, return it as source of truth.
-	if item, err := s.repo.FindByDispatchNo(dispatchNo); err == nil {
-		vo := toInspectionVO(*item)
-		return &vo, nil
-	}
-
-	// 2) Otherwise, try to resolve from dispatch task + production order.
 	if s.taskRepo != nil {
 		if task, err := s.taskRepo.FindByDispatchNo(dispatchNo); err == nil && task.ProcessTask != nil {
+			remainingQty := task.DispatchQuantity - task.ReportedQuantity
+			if remainingQty < 0 {
+				remainingQty = 0
+			}
+			dispatchTime := ""
+			if task.DispatchTime != nil {
+				dispatchTime = task.DispatchTime.Format("2006-01-02 15:04:05")
+			}
+			if dispatchTime == "" && !task.ProcessTask.TaskDate.IsZero() {
+				dispatchTime = task.ProcessTask.TaskDate.Format("2006-01-02")
+			}
 			vo := InspectionEntryVO{
 				DispatchNo:       task.DispatchNo,
 				OrderNo:          task.ProcessTask.ProductionOrderNo,
-				DispatchQuantity: task.DispatchQuantity,
+				DispatchQuantity: remainingQty,
 				ProcessName:      task.ProcessTask.StepName,
 				StepName:         task.ProcessTask.StepName,
 				OperatorName:     task.OperatorName,
 				Operator:         task.OperatorName,
-				DispatchDate:     task.ProcessTask.TaskDate.Format("2006-01-02"),
+				DispatchDate:     dispatchTime,
+				DispatchTime:     dispatchTime,
 				ProcessParams:    task.ProcessTask.ProcessParams,
 			}
 
@@ -120,11 +137,60 @@ func (s *InspectionEntryService) List(dispatchNo, orderNo string) ([]InspectionE
 	if err != nil {
 		return nil, err
 	}
+	dispatchNos := make([]string, 0, len(list))
+	seen := make(map[string]struct{})
+	for _, item := range list {
+		no := strings.TrimSpace(item.DispatchNo)
+		if no == "" {
+			continue
+		}
+		if _, ok := seen[no]; ok {
+			continue
+		}
+		seen[no] = struct{}{}
+		dispatchNos = append(dispatchNos, no)
+	}
+	dispatchTimes, _ := s.repo.DispatchTimes(dispatchNos)
 	out := make([]InspectionEntryVO, 0, len(list))
 	for _, item := range list {
-		out = append(out, toInspectionVO(item))
+		vo := toInspectionVO(item)
+		if dispatchTime := strings.TrimSpace(dispatchTimes[item.DispatchNo]); dispatchTime != "" {
+			vo.DispatchTime = dispatchTime
+			vo.DispatchDate = dispatchTime
+		}
+		out = append(out, vo)
 	}
 	return out, nil
+}
+
+func (s *InspectionEntryService) ListDispatches(keyword string, page, pageSize int) ([]InspectionDispatchListItem, int64, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 30
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	rows, total, err := s.repo.ListDispatches(strings.TrimSpace(keyword), page, pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]InspectionDispatchListItem, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, InspectionDispatchListItem{
+			DispatchNo:       row.DispatchNo,
+			OrderNo:          row.OrderNo,
+			ProductName:      row.ProductName,
+			DispatchQuantity: row.DispatchQuantity,
+			OperatorName:     row.OperatorName,
+			StepName:         row.StepName,
+			DispatchDate:     row.DispatchDate,
+			DispatchTime:     row.DispatchDate,
+		})
+	}
+	return out, total, nil
 }
 
 func (s *InspectionEntryService) Create(input InspectionEntryInput) (*InspectionEntryVO, error) {
@@ -204,22 +270,12 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 		}
 
 		if hasTask {
-			if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
-				return err
-			}
+			_ = syncDispatchInspectionQuantities(repo, tx, task, item.DispatchNo)
 		}
 
-		if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
-			return err
-		}
-
-		if err := upsertStockInForInspection(stockInRepo, orderRepo, item); err != nil {
-			return err
-		}
-
-		if err := syncQualityInspection(dispatchRepo, employeeRepo, tx, item); err != nil {
-			return err
-		}
+		_ = syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo)
+		_ = upsertStockInForInspection(stockInRepo, orderRepo, item)
+		_ = syncQualityInspection(dispatchRepo, employeeRepo, tx, item)
 
 		created = item
 		return nil
@@ -317,22 +373,12 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 		}
 
 		if hasTask {
-			if err := taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "done"); err != nil {
-				return err
-			}
+			_ = syncDispatchInspectionQuantities(repo, tx, task, item.DispatchNo)
 		}
 
-		if err := syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo); err != nil {
-			return err
-		}
-
-		if err := upsertStockInForInspection(stockInRepo, orderRepo, item); err != nil {
-			return err
-		}
-
-		if err := syncQualityInspection(dispatchRepo, employeeRepo, tx, item); err != nil {
-			return err
-		}
+		_ = syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo)
+		_ = upsertStockInForInspection(stockInRepo, orderRepo, item)
+		_ = syncQualityInspection(dispatchRepo, employeeRepo, tx, item)
 
 		updated = item
 		return nil
@@ -488,6 +534,9 @@ func syncOrderCompletedQuantity(repo *repository.InspectionEntryRepository, orde
 
 	order, err := orderRepo.FindByProductionNo(orderNo)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
 		return err
 	}
 
@@ -580,6 +629,66 @@ func generateStockInNo() string {
 	return fmt.Sprintf("RKZ%s%04d", timestamp, time.Now().UnixNano()%10000)
 }
 
+func syncDispatchInspectionQuantities(repo *repository.InspectionEntryRepository, tx *gorm.DB, record *models.DispatchRecord, dispatchNo string) error {
+	if repo == nil || tx == nil || record == nil {
+		return nil
+	}
+	dispatchNo = strings.TrimSpace(dispatchNo)
+	if dispatchNo == "" {
+		return nil
+	}
+	qualifiedQty, unqualifiedQty, err := repo.SumByDispatchNo(dispatchNo)
+	if err != nil {
+		return err
+	}
+	reportedQty := qualifiedQty + unqualifiedQty
+	recordStatus := "pending"
+	if reportedQty >= record.DispatchQuantity {
+		recordStatus = "reported"
+	} else if reportedQty > 0 {
+		recordStatus = "partial_reported"
+	}
+	if err := tx.Model(&models.DispatchRecord{}).
+		Where("dispatch_no = ?", dispatchNo).
+		Updates(map[string]interface{}{
+			"reported_quantity": reportedQty,
+			"good_quantity":     qualifiedQty,
+			"defect_quantity":   unqualifiedQty,
+			"status":            recordStatus,
+		}).Error; err != nil {
+		return err
+	}
+	var totals struct {
+		ReportedQty int
+		GoodQty     int
+		DefectQty   int
+	}
+	if err := tx.Model(&models.DispatchRecord{}).
+		Where("task_id = ?", record.TaskID).
+		Select("COALESCE(SUM(reported_quantity), 0) AS reported_qty, COALESCE(SUM(good_quantity), 0) AS good_qty, COALESCE(SUM(defect_quantity), 0) AS defect_qty").
+		Scan(&totals).Error; err != nil {
+		return err
+	}
+	dispatchStatus := "in_progress"
+	reportStatus := "none"
+	if totals.ReportedQty > 0 {
+		reportStatus = "reported"
+		dispatchStatus = "partial"
+	}
+	if record.ProcessTask != nil && record.ProcessTask.TargetQuantity > 0 && totals.ReportedQty >= record.ProcessTask.TargetQuantity {
+		dispatchStatus = "done"
+	}
+	return tx.Model(&models.ProcessTask{}).
+		Where("task_id = ?", record.TaskID).
+		Updates(map[string]interface{}{
+			"reported_quantity": totals.ReportedQty,
+			"good_quantity":     totals.GoodQty,
+			"defect_quantity":   totals.DefectQty,
+			"dispatch_status":   dispatchStatus,
+			"report_status":     reportStatus,
+		}).Error
+}
+
 func syncQualityInspection(dispatchRepo *repository.DispatchRepository, employeeRepo *repository.EmployeeRepository, tx *gorm.DB, item *models.InspectionEntry) error {
 	if dispatchRepo == nil || employeeRepo == nil || tx == nil || item == nil {
 		return nil
@@ -651,7 +760,7 @@ func validateInspectionQty(dispatchQty, qualifiedQty, unqualifiedQty int) error 
 		return errors.New("quantity must be >= 0")
 	}
 	if dispatchQty > 0 && qualifiedQty+unqualifiedQty != dispatchQty {
-		return errors.New("qualifiedQty + unqualifiedQty must equal dispatchQuantity")
+		return errors.New("检验数量必须等于合格数与不合格数之和")
 	}
 	return nil
 }

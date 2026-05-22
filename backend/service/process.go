@@ -9,9 +9,9 @@ import (
 )
 
 type ProcessService struct {
-	repo      *repository.ProcessRepository
-	routeRepo *repository.ProcessRouteRepository
-	paramRepo *repository.ProcessParamRepository
+	repo        *repository.ProcessRepository
+	routeRepo   *repository.ProcessRouteRepository
+	paramRepo   *repository.ProcessParamRepository
 	catalogRepo *repository.ProcessCatalogRepository
 }
 
@@ -84,6 +84,13 @@ type ProcessParamValueDTO struct {
 	ParamUnit  string `json:"param_unit"`
 }
 
+type ProcessListResult struct {
+	List     []ProcessVO `json:"list"`
+	Total    int64       `json:"total"`
+	Page     int         `json:"page"`
+	PageSize int         `json:"page_size"`
+}
+
 type ProcessVO struct {
 	ProcessID                 int                       `json:"process_id"`
 	ProcessCode               string                    `json:"process_code"`
@@ -119,32 +126,33 @@ type ProcessVO struct {
 	ParamValues               []ProcessParamValueDTO    `json:"param_values"`
 }
 
-func (s *ProcessService) ListProcess(query repository.ProcessQuery) ([]ProcessVO, error) {
-	processes, err := s.repo.FindAll(query)
+func (s *ProcessService) ListProcess(query repository.ProcessQuery) (ProcessListResult, error) {
+	page := query.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := query.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	pageResult, err := s.repo.FindPage(query)
 	if err != nil {
-		return nil, err
+		return ProcessListResult{}, err
 	}
-	result := make([]ProcessVO, 0, len(processes))
-	for _, process := range processes {
+	list := make([]ProcessVO, 0, len(pageResult.List))
+	for _, process := range pageResult.List {
 		vo := s.toVO(process)
-		if query.ProcessCode != "" && !strings.Contains(vo.ProcessCode, strings.TrimSpace(query.ProcessCode)) {
-			continue
+		if query.WithRelated {
+			if err := s.fillRelated(&vo); err != nil {
+				return ProcessListResult{}, err
+			}
 		}
-		if query.MaterialCode != "" && !strings.Contains(vo.MaterialCode, strings.TrimSpace(query.MaterialCode)) {
-			continue
-		}
-		if query.Customer != "" && !strings.Contains(vo.Customer, strings.TrimSpace(query.Customer)) {
-			continue
-		}
-		if query.Specification != "" && !strings.Contains(vo.Specification, strings.TrimSpace(query.Specification)) {
-			continue
-		}
-		if err := s.fillRelated(&vo); err != nil {
-			return nil, err
-		}
-		result = append(result, vo)
+		list = append(list, vo)
 	}
-	return result, nil
+	return ProcessListResult{List: list, Total: pageResult.Total, Page: page, PageSize: pageSize}, nil
 }
 
 func (s *ProcessService) GetProcessByID(idStr string) (*ProcessVO, error) {

@@ -85,7 +85,7 @@
       </el-row>
 
       <el-row :gutter="16" class="order-workbench mb-20">
-        <el-col :xs="24" :md="8" :lg="7">
+        <el-col :xs="24" :md="7" :lg="6">
           <div class="order-list-panel">
             <div class="panel-title">订单列表</div>
             <el-input v-model.trim="orderKeyword" clearable placeholder="在当前结果中搜索订单/产品" class="order-search" />
@@ -114,8 +114,8 @@
               <el-pagination
                 v-model:current-page="page"
                 v-model:page-size="pageSize"
-                :page-sizes="[10, 20, 50, 100]"
-                layout="total, sizes, prev, pager, next"
+                :page-sizes="[8, 15, 30, 50]"
+                layout="total, sizes, prev, next"
                 :total="total"
                 @size-change="fetchData"
                 @current-change="fetchData"
@@ -125,7 +125,7 @@
           </div>
         </el-col>
 
-        <el-col :xs="24" :md="16" :lg="17">
+        <el-col :xs="24" :md="17" :lg="18">
           <div class="process-panel">
             <div class="panel-header">
               <div>
@@ -259,7 +259,7 @@ const tableData = ref<DispatchPlanRow[]>([])
 const selectedOrderNo = ref('')
 const orderKeyword = ref('')
 const page = ref(1)
-const pageSize = ref(20)
+const pageSize = ref(15)
 const total = ref(0)
 const filterForm = reactive({
   dateRange: [dayjs().format('YYYY-MM-DD'), dayjs().format('YYYY-MM-DD')] as [string, string],
@@ -500,6 +500,9 @@ onMounted(() => {
   background: #fff;
   padding: 16px;
 }
+.order-list-panel {
+  padding: 12px;
+}
 .quick-actions {
   display: flex;
   gap: 8px;
@@ -547,18 +550,18 @@ onMounted(() => {
   margin-top: 6px;
 }
 .order-search {
-  margin: 14px 0;
+  margin: 10px 0;
 }
 .order-list {
-  max-height: 460px;
+  max-height: 520px;
   overflow-y: auto;
   padding-right: 4px;
 }
 .order-card {
   border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  padding: 13px;
-  margin-bottom: 10px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
   cursor: pointer;
   transition: all 0.2s ease;
   background: #fff;
@@ -581,17 +584,19 @@ onMounted(() => {
 .order-no {
   color: #1d4ed8;
   font-weight: 700;
+  font-size: 13px;
 }
 .order-product {
   color: #374151;
-  margin: 10px 0;
+  margin: 6px 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12px;
 }
 .order-meta {
   color: #7a8699;
-  font-size: 13px;
+  font-size: 12px;
 }
 .date-chip-wrap {
   display: flex;

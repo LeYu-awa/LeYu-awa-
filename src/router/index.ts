@@ -133,12 +133,6 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '派工单打印', icon: 'Printer', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production'] }
       },
       {
-        path: 'stock/dispatch-inbound',
-        name: 'DispatchInbound',
-        component: () => import('../views/stock/DispatchInbound.vue'),
-        meta: { title: '派工单入库', icon: 'Download', parentTitle: '产品出入库管理', parentIcon: 'Box', roles: ['admin', 'warehouse'] }
-      },
-      {
         path: 'production/process-flow-entry',
         name: 'ProcessFlowEntry',
         component: () => import('../views/production/ProcessFlowEntry.vue'),

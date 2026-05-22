@@ -60,8 +60,8 @@
         <el-form :model="reportForm" :rules="rules" ref="reportFormRef" label-width="120px" class="report-form">
           <el-row :gutter="20">
             <el-col :span="6">
-              <el-form-item label="本次完工数量" prop="reportQty">
-                <el-input-number v-model="reportForm.reportQty" :min="0" :max="maxReportQty" :disabled="!dispatchInfo || remainQty === 0" placeholder="默认全数完成" style="width: 100%" @change="handleReportQtyChange" />
+              <el-form-item label="投入数量" prop="reportQty">
+                <el-input-number v-model="reportForm.reportQty" :min="0" :max="maxReportQty" :disabled="!dispatchInfo || remainQty === 0" placeholder="默认全数投入" style="width: 100%" @change="handleReportQtyChange" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -70,10 +70,29 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="不良数量">
+              <el-form-item label="不良合计">
                 <el-input v-model="reportForm.defectiveQty" readonly disabled style="width: 100%" />
               </el-form-item>
             </el-col>
+            <el-col :span="6">
+              <el-form-item label="少数">
+                <el-input v-model="reportForm.shortageQty" readonly disabled style="width: 100%" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="20">
+            <el-col v-for="item in defectItems" :key="item.prop" :span="4">
+              <el-form-item :label="item.label">
+                <el-input-number v-model="reportForm.defectDetails[item.prop]" :min="0" :disabled="!dispatchInfo || remainQty === 0" style="width: 100%" @change="calculateRate" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="4">
+              <el-form-item label="入库数量" prop="stockInQty">
+                <el-input-number v-model="reportForm.stockInQty" :min="0" :max="reportForm.qualifiedQty ?? (reportForm.reportQty ?? remainQty)" :disabled="!dispatchInfo || remainQty === 0" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="合格率(%)">
                 <el-input v-model="reportForm.qualifiedRate" readonly disabled>
@@ -81,19 +100,7 @@
                 </el-input>
               </el-form-item>
             </el-col>
-          </el-row>
-          <el-row :gutter="20">
-            <el-col :span="12">
-              <el-form-item label="不良原因" v-if="reportForm.defectiveQty > 0">
-                <el-select v-model="reportForm.defectiveReasons" placeholder="请选择不良原因" clearable style="width: 100%" :disabled="!dispatchInfo || remainQty === 0">
-                  <el-option label="裂纹" value="裂纹" />
-                  <el-option label="破损" value="破损" />
-                  <el-option label="厚度超差" value="厚度超差" />
-                  <el-option label="其他" value="其他" />
-                </el-select>
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
+            <el-col :span="18">
               <el-form-item label="操作人" prop="operatorName">
                 <el-select v-model="reportForm.operatorName" placeholder="请选择或输入操作人" filterable allow-create clearable :disabled="!dispatchInfo || remainQty === 0" style="width: 100%">
                   <el-option v-for="emp in employeeList" :key="emp.id" :label="emp.name" :value="emp.name" />
@@ -161,12 +168,33 @@ const employeeList = ref<any[]>([])
 const dispatchOptions = ref<DispatchOrderOption[]>([])
 const dispatchOptionLoading = ref(false)
 
+const defectItems = [
+  { label: '裂纹', prop: 'crack_qty' },
+  { label: '划伤', prop: 'scratch_qty' },
+  { label: '缺角', prop: 'missing_corner_qty' },
+  { label: '脏污', prop: 'dirty_qty' },
+  { label: '其他', prop: 'other_defect_qty' }
+] as const
+
+type DefectDetailKey = typeof defectItems[number]['prop']
+
+const createDefectDetails = (): Record<DefectDetailKey, number> => ({
+  crack_qty: 0,
+  scratch_qty: 0,
+  missing_corner_qty: 0,
+  dirty_qty: 0,
+  other_defect_qty: 0
+})
+
 const reportForm = reactive({
   reportQty: undefined as number | undefined,
   qualifiedQty: undefined as number | undefined,
   defectiveQty: 0,
+  shortageQty: 0,
+  stockInQty: undefined as number | undefined,
   qualifiedRate: '100.00',
   defectiveReasons: '',
+  defectDetails: createDefectDetails(),
   operatorName: '',
   remark: ''
 })
@@ -201,7 +229,20 @@ const rules = {
       validator: (_rule: any, value: any, callback: any) => {
         const reportQty = reportForm.reportQty ?? remainQty.value
         if (value !== undefined && Number(value) > reportQty) {
-          callback(new Error(`合格数量不能超过本次完工数量(${reportQty})`))
+          callback(new Error(`合格数量不能超过投入数量(${reportQty})`))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
+  ],
+  stockInQty: [
+    {
+      validator: (_rule: any, value: any, callback: any) => {
+        const qualifiedQty = reportForm.qualifiedQty ?? (reportForm.reportQty ?? remainQty.value)
+        if (value !== undefined && Number(value) > qualifiedQty) {
+          callback(new Error(`入库数量不能超过合格数量(${qualifiedQty})`))
         } else {
           callback()
         }
@@ -258,6 +299,10 @@ const handleSearch = async () => {
   }
 }
 
+function resetDefectDetails() {
+  Object.assign(reportForm.defectDetails, createDefectDetails())
+}
+
 function initReportForm(order: any) {
   const remaining = Number(order?.remaining_qty ?? 0)
   const fallbackRemaining = Math.max(Number(order?.plan_qty || 0) - Number(order?.reported_qty || 0), 0)
@@ -265,8 +310,11 @@ function initReportForm(order: any) {
   reportForm.reportQty = undefined
   reportForm.qualifiedQty = undefined
   reportForm.defectiveQty = 0
+  reportForm.shortageQty = 0
+  reportForm.stockInQty = undefined
   reportForm.qualifiedRate = defaultQty > 0 ? '100.00' : '0.00'
   reportForm.defectiveReasons = ''
+  resetDefectDetails()
   reportForm.operatorName = order?.operator_name || ''
   reportForm.remark = ''
 }
@@ -275,19 +323,26 @@ const handleReportQtyChange = () => {
   if (reportForm.reportQty !== undefined && reportForm.qualifiedQty !== undefined && reportForm.qualifiedQty > reportForm.reportQty) {
     reportForm.qualifiedQty = reportForm.reportQty
   }
+  reportForm.stockInQty = reportForm.qualifiedQty ?? (reportForm.reportQty ?? remainQty.value)
   calculateRate()
 }
 
 function handleQualifiedQtyChange() {
+  reportForm.stockInQty = reportForm.qualifiedQty ?? (reportForm.reportQty ?? remainQty.value)
   calculateRate()
 }
 
 const calculateRate = () => {
   const rQty = reportForm.reportQty ?? remainQty.value
   const qQty = reportForm.qualifiedQty ?? rQty
-  reportForm.defectiveQty = Math.max(0, rQty - qQty)
-  if (reportForm.defectiveQty <= 0) {
-    reportForm.defectiveReasons = ''
+  reportForm.defectiveQty = defectItems.reduce((sum, item) => sum + Number(reportForm.defectDetails[item.prop] || 0), 0)
+  reportForm.shortageQty = Math.max(0, rQty - qQty - reportForm.defectiveQty)
+  reportForm.defectiveReasons = defectItems
+    .filter(item => Number(reportForm.defectDetails[item.prop] || 0) > 0)
+    .map(item => `${item.label}:${reportForm.defectDetails[item.prop]}`)
+    .join('，')
+  if (reportForm.stockInQty === undefined || reportForm.stockInQty > qQty) {
+    reportForm.stockInQty = qQty
   }
   if (rQty === 0) {
     reportForm.qualifiedRate = '0.00'
@@ -306,8 +361,11 @@ const resetForm = () => {
   reportForm.reportQty = undefined
   reportForm.qualifiedQty = undefined
   reportForm.defectiveQty = 0
+  reportForm.shortageQty = 0
+  reportForm.stockInQty = undefined
   reportForm.qualifiedRate = '100.00'
   reportForm.defectiveReasons = ''
+  resetDefectDetails()
   reportForm.operatorName = ''
   reportForm.remark = ''
 }
@@ -321,7 +379,14 @@ const submitReport = async () => {
     try {
       const finalReportQty = reportForm.reportQty ?? remainQty.value
       const finalQualifiedQty = reportForm.qualifiedQty ?? finalReportQty
-      const finalDefectiveQty = Math.max(0, finalReportQty - finalQualifiedQty)
+      calculateRate()
+      const finalDefectiveQty = reportForm.defectiveQty
+      const finalShortageQty = Math.max(0, finalReportQty - finalQualifiedQty - finalDefectiveQty)
+      const finalStockInQty = reportForm.stockInQty ?? finalQualifiedQty
+      if (finalStockInQty > finalQualifiedQty) {
+        ElMessage.warning('入库数量不能超过合格数量')
+        return
+      }
       const qualifiedRate = finalReportQty === 0 ? 0 : Number(((finalQualifiedQty / finalReportQty) * 100).toFixed(2))
       await submitWorkReport({
         dispatch_id: dispatchInfo.value.dispatch_order.dispatch_id || dispatchInfo.value.dispatch_order.task_id,
@@ -329,7 +394,10 @@ const submitReport = async () => {
         report_qty: finalReportQty,
         qualified_qty: finalQualifiedQty,
         defective_qty: finalDefectiveQty,
+        shortage_qty: finalShortageQty,
+        stock_in_qty: finalStockInQty,
         defective_reasons: reportForm.defectiveReasons,
+        defect_details: reportForm.defectDetails,
         operator_name: reportForm.operatorName,
         qualified_rate: qualifiedRate,
         remark: reportForm.remark

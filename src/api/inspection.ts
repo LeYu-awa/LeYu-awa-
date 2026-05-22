@@ -39,6 +39,14 @@ export function inspectionList(params?: { dispatchNo?: string; orderNo?: string 
   })
 }
 
+export function inspectionDispatchList(params?: { keyword?: string; page?: number; page_size?: number }) {
+  return request({
+    url: '/api/inspection/dispatches',
+    method: 'get',
+    params
+  })
+}
+
 export function getDefectReasons() {
   return request({
     url: '/api/inspection/defect_reasons',

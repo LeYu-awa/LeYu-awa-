@@ -4,6 +4,8 @@ import (
 	"erp-new/backend/repository"
 	"erp-new/backend/service"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -29,6 +31,8 @@ func InitProcessService(repo *repository.ProcessRepository, routeRepo *repositor
 // @Success 200 {object} map[string]interface{}
 // @Router /process [get]
 func ListProcess(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 	query := repository.ProcessQuery{
 		Name:          c.Query("name"),
 		ProcessCode:   c.Query("process_code"),
@@ -36,13 +40,16 @@ func ListProcess(c *gin.Context) {
 		ProductType:   c.Query("product_type"),
 		Customer:      c.Query("customer"),
 		Specification: c.Query("specification"),
+		Page:          page,
+		PageSize:      pageSize,
+		WithRelated:   strings.EqualFold(c.Query("with_related"), "true"),
 	}
-	list, err := processService.ListProcess(query)
+	result, err := processService.ListProcess(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": result.List, "total": result.Total, "page": result.Page, "page_size": result.PageSize})
 }
 
 // @Summary 获取工艺详情

@@ -254,14 +254,16 @@ func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, stat
 }
 
 type MaterialCheckItem struct {
-	MaterialCode  string  `json:"material_code"`
-	MaterialName  string  `json:"material_name"`
-	Specification string  `json:"specification"`
-	Unit          string  `json:"unit"`
-	RequiredQty   float64 `json:"required_qty"`
-	CurrentStock  float64 `json:"current_stock"`
-	ShortageQty   float64 `json:"shortage_qty"`
-	IsEnough      bool    `json:"is_enough"`
+	MaterialCode     string  `json:"material_code"`
+	MaterialName     string  `json:"material_name"`
+	Specification    string  `json:"specification"`
+	Unit             string  `json:"unit"`
+	RequiredQty      float64 `json:"required_qty"`
+	CurrentStock     float64 `json:"current_stock"`
+	MinStock         float64 `json:"min_stock"`
+	AvailableForPlan float64 `json:"available_for_plan"`
+	ShortageQty      float64 `json:"shortage_qty"`
+	IsEnough         bool    `json:"is_enough"`
 }
 
 type MaterialCheckResult struct {
@@ -336,30 +338,70 @@ func (r *ProcessTaskRepository) CheckMaterialByTaskID(id int, operator string, a
 		return result, nil
 	}
 
-	missingParts := make([]string, 0)
+	type materialRequirementSummary struct {
+		MaterialID    uint
+		MaterialCode  string
+		MaterialName  string
+		Specification string
+		Unit          string
+		RequiredQty   float64
+	}
+
+	summaryMap := make(map[string]*materialRequirementSummary)
+	orderedCodes := make([]string, 0)
 	for _, requirement := range requirements {
+		key := strings.TrimSpace(requirement.MaterialCode)
+		if key == "" {
+			key = fmt.Sprintf("ID:%d", requirement.MaterialID)
+		}
+		if _, ok := summaryMap[key]; !ok {
+			orderedCodes = append(orderedCodes, key)
+			summaryMap[key] = &materialRequirementSummary{
+				MaterialID:    requirement.MaterialID,
+				MaterialCode:  requirement.MaterialCode,
+				MaterialName:  requirement.MaterialName,
+				Specification: requirement.Specification,
+				Unit:          requirement.Unit,
+			}
+		}
+		summaryMap[key].RequiredQty += requirement.RequiredQty
+	}
+
+	missingParts := make([]string, 0)
+	for _, key := range orderedCodes {
+		summary := summaryMap[key]
 		var material models.Material
-		if err := r.DB.Where("id = ?", requirement.MaterialID).First(&material).Error; err != nil {
+		if summary.MaterialCode != "" {
+			if err := r.DB.Where("material_code = ?", summary.MaterialCode).First(&material).Error; err != nil {
+				return nil, err
+			}
+		} else if err := r.DB.Where("id = ?", summary.MaterialID).First(&material).Error; err != nil {
 			return nil, err
 		}
-		shortageQty := requirement.RequiredQty - material.CurrentStock
+		availableForPlan := material.CurrentStock - material.MinStock
+		if availableForPlan < 0 {
+			availableForPlan = 0
+		}
+		shortageQty := summary.RequiredQty - availableForPlan
 		if shortageQty < 0 {
 			shortageQty = 0
 		}
 		isEnough := shortageQty <= 0
 		if !isEnough {
 			result.IsEnough = false
-			missingParts = append(missingParts, fmt.Sprintf("%s缺%.2f%s", requirement.MaterialName, shortageQty, requirement.Unit))
+			missingParts = append(missingParts, fmt.Sprintf("%s缺%.2f%s", summary.MaterialName, shortageQty, summary.Unit))
 		}
 		result.Items = append(result.Items, MaterialCheckItem{
-			MaterialCode:  requirement.MaterialCode,
-			MaterialName:  requirement.MaterialName,
-			Specification: requirement.Specification,
-			Unit:          requirement.Unit,
-			RequiredQty:   requirement.RequiredQty,
-			CurrentStock:  material.CurrentStock,
-			ShortageQty:   shortageQty,
-			IsEnough:      isEnough,
+			MaterialCode:     summary.MaterialCode,
+			MaterialName:     summary.MaterialName,
+			Specification:    summary.Specification,
+			Unit:             summary.Unit,
+			RequiredQty:      summary.RequiredQty,
+			CurrentStock:     material.CurrentStock,
+			MinStock:         material.MinStock,
+			AvailableForPlan: availableForPlan,
+			ShortageQty:      shortageQty,
+			IsEnough:         isEnough,
 		})
 	}
 

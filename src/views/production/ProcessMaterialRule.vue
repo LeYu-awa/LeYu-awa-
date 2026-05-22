@@ -3,10 +3,9 @@
     <el-card shadow="never">
       <div class="page-header">
         <div>
-          <div class="page-title">任务/工序用料维护</div>
-          <div class="page-subtitle">按工艺编码和工序维护标准单耗，排产任务会按计划数量自动生成物料需求。</div>
+          <div class="page-title">物料最低库存设置</div>
+          <div class="page-subtitle">按物料编码维护最低库存量，生产投料时以物料编码汇总判断是否缺料。</div>
         </div>
-        <el-button type="primary" :loading="saving" @click="saveRules">保存用料规则</el-button>
       </div>
 
       <el-alert
@@ -14,26 +13,12 @@
         show-icon
         :closable="false"
         class="mb-16"
-        title="维护说明：选择工艺编码和工序后，添加该工序需要的材料，并填写单耗。系统计算缺料时会使用：排产数量 × 单耗。"
+        title="维护说明：最低库存量以物料编码为准，不关联工艺编码。生产投料缺料判断会按物料编码汇总任务用料后，与库存安全线进行比较。"
       />
 
       <el-form :model="queryForm" class="filter-form" label-width="90px">
         <el-row :gutter="16">
-          <el-col :span="7">
-            <el-form-item label="工艺编码">
-              <el-select v-model="queryForm.processCode" filterable clearable placeholder="请选择工艺编码" style="width: 100%" @change="handleProcessChange">
-                <el-option v-for="item in processOptions" :key="item.processCode" :label="`${item.processCode} / ${item.productName || item.productType || '-'}`" :value="item.processCode" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="7">
-            <el-form-item label="工序">
-              <el-select v-model="queryForm.stepName" filterable clearable placeholder="请选择工序" style="width: 100%" @change="loadRules">
-                <el-option v-for="item in stepOptions" :key="item.step_name" :label="item.step_name" :value="item.step_name" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="7">
+          <el-col :span="9">
             <el-form-item label="物料搜索">
               <el-input v-model="materialKeyword" clearable placeholder="编码/名称/规格" @keyup.enter="loadMaterials" />
             </el-form-item>
@@ -62,25 +47,28 @@
         </el-col>
 
         <el-col :span="14">
-          <div class="panel-title">当前工序标准用料</div>
-          <el-table :data="ruleRows" border height="520" :header-cell-style="tableHeaderStyle" :cell-style="tableCellStyle">
-            <el-table-column prop="material_code" label="物料编码" min-width="150" show-overflow-tooltip />
-            <el-table-column prop="material_name" label="材料名称" width="120" show-overflow-tooltip />
-            <el-table-column prop="specification" label="规格" width="120" show-overflow-tooltip />
+          <div class="panel-title">物料最低库存量</div>
+          <el-table :data="stockRows" border height="520" :header-cell-style="tableHeaderStyle" :cell-style="tableCellStyle">
+            <el-table-column prop="materialCode" label="物料编码" min-width="150" show-overflow-tooltip />
+            <el-table-column prop="materialName" label="材料名称" width="120" show-overflow-tooltip />
+            <el-table-column prop="spec" label="规格" width="120" show-overflow-tooltip />
             <el-table-column prop="unit" label="单位" width="70" />
-            <el-table-column label="单耗" width="150">
+            <el-table-column prop="currentStock" label="当前库存" width="100" />
+            <el-table-column label="最低库存量" width="160">
               <template #default="{ row }">
-                <el-input-number v-model="row.unit_usage" :min="0" :precision="6" :step="0.01" style="width: 120px" />
+                <el-input-number v-model="row.tempMinStock" :min="0" :precision="4" :step="1" style="width: 130px" />
               </template>
             </el-table-column>
-            <el-table-column label="备注" min-width="150">
+            <el-table-column label="预警状态" width="110">
               <template #default="{ row }">
-                <el-input v-model="row.remark" placeholder="选填" />
+                <el-tag v-if="row.warningStatus === 'out_of_stock'" type="danger">{{ row.alarm }}</el-tag>
+                <el-tag v-else-if="row.warningStatus === 'low_stock'" type="warning">{{ row.alarm }}</el-tag>
+                <el-tag v-else type="success">{{ row.alarm }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="80" fixed="right">
-              <template #default="{ $index }">
-                <el-button type="danger" link @click="removeRule($index)">删除</el-button>
+            <el-table-column label="操作" width="90" fixed="right">
+              <template #default="{ row }">
+                <el-button type="primary" link :loading="row.saving" @click="saveStockConfig(row)">保存</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -91,94 +79,47 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import type { CSSProperties } from 'vue'
 import { ElMessage } from 'element-plus'
-import { processList } from '@/api/process'
-import { processStepsList } from '@/api/processRoute'
-import { materialStockList } from '@/api/material'
-import { processMaterialRuleList, processMaterialRuleSave } from '@/api/processMaterialRule'
+import { materialStockList, materialStockUpdate } from '@/api/material'
 
-type RuleRow = {
-  process_name?: string
-  material_id: number
-  material_code: string
-  material_name: string
-  specification?: string
+type StockRow = {
+  id: number
+  materialCode: string
+  materialName: string
+  spec?: string
   unit?: string
-  unit_usage: number
-  remark?: string
+  currentStock: number
+  minStock: number
+  tempMinStock: number
+  warningStatus: string
+  alarm: string
+  saving?: boolean
 }
 
-const loading = ref(false)
-const saving = ref(false)
 const materialLoading = ref(false)
-const processOptions = ref<any[]>([])
-const stepOptions = ref<any[]>([])
 const materialOptions = ref<any[]>([])
-const ruleRows = ref<RuleRow[]>([])
+const stockRows = ref<StockRow[]>([])
 const materialKeyword = ref('')
-const queryForm = reactive({ processCode: '', stepName: '' })
+const queryForm = reactive({})
 
-const currentProcess = computed(() => processOptions.value.find(item => item.processCode === queryForm.processCode))
 const tableHeaderStyle: CSSProperties = { background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }
 const tableCellStyle: CSSProperties = { textAlign: 'center' }
 
-function normalizeProcess(item: any) {
+function normalizeStockRow(item: any): StockRow {
+  const minStock = Number(item.minStock || 0)
   return {
-    processCode: item.process_code || '',
-    productName: item.product_name || '',
-    productType: item.product_type || ''
-  }
-}
-
-async function loadProcesses() {
-  loading.value = true
-  try {
-    const res = await processList({})
-    if (res.code === 200) {
-      processOptions.value = (res.data || []).map(normalizeProcess)
-    }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取工艺列表失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-async function handleProcessChange() {
-  queryForm.stepName = ''
-  ruleRows.value = []
-  stepOptions.value = []
-  if (!queryForm.processCode) return
-  try {
-    const res = await processStepsList(queryForm.processCode)
-    if (res.code === 200) {
-      stepOptions.value = res.data || []
-    }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取工序失败')
-  }
-}
-
-async function loadRules() {
-  if (!queryForm.processCode || !queryForm.stepName) return
-  try {
-    const res = await processMaterialRuleList({ process_code: queryForm.processCode, step_name: queryForm.stepName })
-    if (res.code === 200) {
-      ruleRows.value = (res.data || []).map((item: any) => ({
-        process_name: item.process_name || '',
-        material_id: item.material_id,
-        material_code: item.material_code,
-        material_name: item.material_name,
-        specification: item.specification,
-        unit: item.unit,
-        unit_usage: Number(item.unit_usage || 0),
-        remark: item.remark || ''
-      }))
-    }
-  } catch (error: any) {
-    ElMessage.error(error.message || '获取用料规则失败')
+    id: item.id,
+    materialCode: item.materialCode,
+    materialName: item.materialName,
+    spec: item.spec,
+    unit: item.unit,
+    currentStock: Number(item.currentStock || 0),
+    minStock,
+    tempMinStock: minStock,
+    warningStatus: item.warningStatus || 'normal',
+    alarm: item.alarm || '正常'
   }
 }
 
@@ -189,7 +130,9 @@ async function loadMaterials() {
     const params = keyword ? { materialCode: keyword } : {}
     const res = await materialStockList(params)
     if (res.code === 200) {
-      materialOptions.value = res.data || []
+      const rows = (res.data || []).map(normalizeStockRow)
+      materialOptions.value = rows
+      stockRows.value = rows.map((item: StockRow) => ({ ...item }))
     }
   } catch (error: any) {
     ElMessage.error(error.message || '获取物料失败')
@@ -199,61 +142,37 @@ async function loadMaterials() {
 }
 
 function addMaterial(row: any) {
-  if (!queryForm.processCode || !queryForm.stepName) {
-    ElMessage.warning('请先选择工艺编码和工序')
+  if (stockRows.value.some(item => item.id === row.id)) {
+    ElMessage.warning('该物料已在最低库存设置中')
     return
   }
-  if (ruleRows.value.some(item => item.material_id === row.id)) {
-    ElMessage.warning('该材料已在当前工序用料中')
-    return
-  }
-  ruleRows.value.push({
-    process_name: currentProcess.value?.productName || currentProcess.value?.productType || '',
-    material_id: row.id,
-    material_code: row.materialCode,
-    material_name: row.materialName,
-    specification: row.spec,
-    unit: row.unit,
-    unit_usage: 1,
-    remark: ''
-  })
+  stockRows.value.push({ ...normalizeStockRow(row) })
 }
 
-function removeRule(index: number) {
-  ruleRows.value.splice(index, 1)
-}
-
-async function saveRules() {
-  if (!queryForm.processCode || !queryForm.stepName) {
-    ElMessage.warning('请先选择工艺编码和工序')
-    return
-  }
-  if (ruleRows.value.some(item => !item.material_id || item.unit_usage <= 0)) {
-    ElMessage.warning('用料规则中的材料和单耗必须有效')
-    return
-  }
-  saving.value = true
+async function saveStockConfig(row: StockRow) {
+  row.saving = true
   try {
-    const res = await processMaterialRuleSave({
-      process_code: queryForm.processCode,
-      step_name: queryForm.stepName,
-      rules: ruleRows.value
-    })
+    const minStock = Number(row.tempMinStock || 0)
+    const res = await materialStockUpdate(row.id, { minStock })
     if (res.code === 200) {
-      ElMessage.success('工序用料已保存')
-      await loadRules()
+      const updated = normalizeStockRow(res.data || { ...row, minStock })
+      Object.assign(row, updated)
+      const materialIndex = materialOptions.value.findIndex(item => item.id === row.id)
+      if (materialIndex >= 0) {
+        materialOptions.value[materialIndex] = { ...updated }
+      }
+      ElMessage.success('最低库存设置成功')
     } else {
-      ElMessage.error(res.message || '保存失败')
+      ElMessage.error(res.message || '设置失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '保存失败')
+    ElMessage.error(error.message || '设置失败')
   } finally {
-    saving.value = false
+    row.saving = false
   }
 }
 
 onMounted(() => {
-  loadProcesses()
   loadMaterials()
 })
 </script>

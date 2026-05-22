@@ -21,11 +21,18 @@ type ProcessQuery struct {
 	ProductType   string
 	Customer      string
 	Specification string
+	Page          int
+	PageSize      int
+	WithRelated   bool
 }
 
-func (r *ProcessRepository) FindAll(query ProcessQuery) ([]models.Process, error) {
-	var processes []models.Process
-	tx := r.DB.Preload("Parameters").Order("process_id desc")
+type ProcessPageResult struct {
+	List  []models.Process
+	Total int64
+}
+
+func (r *ProcessRepository) buildQuery(query ProcessQuery) *gorm.DB {
+	tx := r.DB.Model(&models.Process{})
 	if query.Name != "" {
 		tx = tx.Where("process_name LIKE ?", "%"+query.Name+"%")
 	}
@@ -44,8 +51,38 @@ func (r *ProcessRepository) FindAll(query ProcessQuery) ([]models.Process, error
 	if query.Specification != "" {
 		tx = tx.Where("EXISTS (SELECT 1 FROM process_parameters pp WHERE pp.process_id = processes.process_id AND pp.param_name = ? AND pp.param_value LIKE ?)", "specification", "%"+query.Specification+"%")
 	}
+	return tx
+}
+
+func (r *ProcessRepository) FindAll(query ProcessQuery) ([]models.Process, error) {
+	var processes []models.Process
+	tx := r.buildQuery(query).Preload("Parameters").Order("process_id desc")
 	err := tx.Find(&processes).Error
 	return processes, err
+}
+
+func (r *ProcessRepository) FindPage(query ProcessQuery) (ProcessPageResult, error) {
+	var result ProcessPageResult
+	page := query.Page
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := query.PageSize
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	tx := r.buildQuery(query)
+	if err := tx.Count(&result.Total).Error; err != nil {
+		return result, err
+	}
+	listTx := r.buildQuery(query).Preload("Parameters").Order("process_id desc").Offset((page - 1) * pageSize).Limit(pageSize)
+	if err := listTx.Find(&result.List).Error; err != nil {
+		return result, err
+	}
+	return result, nil
 }
 
 func (r *ProcessRepository) FindByID(id uint) (*models.Process, error) {

@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"encoding/json"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"erp-new/backend/service"
@@ -100,13 +101,28 @@ func GetWorkReportByDispatch(c *gin.Context) {
 }
 
 func SubmitWorkReport(c *gin.Context) {
-	var req models.WorkReport
+	var req struct {
+		models.WorkReport
+		DefectDetails map[string]int `json:"defect_details"`
+	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 
-	if err := dispatchOrderService.SubmitWorkReport(req); err != nil {
+	report := req.WorkReport
+	if len(req.DefectDetails) > 0 {
+		report.CrackQty = req.DefectDetails["crack_qty"]
+		report.ScratchQty = req.DefectDetails["scratch_qty"]
+		report.MissingCornerQty = req.DefectDetails["missing_corner_qty"]
+		report.DirtyQty = req.DefectDetails["dirty_qty"]
+		report.OtherDefectQty = req.DefectDetails["other_defect_qty"]
+		if detailBytes, err := json.Marshal(req.DefectDetails); err == nil {
+			report.DefectDetails = string(detailBytes)
+		}
+	}
+
+	if err := dispatchOrderService.SubmitWorkReport(report); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ProductionOrderService struct {
@@ -1180,7 +1182,7 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 	}
 
 	var total int64
-	if err := global.DB.Table("(?) as u", orderQuery.Select("DISTINCT process_tasks.production_order_no")).Count(&total).Error; err != nil {
+	if err := orderQuery.Session(&gorm.Session{}).Distinct("process_tasks.production_order_no").Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
