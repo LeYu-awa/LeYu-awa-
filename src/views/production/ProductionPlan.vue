@@ -714,7 +714,11 @@ import {
   scheduleMachineSave,
   scheduleSave
 } from '@/api/processTask'
+<<<<<<< HEAD
+import { productionOrderList, productionOrderUncompleted, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
+=======
 import { productionOrderDetail, productionOrderList, productionOrderUncompleted, productionOrderUpdate, productionPlanDateUpdate } from '@/api/production'
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -757,7 +761,11 @@ interface ProcessTaskRecord {
   sequence: number
   step_name: string
   step_group: string
+<<<<<<< HEAD
+  plan_quantity: number
+=======
   plan_quantity?: number
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
   target_quantity?: number
   task_date?: string
   shift?: string
@@ -1459,9 +1467,12 @@ function normalizeTaskRecord(task: any): ProcessTaskRecord {
   const rawShift = String(task?.shift || '').trim()
   const rawDispatchShift = String(task?.dispatch_shift || '').trim()
   const scheduleShift = taskStatus === 'done' ? rawDispatchShift || rawShift : rawShift
+  const normalizedPlanQuantity = Number(task?.plan_quantity ?? task?.target_quantity ?? 0) || 0
 
   return {
     ...task,
+    plan_quantity: normalizedPlanQuantity,
+    target_quantity: Number(task?.target_quantity ?? normalizedPlanQuantity) || 0,
     taskDateISO: formatDateISO(task?.task_date),
     displayShift: scheduleShift,
     displayMachine: task?.machine_name || ''
@@ -2018,8 +2029,25 @@ async function handleConfirmSchedule() {
     } catch (error: any) {
       ElMessage.error(error.message || '确认排产报错')
     }
+<<<<<<< HEAD
+
+    const res = await productionOrderUpdate(orderId, {
+      order_status: 'in_production',
+      yield_rate: orderForm.yieldRate
+    })
+
+    if (res.code === 200) {
+      ElMessage.success('排产成功，订单已转入生产中')
+      router.push({ name: 'TodayTask', query: { orderNo: orderForm.productionOrderNo } })
+    } else {
+      ElMessage.error(res.message || '更新订单状态失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '确认排产报错')
+=======
   } finally {
     isSubmitting.value = false
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
   }
 }
 

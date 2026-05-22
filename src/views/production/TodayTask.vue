@@ -309,7 +309,11 @@ import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
+<<<<<<< HEAD
+import { processTaskDispatch, processTaskList, processTaskStatusUpdate } from '@/api/processTask'
+=======
 import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch, processTaskMaterialCheck } from '@/api/processTask'
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 import { getEmployeeList } from '@/api/employee'
 import {
   buildEquipmentLookup,
@@ -329,6 +333,7 @@ type TodayRow = {
   productSpec: string
   processName: string
   processGroup: string
+  taskDate: string
   planQuantity: number
   completedQuantity: number
   remainingQuantity: number
@@ -445,7 +450,8 @@ async function handleToPendingMaterial(row: TodayRow) {
       ElMessage.error(res.message || '标记待料失败')
       return
     }
-    ElMessage.warning(`订单 ${row.productionOrderNo} 已标记为“待料”`)
+    activeTab.value = 'material_missing'
+    ElMessage.warning(`订单 ${row.productionOrderNo} 已转入“待料”`)
     await loadData()
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') {
@@ -462,7 +468,8 @@ async function handleMaterialArrived(row: TodayRow) {
       ElMessage.error(res.message || '更新待派工失败')
       return
     }
-    ElMessage.success(`订单 ${row.productionOrderNo} 物料已齐，已转为“待派工”`)
+    activeTab.value = 'pending'
+    ElMessage.success(`订单 ${row.productionOrderNo} 物料已齐，已转回“待派工”`)
     await loadData()
   } catch (error: any) {
     ElMessage.error(error.message || '更新待派工失败')
@@ -692,11 +699,44 @@ async function loadData() {
   const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
   const queryOrderNo = String(route.query.orderNo || '')
 
-  try {
-    const res = await tasksAwaitingDispatch({
-      date: selectedDateText
-      // 移除 status: activeTab.value，以获取当天所有状态的数据进行全局统计
+  const res = await processTaskList({
+    date: selectedDateText
+  })
+  if (res.code === 200) {
+    rows = (res.data || []).map((task: any) => {
+      const meta = orderMetaMap.get(task.production_order_no)
+      const targetQty = task.target_quantity || 0
+      const goodQty = task.good_quantity || 0
+      return {
+        taskId: task.task_id,
+        productionOrderNo: task.production_order_no,
+        productName: meta?.productName || '',
+        productSpec: meta?.productSpec || '',
+        processName: task.step_name,
+        processGroup: task.step_group || task.step_name || '未分组',
+        taskDate: String(task.task_date || '').slice(0, 10),
+        targetQuantity: targetQty,
+        goodQuantity: goodQty,
+        planQuantity: targetQty,
+        completedQuantity: goodQty,
+        remainingQuantity: Math.max(targetQty - goodQty, 0),
+        paramSummary: summarizeParams(task.process_params),
+        plannedShift: task.shift || '',
+        machineName: task.machine_name || '',
+        dispatchStatus: task.dispatch_status || 'pending',
+        inboundStatus: task.inbound_status || 'none',
+        reportedQty: task.reported_quantity || task.reported_qty || 0,
+        inboundQty: task.inbound_qty || 0,
+        hasDispatch: ['in_progress', 'partial', 'done'].includes(String(task.dispatch_status || '')) || Number(task.reported_quantity || task.reported_qty || 0) > 0
+      }
     })
+<<<<<<< HEAD
+  }
+
+  const allRows = rows
+  const currentDateRows = allRows.filter(row => row.taskDate === selectedDateText)
+  rows = currentDateRows.filter(row => matchesActiveTab(row, activeTab.value))
+=======
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
         const meta = orderMetaMap.get(task.production_order_no)
@@ -775,11 +815,17 @@ async function loadData() {
   const allRows = rows
   applyRouteTarget(allRows)
   rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
   
   if (queryOrderNo) {
     rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
   }
 
+<<<<<<< HEAD
+  pendingCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'pending')).length
+  materialMissingCount.value = currentDateRows.filter(r => r.dispatchStatus === 'material_missing').length
+  inProgressCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'in_progress')).length
+=======
   // 聚合：按 生产单号+工序 去重，合并计划数量和机台显示
   const rowMap = new Map<string, TodayRow>()
   rows.forEach(row => {
@@ -824,6 +870,16 @@ async function loadData() {
     }
   })
 
+<<<<<<< HEAD
+  pendingCount.value = allRows.filter(r => matchesActiveTab(r, 'pending')).length
+  materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
+  inProgressCount.value = allRows.filter(r => r.dispatchStatus === 'in_progress').length
+>>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
+
+  stats.total = currentDateRows.length
+  stats.completed = currentDateRows.filter(r => matchesActiveTab(r, 'done')).length
+  stats.remaining = stats.total - stats.completed
+=======
   const enrichedAllRows = allRows.map(row => {
     const stage = getTaskStage(row)
     return {
@@ -839,6 +895,7 @@ async function loadData() {
   stats.total = enrichedAllRows.reduce((sum, row) => sum + row.planQuantity, 0)
   stats.completed = enrichedAllRows.reduce((sum, row) => sum + row.inboundQty, 0)
   stats.remaining = Math.max(stats.total - stats.completed, 0)
+>>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 
   const byOrder: Record<string, TodayRow[]> = {}
   rows.forEach(row => {

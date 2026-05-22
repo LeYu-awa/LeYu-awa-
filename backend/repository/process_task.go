@@ -137,10 +137,8 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 		endOfDay := startOfDay.Add(24 * time.Hour)
 
 		if query.Status == "pending" || query.Status == "material_missing" || query.Status == "" {
-			// Include all past delayed tasks up to the end of the selected day
 			tx = tx.Where("task_date < ?", endOfDay)
 		} else {
-			// For other specific statuses (like done, in_progress), only show the exact day
 			tx = tx.Where("task_date >= ? AND task_date < ?", startOfDay, endOfDay)
 		}
 	} else {
@@ -205,13 +203,11 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 
 func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, when time.Time, execOperator string) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
-		// 1. 获取大派工单
 		var task models.ProcessTask
 		if err := tx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
 			return err
 		}
 
-		// 2. 创建小派工单 (DispatchRecord)
 		record := models.DispatchRecord{
 			TaskID:           taskID,
 			DispatchNo:       dispatchNo,
@@ -220,13 +216,12 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 			OperatorName:     operator,
 			Shift:            shift,
 			DispatchTime:     &when,
-			Status:           "pending", // 小派工单状态：待报工
+			Status:           "pending",
 		}
 		if err := tx.Create(&record).Error; err != nil {
 			return err
 		}
 
-		// 3. 更新大派工单状态为进行中
 		if err := tx.Model(&models.ProcessTask{}).
 			Where("task_id = ?", taskID).
 			Updates(map[string]interface{}{
@@ -235,7 +230,6 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 			return err
 		}
 
-		// 4. 记录日志
 		log := models.TaskLog{
 			TaskID:    taskID,
 			Timestamp: time.Now(),
@@ -254,8 +248,9 @@ func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.Dis
 }
 
 func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, status string) error {
-	// Not used much anymore, dispatch status is managed via report.
-	return nil
+	return r.DB.Model(&models.ProcessTask{}).
+		Where("task_id IN (?)", r.DB.Model(&models.DispatchRecord{}).Select("task_id").Where("dispatch_no = ?", dispatchNo)).
+		Update("dispatch_status", status).Error
 }
 
 type MaterialCheckItem struct {
@@ -529,37 +524,32 @@ func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time
 
 	clone := src
 	clone.TaskID = 0
+	clone.DispatchStatus = "pending"
+	clone.GoodQuantity = 0
+	clone.DefectQuantity = 0
+	clone.ReportedQuantity = 0
+	clone.ReportStatus = "none"
+	clone.InboundStatus = "none"
+	clone.InboundQty = 0
+	clone.PrintStatus = "unprinted"
+	clone.PrintedAt = nil
 
 	if planQty > 0 {
 		clone.TargetQuantity = planQty
 	}
-
-	if dispatchStatus == "unplanned" {
+	if !planDate.IsZero() {
+		clone.TaskDate = planDate
+	}
+	if shift != "" {
+		clone.Shift = shift
+	}
+	if machine != "" {
+		clone.MachineName = machine
+	}
+	if dispatchStatus == "material_missing" {
+		clone.DispatchStatus = "material_missing"
+	} else if dispatchStatus == "unplanned" {
 		clone.DispatchStatus = "unplanned"
-		if !planDate.IsZero() {
-			clone.TaskDate = planDate
-		}
-		if shift != "" {
-			clone.Shift = shift
-		}
-		if machine != "" {
-			clone.MachineName = machine
-		}
-	} else {
-		if dispatchStatus == "material_missing" {
-			clone.DispatchStatus = "material_missing"
-		} else {
-			clone.DispatchStatus = "pending"
-		}
-		if !planDate.IsZero() {
-			clone.TaskDate = planDate
-		}
-		if shift != "" {
-			clone.Shift = shift
-		}
-		if machine != "" {
-			clone.MachineName = machine
-		}
 	}
 
 	return r.DB.Transaction(func(tx *gorm.DB) error {
