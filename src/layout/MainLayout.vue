@@ -217,6 +217,21 @@ const menuColorClassMap: Record<string, string> = {
 
 const getIconClass = (title: unknown) => menuColorClassMap[String(title || '')] || ''
 
+const menuOrderMap: Record<string, number> = {
+  '系统首页': 1,
+  '订单管理': 2,
+  '生产管理': 3,
+  '质量检验': 4,
+  '产品出入库管理': 5,
+  '材料管理': 6,
+  '库存管理': 7,
+  '采购管理': 8,
+  '销售财务': 9,
+  '综合查询': 10,
+  '基础信息': 11,
+  '系统管理': 12
+}
+
 const router = useRouter()
 const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
@@ -296,7 +311,8 @@ const filteredMenus = computed(() => {
         title: r.meta.title,
         icon: r.meta.icon,
         isSingle: true,
-        iconClass: getIconClass(r.meta.title)
+        iconClass: getIconClass(r.meta.title),
+        sortIndex: menus.length
       })
       return
     }
@@ -307,7 +323,8 @@ const filteredMenus = computed(() => {
         title: parentTitle, 
         icon: r.meta.parentIcon || 'Menu', 
         iconClass: getIconClass(parentTitle),
-        children: [] 
+        children: [],
+        sortIndex: menus.length
       }
       menus.push(parent)
     }
@@ -320,7 +337,14 @@ const filteredMenus = computed(() => {
     })
   })
 
-  return menus
+  return menus.slice().sort((a, b) => {
+    const orderA = menuOrderMap[String(a.title)] ?? Number.MAX_SAFE_INTEGER
+    const orderB = menuOrderMap[String(b.title)] ?? Number.MAX_SAFE_INTEGER
+    if (orderA !== orderB) {
+      return orderA - orderB
+    }
+    return (a.sortIndex ?? 0) - (b.sortIndex ?? 0)
+  })
 })
 
 const handleMouseDown = () => {

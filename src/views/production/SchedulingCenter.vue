@@ -178,6 +178,7 @@ const fetchPending = async () => {
   try {
     const res = await productionOrderList({ 
       status: 'pending',
+      exclude_scheduled: true,
       page: pendingPage.value,
       page_size: pendingPageSize.value
     })

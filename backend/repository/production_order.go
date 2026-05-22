@@ -13,15 +13,16 @@ type ProductionOrderRepository struct {
 }
 
 type ProductionOrderListOptions struct {
-	Page         int
-	PageSize     int
-	OrderNo      string
-	ProductionNo string
-	CustomerName string
-	ProductName  string
-	Status       string
-	StartDate    *time.Time
-	EndDate      *time.Time
+	Page             int
+	PageSize         int
+	OrderNo          string
+	ProductionNo     string
+	CustomerName     string
+	ProductName      string
+	Status           string
+	ExcludeScheduled bool
+	StartDate        *time.Time
+	EndDate          *time.Time
 }
 
 func NewProductionOrderRepository(db *gorm.DB) *ProductionOrderRepository {
@@ -171,6 +172,15 @@ func (r *ProductionOrderRepository) applyListFilters(query *gorm.DB, options Pro
 	}
 	if keyword := strings.TrimSpace(options.Status); keyword != "" {
 		query = query.Where("order_status = ?", keyword)
+	}
+	if options.ExcludeScheduled {
+		query = query.Where(`
+NOT EXISTS (
+	SELECT 1
+	FROM process_schedule_machines
+	WHERE process_schedule_machines.production_order_no = production_orders.production_no
+	  AND process_schedule_machines.deleted_at IS NULL
+)`)
 	}
 	if options.StartDate != nil {
 		query = query.Where("entry_time >= ?", *options.StartDate)

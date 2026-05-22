@@ -6,7 +6,11 @@
       <div class="search-area">
         <el-form :inline="true" :model="searchForm">
           <el-form-item label="材料名称">
-            <el-input v-model="searchForm.materialName" placeholder="请输入材料名称" clearable />
+            <el-input
+              v-model="searchForm.materialName"
+              placeholder="请输入材料名称、编码关键词"
+              clearable
+            />
           </el-form-item>
           <el-form-item label="材料类型">
             <el-select v-model="searchForm.materialType" placeholder="请选择" clearable style="width: 140px">
@@ -63,14 +67,19 @@
       </el-table>
     </el-card>
 
-    <!-- 领料出库弹窗 -->
     <el-dialog v-model="outboundDialogVisible" title="生产领料出库" width="550px" destroy-on-close>
-      <el-form :model="outboundForm" :rules="outboundRules" ref="outboundFormRef" label-width="100px">
+      <el-form ref="outboundFormRef" :model="outboundForm" :rules="outboundRules" label-width="100px">
         <el-form-item label="生产单号" prop="productionOrderNo">
           <el-input v-model="outboundForm.productionOrderNo" placeholder="请输入关联的生产订单号（必填）" />
         </el-form-item>
         <el-form-item label="领用材料" prop="materialId">
-          <el-select v-model="outboundForm.materialId" filterable placeholder="请搜索并选择库存材料" style="width: 100%" @change="handleMaterialChange">
+          <el-select
+            v-model="outboundForm.materialId"
+            filterable
+            placeholder="请搜索并选择库存材料"
+            style="width: 100%"
+            @change="handleMaterialChange"
+          >
             <el-option
               v-for="item in stockOptions"
               :key="item.id"
@@ -88,7 +97,13 @@
           </el-input>
         </el-form-item>
         <el-form-item label="领料数量" prop="outboundQty">
-          <el-input-number v-model="outboundForm.outboundQty" :min="0.01" :max="selectedMaterialStock > 0 ? selectedMaterialStock : 999999" :precision="2" style="width: 100%" />
+          <el-input-number
+            v-model="outboundForm.outboundQty"
+            :min="0.01"
+            :max="selectedMaterialStock > 0 ? selectedMaterialStock : 999999"
+            :precision="2"
+            style="width: 100%"
+          />
         </el-form-item>
         <el-form-item label="领用人" prop="receiverName">
           <el-input v-model="outboundForm.receiverName" placeholder="请输入领用人姓名" />
@@ -106,12 +121,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, computed } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 
-import { materialOutList, materialStockList, materialUse } from '@/api/material'
+import { materialInList, materialOutList, materialStockList, materialUse } from '@/api/material'
 
 const searchForm = reactive({
   materialName: '',
@@ -122,7 +137,6 @@ const searchForm = reactive({
 const tableData = ref<any[]>([])
 const loading = ref(false)
 
-// 领料出库相关
 const outboundDialogVisible = ref(false)
 const submitting = ref(false)
 const outboundFormRef = ref<FormInstance>()
@@ -152,6 +166,33 @@ const selectedMaterialUnit = computed(() => {
   return target ? target.unit : ''
 })
 
+const hasSearchFilters = () =>
+  Boolean(searchForm.materialName.trim() || searchForm.materialType.trim() || searchForm.spec.trim())
+
+const mapInboundFallbackRows = (rows: any[]) =>
+  rows.map((row: any) => ({
+    sourceInboundDate: row.inboundDate || row.date || '',
+    sourceInboundNo: row.inboundNo || '',
+    outboundNo: '未领用',
+    materialCode: row.materialCode || '',
+    materialCategoryLabel: row.materialCategoryLabel || row.materialType || '',
+    productType: row.productType || '',
+    materialName: row.materialName || '',
+    spec: row.spec || '',
+    unit: row.unit || '',
+    beforeStockQty: row.currentStock ?? row.stockQty ?? 0,
+    stockQty: row.currentStock ?? row.stockQty ?? 0,
+    outboundQty: '',
+    receiverName: '',
+    receiverDepartment: '',
+    outboundBy: '',
+    outboundDate: '',
+    returnQty: '',
+    returnBy: '',
+    returnDate: '',
+    remark: row.remark || ''
+  }))
+
 const handleMaterialChange = () => {
   outboundForm.outboundQty = 0
 }
@@ -162,46 +203,47 @@ const handleAddOutbound = async () => {
   outboundForm.outboundQty = 0
   outboundForm.receiverName = ''
   outboundForm.receiverDepartment = ''
-  
+
   try {
     const res = await materialStockList({})
     if (res.code === 200) {
       stockOptions.value = (res.data || []).filter((item: any) => item.currentStock > 0)
     }
-  } catch (e) {
-    console.error('获取库存失败', e)
+  } catch (error) {
+    console.error('获取库存失败', error)
   }
-  
+
   outboundDialogVisible.value = true
 }
 
 const submitOutbound = async () => {
   if (!outboundFormRef.value) return
-  await outboundFormRef.value.validate(async (valid) => {
-    if (valid) {
-      submitting.value = true
-      try {
-        const payload = {
-          materialId: outboundForm.materialId!,
-          outboundQty: outboundForm.outboundQty,
-          receiverName: outboundForm.receiverName,
-          receiverDepartment: outboundForm.receiverDepartment,
-          remark: `生产单号: ${outboundForm.productionOrderNo}`,
-          outboundType: 'production'
-        }
-        const res = await materialUse(payload)
-        if (res.code === 200) {
-          ElMessage.success('领料出库成功')
-          outboundDialogVisible.value = false
-          fetchList()
-        } else {
-          ElMessage.error(res.message || '领料出库失败')
-        }
-      } catch (e: any) {
-        ElMessage.error(e.message || '系统错误')
-      } finally {
-        submitting.value = false
+
+  await outboundFormRef.value.validate(async valid => {
+    if (!valid) return
+
+    submitting.value = true
+    try {
+      const payload = {
+        materialId: outboundForm.materialId!,
+        outboundQty: outboundForm.outboundQty,
+        receiverName: outboundForm.receiverName,
+        receiverDepartment: outboundForm.receiverDepartment,
+        remark: `生产单号: ${outboundForm.productionOrderNo}`,
+        outboundType: 'production'
       }
+      const res = await materialUse(payload)
+      if (res.code === 200) {
+        ElMessage.success('领料出库成功')
+        outboundDialogVisible.value = false
+        fetchList()
+      } else {
+        ElMessage.error(res.message || '领料出库失败')
+      }
+    } catch (error: any) {
+      ElMessage.error(error.message || '系统错误')
+    } finally {
+      submitting.value = false
     }
   })
 }
@@ -209,16 +251,33 @@ const submitOutbound = async () => {
 const fetchList = async () => {
   loading.value = true
   try {
-    const res = await materialOutList({
+    const params = {
       materialName: searchForm.materialName,
       materialType: searchForm.materialType,
       spec: searchForm.spec
-    })
-    if (res.code === 200) {
-      tableData.value = res.data || []
-    } else {
-      ElMessage.error(res.message || '获取领用列表失败')
     }
+
+    const res = await materialOutList(params)
+    if (res.code !== 200) {
+      ElMessage.error(res.message || '获取领用列表失败')
+      tableData.value = []
+      return
+    }
+
+    const outboundRows = res.data || []
+    if (outboundRows.length > 0 || !hasSearchFilters()) {
+      tableData.value = outboundRows
+      return
+    }
+
+    const inboundRes = await materialInList(params)
+    if (inboundRes.code !== 200) {
+      ElMessage.error(inboundRes.message || '获取来源入库列表失败')
+      tableData.value = []
+      return
+    }
+
+    tableData.value = mapInboundFallbackRows(inboundRes.data || [])
   } catch (error: any) {
     ElMessage.error(error.message || '获取领用列表报错')
   } finally {
@@ -242,5 +301,12 @@ onMounted(() => {
 
 .search-area {
   margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1f2d3d;
+  margin-bottom: 18px;
 }
 </style>

@@ -467,8 +467,35 @@
         <div v-if="taskLogs.length === 0" class="empty-log">暂无执行记录</div>
       </el-dialog>
 
-      <el-dialog v-model="machineDialogVisible" title="配置工序机台" width="560px" destroy-on-close>
-        <el-form label-width="90px">
+      <el-dialog
+        v-model="machineDialogVisible"
+        width="560px"
+        destroy-on-close
+        class="machine-config-dialog"
+        :show-close="false"
+      >
+        <template #header>
+          <div class="machine-dialog-header">
+            <div class="machine-dialog-close-row">
+              <button
+                type="button"
+                class="machine-dialog-close"
+                aria-label="关闭"
+                @click="machineDialogVisible = false"
+              >
+                <el-icon><Close /></el-icon>
+              </button>
+            </div>
+            <div class="machine-dialog-toolbar">
+              <div class="machine-dialog-title">配置工序机台</div>
+              <div class="machine-dialog-actions">
+                <el-button @click="machineDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="confirmMachineConfig">确认</el-button>
+              </div>
+            </div>
+          </div>
+        </template>
+        <el-form label-width="90px" class="machine-dialog-form">
           <el-form-item label="工序">
             <div>{{ machineDialog.stepName }} / {{ machineDialog.stepGroup || '未分组' }}</div>
           </el-form-item>
@@ -510,10 +537,6 @@
             />
           </el-form-item>
         </el-form>
-        <template #footer>
-          <el-button @click="machineDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="confirmMachineConfig">确认</el-button>
-        </template>
       </el-dialog>
     </el-card>
   </div>
@@ -616,10 +639,64 @@
 .status-tag-container {
   margin: 2px 0;
 }
+
+.machine-dialog-header {
+  border-bottom: 1px solid #ebeef5;
+  padding-bottom: 12px;
+}
+
+.machine-dialog-close-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.machine-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.machine-dialog-close:hover {
+  background: #f5f7fa;
+  color: #606266;
+}
+
+.machine-dialog-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.machine-dialog-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.machine-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.machine-dialog-form {
+  padding-top: 8px;
+}
 </style>
 
 <script setup lang="ts">
-import { Check, InfoFilled, Minus, Plus, Calendar, Document, Promotion } from '@element-plus/icons-vue'
+import { Check, Close, InfoFilled, Minus, Plus, Calendar, Document, Promotion } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

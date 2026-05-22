@@ -17,6 +17,9 @@ func InitMaterialInventoryService(svc *service.MaterialInventoryService) {
 func ListMaterialIn(c *gin.Context) {
 	filters := map[string]string{
 		"materialCode": c.Query("materialCode"),
+		"materialName": c.Query("materialName"),
+		"materialType": c.Query("materialType"),
+		"spec":         c.Query("spec"),
 		"supplierName": c.Query("manufacturer"),
 	}
 	list, err := materialInventoryService.ListInbound(filters)

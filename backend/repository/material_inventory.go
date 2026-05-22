@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
 
 	"erp-new/backend/models"
 
@@ -150,9 +151,7 @@ func (r *MaterialInventoryRepository) ListInbounds(filters map[string]string) ([
 	if v := strings.TrimSpace(filters["materialCode"]); v != "" {
 		tx = tx.Where("material_code LIKE ?", "%"+v+"%")
 	}
-	if v := strings.TrimSpace(filters["materialName"]); v != "" {
-		tx = tx.Where("material_name LIKE ?", "%"+v+"%")
-	}
+	tx = applyMaterialKeywordSearch(tx, filters["materialName"], "material_name", "material_code", "specification", "product_type")
 	if v := strings.TrimSpace(filters["supplierName"]); v != "" {
 		tx = tx.Where("supplier_name LIKE ?", "%"+v+"%")
 	}
@@ -223,9 +222,7 @@ func (r *MaterialInventoryRepository) ListOutbounds(filters map[string]string) (
 	if v := strings.TrimSpace(filters["materialCode"]); v != "" {
 		tx = tx.Where("material_code LIKE ?", "%"+v+"%")
 	}
-	if v := strings.TrimSpace(filters["materialName"]); v != "" {
-		tx = tx.Where("material_name LIKE ?", "%"+v+"%")
-	}
+	tx = applyMaterialKeywordSearch(tx, filters["materialName"], "material_name", "material_code", "specification", "product_type")
 	if v := strings.TrimSpace(filters["materialCategory"]); v != "" {
 		tx = tx.Where("material_category = ?", v)
 	}
@@ -252,9 +249,7 @@ func applyMaterialFilters(tx *gorm.DB, filters map[string]string) *gorm.DB {
 	if v := strings.TrimSpace(filters["materialCode"]); v != "" {
 		tx = tx.Where("material_code LIKE ?", "%"+v+"%")
 	}
-	if v := strings.TrimSpace(filters["materialName"]); v != "" {
-		tx = tx.Where("material_name LIKE ?", "%"+v+"%")
-	}
+	tx = applyMaterialKeywordSearch(tx, filters["materialName"], "material_name", "material_code", "specification", "product_type")
 	if v := strings.TrimSpace(filters["supplierName"]); v != "" {
 		tx = tx.Where("supplier_name LIKE ?", "%"+v+"%")
 	}
@@ -302,4 +297,79 @@ func parseDate(value string) (*time.Time, error) {
 		}
 	}
 	return nil, errors.New("invalid date")
+}
+
+func applyMaterialKeywordSearch(tx *gorm.DB, keyword string, columns ...string) *gorm.DB {
+	terms := splitMaterialSearchTerms(keyword)
+	if len(terms) == 0 || len(columns) == 0 {
+		return tx
+	}
+
+	for _, term := range terms {
+		likeValue := "%" + term + "%"
+		var clauseParts []string
+		var args []interface{}
+		for _, column := range columns {
+			clauseParts = append(clauseParts, column+" LIKE ?")
+			args = append(args, likeValue)
+		}
+		tx = tx.Where("("+strings.Join(clauseParts, " OR ")+")", args...)
+	}
+
+	return tx
+}
+
+func splitMaterialSearchTerms(keyword string) []string {
+	keyword = strings.TrimSpace(keyword)
+	if keyword == "" {
+		return nil
+	}
+
+	var terms []string
+	var current []rune
+	var currentKind int
+
+	flush := func() {
+		if len(current) == 0 {
+			return
+		}
+		term := strings.TrimSpace(string(current))
+		if term != "" {
+			terms = append(terms, term)
+		}
+		current = current[:0]
+		currentKind = 0
+	}
+
+	for _, r := range keyword {
+		kind := materialSearchRuneKind(r)
+		if kind == 0 {
+			flush()
+			continue
+		}
+		if currentKind != 0 && kind != currentKind {
+			flush()
+		}
+		current = append(current, r)
+		currentKind = kind
+	}
+	flush()
+
+	if len(terms) == 0 {
+		return []string{keyword}
+	}
+	return terms
+}
+
+func materialSearchRuneKind(r rune) int {
+	switch {
+	case unicode.IsSpace(r):
+		return 0
+	case unicode.Is(unicode.Han, r):
+		return 1
+	case unicode.IsLetter(r) || unicode.IsDigit(r):
+		return 2
+	default:
+		return 0
+	}
 }

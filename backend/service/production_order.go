@@ -92,15 +92,16 @@ type UpdateProductionOrderInput struct {
 }
 
 type OrderListQuery struct {
-	Page         int    `form:"page"`
-	PageSize     int    `form:"page_size"`
-	OrderNo      string `form:"order_no"`
-	ProductionNo string `form:"production_no"`
-	CustomerName string `form:"customer_name"`
-	ProductName  string `form:"product_name"`
-	Status       string `form:"status"`
-	StartDate    string `form:"start_date"`
-	EndDate      string `form:"end_date"`
+	Page             int    `form:"page"`
+	PageSize         int    `form:"page_size"`
+	OrderNo          string `form:"order_no"`
+	ProductionNo     string `form:"production_no"`
+	CustomerName     string `form:"customer_name"`
+	ProductName      string `form:"product_name"`
+	Status           string `form:"status"`
+	ExcludeScheduled bool   `form:"exclude_scheduled"`
+	StartDate        string `form:"start_date"`
+	EndDate          string `form:"end_date"`
 }
 
 type OrderQuery struct {
@@ -223,15 +224,16 @@ func (s *ProductionOrderService) ListOrders(query OrderListQuery) ([]models.Prod
 	}
 
 	return s.repo.List(repository.ProductionOrderListOptions{
-		Page:         query.Page,
-		PageSize:     query.PageSize,
-		OrderNo:      query.OrderNo,
-		ProductionNo: query.ProductionNo,
-		CustomerName: query.CustomerName,
-		ProductName:  query.ProductName,
-		Status:       query.Status,
-		StartDate:    startDate,
-		EndDate:      endDate,
+		Page:             query.Page,
+		PageSize:         query.PageSize,
+		OrderNo:          query.OrderNo,
+		ProductionNo:     query.ProductionNo,
+		CustomerName:     query.CustomerName,
+		ProductName:      query.ProductName,
+		Status:           query.Status,
+		ExcludeScheduled: query.ExcludeScheduled,
+		StartDate:        startDate,
+		EndDate:          endDate,
 	})
 }
 
