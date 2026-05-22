@@ -46,27 +46,29 @@
           </template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" show-overflow-tooltip />
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="scope">
-            <el-button size="small" @click="handleView(scope.row)">查看</el-button>
-            <el-button 
-              size="small" 
-              type="success" 
-              v-if="scope.row.request_status === 'pending'"
-              @click="handleApprove(scope.row)"
-            >通过</el-button>
-            <el-button 
-              size="small" 
-              type="warning" 
-              v-if="scope.row.request_status === 'pending'"
-              @click="handleReject(scope.row)"
-            >拒绝</el-button>
-            <el-button 
-              size="small" 
-              type="danger" 
-              v-if="scope.row.request_status === 'pending'"
-              @click="handleDelete(scope.row)"
-            >删除</el-button>
+            <div class="operation-buttons">
+              <el-button size="small" @click="handleView(scope.row)">查看</el-button>
+              <el-button 
+                size="small" 
+                type="success" 
+                v-if="scope.row.request_status === 'pending'"
+                @click="handleApprove(scope.row)"
+              >通过</el-button>
+              <el-button 
+                size="small" 
+                type="warning" 
+                v-if="scope.row.request_status === 'pending'"
+                @click="handleReject(scope.row)"
+              >拒绝</el-button>
+              <el-button 
+                size="small" 
+                type="danger" 
+                v-if="scope.row.request_status === 'pending'"
+                @click="handleDelete(scope.row)"
+              >删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -411,6 +413,15 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+.operation-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.operation-buttons :deep(.el-button) {
+  margin-left: 0;
 }
 .batch-list-wrapper {
   border: 1px solid rgba(80, 121, 158, 0.12);

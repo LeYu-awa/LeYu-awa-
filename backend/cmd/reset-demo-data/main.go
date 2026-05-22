@@ -929,24 +929,14 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 			ProcessParams:     taskSeed.ProcessParams,
 			TaskDate:          taskSeed.TaskDate,
 			Shift:             taskSeed.Shift,
-<<<<<<< HEAD
 			MachineName:       taskSeed.MachineCode,
 			DispatchStatus:    taskSeed.DispatchStatus,
-=======
-			DispatchStatus:    taskSeed.DispatchStatus,
-			MachineName:       taskSeed.MachineCode,
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 			PrintStatus:       defaultString(taskSeed.PrintStatus, "unprinted"),
 			InboundStatus:     defaultString(taskSeed.InboundStatus, "none"),
 			ReportStatus:      defaultString(taskSeed.ReportStatus, "none"),
 			InboundQty:        taskSeed.InboundQty,
 			ReportedQuantity:  taskSeed.ReportedQty,
-<<<<<<< HEAD
-			GoodQuantity:      maxInt(taskSeed.ReportedQty-3, 0),
-			DefectQuantity:    func() int { if taskSeed.ReportedQty > 0 { return minInt(3, taskSeed.ReportedQty) }; return 0 }(),
-=======
 			GoodQuantity:      taskSeed.ReportedQty,
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 			PrintedAt:         taskSeed.PrintedAt,
 		}
 		if err := ctx.db.Create(&task).Error; err != nil {
@@ -954,57 +944,26 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 		}
 
 		if taskSeed.DispatchNo != "" {
-<<<<<<< HEAD
-			record := models.DispatchRecord{
-				TaskID:           task.TaskID,
-				DispatchNo:       taskSeed.DispatchNo,
-				DispatchQuantity: taskSeed.PlanQty,
-				GoodQuantity:     maxInt(taskSeed.ReportedQty-3, 0),
-				DefectQuantity:   func() int { if taskSeed.ReportedQty > 0 { return minInt(3, taskSeed.ReportedQty) }; return 0 }(),
-				DefectReason:     "边崩",
-=======
 			dispatch := models.DispatchRecord{
 				TaskID:           task.TaskID,
 				DispatchNo:       taskSeed.DispatchNo,
 				DispatchQuantity: taskSeed.PlanQty,
 				ReportedQuantity: taskSeed.ReportedQty,
 				GoodQuantity:     taskSeed.ReportedQty,
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 				MachineName:      taskSeed.MachineCode,
 				OperatorName:     employee.Name,
 				Shift:            taskSeed.Shift,
 				DispatchTime:     taskSeed.DispatchTime,
-<<<<<<< HEAD
-				Status:           func() string { if taskSeed.ReportedQty > 0 { return "reported" }; return "pending" }(),
-			}
-			if err := ctx.db.Create(&record).Error; err != nil {
-=======
 				Status:           defaultString(taskSeed.ReportStatus, "pending"),
 			}
 			if taskSeed.ReportedQty > 0 {
 				dispatch.Status = "reported"
 			}
 			if err := ctx.db.Create(&dispatch).Error; err != nil {
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 				return err
 			}
 		}
 
-<<<<<<< HEAD
-		if taskSeed.DispatchNo != "" && task.ReportedQuantity > 0 {
-			qualifiedQty := task.ReportedQuantity
-			unqualifiedQty := 0
-			if task.DispatchStatus == "done" && task.ReportedQuantity > 80 {
-				unqualifiedQty = 3
-				qualifiedQty = task.ReportedQuantity - unqualifiedQty
-			}
-			report := models.WorkReport{
-				DispatchID:       task.TaskID,
-				DispatchNo:       taskSeed.DispatchNo,
-				ReportQty:        task.ReportedQuantity,
-				QualifiedQty:     qualifiedQty,
-				DefectiveQty:     unqualifiedQty,
-=======
 		if taskSeed.DispatchNo != "" && taskSeed.ReportedQty > 0 {
 			qualifiedQty := taskSeed.ReportedQty
 			unqualifiedQty := 0
@@ -1018,7 +977,6 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 				ReportQty:    taskSeed.ReportedQty,
 				QualifiedQty: qualifiedQty,
 				DefectiveQty: unqualifiedQty,
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 				DefectiveReasons: defaultString(func() string {
 					if unqualifiedQty > 0 {
 						return "边崩"
@@ -1026,17 +984,10 @@ func createProductionOrder(ctx *appContext, seed productionSeed) error {
 					return ""
 				}(), ""),
 				QualifiedRate: func() float64 {
-<<<<<<< HEAD
-					if task.ReportedQuantity == 0 {
-						return 100
-					}
-					return float64(qualifiedQty) * 100 / float64(task.ReportedQuantity)
-=======
 					if taskSeed.ReportedQty == 0 {
 						return 100
 					}
 					return float64(qualifiedQty) * 100 / float64(taskSeed.ReportedQty)
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
 				}(),
 				Remark: "演示报工记录",
 			}

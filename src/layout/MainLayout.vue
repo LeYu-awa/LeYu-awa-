@@ -208,6 +208,7 @@ const menuColorClassMap: Record<string, string> = {
   '采购管理': 'color-purchase',
   '生产管理': 'color-production',
   '质量检验': 'color-inspection',
+  '库存管理': 'color-inventory',
   '产品出入库管理': 'color-stock',
   '材料管理': 'color-material',
   '基础信息': 'color-basic',
@@ -705,6 +706,7 @@ const currentRoleLabel = computed(() => getRoleLabel(userRole.value, userStore.u
 .color-purchase { color: #f79090 !important; }
 .color-production { color: #6cb4ff !important; }
 .color-inspection { color: #b794f6 !important; }
+.color-inventory { color: #38e08f !important; }
 .color-stock { color: #4dd8e5 !important; }
 .color-material { color: #ff9670 !important; }
 .color-basic { color: #ffd166 !important; }
@@ -717,6 +719,7 @@ const currentRoleLabel = computed(() => getRoleLabel(userRole.value, userStore.u
 :deep(.el-menu-item.is-active) .color-purchase,
 :deep(.el-menu-item.is-active) .color-production,
 :deep(.el-menu-item.is-active) .color-inspection,
+:deep(.el-menu-item.is-active) .color-inventory,
 :deep(.el-menu-item.is-active) .color-stock,
 :deep(.el-menu-item.is-active) .color-material,
 :deep(.el-menu-item.is-active) .color-basic,

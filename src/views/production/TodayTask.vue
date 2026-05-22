@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -309,11 +309,7 @@ import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
-<<<<<<< HEAD
-import { processTaskDispatch, processTaskList, processTaskStatusUpdate } from '@/api/processTask'
-=======
-import { processTaskDispatch, processTaskList, processTaskStatusUpdate, tasksAwaitingDispatch, processTaskMaterialCheck } from '@/api/processTask'
->>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
+import { processTaskDispatch, processTaskList, processTaskStatusUpdate, processTaskMaterialCheck } from '@/api/processTask'
 import { getEmployeeList } from '@/api/employee'
 import {
   buildEquipmentLookup,
@@ -695,92 +691,19 @@ async function loadData() {
   loading.value = true
   try {
     const [orderMetaMap] = await Promise.all([loadOrderMetaMap()])
-  let rows: TodayRow[] = []
-  const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
-  const queryOrderNo = String(route.query.orderNo || '')
+    let rows: TodayRow[] = []
+    const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
+    const queryOrderNo = String(route.query.orderNo || '')
 
-  const res = await processTaskList({
-    date: selectedDateText
-  })
-  if (res.code === 200) {
-    rows = (res.data || []).map((task: any) => {
-      const meta = orderMetaMap.get(task.production_order_no)
-      const targetQty = task.target_quantity || 0
-      const goodQty = task.good_quantity || 0
-      return {
-        taskId: task.task_id,
-        productionOrderNo: task.production_order_no,
-        productName: meta?.productName || '',
-        productSpec: meta?.productSpec || '',
-        processName: task.step_name,
-        processGroup: task.step_group || task.step_name || '未分组',
-        taskDate: String(task.task_date || '').slice(0, 10),
-        targetQuantity: targetQty,
-        goodQuantity: goodQty,
-        planQuantity: targetQty,
-        completedQuantity: goodQty,
-        remainingQuantity: Math.max(targetQty - goodQty, 0),
-        paramSummary: summarizeParams(task.process_params),
-        plannedShift: task.shift || '',
-        machineName: task.machine_name || '',
-        dispatchStatus: task.dispatch_status || 'pending',
-        inboundStatus: task.inbound_status || 'none',
-        reportedQty: task.reported_quantity || task.reported_qty || 0,
-        inboundQty: task.inbound_qty || 0,
-        hasDispatch: ['in_progress', 'partial', 'done'].includes(String(task.dispatch_status || '')) || Number(task.reported_quantity || task.reported_qty || 0) > 0
-      }
-    })
-<<<<<<< HEAD
-  }
-
-  const allRows = rows
-  const currentDateRows = allRows.filter(row => row.taskDate === selectedDateText)
-  rows = currentDateRows.filter(row => matchesActiveTab(row, activeTab.value))
-=======
-    if (res.code === 200) {
-      rows = (res.data || []).map((task: any) => {
-        const meta = orderMetaMap.get(task.production_order_no)
-        const targetQty = task.target_quantity || 0
-        const goodQty = task.good_quantity || 0
-        return {
-          taskId: task.task_id,
-          productionOrderNo: task.production_order_no,
-          productName: meta?.productName || '',
-          productSpec: meta?.productSpec || '',
-          processName: task.step_name,
-          processGroup: task.step_group || task.step_name || '未分组',
-          targetQuantity: targetQty,
-          goodQuantity: goodQty,
-          planQuantity: targetQty, // backward compatibility
-          completedQuantity: goodQty, // backward compatibility
-          remainingQuantity: Math.max(targetQty - goodQty, 0),
-          paramSummary: summarizeParams(task.process_params),
-          plannedShift: task.shift || '',
-          machineName: task.machine_name || '',
-          dispatchStatus: task.dispatch_status || 'pending',
-          inboundStatus: task.inbound_status || 'none',
-          reportedQty: task.reported_quantity || task.reported_qty || 0,
-          inboundQty: task.inbound_qty || 0,
-          hasDispatch: Boolean(task.dispatch_no || task.dispatched_quantity),
-          dispatchedQuantity: task.dispatched_quantity || 0,
-          remainingDispatchQuantity: Math.max(targetQty - (task.dispatched_quantity || 0), 0),
-          dispatchNo: task.dispatch_no || '',
-          operatorName: task.operator_name || '',
-          stageText: '',
-          stageType: 'info'
-        } as TodayRow
-      })
-    }
-  } catch (_) {
     const res = await processTaskList({
       date: selectedDateText
-      // 移除 status: activeTab.value
     })
     if (res.code === 200) {
       rows = (res.data || []).map((task: any) => {
         const meta = orderMetaMap.get(task.production_order_no)
         const targetQty = task.target_quantity || 0
         const goodQty = task.good_quantity || 0
+        const dispatchedQuantity = task.dispatched_quantity || 0
         return {
           taskId: task.task_id,
           productionOrderNo: task.production_order_no,
@@ -788,10 +711,11 @@ async function loadData() {
           productSpec: meta?.productSpec || '',
           processName: task.step_name,
           processGroup: task.step_group || task.step_name || '未分组',
+          taskDate: String(task.task_date || '').slice(0, 10),
           targetQuantity: targetQty,
           goodQuantity: goodQty,
-          planQuantity: targetQty, // backward compatibility
-          completedQuantity: goodQty, // backward compatibility
+          planQuantity: targetQty,
+          completedQuantity: goodQty,
           remainingQuantity: Math.max(targetQty - goodQty, 0),
           paramSummary: summarizeParams(task.process_params),
           plannedShift: task.shift || '',
@@ -800,9 +724,9 @@ async function loadData() {
           inboundStatus: task.inbound_status || 'none',
           reportedQty: task.reported_quantity || task.reported_qty || 0,
           inboundQty: task.inbound_qty || 0,
-          hasDispatch: Boolean(task.dispatch_no || task.dispatched_quantity),
-          dispatchedQuantity: task.dispatched_quantity || 0,
-          remainingDispatchQuantity: Math.max(targetQty - (task.dispatched_quantity || 0), 0),
+          hasDispatch: Boolean(task.dispatch_no || dispatchedQuantity || Number(task.reported_quantity || task.reported_qty || 0) > 0),
+          dispatchedQuantity,
+          remainingDispatchQuantity: Math.max(targetQty - dispatchedQuantity, 0),
           dispatchNo: task.dispatch_no || '',
           operatorName: task.operator_name || '',
           stageText: '',
@@ -810,109 +734,90 @@ async function loadData() {
         } as TodayRow
       })
     }
-  }
 
-  const allRows = rows
-  applyRouteTarget(allRows)
-  rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
->>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
-  
-  if (queryOrderNo) {
-    rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
-  }
+    const allRows = rows.filter(row => row.taskDate === selectedDateText)
+    applyRouteTarget(allRows)
+    rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
 
-<<<<<<< HEAD
-  pendingCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'pending')).length
-  materialMissingCount.value = currentDateRows.filter(r => r.dispatchStatus === 'material_missing').length
-  inProgressCount.value = currentDateRows.filter(r => matchesActiveTab(r, 'in_progress')).length
-=======
-  // 聚合：按 生产单号+工序 去重，合并计划数量和机台显示
-  const rowMap = new Map<string, TodayRow>()
-  rows.forEach(row => {
-    const key = `${row.productionOrderNo}_${row.processName}`
-    if (rowMap.has(key)) {
-      const existing = rowMap.get(key)!
-      existing.targetQuantity += row.targetQuantity
-      existing.goodQuantity += row.goodQuantity
-      existing.planQuantity += row.planQuantity
-      existing.completedQuantity += row.completedQuantity
-      existing.remainingQuantity += row.remainingQuantity
-      existing.reportedQty += row.reportedQty
-      existing.inboundQty += row.inboundQty
-      existing.dispatchedQuantity += row.dispatchedQuantity
-      existing.remainingDispatchQuantity += row.remainingDispatchQuantity
-      existing.hasDispatch = existing.hasDispatch || row.hasDispatch
-      if (row.dispatchNo) {
-        existing.dispatchNo = mergeTextList(existing.dispatchNo, row.dispatchNo)
-      }
-      if (row.operatorName) {
-        existing.operatorName = mergeTextList(existing.operatorName, row.operatorName)
-      }
-      if (existing.machineName !== row.machineName && row.machineName && row.machineName !== '机台1') {
-        if (!existing.machineName.includes(row.machineName)) {
-          existing.machineName = existing.machineName ? `${existing.machineName}, ${row.machineName}` : row.machineName
+    if (queryOrderNo) {
+      rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
+    }
+
+    const rowMap = new Map<string, TodayRow>()
+    rows.forEach(row => {
+      const key = `${row.productionOrderNo}_${row.processName}`
+      if (rowMap.has(key)) {
+        const existing = rowMap.get(key)!
+        existing.targetQuantity += row.targetQuantity
+        existing.goodQuantity += row.goodQuantity
+        existing.planQuantity += row.planQuantity
+        existing.completedQuantity += row.completedQuantity
+        existing.remainingQuantity += row.remainingQuantity
+        existing.reportedQty += row.reportedQty
+        existing.inboundQty += row.inboundQty
+        existing.dispatchedQuantity += row.dispatchedQuantity
+        existing.remainingDispatchQuantity += row.remainingDispatchQuantity
+        existing.hasDispatch = existing.hasDispatch || row.hasDispatch
+        if (row.dispatchNo) {
+          existing.dispatchNo = mergeTextList(existing.dispatchNo, row.dispatchNo)
         }
-      }
-      if (existing.plannedShift !== row.plannedShift && row.plannedShift && row.plannedShift !== '白班') {
-        if (!existing.plannedShift.includes(row.plannedShift)) {
-          existing.plannedShift = existing.plannedShift ? `${existing.plannedShift}, ${row.plannedShift}` : row.plannedShift
+        if (row.operatorName) {
+          existing.operatorName = mergeTextList(existing.operatorName, row.operatorName)
         }
+        if (existing.machineName !== row.machineName && row.machineName && row.machineName !== '机台1') {
+          if (!existing.machineName.includes(row.machineName)) {
+            existing.machineName = existing.machineName ? `${existing.machineName}, ${row.machineName}` : row.machineName
+          }
+        }
+        if (existing.plannedShift !== row.plannedShift && row.plannedShift && row.plannedShift !== '白班') {
+          if (!existing.plannedShift.includes(row.plannedShift)) {
+            existing.plannedShift = existing.plannedShift ? `${existing.plannedShift}, ${row.plannedShift}` : row.plannedShift
+          }
+        }
+      } else {
+        rowMap.set(key, { ...row })
       }
-    } else {
-      rowMap.set(key, { ...row })
-    }
-  })
-  rows = Array.from(rowMap.values()).map(row => {
-    const stage = getTaskStage(row)
-    return {
-      ...row,
-      ...stage
-    }
-  })
+    })
+    rows = Array.from(rowMap.values()).map(row => {
+      const stage = getTaskStage(row)
+      return {
+        ...row,
+        ...stage
+      }
+    })
 
-<<<<<<< HEAD
-  pendingCount.value = allRows.filter(r => matchesActiveTab(r, 'pending')).length
-  materialMissingCount.value = allRows.filter(r => r.dispatchStatus === 'material_missing').length
-  inProgressCount.value = allRows.filter(r => r.dispatchStatus === 'in_progress').length
->>>>>>> ef44cd9fb743160dc578fa8e127622f3eb10ce12
+    const enrichedAllRows = allRows.map(row => {
+      const stage = getTaskStage(row)
+      return {
+        ...row,
+        ...stage
+      }
+    })
 
-  stats.total = currentDateRows.length
-  stats.completed = currentDateRows.filter(r => matchesActiveTab(r, 'done')).length
-  stats.remaining = stats.total - stats.completed
-=======
-  const enrichedAllRows = allRows.map(row => {
-    const stage = getTaskStage(row)
-    return {
-      ...row,
-      ...stage
-    }
-  })
+    pendingCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'pending')).length
+    materialMissingCount.value = enrichedAllRows.filter(r => r.dispatchStatus === 'material_missing').length
+    inProgressCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'in_progress')).length
 
-  pendingCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'pending')).length
-  materialMissingCount.value = enrichedAllRows.filter(r => r.dispatchStatus === 'material_missing').length
-  inProgressCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'in_progress')).length
+    stats.total = enrichedAllRows.reduce((sum, row) => sum + row.planQuantity, 0)
+    stats.completed = enrichedAllRows.reduce((sum, row) => sum + row.inboundQty, 0)
+    stats.remaining = Math.max(stats.total - stats.completed, 0)
 
-  stats.total = enrichedAllRows.reduce((sum, row) => sum + row.planQuantity, 0)
-  stats.completed = enrichedAllRows.reduce((sum, row) => sum + row.inboundQty, 0)
-  stats.remaining = Math.max(stats.total - stats.completed, 0)
->>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
+    const byOrder: Record<string, TodayRow[]> = {}
+    rows.forEach(row => {
+      const key = row.productionOrderNo
+      if (!byOrder[key]) {
+        byOrder[key] = []
+      }
+      byOrder[key].push(row)
+    })
 
-  const byOrder: Record<string, TodayRow[]> = {}
-  rows.forEach(row => {
-    const key = row.productionOrderNo
-    if (!byOrder[key]) {
-      byOrder[key] = []
-    }
-    byOrder[key].push(row)
-  })
-
-  Object.keys(groupedData).forEach(key => {
-    delete groupedData[key]
-  })
-  orderGroups.value = Object.keys(byOrder).sort()
-  orderGroups.value.forEach(orderNo => {
-    groupedData[orderNo] = byOrder[orderNo] || []
-  })
+    Object.keys(groupedData).forEach(key => {
+      delete groupedData[key]
+    })
+    orderGroups.value = Object.keys(byOrder).sort()
+    orderGroups.value.forEach(orderNo => {
+      groupedData[orderNo] = byOrder[orderNo] || []
+    })
     await nextTick()
     scrollToHighlightedTask()
   } finally {

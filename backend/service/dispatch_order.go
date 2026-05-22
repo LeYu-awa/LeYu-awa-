@@ -24,49 +24,27 @@ func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo
 }
 
 type DispatchOrderDTO struct {
-<<<<<<< HEAD
-	DispatchID        int    `json:"dispatch_id"`
-	TaskID            int    `json:"task_id"`
-	DispatchNo        string `json:"dispatch_no"`
-	ProductName       string `json:"product_name"`
-	ProcessName       string `json:"process_name"`
-	OperatorName      string `json:"operator_name"`
-	PlanQty           int    `json:"plan_qty"`
-	ReportedQty       int    `json:"reported_qty"`
-	QualifiedQty      int    `json:"qualified_qty"`
-	RemainingQty      int    `json:"remaining_qty"`
-	PlanStartAt       string `json:"plan_start_at"`
-	PrintStatus       string `json:"print_status"`
-	InboundStatus     string `json:"inbound_status"`
-	ReportStatus      string `json:"report_status"`
-	DispatchStatus    string `json:"dispatch_status"`
-	ProductionOrderNo string `json:"production_order_no"`
-	ProductSpec       string `json:"product_spec"`
-	Thickness         string `json:"thickness"`
-	Tolerance         string `json:"tolerance"`
-	PrintedAt         string `json:"printed_at"`
-	InboundQty        int    `json:"inbound_qty"`
-	ReportedQty       int    `json:"reported_qty"`
-	GoodQty           int    `json:"good_qty"`
-	TargetQty         int    `json:"target_qty"`
-=======
 	DispatchID           int    `json:"dispatch_id"`
+	TaskID               int    `json:"task_id"`
 	DispatchNo           string `json:"dispatch_no"`
 	ProductName          string `json:"product_name"`
 	ProcessName          string `json:"process_name"`
 	OperatorName         string `json:"operator_name"`
 	PlanQty              int    `json:"plan_qty"`
+	ReportedQty          int    `json:"reported_qty"`
+	QualifiedQty         int    `json:"qualified_qty"`
+	RemainingQty         int    `json:"remaining_qty"`
 	PlanStartAt          string `json:"plan_start_at"`
 	PrintStatus          string `json:"print_status"`
 	InboundStatus        string `json:"inbound_status"`
 	ReportStatus         string `json:"report_status"`
+	DispatchStatus       string `json:"dispatch_status"`
 	ProductionOrderNo    string `json:"production_order_no"`
 	ProductSpec          string `json:"product_spec"`
 	Thickness            string `json:"thickness"`
 	Tolerance            string `json:"tolerance"`
 	PrintedAt            string `json:"printed_at"`
 	InboundQty           int    `json:"inbound_qty"`
-	ReportedQty          int    `json:"reported_qty"`
 	GoodQty              int    `json:"good_qty"`
 	TargetQty            int    `json:"target_qty"`
 	CustomerName         string `json:"customer_name"`
@@ -75,7 +53,6 @@ type DispatchOrderDTO struct {
 	CustomerMaterialCode string `json:"customer_material_code"`
 	Unit                 string `json:"unit"`
 	Remark               string `json:"remark"`
->>>>>>> 79c946221388012e50c828eae8731f8ffc3ad09d
 }
 
 func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
@@ -89,7 +66,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		if t == nil {
 			t = &models.ProcessTask{}
 		}
-		reportedQty := r.GoodQuantity + r.DefectQuantity
+		reportedQty := r.ReportedQuantity
 		remainingQty := r.DispatchQuantity - reportedQty
 		if remainingQty < 0 {
 			remainingQty = 0
@@ -110,7 +87,6 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			DispatchStatus:    t.DispatchStatus,
 			ProductionOrderNo: t.ProductionOrderNo,
 			InboundQty:        t.InboundQty,
-			ReportedQty:       r.ReportedQuantity,
 			GoodQty:           r.GoodQuantity,
 			TargetQty:         t.TargetQuantity,
 		}
