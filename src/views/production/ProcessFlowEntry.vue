@@ -20,6 +20,15 @@
       <section class="quick-button-bar">
         <el-button type="warning" plain @click="handleQuickReuse">复用相近工艺</el-button>
         <el-button type="primary" plain @click="handleAdd">空白新增</el-button>
+        <el-upload
+          ref="processTableImportUploadRef"
+          accept=".xlsx,.xls"
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleProcessTableImportFileChange"
+        >
+          <el-button type="success" plain :loading="processTableImporting">Excel批量导入工艺</el-button>
+        </el-upload>
         <el-button type="success" plain @click="handleQuickImport">Excel导入路线</el-button>
         <el-button plain @click="showRouteImportGuide = true">
           <el-icon><QuestionFilled /></el-icon> 导入说明
@@ -591,6 +600,23 @@ type ParamTemplateRow = {
   options?: string
 }
 type ParamValueRow = { step_name: string; param_field: string; param_value: string; param_unit?: string }
+type ProcessTableImportItem = {
+  processCode: string
+  materialCode: string
+  productName: string
+  productType: string
+  spec: string
+  incomingSize: string
+  grindingSpec: string
+  grindingThickness: string
+  grindingTolerance: string
+  roughPolishingSpec: string
+  polishingThickness: string
+  roughPolishingTolerance: string
+  finePolishingSpec: string
+  finePolishingThickness: string
+  finePolishingTolerance: string
+}
 
 // 查询表单
 const queryForm = reactive({
@@ -821,6 +847,8 @@ const paramTemplates = ref<ParamTemplateRow[]>([])
 const paramValueMap = reactive<Record<string, string>>({})
 const routeImportUploadRef = ref<UploadInstance>()
 const routeImporting = ref(false)
+const processTableImportUploadRef = ref<UploadInstance>()
+const processTableImporting = ref(false)
 const routeCopyForm = reactive({ sourceProcessCode: '', copyParams: true })
 const routeCopyLoading = ref(false)
 const stepGroupOptions = ref<string[]>(['开料组', '整形组', '滚圆组', '精雕组', '线切割组', '研磨组', '抛光组', '清洗组'])
@@ -999,12 +1027,12 @@ const downloadRouteImportTemplate = async () => {
   saveAs(new Blob([buffer]), '双抛片工艺路线参数导入模板.xlsx')
 }
 
-const readSheetRows = (sheet: ExcelJS.Worksheet | undefined) => {
+const readSheetRows = (sheet: ExcelJS.Worksheet | undefined, headerRowNumber = 1) => {
   if (!sheet) return []
-  const headers = sheet.getRow(1).values as Array<string | undefined>
+  const headers = sheet.getRow(headerRowNumber).values as Array<string | undefined>
   const rows: Record<string, any>[] = []
   sheet.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return
+    if (rowNumber <= headerRowNumber) return
     const record: Record<string, any> = {}
     row.eachCell((cell, colNumber) => {
       const header = String(headers[colNumber] || '').trim()
@@ -1013,6 +1041,165 @@ const readSheetRows = (sheet: ExcelJS.Worksheet | undefined) => {
     rows.push(record)
   })
   return rows
+}
+
+const getImportedValue = (row: Record<string, any>, aliases: string[]) => {
+  for (const alias of aliases) {
+    const value = row[alias]
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value).trim()
+    }
+  }
+  return ''
+}
+
+const buildImportedRouteRows = (item: ProcessTableImportItem) => {
+  const routes = [
+    { value: item.grindingSpec || item.grindingThickness || item.grindingTolerance, stepName: '研磨', stepGroup: '研磨组' },
+    { value: item.roughPolishingSpec || item.polishingThickness || item.roughPolishingTolerance, stepName: '粗抛', stepGroup: '抛光组' },
+    { value: item.finePolishingSpec || item.finePolishingThickness || item.finePolishingTolerance, stepName: '精抛', stepGroup: '抛光组' }
+  ]
+  return routes
+    .filter(route => route.value)
+    .map((route, index) => ({ stepNo: index + 1, stepName: route.stepName, stepGroup: route.stepGroup }))
+}
+
+const buildImportedParamTemplates = (item: ProcessTableImportItem): ParamTemplateRow[] => {
+  const templates: ParamTemplateRow[] = []
+  let order = 1
+  const add = (stepName: string, paramName: string, paramField: string, paramType: string, paramUnit: string, defaultValue: string) => {
+    if (!defaultValue) return
+    templates.push({
+      step_name: stepName,
+      param_name: paramName,
+      param_field: paramField,
+      param_type: paramType,
+      param_unit: paramUnit,
+      is_required: true,
+      sort_order: order++,
+      default_value: defaultValue,
+      options: ''
+    })
+  }
+  add('研磨', '研磨规格', 'grinding_spec', 'text', 'mm', item.grindingSpec)
+  add('研磨', '研磨中心厚度', 'grinding_center_thickness', 'number', 'mm', item.grindingThickness)
+  add('研磨', '研磨公差', 'grinding_tolerance', 'text', 'mm', item.grindingTolerance)
+  add('粗抛', '粗抛规格', 'rough_polish_spec', 'text', 'mm', item.roughPolishingSpec)
+  add('粗抛', '抛光中心厚度', 'polishing_center_thickness', 'number', 'mm', item.polishingThickness)
+  add('粗抛', '粗抛公差', 'rough_polish_tolerance', 'text', 'mm', item.roughPolishingTolerance)
+  add('精抛', '精抛规格', 'fine_polish_spec', 'text', 'mm', item.finePolishingSpec)
+  add('精抛', '精抛中心厚度', 'fine_polish_center_thickness', 'number', 'mm', item.finePolishingThickness)
+  add('精抛', '精抛公差', 'fine_polish_tolerance', 'text', 'mm', item.finePolishingTolerance)
+  return templates
+}
+
+const buildImportedParamValues = (templates: ParamTemplateRow[]) => templates.map(item => ({
+  step_name: item.step_name,
+  param_field: item.param_field,
+  param_value: item.default_value || '',
+  param_unit: item.param_unit || ''
+}))
+
+const mapProcessTableRows = (rows: Record<string, any>[]) => rows
+  .map(row => ({
+    id: null as number | null,
+    processCode: getImportedValue(row, ['工艺编号', 'process_code', 'processCode']),
+    materialCode: getImportedValue(row, ['物料编码', '我司物料编码', 'material_code', 'materialCode']),
+    productName: getImportedValue(row, ['产品名称', 'product_name', 'productName']),
+    productType: getImportedValue(row, ['产品类型', 'product_type', 'productType', '产品名称', 'product_name', 'productName']),
+    spec: getImportedValue(row, ['规格', 'specification', 'spec']),
+    incomingSize: getImportedValue(row, ['投料厚度mm', '投料厚度', '来料尺寸', 'incoming_size', 'incomingSize']),
+    grindingSpec: getImportedValue(row, ['研磨规格', 'grinding_spec', 'grindingSpec']),
+    grindingThickness: getImportedValue(row, ['研磨中心厚度', 'grinding_center_thickness', 'grindingThickness']),
+    grindingTolerance: getImportedValue(row, ['研磨公差', 'grinding_tolerance', 'grindingTolerance']),
+    roughPolishingSpec: getImportedValue(row, ['粗抛规格', 'rough_polish_spec', 'roughPolishingSpec']),
+    polishingThickness: getImportedValue(row, ['抛光中心厚度', 'polishing_center_thickness', 'polishingThickness']),
+    roughPolishingTolerance: getImportedValue(row, ['粗抛公差', 'rough_polish_tolerance', 'roughPolishingTolerance']),
+    finePolishingSpec: getImportedValue(row, ['精抛规格', 'fine_polish_spec', 'finePolishingSpec']),
+    finePolishingThickness: getImportedValue(row, ['精抛中心厚度', 'fine_polish_center_thickness', 'finePolishingThickness']),
+    finePolishingTolerance: getImportedValue(row, ['精抛公差', 'fine_polish_tolerance', 'finePolishingTolerance'])
+  }))
+  .filter(item => item.processCode && item.materialCode)
+
+const buildProcessPayloadFromImportItem = (item: ProcessTableImportItem) => {
+  const paramTemplates = buildImportedParamTemplates(item)
+  return {
+    process_code: item.processCode,
+    material_code: item.materialCode,
+    product_name: item.productName || item.processCode,
+    product_type: item.productType || item.productName || '未分类',
+    specification: item.spec,
+    incoming_size: item.incomingSize,
+    grinding_spec: item.grindingSpec,
+    grinding_center_thickness: item.grindingThickness,
+    grinding_tolerance: item.grindingTolerance,
+    rough_polish_spec: item.roughPolishingSpec,
+    polishing_center_thickness: item.polishingThickness,
+    rough_polish_tolerance: item.roughPolishingTolerance,
+    fine_polish_spec: item.finePolishingSpec,
+    fine_polish_center_thickness: item.finePolishingThickness,
+    fine_polish_tolerance: item.finePolishingTolerance,
+    routes: buildImportedRouteRows(item).map(row => ({
+      sequence: row.stepNo,
+      step_name: row.stepName,
+      step_group: row.stepGroup
+    })),
+    param_templates: paramTemplates,
+    param_values: buildImportedParamValues(paramTemplates)
+  }
+}
+
+const handleProcessTableImportFileChange = async (uploadFile: any) => {
+  const rawFile = uploadFile?.raw as UploadRawFile | undefined
+  if (!rawFile) return
+  processTableImporting.value = true
+  try {
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await rawFile.arrayBuffer())
+    const sheet = workbook.getWorksheet('工艺流程') || workbook.worksheets[0]
+    const rows = readSheetRows(sheet, 2)
+    const items = mapProcessTableRows(rows)
+    if (!items.length) {
+      ElMessage.warning('未解析到有效工艺数据，请检查第2行表头是否包含工艺编号和物料编码')
+      return
+    }
+    const result = await ElMessageBox.confirm(`本次将导入 ${items.length} 条工艺数据，已存在的工艺编码会自动覆盖更新，是否继续？`, '确认批量导入', {
+      confirmButtonText: '继续导入',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).catch(() => false)
+    if (!result) return
+    const listRes: any = await processList({})
+    const existingRows = listRes.code === 200 ? (listRes.data || []).map(toProcessRow) : tableData.value
+    const existedMap = new Map<string, number>(existingRows.map((item: any) => [normalizeProcessCode(item.processCode), Number(item.id)]))
+    let createdCount = 0
+    let updatedCount = 0
+    let failedCount = 0
+    for (const item of items) {
+      try {
+        const payload = buildProcessPayloadFromImportItem(item)
+        const existedId = existedMap.get(normalizeProcessCode(item.processCode))
+        const res: any = existedId
+          ? await processUpdate(existedId, payload)
+          : await processCreate(payload)
+        if (res.code === 200) {
+          if (existedId) updatedCount += 1
+          else createdCount += 1
+        } else {
+          failedCount += 1
+        }
+      } catch (_) {
+        failedCount += 1
+      }
+    }
+    ElMessage.success(`导入完成：新增 ${createdCount} 条，更新 ${updatedCount} 条，失败 ${failedCount} 条`)
+    fetchList()
+  } catch (error: any) {
+    ElMessage.error(error.message || '导入失败，请检查Excel格式')
+  } finally {
+    processTableImporting.value = false
+    processTableImportUploadRef.value?.clearFiles()
+  }
 }
 
 const handleRouteImportFileChange = async (uploadFile: any) => {
