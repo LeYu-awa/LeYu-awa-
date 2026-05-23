@@ -17,6 +17,7 @@ type ProductionOrderService struct {
 	repo            *repository.ProductionOrderRepository
 	inspectionRepo  *repository.InspectionEntryRepository
 	taskRepo        *repository.ProcessTaskRepository
+	stockOutRepo    *repository.ProductStockOutRepository
 	customerService *CustomerService
 	productService  *ProductService
 }
@@ -25,6 +26,7 @@ func NewProductionOrderService(
 	repo *repository.ProductionOrderRepository,
 	inspectionRepo *repository.InspectionEntryRepository,
 	taskRepo *repository.ProcessTaskRepository,
+	stockOutRepo *repository.ProductStockOutRepository,
 	customerService *CustomerService,
 	productService *ProductService,
 ) *ProductionOrderService {
@@ -32,6 +34,7 @@ func NewProductionOrderService(
 		repo:            repo,
 		inspectionRepo:  inspectionRepo,
 		taskRepo:        taskRepo,
+		stockOutRepo:    stockOutRepo,
 		customerService: customerService,
 		productService:  productService,
 	}
@@ -639,7 +642,7 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 			}
 		}
 
-		if order.OrderStatus != "shipped" {
+		if order.OrderStatus != "shipped" && order.DeliveryDate.Before(startOfDay(baseDate)) {
 			result.OverdueList = append(result.OverdueList, item)
 		}
 	}
@@ -691,6 +694,17 @@ func (s *ProductionOrderService) MarkShipped(productionNo string) error {
 	order, err := s.repo.FindByProductionNo(productionNo)
 	if err != nil {
 		return err
+	}
+
+	if s.stockOutRepo == nil {
+		return fmt.Errorf("product stock out repository is not configured")
+	}
+	completedOutQty, err := s.stockOutRepo.SumCompletedOutQuantityByProductionNo(productionNo)
+	if err != nil {
+		return err
+	}
+	if completedOutQty < order.Quantity {
+		return fmt.Errorf("已完成出库数量不足，订单数量%d，已完成出库数量%d", order.Quantity, completedOutQty)
 	}
 
 	updates := map[string]interface{}{

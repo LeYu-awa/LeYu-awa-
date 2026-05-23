@@ -208,6 +208,21 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 			return err
 		}
 
+		var dispatchedQty int
+		if err := tx.Model(&models.DispatchRecord{}).
+			Where("task_id = ?", taskID).
+			Select("COALESCE(SUM(dispatch_quantity), 0)").
+			Scan(&dispatchedQty).Error; err != nil {
+			return err
+		}
+		remainingQty := task.TargetQuantity - dispatchedQty
+		if remainingQty < 0 {
+			remainingQty = 0
+		}
+		if qty > remainingQty {
+			return fmt.Errorf("派工数量超出剩余可派数量，当前剩余可派数量为%d", remainingQty)
+		}
+
 		record := models.DispatchRecord{
 			TaskID:           taskID,
 			DispatchNo:       dispatchNo,

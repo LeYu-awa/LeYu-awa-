@@ -102,7 +102,8 @@ func main() {
 	dispatchOrderRepo := repository.NewDispatchOrderRepository(global.DB)
 
 	inspectionEntryRepo := repository.NewInspectionEntryRepository(global.DB)
-	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, customerService, productService)
+	productStockOutRepo := repository.NewProductStockOutRepository(global.DB)
+	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, productStockOutRepo, customerService, productService)
 	controller.InitProductionOrderService(productionOrderService)
 
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)
@@ -111,8 +112,7 @@ func main() {
 
 	controller.InitDispatchOrderService(dispatchOrderRepo, productionOrderRepo, productStockInService)
 
-	productStockOutRepo := repository.NewProductStockOutRepository(global.DB)
-	productStockOutService := service.NewProductStockOutService(productStockOutRepo, productStockInRepo)
+	productStockOutService := service.NewProductStockOutService(productStockOutRepo, productStockInRepo, productionOrderRepo)
 	controller.InitProductStockOutService(productStockOutService)
 
 	contractReviewRepo := repository.NewContractReviewRepository(global.DB)

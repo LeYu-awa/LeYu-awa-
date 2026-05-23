@@ -154,7 +154,44 @@ func (r *ProductionOrderRepository) List(options ProductionOrderListOptions) ([]
 	if err := query.Find(&orders).Error; err != nil {
 		return nil, 0, err
 	}
+	if err := r.fillDispatchedQuantities(orders); err != nil {
+		return nil, 0, err
+	}
 	return orders, total, nil
+}
+
+func (r *ProductionOrderRepository) fillDispatchedQuantities(orders []models.ProductionOrder) error {
+	if len(orders) == 0 {
+		return nil
+	}
+
+	productionNos := make([]string, 0, len(orders))
+	for _, order := range orders {
+		productionNos = append(productionNos, order.ProductionNo)
+	}
+
+	type dispatchedSummary struct {
+		ProductionOrderNo string
+		DispatchedQty     int
+	}
+	var summaries []dispatchedSummary
+	if err := r.DB.Model(&models.DispatchRecord{}).
+		Select("process_tasks.production_order_no, COALESCE(SUM(dispatch_records.dispatch_quantity), 0) AS dispatched_qty").
+		Joins("JOIN process_tasks ON process_tasks.task_id = dispatch_records.task_id AND process_tasks.deleted_at IS NULL").
+		Where("process_tasks.production_order_no IN ?", productionNos).
+		Group("process_tasks.production_order_no").
+		Scan(&summaries).Error; err != nil {
+		return err
+	}
+
+	dispatchedByOrder := make(map[string]int, len(summaries))
+	for _, summary := range summaries {
+		dispatchedByOrder[summary.ProductionOrderNo] = summary.DispatchedQty
+	}
+	for index := range orders {
+		orders[index].DispatchedQuantity = dispatchedByOrder[orders[index].ProductionNo]
+	}
+	return nil
 }
 
 func (r *ProductionOrderRepository) applyListFilters(query *gorm.DB, options ProductionOrderListOptions) *gorm.DB {

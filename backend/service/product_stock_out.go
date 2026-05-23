@@ -10,12 +10,14 @@ import (
 type ProductStockOutService struct {
 	repo        *repository.ProductStockOutRepository
 	stockInRepo *repository.ProductStockInRepository
+	orderRepo   *repository.ProductionOrderRepository
 }
 
-func NewProductStockOutService(repo *repository.ProductStockOutRepository, stockInRepo *repository.ProductStockInRepository) *ProductStockOutService {
+func NewProductStockOutService(repo *repository.ProductStockOutRepository, stockInRepo *repository.ProductStockInRepository, orderRepo *repository.ProductionOrderRepository) *ProductStockOutService {
 	return &ProductStockOutService{
 		repo:        repo,
 		stockInRepo: stockInRepo,
+		orderRepo:   orderRepo,
 	}
 }
 
@@ -177,14 +179,63 @@ func (s *ProductStockOutService) CompleteStockOut(id uint) (*models.ProductStock
 	if err != nil {
 		return nil, err
 	}
+	if err := s.syncProductionOrderShipment(stockOut.ProductionNo); err != nil {
+		return nil, err
+	}
 
 	return stockOut, nil
+}
+
+func (s *ProductStockOutService) syncProductionOrderShipment(productionNo string) error {
+	if s.orderRepo == nil || productionNo == "" {
+		return nil
+	}
+	order, err := s.orderRepo.FindByProductionNo(productionNo)
+	if err != nil {
+		return err
+	}
+	completedOutQty, err := s.repo.SumCompletedOutQuantityByProductionNo(productionNo)
+	if err != nil {
+		return err
+	}
+	completedQty := completedOutQty
+	if completedQty > order.Quantity {
+		completedQty = order.Quantity
+	}
+	updates := map[string]interface{}{
+		"completed_quantity": completedQty,
+	}
+	if completedQty >= order.Quantity {
+		updates["order_status"] = "shipped"
+	} else if order.OrderStatus == "shipped" || completedQty > 0 {
+		updates["order_status"] = "in_production"
+	}
+	return s.orderRepo.UpdateByProductionNo(productionNo, updates)
 }
 
 func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockReturnInput) (*models.ProductStockReturn, error) {
 	returnDate, err := time.Parse("2006-01-02", input.ReturnDate)
 	if err != nil {
 		returnDate = time.Now()
+	}
+
+	stockOut, err := s.repo.FindByID(uint(input.StockOutID))
+	if err != nil {
+		return nil, err
+	}
+	if stockOut.OutStatus != "completed" {
+		return nil, fmt.Errorf("只有已完成出库的单据才能退库")
+	}
+	returnedQty, err := s.repo.SumReturnQuantityByStockOutID(uint(input.StockOutID))
+	if err != nil {
+		return nil, err
+	}
+	remainingQty := stockOut.OutQuantity - returnedQty
+	if remainingQty < 0 {
+		remainingQty = 0
+	}
+	if input.ReturnQuantity > remainingQty {
+		return nil, fmt.Errorf("退库数量超出剩余可退数量，当前剩余可退数量为%d", remainingQty)
 	}
 
 	stockReturn := &models.ProductStockReturn{
@@ -196,11 +247,6 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 	}
 
 	err = s.repo.CreateReturn(stockReturn)
-	if err != nil {
-		return nil, err
-	}
-
-	stockOut, err := s.repo.FindByID(uint(input.StockOutID))
 	if err != nil {
 		return nil, err
 	}
@@ -226,6 +272,9 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 
 	err = s.stockInRepo.Create(stockIn)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.syncProductionOrderShipment(stockOut.ProductionNo); err != nil {
 		return nil, err
 	}
 
@@ -295,21 +344,21 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 			existing["stock_quantity"] = existing["stock_quantity"].(int) + availableQuantity
 		} else {
 			summary[key] = map[string]interface{}{
-				"customer_code":  si.CustomerCode,
-				"production_no":  si.ProductionNo, // Note: this will just be the first production_no
-				"product_id":     si.ProductID,
-				"product_code":   si.ProductCode,
-				"material_code":  "",
-				"material_name":  si.MaterialName,
-				"product_type":   si.ProductType,
-				"specification":  si.Specification,
-				"unit":           si.Unit,
+				"customer_code":     si.CustomerCode,
+				"production_no":     si.ProductionNo, // Note: this will just be the first production_no
+				"product_id":        si.ProductID,
+				"product_code":      si.ProductCode,
+				"material_code":     "",
+				"material_name":     si.MaterialName,
+				"product_type":      si.ProductType,
+				"specification":     si.Specification,
+				"unit":              si.Unit,
 				"stock_in_quantity": si.StockInQuantity,
-				"out_quantity":   outQuantity,
-				"stock_quantity": availableQuantity,
-				"min_stock":      si.MinStock,
-				"price":          si.Price,
-				"remark":         si.Remark,
+				"out_quantity":      outQuantity,
+				"stock_quantity":    availableQuantity,
+				"min_stock":         si.MinStock,
+				"price":             si.Price,
+				"remark":            si.Remark,
 			}
 		}
 	}

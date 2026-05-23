@@ -28,8 +28,9 @@
           <el-select v-model="queryForm.status" placeholder="全部状态" style="width: 150px">
             <el-option label="全部" value="" />
             <el-option label="待排产" value="pending" />
-            <el-option label="生产中" value="in_progress" />
+            <el-option label="生产中" value="in_production" />
             <el-option label="已完成" value="completed" />
+            <el-option label="已发货" value="shipped" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -132,6 +133,14 @@ const columns = computed(() => {
 // 数据
 const tableData = ref<any[]>([])
 
+const statusMap: Record<string, string> = {
+  pending: '待排产',
+  in_production: '生产中',
+  in_progress: '生产中',
+  completed: '已完成',
+  shipped: '已发货'
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -154,7 +163,7 @@ const fetchList = async () => {
         stockedQty: item.completed_quantity || 0,
         orderDate: (item.entry_time || item.CreatedAt) ? dayjs(item.entry_time || item.CreatedAt).format('YYYY-MM-DD') : '',
         deliveryDate: item.delivery_date ? dayjs(item.delivery_date).format('YYYY-MM-DD') : '',
-        status: item.order_status === 'pending' ? '待排产' : (item.order_status === 'completed' ? '已完成' : '生产中')
+        status: statusMap[item.order_status] || item.order_status || '未知'
       }))
       total.value = tableData.value.length
     } else {
@@ -172,7 +181,13 @@ onMounted(() => {
 })
 
 const getStatusType = (status: string) => {
-  return status === '已完成' ? 'success' : 'primary'
+  if (status === '已完成' || status === '已发货') {
+    return 'success'
+  }
+  if (status === '待排产') {
+    return 'warning'
+  }
+  return 'primary'
 }
 
 const handleQuery = () => {

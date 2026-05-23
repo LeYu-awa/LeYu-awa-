@@ -576,6 +576,7 @@ type ProductionOrder struct {
 	ProcessCatalog     *ProcessCatalog   `gorm:"foreignKey:ProcessID;references:CatalogID" json:"process_catalog,omitempty"`
 	OrderStatus        string            `gorm:"size:20;not null;default:pending;column:order_status;comment:订单状态" json:"order_status"`
 	CompletedQuantity  int               `gorm:"not null;default:0;column:completed_quantity;comment:已完成数量" json:"completed_quantity"`
+	DispatchedQuantity int               `gorm:"-" json:"dispatched_quantity"`
 	Remark             string            `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }
 

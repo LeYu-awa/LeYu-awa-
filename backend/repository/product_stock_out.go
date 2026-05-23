@@ -48,6 +48,35 @@ func (r *ProductStockOutRepository) ListByProductionNo(productionNo string) ([]m
 	return stockOuts, err
 }
 
+func (r *ProductStockOutRepository) SumCompletedOutQuantityByProductionNo(productionNo string) (int, error) {
+	var outTotal int
+	err := r.DB.Model(&models.ProductStockOut{}).
+		Where("production_no = ?", productionNo).
+		Where("out_status = ?", "completed").
+		Select("COALESCE(SUM(out_quantity), 0)").
+		Scan(&outTotal).Error
+	if err != nil {
+		return 0, err
+	}
+
+	var returnTotal int
+	err = r.DB.Model(&models.ProductStockReturn{}).
+		Joins("JOIN product_stock_outs ON product_stock_outs.stock_out_id = product_stock_returns.stock_out_id").
+		Where("product_stock_outs.production_no = ?", productionNo).
+		Where("product_stock_outs.out_status = ?", "completed").
+		Select("COALESCE(SUM(product_stock_returns.return_quantity), 0)").
+		Scan(&returnTotal).Error
+	if err != nil {
+		return 0, err
+	}
+
+	total := outTotal - returnTotal
+	if total < 0 {
+		total = 0
+	}
+	return total, nil
+}
+
 func (r *ProductStockOutRepository) ListByStockInNo(stockInNo string) ([]models.ProductStockOut, error) {
 	var stockOuts []models.ProductStockOut
 	err := r.DB.Preload("StockIn").Preload("StockIn.Product").Preload("Product").Preload("Recipient").Preload("OutPerson").
@@ -116,6 +145,7 @@ func (r *ProductStockOutRepository) SumOutQuantityByStockInIDs(stockInIDs []int)
 	err := r.DB.Model(&models.ProductStockOut{}).
 		Select("stock_in_id, COALESCE(SUM(out_quantity), 0) AS out_quantity").
 		Where("stock_in_id IN ?", stockInIDs).
+		Where("out_status IN ?", []string{"pending", "approved", "completed"}).
 		Group("stock_in_id").
 		Scan(&rows).Error
 	if err != nil {
@@ -131,6 +161,15 @@ func (r *ProductStockOutRepository) SumOutQuantityByStockInIDs(stockInIDs []int)
 
 func (r *ProductStockOutRepository) CreateReturn(stockReturn *models.ProductStockReturn) error {
 	return r.DB.Create(stockReturn).Error
+}
+
+func (r *ProductStockOutRepository) SumReturnQuantityByStockOutID(stockOutID uint) (int, error) {
+	var total int
+	err := r.DB.Model(&models.ProductStockReturn{}).
+		Where("stock_out_id = ?", stockOutID).
+		Select("COALESCE(SUM(return_quantity), 0)").
+		Scan(&total).Error
+	return total, err
 }
 
 func (r *ProductStockOutRepository) ListReturnsByStockOutID(stockOutID uint) ([]models.ProductStockReturn, error) {

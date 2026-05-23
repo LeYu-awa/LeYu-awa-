@@ -66,6 +66,12 @@ func (r *DispatchOrderRepository) GetTaskByID(id int) (*models.ProcessTask, erro
 	return &task, err
 }
 
+func (r *DispatchOrderRepository) GetRecordByID(id int) (*models.DispatchRecord, error) {
+	var record models.DispatchRecord
+	err := r.DB.Preload("ProcessTask").Where("record_id = ?", id).First(&record).Error
+	return &record, err
+}
+
 func (r *DispatchOrderRepository) ListDispatchInbounds(q DispatchOrderQuery) ([]models.DispatchRecord, int64, error) {
 	var records []models.DispatchRecord
 	var total int64

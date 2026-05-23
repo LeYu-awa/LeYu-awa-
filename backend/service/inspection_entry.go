@@ -398,7 +398,6 @@ func (s *InspectionEntryService) Delete(idStr string) error {
 	}
 	return s.repo.DB.Transaction(func(tx *gorm.DB) error {
 		repo := repository.NewInspectionEntryRepository(tx)
-		taskRepo := repository.NewProcessTaskRepository(tx)
 		orderRepo := repository.NewProductionOrderRepository(tx)
 		stockInRepo := repository.NewProductStockInRepository(tx)
 
@@ -412,7 +411,14 @@ func (s *InspectionEntryService) Delete(idStr string) error {
 		}
 
 		if strings.TrimSpace(item.DispatchNo) != "" {
-			_ = taskRepo.UpdateStatusByDispatchNo(item.DispatchNo, "pending")
+			var record models.DispatchRecord
+			if err := tx.Preload("ProcessTask").Where("dispatch_no = ?", item.DispatchNo).First(&record).Error; err == nil {
+				if err := syncDispatchInspectionQuantities(repo, tx, &record, item.DispatchNo); err != nil {
+					return err
+				}
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
 		}
 
 		if strings.TrimSpace(item.OrderNo) != "" {

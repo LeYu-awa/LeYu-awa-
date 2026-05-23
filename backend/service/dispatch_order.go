@@ -193,19 +193,22 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int, operator s
 	if inboundQty < 0 {
 		return errors.New("inbound quantity cannot be negative")
 	}
-	task, err := s.repo.GetTaskByID(id)
+	record, err := s.repo.GetRecordByID(id)
 	if err != nil {
 		return err
 	}
+	if record.ProcessTask == nil {
+		return errors.New("dispatch task not found")
+	}
+	task := record.ProcessTask
 
 	if err := s.repo.ConfirmInbound(id, inboundQty); err != nil {
 		return err
 	}
 
-	// 记录任务日志
 	logContent := fmt.Sprintf("确认入库: %d", inboundQty)
 	_ = s.repo.DB.Create(&models.TaskLog{
-		TaskID:    id,
+		TaskID:    task.TaskID,
 		Timestamp: time.Now(),
 		Content:   logContent,
 		Type:      "success",
@@ -297,6 +300,17 @@ func (s *DispatchOrderService) GetWorkReportByDispatch(dispatchNo string) (map[s
 func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if input.ReportQty <= 0 {
 		return errors.New("report quantity must be greater than 0")
+	}
+	record, err := s.repo.GetTaskByDispatchNo(input.DispatchNo)
+	if err != nil {
+		return err
+	}
+	remainingQty := record.DispatchQuantity - record.ReportedQuantity
+	if remainingQty < 0 {
+		remainingQty = 0
+	}
+	if input.ReportQty > remainingQty {
+		return fmt.Errorf("报工数量超出剩余可报数量，当前剩余可报数量为%d", remainingQty)
 	}
 	if input.QualifiedQty < 0 || input.QualifiedQty > input.ReportQty {
 		return errors.New("invalid qualified quantity")
