@@ -456,6 +456,7 @@ func (s *ProductionOrderService) UpdateOrder(id uint, input UpdateProductionOrde
 		"production_plan_date": order.ProductionPlanDate,
 		"product_type":         order.ProductType,
 		"process_id":           order.ProcessID,
+		"order_status":         order.OrderStatus,
 		"remark":               order.Remark,
 	}
 
@@ -1177,7 +1178,8 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 	query := global.DB.Model(&models.ProcessTask{}).
 		Joins("JOIN production_orders ON production_orders.production_no = process_tasks.production_order_no").
 		Where("process_tasks.dispatch_status IN ?", []string{"pending", "material_missing"}).
-		Where("production_orders.order_status = ?", "in_production")
+		Where("production_orders.order_status IN ?", []string{"pending", "in_production"}).
+		Where("process_tasks.task_date IS NOT NULL")
 	productionNo = strings.TrimSpace(productionNo)
 	processName = strings.TrimSpace(processName)
 	if productionNo != "" {
@@ -1192,7 +1194,8 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 	orderQuery := global.DB.Model(&models.ProcessTask{}).
 		Joins("JOIN production_orders ON production_orders.production_no = process_tasks.production_order_no").
 		Where("process_tasks.dispatch_status IN ?", []string{"pending", "material_missing"}).
-		Where("production_orders.order_status = ?", "in_production")
+		Where("production_orders.order_status IN ?", []string{"pending", "in_production"}).
+		Where("process_tasks.task_date IS NOT NULL")
 	if productionNo != "" {
 		orderQuery = orderQuery.Where("process_tasks.production_order_no LIKE ?", "%"+productionNo+"%")
 	}

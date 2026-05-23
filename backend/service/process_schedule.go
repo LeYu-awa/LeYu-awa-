@@ -1,6 +1,8 @@
 package service
 
 import (
+	"erp-new/backend/global"
+	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"strings"
 	"time"
@@ -36,7 +38,10 @@ func (s *ProcessScheduleService) Generate(input GenerateScheduleInput) error {
 	if d.IsZero() {
 		d = time.Now()
 	}
-	return s.taskRepo.ScheduleOrderTasks(input.ProductionOrderNo, d)
+	if err := s.taskRepo.ScheduleOrderTasks(input.ProductionOrderNo, d); err != nil {
+		return err
+	}
+	return s.markOrderInProduction(input.ProductionOrderNo)
 }
 
 type ScheduleItem struct {
@@ -122,5 +127,18 @@ func (s *ProcessScheduleService) GenerateToday(orderNo, dateStr string) error {
 	if d.IsZero() {
 		d = time.Now()
 	}
-	return s.taskRepo.GenerateToday(orderNo, d)
+	if err := s.taskRepo.GenerateToday(orderNo, d); err != nil {
+		return err
+	}
+	return s.markOrderInProduction(orderNo)
+}
+
+func (s *ProcessScheduleService) markOrderInProduction(orderNo string) error {
+	orderNo = strings.TrimSpace(orderNo)
+	if orderNo == "" || global.DB == nil {
+		return nil
+	}
+	return global.DB.Model(&models.ProductionOrder{}).
+		Where("production_no = ? AND order_status IN ?", orderNo, []string{"pending", "in_production"}).
+		Update("order_status", "in_production").Error
 }
