@@ -5,14 +5,18 @@
         <div class="page-title">材料库存量</div>
         <div class="action-buttons">
           <el-upload accept=".xlsx,.xls" :show-file-list="false" :before-upload="handleExcelImport">
-            <el-button type="success" :loading="importing">Excel批量导入</el-button>
+            <el-button type="success" :loading="importing">Excel 批量导入</el-button>
           </el-upload>
+          <el-button type="danger" plain :disabled="!selectedRows.length" @click="handleDeleteSelected">
+            删除选中
+          </el-button>
           <el-button plain type="info" @click="guideVisible = true">使用说明</el-button>
           <el-button type="primary" @click="handleAddInbound">材料入库</el-button>
         </div>
       </div>
 
       <el-table
+        ref="tableRef"
         v-loading="loading"
         :data="tableData"
         border
@@ -20,7 +24,9 @@
         style="width: 100%"
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
+        @selection-change="handleSelectionChange"
       >
+        <el-table-column type="selection" width="48" />
         <el-table-column prop="supplierName" label="厂家" width="140" />
         <el-table-column prop="supplierCode" label="供应商编码" width="120" />
         <el-table-column prop="materialCode" label="物料编码" min-width="180" />
@@ -105,19 +111,75 @@
     <el-dialog v-model="dialogVisible" title="材料库存录入" width="800px" top="8vh" :fullscreen="isMobile">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-row :gutter="20">
-          <el-col :xs="24" :sm="12"><el-form-item label="厂家" prop="supplierName"><el-input v-model="form.supplierName" placeholder="请输入厂家名称" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="供应商编码" prop="supplierCode"><el-input v-model="form.supplierCode" placeholder="请输入供应商编码" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="物料编码" prop="materialCode"><el-input v-model="form.materialCode" placeholder="请输入物料编码" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="材料类型" prop="materialCategory"><el-select v-model="form.materialCategory" style="width: 100%"><el-option label="原材料" value="raw_material" /><el-option label="主辅材料" value="main_aux_material" /><el-option label="其他" value="other" /></el-select></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="产品类型" prop="productType"><el-input v-model="form.productType" placeholder="请输入产品类型" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="材料名称" prop="materialName"><el-input v-model="form.materialName" placeholder="请输入材料名称" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="规格(mm)" prop="spec"><el-input v-model="form.spec" placeholder="请输入规格" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="单位" prop="unit"><el-input v-model="form.unit" placeholder="请输入单位" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="入库数量" prop="inboundQty"><el-input-number v-model="form.inboundQty" :min="0" :precision="2" style="width: 100%" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="最低库存量" prop="minStock"><el-input-number v-model="form.minStock" :min="0" :precision="2" style="width: 100%" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="单价" prop="unitPrice"><el-input-number v-model="form.unitPrice" :min="0" :precision="4" style="width: 100%" /></el-form-item></el-col>
-          <el-col :xs="24" :sm="12"><el-form-item label="金额"><el-input :model-value="displayAmount" disabled /></el-form-item></el-col>
-          <el-col :span="24"><el-form-item label="备注" prop="remark"><el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入备注" /></el-form-item></el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="厂家" prop="supplierName">
+              <el-input v-model="form.supplierName" placeholder="请输入厂家名称" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="供应商编码" prop="supplierCode">
+              <el-input v-model="form.supplierCode" placeholder="请输入供应商编码" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="物料编码" prop="materialCode">
+              <el-input v-model="form.materialCode" placeholder="请输入物料编码" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="材料类型" prop="materialCategory">
+              <el-select v-model="form.materialCategory" style="width: 100%">
+                <el-option label="原材料" value="raw_material" />
+                <el-option label="主辅材料" value="main_aux_material" />
+                <el-option label="其他" value="other" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="产品类型" prop="productType">
+              <el-input v-model="form.productType" placeholder="请输入产品类型" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="材料名称" prop="materialName">
+              <el-input v-model="form.materialName" placeholder="请输入材料名称" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="规格(mm)" prop="spec">
+              <el-input v-model="form.spec" placeholder="请输入规格" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="单位" prop="unit">
+              <el-input v-model="form.unit" placeholder="请输入单位" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="入库数量" prop="inboundQty">
+              <el-input-number v-model="form.inboundQty" :min="0" :precision="2" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="最低库存量" prop="minStock">
+              <el-input-number v-model="form.minStock" :min="0" :precision="2" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="单价" prop="unitPrice">
+              <el-input-number v-model="form.unitPrice" :min="0" :precision="4" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12">
+            <el-form-item label="金额">
+              <el-input :model-value="displayAmount" disabled />
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <el-form-item label="备注" prop="remark">
+              <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入备注" />
+            </el-form-item>
+          </el-col>
         </el-row>
       </el-form>
       <template #footer>
@@ -129,15 +191,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, onUnmounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules, UploadProps } from 'element-plus'
 import * as XLSX from 'xlsx'
 import dayjs from 'dayjs'
-import { materialStockList, materialInCreate, materialStockUpdate, type MaterialInboundPayload } from '@/api/material'
+
+import {
+  materialInCreate,
+  materialStockDelete,
+  materialStockList,
+  materialStockUpdate,
+  type MaterialInboundPayload
+} from '@/api/material'
+
+type MaterialStockRow = {
+  id: number
+  supplierName?: string
+  supplierCode?: string
+  materialCode?: string
+  materialName?: string
+  minStock?: number
+  tempMinStock?: number
+  isMinStockEnabled?: boolean
+  warningStatus?: string
+  alarm?: string
+  remark?: string
+}
 
 const loading = ref(false)
-const tableData = ref<any[]>([])
+const tableData = ref<MaterialStockRow[]>([])
+const tableRef = ref<any>()
+const selectedRows = ref<MaterialStockRow[]>([])
 const isMobile = ref(false)
 const importing = ref(false)
 const guideVisible = ref(false)
@@ -161,6 +246,11 @@ const checkMobile = () => {
   isMobile.value = window.innerWidth <= 768
 }
 
+const clearSelection = () => {
+  selectedRows.value = []
+  tableRef.value?.clearSelection?.()
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -168,9 +258,10 @@ const fetchList = async () => {
     if (res.code === 200) {
       tableData.value = (res.data || []).map((item: any) => ({
         ...item,
-        isMinStockEnabled: (item.minStock || 0) > 0,
-        tempMinStock: item.minStock || 0
+        isMinStockEnabled: Number(item.minStock || 0) > 0,
+        tempMinStock: Number(item.minStock || 0)
       }))
+      clearSelection()
     } else {
       ElMessage.error(res.message || '获取库存列表失败')
     }
@@ -181,22 +272,25 @@ const fetchList = async () => {
   }
 }
 
-const handleToggleMinStock = (row: any, val: boolean) => {
+const handleSelectionChange = (rows: MaterialStockRow[]) => {
+  selectedRows.value = rows
+}
+
+const handleToggleMinStock = (row: MaterialStockRow, val: boolean) => {
   if (!val) {
     row.tempMinStock = 0
   } else if (row.tempMinStock === 0) {
-    row.tempMinStock = 10 // 默认值
+    row.tempMinStock = 10
   }
 }
 
-const saveStockConfig = async (row: any) => {
+const saveStockConfig = async (row: MaterialStockRow) => {
   try {
-    const minStock = row.isMinStockEnabled ? row.tempMinStock : 0
+    const minStock = row.isMinStockEnabled ? Number(row.tempMinStock || 0) : 0
     const res = await materialStockUpdate(row.id, { minStock })
     if (res.code === 200) {
       ElMessage.success('设置成功')
       row.minStock = minStock
-      // 重新计算预警状态逻辑已经在后端处理，刷新前端数据或手动更新 row.alarm/warningStatus
       await fetchList()
     } else {
       ElMessage.error(res.message || '设置失败')
@@ -206,8 +300,81 @@ const saveStockConfig = async (row: any) => {
   }
 }
 
+const handleDeleteSelected = async () => {
+  if (!selectedRows.value.length) return
+
+  await ElMessageBox.confirm(
+    `确定删除选中的 ${selectedRows.value.length} 条库存记录吗？仅支持删除没有出库历史、且未被工艺用料规则引用的材料。`,
+    '删除确认',
+    {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消'
+    }
+  )
+
+  loading.value = true
+  try {
+    const rows = [...selectedRows.value]
+    const results = await Promise.allSettled(rows.map(row => materialStockDelete(row.id)))
+    const failedMessages: string[] = []
+    let successCount = 0
+
+    results.forEach((result, index) => {
+      const row = rows[index]
+      const rowLabel = row.materialCode || row.materialName || `ID ${row.id}`
+      if (result.status === 'fulfilled' && result.value.code === 200) {
+        successCount += 1
+        return
+      }
+
+      if (result.status === 'fulfilled') {
+        failedMessages.push(`${rowLabel}: ${result.value.message || '删除失败'}`)
+        return
+      }
+
+      const backendMessage = result.reason?.response?.data?.message
+      failedMessages.push(`${rowLabel}: ${backendMessage || result.reason?.message || '删除失败'}`)
+    })
+
+    if (successCount > 0) {
+      ElMessage.success(`成功删除 ${successCount} 条库存记录`)
+    }
+    if (failedMessages.length > 0) {
+      ElMessage.warning(failedMessages.slice(0, 3).join('；'))
+    }
+
+    await fetchList()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.message || '删除报错')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
 const createDefaultForm = (): MaterialInboundPayload => ({
-  inboundNo: '', inboundType: 'purchase', inboundDate: dayjs().format('YYYY-MM-DD'), inboundBy: '', supplierCode: '', supplierName: '', materialCode: '', materialCategory: 'raw_material', productType: '', materialName: '', spec: '', unit: 'PCS', inboundQty: 0, receivedQty: 0, unitPrice: 0, amount: 0, warehouseLocation: '', minStock: 0, description: '', remark: ''
+  inboundNo: '',
+  inboundType: 'purchase',
+  inboundDate: dayjs().format('YYYY-MM-DD'),
+  inboundBy: '',
+  supplierCode: '',
+  supplierName: '',
+  materialCode: '',
+  materialCategory: 'raw_material',
+  productType: '',
+  materialName: '',
+  spec: '',
+  unit: 'PCS',
+  inboundQty: 0,
+  receivedQty: 0,
+  unitPrice: 0,
+  amount: 0,
+  warehouseLocation: '',
+  minStock: 0,
+  description: '',
+  remark: ''
 })
 
 const submitting = ref(false)
@@ -276,6 +443,7 @@ const buildPayload = (source: MaterialInboundPayload): MaterialInboundPayload =>
 const parseMaterialExcelRows = (rows: Record<string, any>[]) => {
   const payloadItems: MaterialInboundPayload[] = []
   const errors: string[] = []
+
   rows.forEach((row, index) => {
     const rowNo = index + 2
     const item = buildPayload({
@@ -293,22 +461,26 @@ const parseMaterialExcelRows = (rows: Record<string, any>[]) => {
       unitPrice: getNumberValue(row, ['单价', '价格']),
       remark: getCellValue(row, ['备注'])
     })
-    if (!item.supplierName) errors.push(`第${rowNo}行：厂家不能为空`)
-    if (!item.materialCode) errors.push(`第${rowNo}行：物料编码不能为空`)
-    if (!item.productType) errors.push(`第${rowNo}行：产品类型不能为空`)
-    if (!item.materialName) errors.push(`第${rowNo}行：材料名称不能为空`)
-    if (!item.spec) errors.push(`第${rowNo}行：规格不能为空`)
-    if (!item.unit) errors.push(`第${rowNo}行：单位不能为空`)
-    if (!Number.isFinite(item.inboundQty) || Number(item.inboundQty) <= 0) errors.push(`第${rowNo}行：入库数量必须是大于 0 的数字`)
-    if (!Number.isFinite(item.minStock) || Number(item.minStock) < 0) errors.push(`第${rowNo}行：最低库存量必须是大于等于 0 的数字`)
-    if (!Number.isFinite(item.unitPrice) || Number(item.unitPrice) < 0) errors.push(`第${rowNo}行：单价必须是大于等于 0 的数字`)
+
+    if (!item.supplierName) errors.push(`第 ${rowNo} 行：厂家不能为空`)
+    if (!item.materialCode) errors.push(`第 ${rowNo} 行：物料编码不能为空`)
+    if (!item.productType) errors.push(`第 ${rowNo} 行：产品类型不能为空`)
+    if (!item.materialName) errors.push(`第 ${rowNo} 行：材料名称不能为空`)
+    if (!item.spec) errors.push(`第 ${rowNo} 行：规格不能为空`)
+    if (!item.unit) errors.push(`第 ${rowNo} 行：单位不能为空`)
+    if (!Number.isFinite(item.inboundQty) || Number(item.inboundQty) <= 0) errors.push(`第 ${rowNo} 行：入库数量必须大于 0`)
+    if (!Number.isFinite(item.minStock) || Number(item.minStock) < 0) errors.push(`第 ${rowNo} 行：最低库存量必须大于等于 0`)
+    if (!Number.isFinite(item.unitPrice) || Number(item.unitPrice) < 0) errors.push(`第 ${rowNo} 行：单价必须大于等于 0`)
+
     payloadItems.push(item)
   })
+
   return { payloadItems, errors }
 }
 
 const handleExcelImport: UploadProps['beforeUpload'] = async (file) => {
   if (importing.value) return false
+
   importing.value = true
   try {
     const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' })
@@ -318,20 +490,24 @@ const handleExcelImport: UploadProps['beforeUpload'] = async (file) => {
       ElMessage.error('Excel 文件没有工作表')
       return false
     }
+
     const rows = XLSX.utils.sheet_to_json<Record<string, any>>(firstSheet as XLSX.WorkSheet, { defval: '' })
     if (!rows.length) {
       ElMessage.error('Excel 表格没有可导入的数据')
       return false
     }
+
     const { payloadItems, errors } = parseMaterialExcelRows(rows)
     if (errors.length) {
       ElMessage.error(errors.slice(0, 5).join('；'))
       return false
     }
+
     for (const item of payloadItems) {
       const res = await materialInCreate(item)
       if (res.code !== 200) throw new Error(res.message || '批量导入失败')
     }
+
     ElMessage.success(`成功导入 ${payloadItems.length} 条材料入库记录`)
     await fetchList()
   } catch (error: any) {
@@ -339,13 +515,16 @@ const handleExcelImport: UploadProps['beforeUpload'] = async (file) => {
   } finally {
     importing.value = false
   }
+
   return false
 }
 
 const submitForm = async (formEl: FormInstance | undefined) => {
   if (!formEl) return
-  await formEl.validate(async (valid) => {
+
+  await formEl.validate(async valid => {
     if (!valid) return
+
     submitting.value = true
     try {
       const res = await materialInCreate(buildPayload(form))
@@ -376,15 +555,82 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.material-stock-container { padding: 20px; }
-.action-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.guide-content { display: flex; flex-direction: column; gap: 14px; }
-.guide-content p { margin: 0; color: #606266; line-height: 1.6; }
-.guide-tips { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: #f5f7fa; border-radius: 8px; }
-.footer-tip { margin-top: 20px; }
+.material-stock-container {
+  padding: 20px;
+}
 
-.popover-content { padding: 4px; }
-.popover-title { font-weight: bold; margin-bottom: 12px; color: #303133; border-bottom: 1px solid #ebeef5; padding-bottom: 8px; }
-.popover-item { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 13px; color: #606266; }
-.popover-actions { display: flex; justify-content: flex-end; margin-top: 12px; border-top: 1px solid #ebeef5; padding-top: 8px; }
+.page-title-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1f2d3d;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guide-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guide-content p {
+  margin: 0;
+  color: #606266;
+  line-height: 1.6;
+}
+
+.guide-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: #f5f7fa;
+  border-radius: 8px;
+}
+
+.footer-tip {
+  margin-top: 20px;
+}
+
+.popover-content {
+  padding: 4px;
+}
+
+.popover-title {
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: #303133;
+  border-bottom: 1px solid #ebeef5;
+  padding-bottom: 8px;
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  border-top: 1px solid #ebeef5;
+  padding-top: 8px;
+}
 </style>

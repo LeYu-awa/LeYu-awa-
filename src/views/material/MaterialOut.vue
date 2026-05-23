@@ -105,11 +105,39 @@
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="领用人" prop="receiverName">
-          <el-input v-model="outboundForm.receiverName" placeholder="请输入领用人姓名" />
+        <el-form-item label="领料人" prop="receiverName">
+          <el-select
+            v-model="outboundForm.receiverName"
+            filterable
+            clearable
+            placeholder="请选择或筛选领用人"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in filteredReceiverOptions"
+              :key="item.id"
+              :label="item.teamName ? `${item.name} (${item.teamName})` : item.name"
+              :value="item.name"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="领用部门" prop="receiverDepartment">
-          <el-input v-model="outboundForm.receiverDepartment" placeholder="请输入领用部门" />
+          <el-select
+            v-model="outboundForm.receiverDepartment"
+            filterable
+            allow-create
+            clearable
+            default-first-option
+            placeholder="请输入或选择领用部门"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in departmentOptions"
+              :key="item"
+              :label="item"
+              :value="item"
+            />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -121,12 +149,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Search, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 
+import { getEmployeeList } from '@/api/employee'
 import { materialInList, materialOutList, materialStockList, materialUse } from '@/api/material'
+import { getTeamList } from '@/api/team'
+
+const DEFAULT_RECEIVER_DEPARTMENT = '生产部'
+
+interface TeamOption {
+  team_id: number
+  team_name: string
+}
+
+interface EmployeeOption {
+  id: number
+  name: string
+  teamId?: number
+  teamName?: string
+}
 
 const searchForm = reactive({
   materialName: '',
@@ -141,13 +185,15 @@ const outboundDialogVisible = ref(false)
 const submitting = ref(false)
 const outboundFormRef = ref<FormInstance>()
 const stockOptions = ref<any[]>([])
+const teamOptions = ref<TeamOption[]>([])
+const employeeOptions = ref<EmployeeOption[]>([])
 
 const outboundForm = reactive({
   productionOrderNo: '',
   materialId: undefined as number | undefined,
   outboundQty: 0,
   receiverName: '',
-  receiverDepartment: ''
+  receiverDepartment: DEFAULT_RECEIVER_DEPARTMENT
 })
 
 const outboundRules = reactive<FormRules>({
@@ -164,6 +210,67 @@ const selectedMaterialStock = computed(() => {
 const selectedMaterialUnit = computed(() => {
   const target = stockOptions.value.find(item => item.id === outboundForm.materialId)
   return target ? target.unit : ''
+})
+
+const departmentOptions = computed(() => {
+  const options = new Set<string>()
+  options.add(DEFAULT_RECEIVER_DEPARTMENT)
+  for (const item of teamOptions.value) {
+    const teamName = String(item.team_name || '').trim()
+    if (teamName) {
+      options.add(teamName)
+    }
+  }
+  return Array.from(options)
+})
+
+const normalizeDepartmentName = (value: string) =>
+  String(value || '')
+    .trim()
+    .replace(/\s+/g, '')
+    .replace(/(部门|班组|部|组)$/u, '')
+
+const getDepartmentMatchScore = (department: string, teamName: string) => {
+  const normalizedDepartment = normalizeDepartmentName(department)
+  const normalizedTeamName = normalizeDepartmentName(teamName)
+
+  if (!normalizedDepartment || !normalizedTeamName) {
+    return -1
+  }
+  if (normalizedDepartment === normalizedTeamName) {
+    return 1000
+  }
+  if (normalizedTeamName.startsWith(normalizedDepartment)) {
+    return 800 - (normalizedTeamName.length - normalizedDepartment.length)
+  }
+  if (normalizedDepartment.startsWith(normalizedTeamName)) {
+    return 600 - (normalizedDepartment.length - normalizedTeamName.length)
+  }
+  if (normalizedTeamName.includes(normalizedDepartment) || normalizedDepartment.includes(normalizedTeamName)) {
+    return 400
+  }
+  return -1
+}
+
+const getMatchedReceiverOptions = (department: string) => {
+  const matches = employeeOptions.value
+    .map(item => ({
+      item,
+      score: getDepartmentMatchScore(department, item.teamName || '')
+    }))
+    .filter(item => item.score >= 0)
+
+  if (matches.length === 0) {
+    return [] as EmployeeOption[]
+  }
+
+  const bestScore = Math.max(...matches.map(item => item.score))
+  return matches.filter(item => item.score === bestScore).map(item => item.item)
+}
+
+const filteredReceiverOptions = computed(() => {
+  const matches = getMatchedReceiverOptions(outboundForm.receiverDepartment)
+  return matches.length > 0 ? matches : employeeOptions.value
 })
 
 const hasSearchFilters = () =>
@@ -197,22 +304,57 @@ const handleMaterialChange = () => {
   outboundForm.outboundQty = 0
 }
 
-const handleAddOutbound = async () => {
+const syncReceiverName = (force = false) => {
+  const matches = getMatchedReceiverOptions(outboundForm.receiverDepartment)
+
+  if (matches.length === 0) {
+    if (force) {
+      outboundForm.receiverName = ''
+    }
+    return
+  }
+
+  if (force || !matches.some(item => item.name === outboundForm.receiverName)) {
+    outboundForm.receiverName = matches[0].name
+  }
+}
+
+const resetOutboundForm = () => {
   outboundForm.productionOrderNo = ''
   outboundForm.materialId = undefined
   outboundForm.outboundQty = 0
   outboundForm.receiverName = ''
-  outboundForm.receiverDepartment = ''
+  outboundForm.receiverDepartment = DEFAULT_RECEIVER_DEPARTMENT
+}
 
-  try {
-    const res = await materialStockList({})
-    if (res.code === 200) {
-      stockOptions.value = (res.data || []).filter((item: any) => item.currentStock > 0)
-    }
-  } catch (error) {
-    console.error('获取库存失败', error)
+const handleAddOutbound = async () => {
+  resetOutboundForm()
+
+  const [stockResult, teamResult, employeeResult] = await Promise.allSettled([
+    materialStockList({}),
+    getTeamList(),
+    getEmployeeList()
+  ])
+
+  if (stockResult.status === 'fulfilled' && stockResult.value.code === 200) {
+    stockOptions.value = (stockResult.value.data || []).filter((item: any) => item.currentStock > 0)
+  } else if (stockResult.status === 'rejected') {
+    console.error('获取库存失败', stockResult.reason)
   }
 
+  if (teamResult.status === 'fulfilled' && teamResult.value.code === 200) {
+    teamOptions.value = teamResult.value.data || []
+  } else if (teamResult.status === 'rejected') {
+    console.error('获取部门列表失败', teamResult.reason)
+  }
+
+  if (employeeResult.status === 'fulfilled' && employeeResult.value.code === 200) {
+    employeeOptions.value = employeeResult.value.data || []
+  } else if (employeeResult.status === 'rejected') {
+    console.error('获取领料人列表失败', employeeResult.reason)
+  }
+
+  syncReceiverName(true)
   outboundDialogVisible.value = true
 }
 
@@ -288,6 +430,13 @@ const fetchList = async () => {
 const handleSearch = () => {
   fetchList()
 }
+
+watch(
+  () => outboundForm.receiverDepartment,
+  () => {
+    syncReceiverName()
+  }
+)
 
 onMounted(() => {
   fetchList()

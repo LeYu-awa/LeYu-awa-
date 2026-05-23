@@ -380,6 +380,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		materialStockGroup.GET("", controller.ListMaterialStock)
 		materialStockGroup.PUT("/:id", controller.UpdateMaterialStock)
+		materialStockGroup.DELETE("/:id", controller.DeleteMaterialStock)
 	}
 
 	materialQueryGroup := r.Group("/api/material/query")

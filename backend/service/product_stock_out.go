@@ -329,7 +329,7 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 	}
 
 	// 按产品维度汇总真实可用库存
-	summary := make(map[string]map[string]interface{})
+	result := make([]map[string]interface{}, 0, len(stockIns))
 	for _, si := range stockIns {
 		outQuantity := outQuantityMap[si.StockInID]
 		availableQuantity := si.StockInQuantity - outQuantity
@@ -337,35 +337,27 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 			availableQuantity = 0
 		}
 
-		key := fmt.Sprintf("%d_%s_%s_%s", si.ProductID, si.MaterialName, si.Specification, si.CustomerCode)
-		if existing, ok := summary[key]; ok {
-			existing["stock_in_quantity"] = existing["stock_in_quantity"].(int) + si.StockInQuantity
-			existing["out_quantity"] = existing["out_quantity"].(int) + outQuantity
-			existing["stock_quantity"] = existing["stock_quantity"].(int) + availableQuantity
-		} else {
-			summary[key] = map[string]interface{}{
-				"customer_code":     si.CustomerCode,
-				"production_no":     si.ProductionNo, // Note: this will just be the first production_no
-				"product_id":        si.ProductID,
-				"product_code":      si.ProductCode,
-				"material_code":     "",
-				"material_name":     si.MaterialName,
-				"product_type":      si.ProductType,
-				"specification":     si.Specification,
-				"unit":              si.Unit,
-				"stock_in_quantity": si.StockInQuantity,
-				"out_quantity":      outQuantity,
-				"stock_quantity":    availableQuantity,
-				"min_stock":         si.MinStock,
-				"price":             si.Price,
-				"remark":            si.Remark,
-			}
-		}
-	}
-
-	result := make([]map[string]interface{}, 0, len(summary))
-	for _, v := range summary {
-		result = append(result, v)
+		result = append(result, map[string]interface{}{
+			"id":                si.StockInID,
+			"stock_in_id":       si.StockInID,
+			"stock_in_no":       si.StockInNo,
+			"customer_code":     si.CustomerCode,
+			"production_no":     si.ProductionNo,
+			"product_id":        si.ProductID,
+			"product_code":      si.ProductCode,
+			"material_code":     si.ProductCode,
+			"material_name":     si.MaterialName,
+			"product_type":      si.ProductType,
+			"specification":     si.Specification,
+			"unit":              si.Unit,
+			"stock_in_quantity": si.StockInQuantity,
+			"out_quantity":      outQuantity,
+			"stock_quantity":    availableQuantity,
+			"min_stock":         si.MinStock,
+			"price":             si.Price,
+			"remark":            si.Remark,
+			"stock_in_date":     si.StockInDate,
+		})
 	}
 
 	return result, nil

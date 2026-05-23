@@ -91,6 +91,13 @@ func (r *PurchaseRequestRepository) UpdateStatus(id uint, status string) error {
 	return r.DB.Model(&models.PurchaseRequest{}).Where("request_id = ?", id).Update("request_status", status).Error
 }
 
+func (r *PurchaseRequestRepository) UpdateStatusAndRemark(id uint, status, remark string) error {
+	return r.DB.Model(&models.PurchaseRequest{}).Where("request_id = ?", id).Updates(map[string]any{
+		"request_status": status,
+		"remark":         remark,
+	}).Error
+}
+
 func (r *PurchaseRequestRepository) ListByStatus(status string) ([]models.PurchaseRequest, error) {
 	var requests []models.PurchaseRequest
 	err := r.DB.Preload("Applicant").Preload("Items").Where("request_status = ?", status).Find(&requests).Error

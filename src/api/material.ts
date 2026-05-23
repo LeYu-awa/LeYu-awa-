@@ -133,6 +133,13 @@ export function materialStockUpdate(id: number, data: { minStock: number }) {
   })
 }
 
+export function materialStockDelete(id: number) {
+  return request({
+    url: `/api/material/stock/${id}`,
+    method: 'delete'
+  })
+}
+
 export function materialQueryList(params?: {
   manufacturer?: string
   materialCode?: string

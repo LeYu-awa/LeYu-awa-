@@ -4,6 +4,7 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -16,11 +17,13 @@ func NewPurchaseRequestService(repo *repository.PurchaseRequestRepository) *Purc
 }
 
 type CreatePurchaseRequestInput struct {
-	Department  string                           `json:"department" binding:"required"`
-	RequestDate time.Time                        `json:"request_date"`
-	Items       []CreatePurchaseRequestItemInput `json:"items" binding:"required,min=1"`
-	Remark      string                           `json:"remark"`
-	ApplicantID int                              `json:"applicant_id"`
+	PurchaseName   string                           `json:"purchase_name"`
+	PurchaseDetail string                           `json:"purchase_detail"`
+	Department     string                           `json:"department" binding:"required"`
+	RequestDate    time.Time                        `json:"request_date"`
+	Items          []CreatePurchaseRequestItemInput `json:"items" binding:"required,min=1"`
+	Remark         string                           `json:"remark"`
+	ApplicantID    int                              `json:"applicant_id"`
 }
 
 type CreatePurchaseRequestItemInput struct {
@@ -33,10 +36,12 @@ type CreatePurchaseRequestItemInput struct {
 }
 
 type UpdatePurchaseRequestInput struct {
-	Department  string                           `json:"department"`
-	RequestDate time.Time                        `json:"request_date"`
-	Items       []CreatePurchaseRequestItemInput `json:"items"`
-	Remark      string                           `json:"remark"`
+	PurchaseName   string                           `json:"purchase_name"`
+	PurchaseDetail string                           `json:"purchase_detail"`
+	Department     string                           `json:"department"`
+	RequestDate    time.Time                        `json:"request_date"`
+	Items          []CreatePurchaseRequestItemInput `json:"items"`
+	Remark         string                           `json:"remark"`
 }
 
 func (s *PurchaseRequestService) GetAllRequests(requestNo, department string) ([]models.PurchaseRequest, error) {
@@ -55,14 +60,16 @@ func (s *PurchaseRequestService) CreateRequest(input CreatePurchaseRequestInput)
 	requestNo := s.generateRequestNo()
 
 	request := &models.PurchaseRequest{
-		RequestNo:     requestNo,
-		Department:    input.Department,
-		RequestDate:   input.RequestDate,
-		RequestStatus: "pending",
-		ApplicantID:   input.ApplicantID,
-		Remark:        input.Remark,
-		TotalItems:    len(input.Items),
-		Items:         make([]models.PurchaseRequestItem, len(input.Items)),
+		RequestNo:      requestNo,
+		PurchaseName:   strings.TrimSpace(input.PurchaseName),
+		PurchaseDetail: strings.TrimSpace(input.PurchaseDetail),
+		Department:     input.Department,
+		RequestDate:    input.RequestDate,
+		RequestStatus:  "pending",
+		ApplicantID:    input.ApplicantID,
+		Remark:         strings.TrimSpace(input.Remark),
+		TotalItems:     len(input.Items),
+		Items:          make([]models.PurchaseRequestItem, len(input.Items)),
 	}
 
 	for i, item := range input.Items {
@@ -95,11 +102,17 @@ func (s *PurchaseRequestService) UpdateRequest(id uint, input UpdatePurchaseRequ
 	if input.Department != "" {
 		request.Department = input.Department
 	}
+	if input.PurchaseName != "" {
+		request.PurchaseName = strings.TrimSpace(input.PurchaseName)
+	}
+	if input.PurchaseDetail != "" {
+		request.PurchaseDetail = strings.TrimSpace(input.PurchaseDetail)
+	}
 	if !input.RequestDate.IsZero() {
 		request.RequestDate = input.RequestDate
 	}
 	if input.Remark != "" {
-		request.Remark = input.Remark
+		request.Remark = strings.TrimSpace(input.Remark)
 	}
 	if len(input.Items) > 0 {
 		request.Items = make([]models.PurchaseRequestItem, len(input.Items))
@@ -143,7 +156,7 @@ func (s *PurchaseRequestService) ApproveRequest(id uint) error {
 	return s.repo.UpdateStatus(id, "approved")
 }
 
-func (s *PurchaseRequestService) RejectRequest(id uint, reason string) error {
+func (s *PurchaseRequestService) RejectRequest(id uint, result string) error {
 	request, err := s.repo.FindByID(id)
 	if err != nil {
 		return err
@@ -153,7 +166,16 @@ func (s *PurchaseRequestService) RejectRequest(id uint, reason string) error {
 		return fmt.Errorf("cannot reject request with status: %s", request.RequestStatus)
 	}
 
-	return s.repo.UpdateStatus(id, "rejected")
+	decisionLabel := rejectResultLabel(result)
+	nextRemark := strings.TrimSpace(request.Remark)
+	if decisionLabel != "" {
+		if nextRemark != "" {
+			nextRemark += "\n"
+		}
+		nextRemark += "拒绝处理结果：" + decisionLabel
+	}
+
+	return s.repo.UpdateStatusAndRemark(id, "rejected", nextRemark)
 }
 
 func (s *PurchaseRequestService) GetRequestsByStatus(status string) ([]models.PurchaseRequest, error) {
@@ -167,4 +189,15 @@ func (s *PurchaseRequestService) GetRequestsByDepartment(department string) ([]m
 func (s *PurchaseRequestService) generateRequestNo() string {
 	timestamp := time.Now().Format("20060102")
 	return fmt.Sprintf("PR%s%04d", timestamp, time.Now().UnixNano()%10000)
+}
+
+func rejectResultLabel(value string) string {
+	switch strings.TrimSpace(value) {
+	case "adjust_pass":
+		return "调整通过"
+	case "not_pass":
+		return "不通过"
+	default:
+		return ""
+	}
 }

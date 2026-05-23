@@ -142,6 +142,15 @@ func UpdateMaterialStock(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Material stock config updated", "data": item})
 }
 
+func DeleteMaterialStock(c *gin.Context) {
+	id := c.Param("id")
+	if err := materialInventoryService.DeleteStock(id); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Material stock deleted"})
+}
+
 func ListMaterialQuery(c *gin.Context) {
 	filters := map[string]string{
 		"materialCode": c.Query("materialCode"),

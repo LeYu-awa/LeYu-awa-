@@ -85,6 +85,10 @@ func (r *MaterialInventoryRepository) SaveMaterial(material *models.Material) er
 	return r.DB.Save(material).Error
 }
 
+func (r *MaterialInventoryRepository) DeleteMaterial(id uint) error {
+	return r.DB.Delete(&models.Material{}, id).Error
+}
+
 func (r *MaterialInventoryRepository) ListMaterials(filters map[string]string) ([]models.Material, error) {
 	var materials []models.Material
 	tx := r.DB.Model(&models.Material{}).Order("material_code asc")
@@ -184,10 +188,30 @@ func (r *MaterialInventoryRepository) DeleteInbound(id uint) error {
 	return r.DB.Delete(&models.MaterialInbound{}, id).Error
 }
 
+func (r *MaterialInventoryRepository) DeleteInboundsByMaterialID(materialID uint) error {
+	return r.DB.Where("material_id = ?", materialID).Delete(&models.MaterialInbound{}).Error
+}
+
 func (r *MaterialInventoryRepository) CountOutboundsBySourceInboundID(inboundID uint) (int64, error) {
 	var count int64
 	err := r.DB.Model(&models.MaterialOutbound{}).
 		Where("source_inbound_id = ?", inboundID).
+		Count(&count).Error
+	return count, err
+}
+
+func (r *MaterialInventoryRepository) CountOutboundsByMaterialID(materialID uint) (int64, error) {
+	var count int64
+	err := r.DB.Model(&models.MaterialOutbound{}).
+		Where("material_id = ?", materialID).
+		Count(&count).Error
+	return count, err
+}
+
+func (r *MaterialInventoryRepository) CountProcessMaterialRulesByMaterialID(materialID uint) (int64, error) {
+	var count int64
+	err := r.DB.Model(&models.ProcessMaterialRule{}).
+		Where("material_id = ?", materialID).
 		Count(&count).Error
 	return count, err
 }

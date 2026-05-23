@@ -516,16 +516,18 @@ type User struct {
 // PurchaseRequest 采购申请表
 type PurchaseRequest struct {
 	BaseModel
-	RequestID     int                   `gorm:"primaryKey;autoIncrement;column:request_id;comment:采购申请ID" json:"request_id"`
-	RequestNo     string                `gorm:"size:50;uniqueIndex;column:request_no;comment:申请单号" json:"request_no"`
-	Department    string                `gorm:"size:100;not null;column:department;comment:申请部门" json:"department"`
-	RequestDate   time.Time             `gorm:"not null;column:request_date;comment:申请日期" json:"request_date"`
-	TotalItems    int                   `gorm:"not null;default:0;column:total_items;comment:总项数" json:"total_items"`
-	RequestStatus string                `gorm:"size:20;not null;default:pending;column:request_status;comment:申请状态" json:"request_status"`
-	ApplicantID   int                   `gorm:"column:applicant_id;comment:申请人ID" json:"applicant_id"`
-	Applicant     *User                 `gorm:"foreignKey:ApplicantID;references:ID" json:"applicant,omitempty"`
-	Items         []PurchaseRequestItem `gorm:"foreignKey:RequestID" json:"items,omitempty"`
-	Remark        string                `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	RequestID      int                   `gorm:"primaryKey;autoIncrement;column:request_id;comment:采购申请ID" json:"request_id"`
+	RequestNo      string                `gorm:"size:50;uniqueIndex;column:request_no;comment:申请单号" json:"request_no"`
+	PurchaseName   string                `gorm:"size:200;column:purchase_name;comment:采购名称" json:"purchase_name"`
+	PurchaseDetail string                `gorm:"type:text;column:purchase_detail;comment:采购明细" json:"purchase_detail"`
+	Department     string                `gorm:"size:100;not null;column:department;comment:申请部门" json:"department"`
+	RequestDate    time.Time             `gorm:"not null;column:request_date;comment:申请日期" json:"request_date"`
+	TotalItems     int                   `gorm:"not null;default:0;column:total_items;comment:总项数" json:"total_items"`
+	RequestStatus  string                `gorm:"size:20;not null;default:pending;column:request_status;comment:申请状态" json:"request_status"`
+	ApplicantID    int                   `gorm:"column:applicant_id;comment:申请人ID" json:"applicant_id"`
+	Applicant      *User                 `gorm:"foreignKey:ApplicantID;references:ID" json:"applicant,omitempty"`
+	Items          []PurchaseRequestItem `gorm:"foreignKey:RequestID" json:"items,omitempty"`
+	Remark         string                `gorm:"size:500;column:remark;comment:备注" json:"remark"`
 }
 
 // PurchaseRequestItem 采购申请明细表

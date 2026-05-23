@@ -3,7 +3,9 @@ package controller
 import (
 	"erp-new/backend/service"
 	"erp-new/backend/utils"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -18,11 +20,13 @@ func InitPurchaseRequestService(svc *service.PurchaseRequestService) {
 }
 
 type CreatePurchaseRequestInput struct {
-	Department  string                           `json:"department" binding:"required"`
-	RequestDate string                           `json:"request_date"`
-	Items       []CreatePurchaseRequestItemInput `json:"items" binding:"required,min=1"`
-	Remark      string                           `json:"remark"`
-	ApplicantID int                              `json:"applicant_id"`
+	PurchaseName   string                           `json:"purchase_name"`
+	PurchaseDetail string                           `json:"purchase_detail"`
+	Department     string                           `json:"department" binding:"required"`
+	RequestDate    string                           `json:"request_date"`
+	Items          []CreatePurchaseRequestItemInput `json:"items" binding:"required,min=1"`
+	Remark         string                           `json:"remark"`
+	ApplicantID    int                              `json:"applicant_id"`
 }
 
 type CreatePurchaseRequestItemInput struct {
@@ -35,10 +39,16 @@ type CreatePurchaseRequestItemInput struct {
 }
 
 type UpdatePurchaseRequestInput struct {
-	Department  string                           `json:"department"`
-	RequestDate string                           `json:"request_date"`
-	Items       []CreatePurchaseRequestItemInput `json:"items"`
-	Remark      string                           `json:"remark"`
+	PurchaseName   string                           `json:"purchase_name"`
+	PurchaseDetail string                           `json:"purchase_detail"`
+	Department     string                           `json:"department"`
+	RequestDate    string                           `json:"request_date"`
+	Items          []CreatePurchaseRequestItemInput `json:"items"`
+	Remark         string                           `json:"remark"`
+}
+
+type RejectPurchaseRequestInput struct {
+	Result string `json:"result"`
 }
 
 // ListPurchaseRequests 获取采购申请列表
@@ -128,10 +138,12 @@ func CreatePurchaseRequest(c *gin.Context) {
 	}
 
 	serviceInput := service.CreatePurchaseRequestInput{
-		Department:  input.Department,
-		Items:       make([]service.CreatePurchaseRequestItemInput, len(input.Items)),
-		Remark:      input.Remark,
-		ApplicantID: applicantID,
+		PurchaseName:   input.PurchaseName,
+		PurchaseDetail: input.PurchaseDetail,
+		Department:     input.Department,
+		Items:          make([]service.CreatePurchaseRequestItemInput, len(input.Items)),
+		Remark:         input.Remark,
+		ApplicantID:    applicantID,
 	}
 
 	if input.RequestDate != "" {
@@ -198,8 +210,10 @@ func UpdatePurchaseRequest(c *gin.Context) {
 	}
 
 	serviceInput := service.UpdatePurchaseRequestInput{
-		Department: input.Department,
-		Remark:     input.Remark,
+		PurchaseName:   input.PurchaseName,
+		PurchaseDetail: input.PurchaseDetail,
+		Department:     input.Department,
+		Remark:         input.Remark,
 	}
 
 	if input.RequestDate != "" {
@@ -307,7 +321,13 @@ func RejectPurchaseRequest(c *gin.Context) {
 		return
 	}
 
-	err = purchaseRequestService.RejectRequest(uint(id), "")
+	var input RejectPurchaseRequestInput
+	if err := c.ShouldBindJSON(&input); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	err = purchaseRequestService.RejectRequest(uint(id), input.Result)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

@@ -45,9 +45,10 @@ export function approvePurchaseRequest(id: number) {
   })
 }
 
-export function rejectPurchaseRequest(id: number) {
+export function rejectPurchaseRequest(id: number, data?: any) {
   return request({
     url: `/api/purchase_request/${id}/reject`,
-    method: 'post'
+    method: 'post',
+    data
   })
 }

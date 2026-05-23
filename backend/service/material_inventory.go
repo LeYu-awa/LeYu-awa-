@@ -594,6 +594,43 @@ func (s *MaterialInventoryService) UpdateStockConfig(idStr string, minStock floa
 	return &vo, nil
 }
 
+func (s *MaterialInventoryService) DeleteStock(idStr string) error {
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		return errors.New("invalid id")
+	}
+
+	return s.repo.DB.Transaction(func(tx *gorm.DB) error {
+		txRepo := s.repo.WithTx(tx)
+		material, err := txRepo.FindMaterialByIDForUpdate(uint(id))
+		if err != nil {
+			return err
+		}
+
+		outboundCount, err := txRepo.CountOutboundsByMaterialID(material.ID)
+		if err != nil {
+			return err
+		}
+		if outboundCount > 0 {
+			return errors.New("material with outbound history cannot be deleted")
+		}
+
+		ruleCount, err := txRepo.CountProcessMaterialRulesByMaterialID(material.ID)
+		if err != nil {
+			return err
+		}
+		if ruleCount > 0 {
+			return errors.New("material used by process material rules cannot be deleted")
+		}
+
+		if err := txRepo.DeleteInboundsByMaterialID(material.ID); err != nil {
+			return err
+		}
+
+		return txRepo.DeleteMaterial(material.ID)
+	})
+}
+
 func (s *MaterialInventoryService) ListQuery(filters map[string]string) ([]MaterialQueryVO, error) {
 	normFilters := normalizeFilterMap(filters)
 	inbounds, err := s.repo.ListInbounds(normFilters)

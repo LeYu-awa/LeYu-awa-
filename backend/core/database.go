@@ -550,14 +550,32 @@ func ensureDefaultRegisterTeams() error {
 	teamNames := models.DefaultRegisterTeamNames()
 	for _, teamName := range teamNames {
 		var team models.Team
-		err := global.DB.Where("team_name = ?", teamName).First(&team).Error
+		err := global.DB.Unscoped().Where("team_name = ?", teamName).First(&team).Error
 		if err == nil {
+			if team.DeletedAt.Valid {
+				if restoreErr := global.DB.Unscoped().
+					Model(&models.Team{}).
+					Where("team_id = ?", team.TeamID).
+					Update("deleted_at", nil).Error; restoreErr != nil {
+					return restoreErr
+				}
+			}
 			continue
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		if createErr := global.DB.Create(&models.Team{TeamName: teamName}).Error; createErr != nil {
+			// Another concurrent init may have inserted the same team, or a soft-deleted row may still occupy the unique index.
+			if strings.Contains(createErr.Error(), "Duplicate entry") {
+				if restoreErr := global.DB.Unscoped().
+					Model(&models.Team{}).
+					Where("team_name = ?", teamName).
+					Update("deleted_at", nil).Error; restoreErr != nil {
+					return restoreErr
+				}
+				continue
+			}
 			return createErr
 		}
 	}
