@@ -42,7 +42,7 @@
             <el-input v-model="salesQueryForm.productSpec" placeholder="请输入" clearable style="width: 150px" />
           </el-form-item>
           <el-form-item label="待交数量 ≥">
-            <el-input v-model="salesQueryForm.pendingQty" type="number" placeholder="请输入" clearable style="width: 100px" />
+            <el-input v-model="salesQueryForm.pendingQty" type="number" placeholder="为空查全部" clearable style="width: 110px" />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="handleSalesSearch">
@@ -119,6 +119,11 @@ const salesQueryForm = reactive({
   pendingQty: ''
 })
 
+const normalizePendingQty = () => {
+  const value = String(salesQueryForm.pendingQty ?? '').trim()
+  return value === '' ? '' : value
+}
+
 const salesPage = reactive({
   currentPage: 1,
   pageSize: 10,
@@ -156,7 +161,7 @@ const handleSalesSearch = async () => {
       salesEndDate: salesQueryForm.endDate ? dayjs(salesQueryForm.endDate).format('YYYY-MM-DD') : '',
       purchaseOrderNo: salesQueryForm.purchaseOrderNo,
       productSpec: salesQueryForm.productSpec,
-      pendingQty: salesQueryForm.pendingQty
+      pendingQty: normalizePendingQty()
     })
     if (res.code === 200) {
       const salesRecords = res.data?.salesData || res.data?.sales_orders || []
@@ -233,6 +238,7 @@ onMounted(() => {
   
   salesQueryForm.startDate = firstDay.toISOString()
   salesQueryForm.endDate = lastDay.toISOString()
+  salesQueryForm.pendingQty = ''
   
   // 初始加载数据
   handleSalesSearch()

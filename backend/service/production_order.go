@@ -733,7 +733,11 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 			continue
 		}
 
-		pendingQty := order.Quantity - order.CompletedQuantity
+		deliveredQty := order.CompletedQuantity
+		if order.OrderStatus == "shipped" && deliveredQty < order.Quantity {
+			deliveredQty = order.Quantity
+		}
+		pendingQty := order.Quantity - deliveredQty
 		if pendingQty < 0 {
 			pendingQty = 0
 		}
@@ -750,7 +754,7 @@ func (s *ProductionOrderService) GetDashboard(query ProductionDashboardQuery) (*
 			ProductSpec:        order.Specification,
 			OrderQuantity:      order.Quantity,
 			Price:              0,
-			DeliveredQty:       order.CompletedQuantity,
+			DeliveredQty:       deliveredQty,
 			PendingQty:         pendingQty,
 		})
 	}
@@ -1124,7 +1128,8 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 		}
 
 		tags := []string{}
-		if remainingQty == 0 && r.DispatchedQty > 0 {
+		isCompleted := r.PlanQuantity > 0 && (r.InboundQty >= r.PlanQuantity || r.QualifiedQty >= r.PlanQuantity || r.ReportedQty >= r.PlanQuantity)
+		if isCompleted {
 			tags = append(tags, "已完成")
 		} else if r.DispatchedQty < r.PlanQuantity {
 			tags = append(tags, "未派完")
@@ -1132,7 +1137,7 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 			tags = append(tags, "未完成")
 		}
 
-		if qualifiedRate > 0 && qualifiedRate < 95 {
+		if !isCompleted && qualifiedRate > 0 && qualifiedRate < 95 {
 			tags = append(tags, "合格率偏低")
 		}
 

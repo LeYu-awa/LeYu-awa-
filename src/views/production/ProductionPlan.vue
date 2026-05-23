@@ -1817,16 +1817,21 @@ function openMachineConfig(row: PlanRow) {
   machineDialogVisible.value = true
 }
 
-function confirmMachineConfig() {
+async function confirmMachineConfig() {
   if (machineDialog.selectedMachines.length === 0) {
     ElMessage.warning('请至少选择一台机台。')
     return
   }
   machineAllocations[machineDialog.sequence] = uniqueStrings(machineDialog.selectedMachines)
   machineDirty.value = true
+  const saved = await saveMachineAllocationsIfNeeded(true)
+  if (!saved) {
+    return
+  }
   machineDialogVisible.value = false
   refreshValidationErrors()
   rebuildPlanTable()
+  ElMessage.success('机台配置已保存')
 }
 
 function handleRemoveMachine(row: PlanRow) {

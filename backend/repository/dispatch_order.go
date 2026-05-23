@@ -156,79 +156,99 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 			return err
 		}
 
-		newRecordReportedQty := record.ReportedQuantity + report.ReportQty
-		newRecordGoodQty := record.GoodQuantity + report.QualifiedQty
-		newRecordDefectQty := record.DefectQuantity + report.DefectiveQty
+		var task models.ProcessTask
+		if err := tx.Where("task_id = ?", record.TaskID).First(&task).Error; err != nil {
+			return err
+		}
+
+		var reportTotals struct {
+			ReportQty    int
+			QualifiedQty int
+			DefectiveQty int
+			StockInQty   int
+		}
+		if err := tx.Model(&models.WorkReport{}).
+			Where("dispatch_no = ?", report.DispatchNo).
+			Select("COALESCE(SUM(report_qty), 0) AS report_qty, COALESCE(SUM(qualified_qty), 0) AS qualified_qty, COALESCE(SUM(defective_qty), 0) AS defective_qty, COALESCE(SUM(stock_in_qty), 0) AS stock_in_qty").
+			Scan(&reportTotals).Error; err != nil {
+			return err
+		}
 
 		recordStatus := "pending"
-		if newRecordReportedQty >= record.DispatchQuantity {
+		if reportTotals.ReportQty >= record.DispatchQuantity {
 			recordStatus = "reported"
-		} else if newRecordReportedQty > 0 {
+		} else if reportTotals.ReportQty > 0 {
 			recordStatus = "partial_reported"
 		}
 
 		if err := tx.Model(&models.DispatchRecord{}).
 			Where("record_id = ?", record.RecordID).
 			Updates(map[string]interface{}{
-				"reported_quantity": newRecordReportedQty,
-				"good_quantity":     newRecordGoodQty,
-				"defect_quantity":   newRecordDefectQty,
+				"reported_quantity": reportTotals.ReportQty,
+				"good_quantity":     reportTotals.QualifiedQty,
+				"defect_quantity":   reportTotals.DefectiveQty,
 				"defect_reason":     report.DefectiveReasons,
 				"status":            recordStatus,
 			}).Error; err != nil {
 			return err
 		}
 
-		var task models.ProcessTask
-		if err := tx.Where("task_id = ?", record.TaskID).First(&task).Error; err != nil {
+		var taskTotals struct {
+			ReportQty    int
+			QualifiedQty int
+			DefectiveQty int
+			StockInQty   int
+		}
+		if err := tx.Model(&models.WorkReport{}).
+			Joins("JOIN dispatch_records dr ON dr.dispatch_no = work_reports.dispatch_no").
+			Where("dr.task_id = ?", task.TaskID).
+			Select("COALESCE(SUM(work_reports.report_qty), 0) AS report_qty, COALESCE(SUM(work_reports.qualified_qty), 0) AS qualified_qty, COALESCE(SUM(work_reports.defective_qty), 0) AS defective_qty, COALESCE(SUM(work_reports.stock_in_qty), 0) AS stock_in_qty").
+			Scan(&taskTotals).Error; err != nil {
 			return err
 		}
 
+		newInboundStatus := "none"
+		if taskTotals.StockInQty > 0 {
+			newInboundStatus = "partial"
+		}
+		if taskTotals.QualifiedQty > 0 && taskTotals.StockInQty >= taskTotals.QualifiedQty {
+			newInboundStatus = "completed"
+		}
+
 		if report.StockInQty > 0 {
-			newTaskInboundQty := task.InboundQty + report.StockInQty
-			newInboundStatus := "partial"
-			if newTaskInboundQty >= task.TargetQuantity {
-				newInboundStatus = "completed"
-			}
-			if err := tx.Model(&models.ProcessTask{}).
-				Where("task_id = ?", record.TaskID).
-				Updates(map[string]interface{}{
-					"inbound_qty":    newTaskInboundQty,
-					"inbound_status": newInboundStatus,
-				}).Error; err != nil {
-				return err
-			}
-			task.InboundQty = newTaskInboundQty
-			task.InboundStatus = newInboundStatus
 			if err := r.createStockInFromWorkReport(tx, report, task); err != nil {
 				return err
 			}
 		}
 
-		newReportedQty := task.ReportedQuantity + report.ReportQty
-		newGoodQty := task.GoodQuantity + report.QualifiedQty
-		newDefectQty := task.DefectQuantity + report.DefectiveQty
-
 		finalTargetQty := task.TargetQuantity
-		if newReportedQty >= task.TargetQuantity {
-			finalTargetQty = newGoodQty
+		if taskTotals.ReportQty >= task.TargetQuantity && taskTotals.QualifiedQty > 0 {
+			finalTargetQty = taskTotals.QualifiedQty
 		}
 
-		dispatchStatus := "partial"
-		if newGoodQty >= finalTargetQty {
+		dispatchStatus := "in_progress"
+		if taskTotals.ReportQty > 0 && taskTotals.ReportQty < task.TargetQuantity {
+			dispatchStatus = "partial"
+		}
+		if taskTotals.ReportQty >= task.TargetQuantity || (taskTotals.QualifiedQty > 0 && taskTotals.StockInQty >= taskTotals.QualifiedQty) {
 			dispatchStatus = "done"
-		} else if newReportedQty == 0 {
-			dispatchStatus = "in_progress"
+		}
+
+		reportStatus := "none"
+		if taskTotals.ReportQty > 0 {
+			reportStatus = "reported"
 		}
 
 		if err := tx.Model(&models.ProcessTask{}).
 			Where("task_id = ?", task.TaskID).
 			Updates(map[string]interface{}{
-				"reported_quantity": newReportedQty,
-				"good_quantity":     newGoodQty,
-				"defect_quantity":   newDefectQty,
+				"reported_quantity": taskTotals.ReportQty,
+				"good_quantity":     taskTotals.QualifiedQty,
+				"defect_quantity":   taskTotals.DefectiveQty,
+				"inbound_qty":       taskTotals.StockInQty,
+				"inbound_status":    newInboundStatus,
 				"dispatch_status":   dispatchStatus,
-				"report_status":     "reported",
+				"report_status":     reportStatus,
 				"target_quantity":   finalTargetQty,
 			}).Error; err != nil {
 			return err
@@ -245,7 +265,7 @@ func (r *DispatchOrderRepository) SaveWorkReport(report *models.WorkReport) erro
 				if err := tx.Model(&models.ProcessTask{}).
 					Where("task_id = ?", nextTask.TaskID).
 					Updates(map[string]interface{}{
-						"target_quantity": newGoodQty,
+						"target_quantity": taskTotals.QualifiedQty,
 					}).Error; err != nil {
 					return err
 				}
@@ -268,6 +288,17 @@ func (r *DispatchOrderRepository) SumInboundQtyByProductionOrderNo(productionOrd
 }
 
 func (r *DispatchOrderRepository) createStockInFromWorkReport(tx *gorm.DB, report *models.WorkReport, task models.ProcessTask) error {
+	var existing int64
+	if err := tx.Model(&models.ProductStockIn{}).
+		Where("remark LIKE ?", "%来源="+report.DispatchNo+"%").
+		Where("remark LIKE ?", "%报工ID="+fmt.Sprint(report.ReportID)+"%").
+		Count(&existing).Error; err != nil {
+		return err
+	}
+	if existing > 0 {
+		return nil
+	}
+
 	var order models.ProductionOrder
 	if err := tx.Preload("Product").Where("production_no = ?", task.ProductionOrderNo).First(&order).Error; err != nil {
 		return err
@@ -282,8 +313,9 @@ func (r *DispatchOrderRepository) createStockInFromWorkReport(tx *gorm.DB, repor
 		productCode = order.Product.ProductCode
 	}
 
+	stockInNo := fmt.Sprintf("RK%s%03d", time.Now().Format("20060102150405"), report.ReportID%1000)
 	stockIn := models.ProductStockIn{
-		StockInNo:       fmt.Sprintf("RK%s", time.Now().Format("20060102150405")),
+		StockInNo:       stockInNo,
 		StockInDate:     time.Now(),
 		ProductionNo:    order.ProductionNo,
 		CustomerCode:    order.CustomerName,
@@ -295,7 +327,7 @@ func (r *DispatchOrderRepository) createStockInFromWorkReport(tx *gorm.DB, repor
 		Unit:            unit,
 		StockInQuantity: report.StockInQty,
 		TotalQuantity:   order.Quantity,
-		Remark:          fmt.Sprintf("生产退库自动入库，来源=%s", report.DispatchNo),
+		Remark:          fmt.Sprintf("生产退库自动入库，来源=%s，报工ID=%d", report.DispatchNo, report.ReportID),
 		OperatorName:    report.OperatorName,
 	}
 

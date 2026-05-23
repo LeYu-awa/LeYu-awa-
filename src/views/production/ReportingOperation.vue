@@ -61,7 +61,7 @@
           <el-row :gutter="20">
             <el-col :span="6">
               <el-form-item label="投入数量" prop="reportQty">
-                <el-input-number v-model="reportForm.reportQty" :min="0" :max="maxReportQty" :disabled="!dispatchInfo || remainQty === 0" placeholder="默认全数投入" style="width: 100%" @change="handleReportQtyChange" />
+                <el-input-number v-model="reportForm.reportQty" :min="0" :max="maxReportQty" :disabled="!dispatchInfo" placeholder="默认全数投入" style="width: 100%" @change="handleReportQtyChange" />
               </el-form-item>
             </el-col>
             <el-col :span="6">
@@ -83,12 +83,12 @@
           <el-row :gutter="20">
             <el-col v-for="item in defectItems" :key="item.prop" :span="4">
               <el-form-item :label="item.label">
-                <el-input-number v-model="reportForm.defectDetails[item.prop]" :min="0" :disabled="!dispatchInfo || remainQty === 0" style="width: 100%" @change="calculateRate" />
+                <el-input-number v-model="reportForm.defectDetails[item.prop]" :min="0" :disabled="!dispatchInfo" style="width: 100%" @change="calculateRate" />
               </el-form-item>
             </el-col>
             <el-col :span="4">
               <el-form-item label="入库数量" prop="stockInQty">
-                <el-input-number v-model="reportForm.stockInQty" :min="0" :max="reportForm.qualifiedQty ?? (reportForm.reportQty ?? remainQty)" :disabled="!dispatchInfo || remainQty === 0" style="width: 100%" />
+                <el-input-number v-model="reportForm.stockInQty" :min="0" :max="reportForm.qualifiedQty ?? (reportForm.reportQty ?? maxReportQty)" :disabled="!dispatchInfo" style="width: 100%" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -102,7 +102,7 @@
             </el-col>
             <el-col :span="18">
               <el-form-item label="操作人" prop="operatorName">
-                <el-select v-model="reportForm.operatorName" placeholder="请选择或输入操作人" filterable allow-create clearable :disabled="!dispatchInfo || remainQty === 0" style="width: 100%">
+                <el-select v-model="reportForm.operatorName" placeholder="请选择或输入操作人" filterable allow-create clearable :disabled="!dispatchInfo" style="width: 100%">
                   <el-option v-for="emp in employeeList" :key="emp.id" :label="emp.name" :value="emp.name" />
                 </el-select>
               </el-form-item>
@@ -111,13 +111,13 @@
           <el-row>
             <el-col :span="24">
               <el-form-item label="备注">
-                <el-input v-model="reportForm.remark" type="textarea" placeholder="选填，异常情况或说明" :disabled="!dispatchInfo || remainQty === 0" />
+                <el-input v-model="reportForm.remark" type="textarea" placeholder="选填，异常情况或说明" :disabled="!dispatchInfo" />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row>
             <el-col :span="24" class="submit-wrap">
-              <el-button type="primary" size="large" @click="submitReport" :loading="submitting" :disabled="!dispatchInfo || remainQty === 0">
+              <el-button type="primary" size="large" @click="submitReport" :loading="submitting" :disabled="!dispatchInfo">
                 保存退库
               </el-button>
               <el-button size="large" @click="resetForm" :disabled="submitting || !dispatchInfo">
@@ -199,17 +199,23 @@ const reportForm = reactive({
   remark: ''
 })
 
+function getRemainQty(order: any) {
+  const remaining = Number(order?.remaining_qty ?? 0)
+  if (remaining > 0) return remaining
+  const planQty = Number(order?.plan_qty || 0)
+  const reportedQty = Number(order?.reported_qty || 0)
+  return Math.max(0, planQty - reportedQty)
+}
+
 const remainQty = computed(() => {
   if (!dispatchInfo.value?.dispatch_order) return 0
-  const order = dispatchInfo.value.dispatch_order
-  const remaining = Number(order.remaining_qty ?? 0)
-  if (remaining > 0) return remaining
-  const planQty = Number(order.plan_qty || 0)
-  const reportedQty = Number(order.reported_qty || 0)
-  return Math.max(0, planQty - reportedQty)
+  return getRemainQty(dispatchInfo.value.dispatch_order)
 })
 
-const maxReportQty = computed(() => Math.max(1, remainQty.value))
+const maxReportQty = computed(() => {
+  const planQty = Number(dispatchInfo.value?.dispatch_order?.plan_qty || 0)
+  return Math.max(1, remainQty.value, planQty)
+})
 
 const rules = {
   reportQty: [
@@ -274,6 +280,20 @@ const loadDispatchOptions = async (keyword: string) => {
   }
 }
 
+async function fetchDispatchInfo(dispatchNo: string) {
+  const res = await getWorkReportByDispatch(dispatchNo)
+  if (res.code === 200 && res.data?.dispatch_order) {
+    return res.data
+  }
+  return null
+}
+
+async function setDispatchInfo(data: any) {
+  dispatchInfo.value = data
+  searchDispatchNo.value = data.dispatch_order.dispatch_no
+  initReportForm(data.dispatch_order)
+}
+
 const handleSearch = async () => {
   const dispatchNo = searchDispatchNo.value.trim()
   if (!dispatchNo) {
@@ -282,13 +302,9 @@ const handleSearch = async () => {
   }
 
   try {
-    const res = await getWorkReportByDispatch(dispatchNo)
-    if (res.code === 200 && res.data?.dispatch_order) {
-      dispatchInfo.value = res.data
-      initReportForm(res.data.dispatch_order)
-      if (remainQty.value === 0) {
-        ElMessage.warning('该派工单已全部退库')
-      }
+    const data = await fetchDispatchInfo(dispatchNo)
+    if (data) {
+      await setDispatchInfo(data)
       return
     }
     dispatchInfo.value = null
@@ -296,6 +312,24 @@ const handleSearch = async () => {
   } catch (error: any) {
     dispatchInfo.value = null
     ElMessage.error(error.message || '查询异常')
+  }
+}
+
+async function loadDispatchFromRoute(dispatchNoList: string[]) {
+  let fallbackData: any = null
+  for (const dispatchNo of dispatchNoList) {
+    const data = await fetchDispatchInfo(dispatchNo)
+    if (!data) continue
+    if (!fallbackData) {
+      fallbackData = data
+    }
+    if (getRemainQty(data.dispatch_order) > 0) {
+      await setDispatchInfo(data)
+      return
+    }
+  }
+  if (fallbackData) {
+    await setDispatchInfo(fallbackData)
   }
 }
 
@@ -422,10 +456,14 @@ onMounted(async () => {
   } catch (_) {}
 
   await loadDispatchOptions('')
-  const queryDispatchNo = String(route.query.dispatchNo || '').trim()
-  if (queryDispatchNo) {
-    searchDispatchNo.value = queryDispatchNo
-    await handleSearch()
+  const routeDispatchNos = String(route.query.dispatchNos || route.query.dispatchNo || '')
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
+  const firstRouteDispatchNo = routeDispatchNos[0]
+  if (firstRouteDispatchNo) {
+    searchDispatchNo.value = firstRouteDispatchNo
+    await loadDispatchFromRoute(routeDispatchNos)
   }
 })
 </script>

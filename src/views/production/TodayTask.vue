@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -82,9 +82,10 @@
         style="margin-bottom: 16px"
       />
 
-      <div class="dispatch-hint mb-10" v-if="activeTab === 'pending' || activeTab === 'material_missing'">
+      <div class="dispatch-hint mb-10" v-if="activeTab === 'pending' || activeTab === 'material_missing' || activeTab === 'partial' || activeTab === 'in_progress'">
         <el-icon><InfoFilled /></el-icon>
-        <span class="hint-text">只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
+        <span v-if="activeTab === 'pending' || activeTab === 'material_missing'" class="hint-text">只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
+        <span v-else class="hint-text">合格数量保存后会自动生成产品入库记录；如卡点显示待退库/待入库，请点击右侧 <b>去退库/确认入库</b>。</span>
       </div>
 
       <!-- 任务列表 -->
@@ -160,16 +161,16 @@
                     >
                       派工
                     </el-button>
+                    <el-tag v-if="isRowCompleted(scope.row)" type="success">已完成</el-tag>
                     <el-button
-                      v-if="scope.row.hasDispatch"
+                      v-else-if="scope.row.hasDispatch"
                       type="success"
                       size="small"
                       link
                       @click="goReporting(scope.row)"
                     >
-                      去退库
+                      {{ scope.row.goodQuantity > 0 && scope.row.inboundQty < scope.row.goodQuantity ? '去退库/确认入库' : '去退库' }}
                     </el-button>
-                    <el-tag v-else-if="scope.row.inboundStatus === 'completed'" type="success">已完成</el-tag>
                     <el-tag v-else-if="scope.row.dispatchStatus === 'material_missing'" type="danger">待料</el-tag>
                     <el-tag v-else type="warning">{{ scope.row.stageText }}</el-tag>
 
@@ -540,21 +541,29 @@ async function genDispatchNo() {
   confirmForm.dispatchNo = `DP-${dayjs().format('YYYYMMDDHHmmss')}`
 }
 
+function isRowCompleted(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
+  const targetQty = row.planQuantity || 0
+  const enoughInbound = targetQty > 0 && row.inboundQty >= targetQty
+  const enoughReported = targetQty > 0 && row.reportedQty >= targetQty
+  const enoughGood = targetQty > 0 && row.goodQuantity >= targetQty
+  return row.inboundStatus === 'completed' || row.dispatchStatus === 'done' || enoughInbound || (enoughReported && enoughGood)
+}
+
 function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'dispatchedQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
   if (row.dispatchStatus === 'material_missing') {
     return { stageText: '待料', stageType: 'danger' as const }
   }
-  if (row.inboundStatus === 'completed') {
-    return { stageText: '已入库完成', stageType: 'success' as const }
+  if (isRowCompleted(row)) {
+    return { stageText: '已完成', stageType: 'success' as const }
   }
-  if (row.dispatchedQuantity > 0 && row.dispatchedQuantity < row.planQuantity && row.reportedQty > 0) {
-    return { stageText: '部分派工', stageType: 'warning' as const }
+  if (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) {
+    return { stageText: '待确认入库', stageType: 'warning' as const }
   }
   if (row.reportedQty > 0 && row.reportedQty < row.dispatchedQuantity) {
     return { stageText: '部分退库', stageType: 'warning' as const }
   }
-  if (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) {
-    return { stageText: '待入库', stageType: 'warning' as const }
+  if (row.dispatchedQuantity > 0 && row.dispatchedQuantity < row.planQuantity && row.reportedQty > 0) {
+    return { stageText: '部分派工', stageType: 'warning' as const }
   }
   if (row.hasDispatch) {
     return { stageText: '生产进行中', stageType: 'warning' as const }
@@ -563,8 +572,11 @@ function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | '
 }
 
 function goReporting(row: TodayRow) {
-  const dispatchNo = row.dispatchNo.split(',').map(item => item.trim()).find(Boolean)
-  router.push({ name: 'ReportingOperation', query: dispatchNo ? { dispatchNo } : { orderNo: row.productionOrderNo } })
+  const dispatchNoList = row.dispatchNo.split(',').map(item => item.trim()).filter(Boolean)
+  const query = dispatchNoList.length > 0
+    ? { dispatchNo: dispatchNoList[0], dispatchNos: dispatchNoList.join(',') }
+    : { orderNo: row.productionOrderNo }
+  router.push({ name: 'ReportingOperation', query })
 }
 
 function summarizeParams(jsonStr?: string) {
@@ -735,7 +747,7 @@ async function loadData() {
       })
     }
 
-    const allRows = rows.filter(row => row.taskDate === selectedDateText)
+    const allRows = rows.filter(row => row.taskDate === selectedDateText || (!isRowCompleted(row) && ['pending', 'material_missing', 'in_progress', 'partial'].includes(row.dispatchStatus)))
     applyRouteTarget(allRows)
     rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
 
@@ -872,10 +884,10 @@ function matchesActiveTab(row: TodayRow, tab: string) {
     return row.dispatchStatus === 'pending' && row.remainingDispatchQuantity > 0 && !row.hasDispatch
   }
   if (tab === 'in_progress') {
-    return row.hasDispatch && row.inboundStatus !== 'completed' && row.reportedQty < row.dispatchedQuantity && row.dispatchStatus !== 'partial'
+    return !isRowCompleted(row) && row.hasDispatch && row.reportedQty < row.dispatchedQuantity && row.dispatchStatus !== 'partial' && !(row.goodQuantity > 0 && row.inboundQty < row.goodQuantity)
   }
   if (tab === 'partial') {
-    return row.hasDispatch && row.inboundStatus !== 'completed' && (
+    return !isRowCompleted(row) && row.hasDispatch && (
       row.remainingDispatchQuantity > 0 ||
       (row.reportedQty > 0 && row.reportedQty < row.dispatchedQuantity) ||
       (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) ||
@@ -883,7 +895,7 @@ function matchesActiveTab(row: TodayRow, tab: string) {
     )
   }
   if (tab === 'done') {
-    return row.inboundStatus === 'completed'
+    return isRowCompleted(row)
   }
   return row.dispatchStatus === tab
 }
