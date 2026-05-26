@@ -108,7 +108,7 @@
               <el-tag 
                 v-for="(tag, index) in scope.row.exception_tags" 
                 :key="index" 
-                type="danger" 
+                :type="getExceptionTagType(tag)" 
                 size="small"
                 class="mr-5 mb-5 cursor-pointer"
                 @click="handleExceptionClick(tag)"
@@ -232,6 +232,10 @@ const handleSizeChange = (val: number) => {
 const handleCurrentChange = (val: number) => {
   page.value = val
   loadData()
+}
+
+const getExceptionTagType = (tag: string) => {
+  return tag === '已完成' ? 'success' : 'danger'
 }
 
 const handleExceptionClick = (tag: string) => {
