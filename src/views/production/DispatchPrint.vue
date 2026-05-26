@@ -100,6 +100,11 @@
 
     <el-dialog v-model="printDialogVisible" title="派工单打印预览" width="1100px" top="4vh" class="dispatch-print-dialog">
       <div class="dialog-actions no-print">
+        <el-form :inline="true" class="print-settings">
+          <el-form-item label="制单人">
+            <el-input v-model="preparedBy" placeholder="请输入制单人" clearable style="width: 180px" />
+          </el-form-item>
+        </el-form>
         <el-button type="primary" @click="printDispatchList">
           <el-icon><Printer /></el-icon>
           打印
@@ -195,7 +200,7 @@
           </table>
 
           <div class="dispatch-delivery-signature">
-            <div>制单人：{{ currentUser || '管理员' }}</div>
+            <div>制单人：{{ preparedBy || '管理员' }}</div>
             <div>接收人：</div>
           </div>
         </div>
@@ -216,6 +221,7 @@ import { useUserStore } from '@/stores/user'
 const route = useRoute()
 const userStore = useUserStore()
 const currentUser = computed(() => userStore.userInfo?.username || '管理员')
+const preparedBy = ref(currentUser.value)
 const searchForm = reactive({
   dispatchNo: String(route.query.dispatchNo || ''),
   printStatus: ''
@@ -432,8 +438,14 @@ const handleBatchPrint = () => {
 
 .dialog-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.print-settings :deep(.el-form-item) {
+  margin-bottom: 0;
 }
 
 .dispatch-print-area {

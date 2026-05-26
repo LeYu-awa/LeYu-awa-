@@ -38,37 +38,20 @@
             <div class="report-cell label">派工单号</div>
             <div class="report-cell value full-width">{{ dispatchInfo.dispatchNo }}</div>
           </div>
-          <!-- 第四行：加工厚度 -->
+          <!-- 第四行：加工厚度与加工公差 -->
           <div class="report-row">
             <div class="report-cell label">加工厚度</div>
-            <div class="report-cell value full-width editable-param-cell">
-              <el-input v-model="dispatchInfo.thickness" placeholder="请输入加工厚度" class="report-param-input" />
+            <div class="report-cell value editable-param-cell readonly-param-cell">
+              {{ dispatchInfo.thickness || '-' }}
             </div>
             <div class="report-cell unit">mm</div>
-          </div>
-          <!-- 第五行：加工公差 -->
-          <div class="report-row">
             <div class="report-cell label">加工公差</div>
-            <div class="report-cell value full-width editable-param-cell">
-              <el-input v-model="dispatchInfo.tolerance" placeholder="请输入加工公差" class="report-param-input" />
+            <div class="report-cell value editable-param-cell readonly-param-cell">
+              {{ dispatchInfo.tolerance || '-' }}
             </div>
             <div class="report-cell unit">mm</div>
           </div>
-          <!-- 第六行：扫描报工区 -->
-          <div class="report-row scan-row">
-            <div class="report-cell label">报工</div>
-            <div class="report-cell value full-width scan-cell">
-              <el-input
-                v-model="scanDispatchNo"
-                placeholder="扫描派工单号"
-                @keyup.enter="handleScan"
-                class="report-scan-input"
-              >
-                <template #prefix><el-icon><Search /></el-icon></template>
-              </el-input>
-            </div>
-          </div>
-          <!-- 第七行：检验数据表头 -->
+          <!-- 第五行：检验数据表头 -->
           <div class="report-row header-row">
             <div class="report-cell">检验员</div>
             <div class="report-cell">检验数量</div>
@@ -76,7 +59,6 @@
             <div class="report-cell">合格率</div>
             <div class="report-cell">不良项目</div>
           </div>
-          <!-- 第八行：检验数据录入 -->
           <div class="report-row input-row">
             <div class="report-cell inspector-cell">
               <el-input v-model.trim="entryForm.inspector" placeholder="姓名" class="no-border-input inspector-input" />
@@ -109,11 +91,17 @@
               </el-select>
             </div>
           </div>
+          <div class="report-row remark-row">
+            <div class="report-cell label">备注</div>
+            <div class="report-cell value full-width remark-cell">
+              <el-input v-model.trim="entryForm.remark" placeholder="请输入自定义备注" class="no-border-input remark-input" />
+            </div>
+          </div>
         </div>
 
         <div class="report-actions">
           <el-button type="primary" size="large" @click="submitEntry" :loading="submitLoading">确认提交报工</el-button>
-          <el-button size="large" @click="resetForm">重置</el-button>
+          <el-button size="large" @click="resetEntryOnly">重置</el-button>
         </div>
       </div>
 
@@ -144,12 +132,12 @@
           <el-table-column prop="dispatch_no" label="派工单号" width="120" />
           <el-table-column label="加工厚度" width="105">
             <template #default="scope">
-              {{ extractParam(scope.row.process_params, '厚度') }}
+              {{ extractProcessingThickness(scope.row.process_params) }}
             </template>
           </el-table-column>
           <el-table-column label="加工公差" width="105">
             <template #default="scope">
-              {{ extractParam(scope.row.process_params, '公差') }}
+              {{ extractProcessingTolerance(scope.row.process_params) }}
             </template>
           </el-table-column>
           <el-table-column prop="operator_name" label="检测员" width="87" />
@@ -173,7 +161,27 @@
               </span>
             </template>
           </el-table-column>
-          <el-table-column prop="remark" label="不良项目" min-width="120" show-overflow-tooltip />
+          <el-table-column label="不良项目" min-width="180">
+            <template #default="scope">
+              <div class="defect-tags">
+                <el-tag
+                  v-for="reason in splitDefectReasons(scope.row.defect_reasons)"
+                  :key="reason"
+                  type="danger"
+                  effect="plain"
+                  class="defect-tag"
+                >
+                  {{ reason }}
+                </el-tag>
+                <span v-if="!splitDefectReasons(scope.row.defect_reasons).length">-</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="备注" min-width="180">
+            <template #default="scope">
+              {{ scope.row.remark || '-' }}
+            </template>
+          </el-table-column>
         </el-table>
       </div>
       </div>
@@ -197,24 +205,6 @@
           <el-col :span="12">
             <el-form-item label="派工单号" prop="dispatchNo">
               <el-input v-model="manualForm.dispatchNo" placeholder="请输入派工单号" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-divider content-position="left">工艺参数</el-divider>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="加工厚度" prop="thickness">
-              <el-input v-model="manualForm.thickness" placeholder="mm">
-                <template #append>mm</template>
-              </el-input>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="加工公差" prop="tolerance">
-              <el-input v-model="manualForm.tolerance" placeholder="mm">
-                <template #append>mm</template>
-              </el-input>
             </el-form-item>
           </el-col>
         </el-row>
@@ -254,7 +244,7 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="备注(不合格原因)">
+        <el-form-item label="不良项目">
           <el-checkbox-group v-model="manualForm.defectReasons" class="defect-reason-group">
             <el-checkbox
               v-for="reason in defectReasonOptions"
@@ -266,6 +256,9 @@
               {{ reason }}
             </el-checkbox>
           </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model.trim="manualForm.remark" type="textarea" placeholder="请输入自定义备注" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -327,7 +320,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Search, Clock } from '@element-plus/icons-vue'
+import { Clock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { inspectionDispatch, inspectionCreate, inspectionList, inspectionDispatchList, getDefectReasons } from '@/api/inspection'
 import dayjs from 'dayjs'
@@ -357,12 +350,11 @@ const manualForm = reactive({
   orderNo: '',
   dispatchNo: '',
   inspectionDate: '',
-  thickness: '',
-  tolerance: '',
   inspector: '',
   totalQty: 0,
   qualifiedQty: 0,
-  defectReasons: [] as string[]
+  defectReasons: [] as string[],
+  remark: ''
 })
 
 const validateTotalQty = (_rule: any, value: number, callback: (error?: Error) => void) => {
@@ -420,12 +412,11 @@ const showManualEntry = () => {
     orderNo: currentOrderNo.value || '',
     dispatchNo: '',
     inspectionDate: dayjs().format('YYYY-MM-DD'),
-    thickness: '',
-    tolerance: '',
     inspector: '',
     totalQty: 0,
     qualifiedQty: 0,
-    defectReasons: []
+    defectReasons: [],
+    remark: ''
   })
   manualDialogVisible.value = true
 }
@@ -452,10 +443,8 @@ const submitManualEntry = async () => {
           return
         }
 
-        const params = {
-          厚度: manualForm.thickness,
-          公差: manualForm.tolerance
-        }
+        const dispatchRes = await inspectionDispatch(manualForm.dispatchNo)
+        const processParams = dispatchRes.code === 200 ? dispatchRes.data?.process_params || '' : ''
         const normalizedTotalQty = Math.max(manualForm.totalQty, manualForm.qualifiedQty)
         const payload = {
           dispatchNo: manualForm.dispatchNo,
@@ -468,8 +457,9 @@ const submitManualEntry = async () => {
           result: parseFloat(manualPassRateDisplay.value) >= 98 ? '合格' : '不合格',
           qualifiedQty: manualForm.qualifiedQty,
           unqualifiedQty: normalizedTotalQty - manualForm.qualifiedQty,
-          processParams: JSON.stringify(params),
-          remark: manualForm.defectReasons.join('、'),
+          processParams,
+          defectReasons: manualForm.defectReasons.join('、'),
+          remark: manualForm.remark,
           inspectionDate: manualForm.inspectionDate
         }
 
@@ -511,7 +501,8 @@ const entryForm = reactive({
   totalQty: 0,
   qualifiedQty: 0,
   defects: [] as string[],
-  remark: ''
+  remark: '',
+  inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
 })
 
 const historyList = ref([])
@@ -605,8 +596,8 @@ const handleScan = async () => {
         productName: data.product_name,
         specification: data.specification,
         dispatchQuantity: data.dispatch_quantity || 0,
-        thickness: extractParam(data.process_params, '厚度'),
-        tolerance: extractParam(data.process_params, '公差')
+        thickness: extractProcessingThickness(data.process_params),
+        tolerance: extractProcessingTolerance(data.process_params)
       })
       
       entryForm.totalQty = dispatchInfo.dispatchQuantity
@@ -633,15 +624,29 @@ const handleScan = async () => {
   }
 }
 
-const extractParam = (paramsJson: any, key: string) => {
+const extractParam = (paramsJson: any, keys: string | string[]) => {
   if (!paramsJson) return ''
+  const targetKeys = Array.isArray(keys) ? keys : [keys]
   try {
     const params = typeof paramsJson === 'string' ? JSON.parse(paramsJson) : paramsJson
-    for (let k in params) {
-      if (k.includes(key)) return params[k]
+    for (const targetKey of targetKeys) {
+      for (const k in params) {
+        const value = params[k]
+        if (String(value ?? '').trim() && k.toLowerCase().includes(targetKey.toLowerCase())) return value
+      }
     }
   } catch (e) {}
   return ''
+}
+
+const extractProcessingThickness = (paramsJson: any) => extractParam(paramsJson, ['厚度', 'center_thickness', 'thickness'])
+const extractProcessingTolerance = (paramsJson: any) => extractParam(paramsJson, ['公差', 'tolerance'])
+
+const splitDefectReasons = (remark: string) => {
+  return String(remark || '')
+    .split(/[、,，;；\s]+/)
+    .map(item => item.trim())
+    .filter(Boolean)
 }
 
 const submitEntry = async () => {
@@ -669,11 +674,12 @@ const submitEntry = async () => {
       dispatchQuantity: entryForm.totalQty,
       teamName: dispatchInfo.processName,
       operatorName: entryForm.inspector.trim(),
-      processParams: JSON.stringify({ 厚度: dispatchInfo.thickness, 公差: dispatchInfo.tolerance }),
+      processParams: '',
       result: parseFloat(passRateDisplay.value) >= 98 ? '合格' : '不合格',
       qualifiedQty: entryForm.qualifiedQty,
       unqualifiedQty: unqualifiedQty,
-      remark: entryForm.defects.join('、'),
+      defectReasons: entryForm.defects.join('、'),
+      remark: entryForm.remark,
       inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
     }
 
@@ -697,30 +703,6 @@ const submitEntry = async () => {
 }
 
 const resetEntryOnly = () => {
-  Object.assign(entryForm, {
-    inspector: '',
-    totalQty: 0,
-    qualifiedQty: 0,
-    defects: [],
-    remark: ''
-  })
-}
-
-const resetForm = () => {
-  scanDispatchNo.value = ''
-  isInfoLoaded.value = false
-  Object.assign(dispatchInfo, {
-    dispatchNo: '',
-    orderNo: '',
-    processName: '',
-    operatorName: '',
-    dispatchDate: '',
-    productName: '',
-    specification: '',
-    dispatchQuantity: 0,
-    thickness: '',
-    tolerance: ''
-  })
   Object.assign(entryForm, {
     inspector: '',
     totalQty: 0,
@@ -1066,6 +1048,11 @@ watch(orderPage, () => {
 .report-cell.unit {
   width: 80px;
   justify-content: center;
+  border-right: 1px solid #000;
+}
+
+.report-cell.unit:last-child {
+  border-right: none;
 }
 
 .title-row .report-cell {
@@ -1105,11 +1092,23 @@ watch(orderPage, () => {
   flex: 1;
   padding: 0;
   border-right: 1px solid #000;
-  height: 60px;
+  height: 82px;
 }
 
 .input-row .report-cell:last-child {
   border-right: none;
+}
+
+.remark-row .report-cell {
+  min-height: 68px;
+}
+
+.remark-cell {
+  padding: 0;
+}
+
+.remark-input {
+  width: 100%;
 }
 
 .no-border-input :deep(.el-input__wrapper) {
@@ -1129,19 +1128,10 @@ watch(orderPage, () => {
   width: 100%;
 }
 
-.report-param-input {
-  width: 100%;
-}
-
-.report-param-input :deep(.el-input__wrapper) {
-  box-shadow: none !important;
-  min-height: 58px;
-  border-radius: 0;
-}
-
-.report-param-input :deep(.el-input__inner) {
-  text-align: center;
+.readonly-param-cell {
+  justify-content: center;
   font-size: 20px;
+  color: var(--text-primary);
 }
 
 .report-number {
@@ -1150,7 +1140,7 @@ watch(orderPage, () => {
 
 .report-number :deep(.el-input__wrapper) {
   box-shadow: none !important;
-  height: 58px;
+  height: 80px;
 }
 
 .report-number :deep(.el-input__inner) {
@@ -1167,7 +1157,7 @@ watch(orderPage, () => {
 }
 
 .defect-select :deep(.el-select__wrapper) {
-  min-height: 58px;
+  min-height: 80px;
   border-radius: 0;
   box-shadow: none !important;
 }
@@ -1215,6 +1205,20 @@ watch(orderPage, () => {
 :deep(.history-table .el-table__cell) {
   font-size: 18px;
   padding: 15px 0;
+  vertical-align: top;
+}
+
+.defect-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.defect-tag {
+  margin: 0;
 }
 
 :deep(.history-table .el-table__header .cell) {

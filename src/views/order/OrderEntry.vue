@@ -34,6 +34,11 @@
                 <el-input v-model="orderForm.customerOrderNo" placeholder="请输入客户单号" />
               </el-form-item>
             </el-col>
+            <el-col :span="12">
+              <el-form-item label="客户物料号">
+                <el-input v-model="orderForm.customerMaterialNo" placeholder="请输入客户物料号" />
+              </el-form-item>
+            </el-col>
           </el-row>
           <el-row :gutter="100">
             <el-col :span="12">
@@ -51,11 +56,6 @@
             <el-col :span="12">
               <el-form-item label="规格型号" prop="specification">
                 <el-input v-model="orderForm.specification" placeholder="请输入规格型号" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="客户物料号">
-                <el-input v-model="orderForm.customerMaterialNo" placeholder="请输入客户物料号" />
               </el-form-item>
             </el-col>
           </el-row>

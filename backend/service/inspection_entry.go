@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
@@ -51,6 +52,7 @@ type InspectionEntryInput struct {
 	QualifiedQty     int    `json:"qualifiedQty"`
 	UnqualifiedQty   int    `json:"unqualifiedQty"`
 	ProcessParams    string `json:"processParams"`
+	DefectReasons    string `json:"defectReasons"`
 	Remark           string `json:"remark"`
 	InspectionDate   string `json:"inspectionDate"`
 }
@@ -72,6 +74,7 @@ type InspectionEntryVO struct {
 	Result           string `json:"result"`
 	QualifiedQty     int    `json:"qualified_qty"`
 	UnqualifiedQty   int    `json:"unqualified_qty"`
+	DefectReasons    string `json:"defect_reasons"`
 	Remark           string `json:"remark"`
 	InspectionDate   string `json:"inspectionDate"`
 }
@@ -116,7 +119,7 @@ func (s *InspectionEntryService) GetDispatchInfo(dispatchNo string) (*Inspection
 				Operator:         task.OperatorName,
 				DispatchDate:     dispatchTime,
 				DispatchTime:     dispatchTime,
-				ProcessParams:    task.ProcessTask.ProcessParams,
+				ProcessParams:    normalizeInspectionProcessParams(task.ProcessTask.ProcessParams),
 			}
 
 			if s.orderRepo != nil && strings.TrimSpace(task.ProcessTask.ProductionOrderNo) != "" {
@@ -215,6 +218,7 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 			if err := applyDispatchDefaultsWithTask(&input, task, orderRepo); err != nil {
 				return err
 			}
+			input.ProcessParams = normalizeInspectionProcessParams(dispatchRecordProcessParams(task))
 		} else {
 			// 手动录入兜底：允许无派工任务录入，但必须携带基本字段。
 			if input.DispatchQuantity <= 0 {
@@ -261,6 +265,7 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 			QualifiedQty:     input.QualifiedQty,
 			UnqualifiedQty:   input.UnqualifiedQty,
 			ProcessParams:    strings.TrimSpace(input.ProcessParams),
+			DefectReasons:    strings.TrimSpace(input.DefectReasons),
 			Remark:           strings.TrimSpace(input.Remark),
 			InspectionDate:   inspectionDate,
 		}
@@ -325,12 +330,14 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 		item.QualifiedQty = input.QualifiedQty
 		item.UnqualifiedQty = input.UnqualifiedQty
 		item.ProcessParams = strings.TrimSpace(input.ProcessParams)
+		item.DefectReasons = strings.TrimSpace(input.DefectReasons)
 		item.Remark = strings.TrimSpace(input.Remark)
 
 		if hasTask {
 			if err := applyDispatchDefaultsToExistingWithTask(item, input, task, orderRepo); err != nil {
 				return err
 			}
+			item.ProcessParams = normalizeInspectionProcessParams(dispatchRecordProcessParams(task))
 		} else {
 			if item.DispatchQuantity <= 0 {
 				return errors.New("dispatchQuantity is required when dispatch not found")
@@ -451,10 +458,59 @@ func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
 		Result:           item.Result,
 		QualifiedQty:     item.QualifiedQty,
 		UnqualifiedQty:   item.UnqualifiedQty,
-		ProcessParams:    item.ProcessParams,
+		ProcessParams:    normalizeInspectionProcessParams(item.ProcessParams),
+		DefectReasons:    item.DefectReasons,
 		Remark:           item.Remark,
 		InspectionDate:   item.InspectionDate.Format("2006-01-02"),
 	}
+}
+
+func dispatchRecordProcessParams(record *models.DispatchRecord) string {
+	if record == nil || record.ProcessTask == nil {
+		return ""
+	}
+	return record.ProcessTask.ProcessParams
+}
+
+func normalizeInspectionProcessParams(params string) string {
+	params = strings.TrimSpace(params)
+	if params == "" {
+		return ""
+	}
+
+	values := map[string]string{}
+	if err := json.Unmarshal([]byte(params), &values); err != nil {
+		return params
+	}
+
+	thickness := pickProcessParam(values, []string{"厚度", "center_thickness", "thickness"})
+	tolerance := pickProcessParam(values, []string{"公差", "tolerance"})
+	if strings.TrimSpace(thickness) != "" {
+		values["厚度"] = thickness
+	}
+	if strings.TrimSpace(tolerance) != "" {
+		values["公差"] = tolerance
+	}
+
+	buf, err := json.Marshal(values)
+	if err != nil {
+		return params
+	}
+	return string(buf)
+}
+
+func pickProcessParam(values map[string]string, keys []string) string {
+	for _, key := range keys {
+		for name, value := range values {
+			if strings.TrimSpace(value) == "" {
+				continue
+			}
+			if strings.Contains(strings.ToLower(name), strings.ToLower(key)) {
+				return value
+			}
+		}
+	}
+	return ""
 }
 
 func applyDispatchDefaultsWithTask(input *InspectionEntryInput, record *models.DispatchRecord, orderRepo *repository.ProductionOrderRepository) error {

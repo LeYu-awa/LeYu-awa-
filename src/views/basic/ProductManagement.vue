@@ -15,15 +15,15 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="产品类型">
-                <el-select v-model="searchForm.productType" placeholder="全部类型" clearable style="width: 100%">
+              <el-form-item label="产品类型" class="search-form-item">
+                <el-select v-model="searchForm.productType" placeholder="全部类型" clearable class="search-select">
                   <el-option v-for="item in PRODUCT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
                 </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="启用状态">
-                <el-select v-model="searchForm.isEnabled" placeholder="全部状态" clearable style="width: 100%">
+              <el-form-item label="启用状态" class="search-form-item">
+                <el-select v-model="searchForm.isEnabled" placeholder="全部状态" clearable class="search-select">
                   <el-option label="启用" value="true" />
                   <el-option label="停用" value="false" />
                 </el-select>
@@ -42,14 +42,14 @@
         <el-table-column prop="product_code" label="产品编码" width="150" sortable />
         <el-table-column prop="product_name" label="产品名称" min-width="180" sortable />
         <el-table-column prop="specification" label="规格" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="product_type" label="产品类型" width="120">
+        <el-table-column prop="product_type" label="产品类型" width="150">
           <template #default="{ row }">
             <el-tag>{{ getProductTypeLabel(row.product_type) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="unit" label="单位" width="90" />
         <el-table-column prop="default_process_code" label="默认工艺" width="150" show-overflow-tooltip />
-        <el-table-column prop="is_enabled" label="状态" width="100">
+        <el-table-column prop="is_enabled" label="状态" width="130">
           <template #default="{ row }">
             <el-tag :type="row.is_enabled ? 'success' : 'info'">{{ row.is_enabled ? '启用' : '停用' }}</el-tag>
           </template>
@@ -384,6 +384,18 @@ onMounted(() => {
   border-radius: 10px;
   margin-bottom: 20px;
   border: 1px solid rgba(80, 121, 158, 0.06);
+}
+
+.search-form-item {
+  width: 100%;
+}
+
+.search-form-item :deep(.el-form-item__content) {
+  width: 180px;
+}
+
+.search-select {
+  width: 180px;
 }
 
 .pagination-container {

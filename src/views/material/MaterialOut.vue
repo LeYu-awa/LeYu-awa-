@@ -314,8 +314,9 @@ const syncReceiverName = (force = false) => {
     return
   }
 
-  if (force || !matches.some(item => item.name === outboundForm.receiverName)) {
-    outboundForm.receiverName = matches[0].name
+  const firstMatch = matches[0]
+  if (firstMatch && (force || !matches.some(item => item.name === outboundForm.receiverName))) {
+    outboundForm.receiverName = firstMatch.name
   }
 }
 

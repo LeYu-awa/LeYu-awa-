@@ -493,8 +493,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 
 const formatDate = (date: any) => (date ? dayjs(date).format('YYYY-MM-DD HH:mm') : '-')
 
-const getStatusType = (status: string) => {
-  const types: Record<string, string> = {
+const getStatusType = (status: string): 'info' | 'success' | 'warning' | 'danger' => {
+  const types: Record<string, 'success' | 'warning' | 'danger'> = {
     pending: 'warning',
     approved: 'success',
     rejected: 'danger'

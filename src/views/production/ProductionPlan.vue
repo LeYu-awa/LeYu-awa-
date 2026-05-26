@@ -51,23 +51,6 @@
             />
           </div>
         </div>
-
-        <el-alert
-          title="日期已拆分：客户要求日期只代表销售对客户承诺；生产计划日期才是生产部门执行和排程依据，生产可按产能修改。"
-          type="warning"
-          show-icon
-          :closable="false"
-          style="margin-bottom: 20px"
-        />
-
-        <el-alert
-          title="排班按订单对应的工艺路线逐道工序展开，机台从“设备机台管理”中选择，不再手工新增临时机台。"
-          type="info"
-          show-icon
-          :closable="false"
-          style="margin-bottom: 20px"
-        />
-
         <el-alert
           v-if="validationMessage"
           type="warning"

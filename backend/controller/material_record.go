@@ -116,6 +116,7 @@ func ListMaterialStock(c *gin.Context) {
 		"materialName": c.Query("materialName"),
 		"productType":  c.Query("productType"),
 		"spec":         c.Query("spec"),
+		"supplierName": c.Query("manufacturer"),
 	}
 	list, err := materialInventoryService.ListStockWithFilters(filters)
 	if err != nil {
