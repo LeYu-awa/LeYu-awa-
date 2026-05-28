@@ -99,7 +99,7 @@
             产品：{{ groupedData[orderNo][0].productName }} ({{ groupedData[orderNo][0].productSpec }})
           </span>
           <el-tag v-if="(groupedData[orderNo] || []).length > 0" size="small" type="success" style="margin-left: auto">
-            {{ (groupedData[orderNo] || []).length }} 道工序
+            {{ (groupedData[orderNo] || []).length }} 条任务
           </el-tag>
         </div>
 
@@ -281,7 +281,7 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="派工数量">
-              <el-input-number v-model="confirmForm.dispatchQuantity" :min="0" style="width: 100%" />
+              <el-input-number v-model="confirmForm.dispatchQuantity" :min="1" :max="confirmForm.remainingQuantity" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -294,11 +294,23 @@
         <div class="dialog-actions">
           <el-button @click="simulateScan">模拟扫码</el-button>
           <div class="dialog-spacer"></div>
-          <el-button @click="confirmVisible = false">取消</el-button>
+          <el-button @click="confirmVisible = false" :disabled="submitLoading || previewPreparingLoading || printPreviewLoading">取消</el-button>
+          <el-button :loading="previewPreparingLoading" :disabled="submitLoading || printPreviewLoading" @click="handleOpenPrintPreview">打印派工单</el-button>
           <el-button type="primary" :loading="submitLoading" @click="handleConfirm">确认派工</el-button>
         </div>
       </el-form>
     </el-dialog>
+
+    <DispatchPrintPreviewDialog
+      v-model="printPreviewVisible"
+      ref="printPreviewRef"
+      :items="printPreviewList"
+      :current-user="currentUser"
+      :confirm-loading="printPreviewLoading"
+      title="派工单打印预览"
+      confirm-text="确认并打印"
+      @confirm="handlePreviewConfirm"
+    />
   </div>
 </template>
 
@@ -308,10 +320,13 @@ import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import DispatchPrintPreviewDialog from '@/components/DispatchPrintPreviewDialog.vue'
 import { getEquipmentList } from '@/api/equipment'
 import { dispatchReference, productionOrderList } from '@/api/production'
+import { getDispatchOrders, printDispatchOrder } from '@/api/dispatchOrder'
 import { processTaskDispatch, processTaskList, processTaskStatusUpdate, processTaskMaterialCheck } from '@/api/processTask'
 import { getEmployeeList } from '@/api/employee'
+import { useUserStore } from '@/stores/user'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -322,12 +337,14 @@ import {
   type EquipmentOption,
   type EquipmentRecord
 } from '@/utils/equipment'
+import type { DispatchPrintPreviewItem } from '@/utils/dispatchPrint'
 
 type TodayRow = {
   taskId: number
   productionOrderNo: string
   productName: string
   productSpec: string
+  sequence: number
   processName: string
   processGroup: string
   taskDate: string
@@ -353,13 +370,21 @@ type TodayRow = {
 }
 
 type ProductionOrderMeta = {
+  orderId?: number
   productName: string
   productSpec: string
   completedQuantity?: number
+  customerName?: string
+  customerOrderNo?: string
+  customerMaterialNo?: string
+  deliveryDate?: string
+  unit?: string
+  remark?: string
 }
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const selectedDate = ref<string>(String(route.query.date || dayjs().format('YYYY-MM-DD')))
 const selectedDateDisplay = computed(() => dayjs(selectedDate.value).format('YYYY/MM/DD'))
 const activeTab = ref(String(route.query.status || 'pending'))
@@ -387,9 +412,27 @@ const operatorOptions = ref<string[]>([])
 const shiftOptions = ['白班', '中班', '夜班']
 const equipmentList = ref<EquipmentRecord[]>([])
 const equipmentLookup = computed(() => buildEquipmentLookup(equipmentList.value))
+const shiftOrderMap: Record<string, number> = {
+  白班: 1,
+  中班: 2,
+  夜班: 3
+}
+const currentUser = computed(() => userStore.userInfo?.username || '管理员')
+const orderPreviewCache = new Map<string, ProductionOrderMeta>()
 
 const confirmVisible = ref(false)
 const submitLoading = ref(false)
+const previewPreparingLoading = ref(false)
+const printPreviewVisible = ref(false)
+const printPreviewLoading = ref(false)
+const printPreviewList = ref<DispatchPrintPreviewItem[]>([])
+const printPreviewRef = ref<InstanceType<typeof DispatchPrintPreviewDialog> | null>(null)
+const currentConfirmRow = ref<TodayRow | null>(null)
+const printFlowState = reactive({
+  dispatched: false,
+  dispatchNo: '',
+  dispatchId: 0
+})
 const confirmForm = reactive({
   taskId: 0,
   dispatchNo: '',
@@ -406,6 +449,41 @@ const confirmForm = reactive({
   scanCode: '',
   remainingQuantity: 0
 })
+
+function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayRow {
+  const targetQty = Number(task?.target_quantity || 0)
+  const goodQty = Number(task?.good_quantity || 0)
+  const dispatchedQuantity = Number(task?.dispatched_quantity || 0)
+  return {
+    taskId: Number(task?.task_id || 0),
+    productionOrderNo: String(task?.production_order_no || ''),
+    productName: meta?.productName || '',
+    productSpec: meta?.productSpec || '',
+    sequence: Number(task?.sequence || 0),
+    processName: String(task?.step_name || ''),
+    processGroup: String(task?.step_group || task?.step_name || '未分组'),
+    taskDate: String(task?.task_date || '').slice(0, 10),
+    targetQuantity: targetQty,
+    goodQuantity: goodQty,
+    planQuantity: targetQty,
+    completedQuantity: goodQty,
+    remainingQuantity: Math.max(targetQty - goodQty, 0),
+    paramSummary: summarizeParams(task?.process_params),
+    plannedShift: String(task?.shift || ''),
+    machineName: String(task?.machine_name || ''),
+    dispatchStatus: String(task?.dispatch_status || 'pending'),
+    inboundStatus: String(task?.inbound_status || 'none'),
+    reportedQty: Number(task?.reported_quantity || task?.reported_qty || 0),
+    inboundQty: Number(task?.inbound_qty || 0),
+    hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
+    dispatchedQuantity,
+    remainingDispatchQuantity: Math.max(targetQty - dispatchedQuantity, 0),
+    dispatchNo: String(task?.dispatch_no || ''),
+    operatorName: String(task?.operator_name || ''),
+    stageText: '',
+    stageType: 'info'
+  }
+}
 
 function handleTabChange(tabName: string | number) {
   activeTab.value = String(tabName)
@@ -519,11 +597,20 @@ async function loadOrderMetaMap() {
         if (!productionNo) {
           return
         }
-        orderMetaMap.set(productionNo, {
+        const meta: ProductionOrderMeta = {
+          orderId: Number(item?.order_id || item?.id || 0) || undefined,
           productName: item?.product_name || '',
           productSpec: item?.specification || '',
-          completedQuantity: item?.completed_quantity || 0
-        })
+          completedQuantity: item?.completed_quantity || 0,
+          customerName: item?.customer_name || item?.customer?.customer_name || '',
+          customerOrderNo: item?.customer_order_no || item?.order_no || '',
+          customerMaterialNo: item?.customer_material_no || '',
+          deliveryDate: item?.delivery_date || '',
+          unit: item?.product?.unit || '',
+          remark: item?.remark || ''
+        }
+        orderMetaMap.set(productionNo, meta)
+        orderPreviewCache.set(productionNo, meta)
       })
     }
   } catch (_) {}
@@ -539,6 +626,190 @@ async function genDispatchNo() {
     }
   } catch (_) {}
   confirmForm.dispatchNo = `DP-${dayjs().format('YYYYMMDDHHmmss')}`
+}
+
+function resetPrintFlowState() {
+  previewPreparingLoading.value = false
+  printPreviewVisible.value = false
+  printPreviewLoading.value = false
+  printPreviewList.value = []
+  printFlowState.dispatched = false
+  printFlowState.dispatchNo = ''
+  printFlowState.dispatchId = 0
+}
+
+function validateConfirmForm() {
+  if (!confirmForm.shift) {
+    ElMessage.warning('请先选择班次')
+    return false
+  }
+  if (!confirmForm.machine) {
+    ElMessage.warning('请先选择机台')
+    return false
+  }
+  if (!confirmForm.operator) {
+    ElMessage.warning('请先选择操作员')
+    return false
+  }
+  if (!confirmForm.dispatchQuantity || confirmForm.dispatchQuantity <= 0) {
+    ElMessage.warning('请先填写有效的派工数量')
+    return false
+  }
+  if (confirmForm.dispatchQuantity > confirmForm.remainingQuantity) {
+    ElMessage.warning('派工数量不能超过待派工数量')
+    return false
+  }
+  return true
+}
+
+async function fetchOrderPreviewMeta(productionOrderNo: string) {
+  const cached = orderPreviewCache.get(productionOrderNo)
+  if (cached) {
+    return cached
+  }
+
+  try {
+    const res = await productionOrderList({
+      production_no: productionOrderNo,
+      page: 1,
+      page_size: 1
+    })
+    if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+      const item = res.data[0]
+      const meta: ProductionOrderMeta = {
+        orderId: Number(item?.order_id || item?.id || 0) || undefined,
+        productName: item?.product_name || '',
+        productSpec: item?.specification || '',
+        completedQuantity: item?.completed_quantity || 0,
+        customerName: item?.customer_name || item?.customer?.customer_name || '',
+        customerOrderNo: item?.customer_order_no || item?.order_no || '',
+        customerMaterialNo: item?.customer_material_no || '',
+        deliveryDate: item?.delivery_date || '',
+        unit: item?.product?.unit || '',
+        remark: item?.remark || ''
+      }
+      orderPreviewCache.set(productionOrderNo, meta)
+      return meta
+    }
+  } catch (_) {}
+
+  return null
+}
+
+async function fetchLatestTaskRow(taskId: number, productionOrderNo: string) {
+  const res = await processTaskList({
+    production_order_no: productionOrderNo
+  })
+  if (res.code !== 200 || !Array.isArray(res.data)) {
+    throw new Error(res.message || '获取最新任务数据失败')
+  }
+
+  const task = res.data.find((item: any) => Number(item?.task_id || 0) === Number(taskId))
+  if (!task) {
+    throw new Error('当前任务不存在或已被调整，请刷新后重试')
+  }
+
+  const meta = orderPreviewCache.get(productionOrderNo) || await fetchOrderPreviewMeta(productionOrderNo)
+  return mapTaskToTodayRow(task, meta)
+}
+
+function fillConfirmFormFromRow(row: TodayRow) {
+  confirmForm.taskId = row.taskId
+  confirmForm.productionOrderNo = row.productionOrderNo
+  confirmForm.processName = row.processName
+  confirmForm.processGroup = row.processGroup
+  confirmForm.shift = row.plannedShift || shiftOptions[0] || ''
+  confirmForm.shiftLocked = Boolean(row.plannedShift)
+  confirmForm.planQuantity = row.planQuantity
+  confirmForm.targetQuantity = row.targetQuantity
+  confirmForm.remainingQuantity = row.remainingDispatchQuantity
+  confirmForm.dispatchQuantity = row.remainingDispatchQuantity
+  confirmForm.scanCode = ''
+  confirmForm.operator = row.operatorName.split(',').map(item => item.trim()).find(Boolean) || operatorOptions.value[0] || ''
+}
+
+async function syncConfirmFormWithLatestTask(showWarning = false) {
+  if (!currentConfirmRow.value) {
+    return null
+  }
+  const latestRow = await fetchLatestTaskRow(currentConfirmRow.value.taskId, currentConfirmRow.value.productionOrderNo)
+  currentConfirmRow.value = latestRow
+  fillConfirmFormFromRow(latestRow)
+  loadMachineOptions(latestRow)
+  confirmForm.machine = latestRow.machineName || machineOptions.value[0]?.value || ''
+
+  if (showWarning) {
+    if (latestRow.remainingDispatchQuantity <= 0) {
+      ElMessage.warning('当前任务已无可派数量，列表已按最新状态刷新')
+    } else {
+      ElMessage.warning(`当前剩余可派数量已更新为 ${latestRow.remainingDispatchQuantity}`)
+    }
+  }
+  return latestRow
+}
+
+async function handleDispatchSubmitError(error: any) {
+  const message = error?.message || '派工异常'
+  if (message.includes('超出剩余可派数量') || message.includes('当前剩余可派数量为')) {
+    try {
+      await syncConfirmFormWithLatestTask(true)
+      await loadData()
+    } catch (_) {}
+  }
+  ElMessage.error(message)
+}
+
+function buildPreviewItem(row: TodayRow, meta: ProductionOrderMeta | null): DispatchPrintPreviewItem {
+  return {
+    dispatch_id: printFlowState.dispatchId || 0,
+    task_id: row.taskId,
+    dispatch_no: printFlowState.dispatchNo || confirmForm.dispatchNo,
+    product_name: row.productName || meta?.productName || '',
+    process_name: row.processName,
+    operator_name: confirmForm.operator || row.operatorName || '',
+    plan_qty: confirmForm.dispatchQuantity || 0,
+    reported_qty: 0,
+    qualified_qty: 0,
+    remaining_qty: confirmForm.dispatchQuantity || 0,
+    plan_start_at: row.taskDate || selectedDate.value,
+    print_status: 'unprinted',
+    inbound_status: 'none',
+    report_status: 'pending',
+    dispatch_status: printFlowState.dispatched ? 'in_progress' : row.dispatchStatus,
+    production_order_no: confirmForm.productionOrderNo,
+    product_spec: row.productSpec || meta?.productSpec || '',
+    printed_at: '',
+    inbound_qty: 0,
+    good_qty: 0,
+    target_qty: confirmForm.targetQuantity || row.targetQuantity || 0,
+    customer_name: meta?.customerName || '',
+    customer_contract_no: meta?.customerOrderNo || '',
+    customer_material_code: meta?.customerMaterialNo || '',
+    delivery_date: meta?.deliveryDate || '',
+    unit: meta?.unit || 'PCS',
+    remark: meta?.remark || ''
+  }
+}
+
+async function fetchDispatchPrintList(dispatchNo: string) {
+  const res = await getDispatchOrders({
+    page: 1,
+    page_size: 20,
+    dispatch_no: dispatchNo
+  })
+  if (res.code !== 200) {
+    throw new Error(res.message || '获取派工单打印数据失败')
+  }
+  const items = Array.isArray(res.data) ? (res.data as DispatchPrintPreviewItem[]) : []
+  if (items.length === 0) {
+    throw new Error('未查询到刚创建的派工单，请稍后重试')
+  }
+  return items
+}
+
+async function markPrintedItems(items: DispatchPrintPreviewItem[]) {
+  const pendingItems = items.filter(item => item.print_status !== 'printed' && item.dispatch_id)
+  await Promise.all(pendingItems.map(item => printDispatchOrder(item.dispatch_id as number)))
 }
 
 function isRowCompleted(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
@@ -598,11 +869,21 @@ function summarizeParams(jsonStr?: string) {
   }
 }
 
-function mergeTextList(source: string, incoming: string) {
-  const items = new Set<string>()
-  source.split(',').map(item => item.trim()).filter(Boolean).forEach(item => items.add(item))
-  incoming.split(',').map(item => item.trim()).filter(Boolean).forEach(item => items.add(item))
-  return Array.from(items).join(', ')
+function getShiftOrder(shift: string) {
+  return shiftOrderMap[String(shift || '').trim()] ?? Number.MAX_SAFE_INTEGER
+}
+
+function compareTodayRows(a: TodayRow, b: TodayRow) {
+  const sequenceDiff = Number(a.sequence || 0) - Number(b.sequence || 0)
+  if (sequenceDiff !== 0) return sequenceDiff
+
+  const shiftDiff = getShiftOrder(a.plannedShift) - getShiftOrder(b.plannedShift)
+  if (shiftDiff !== 0) return shiftDiff
+
+  const machineDiff = String(a.machineName || '').localeCompare(String(b.machineName || ''), 'zh-CN')
+  if (machineDiff !== 0) return machineDiff
+
+  return Number(a.taskId || 0) - Number(b.taskId || 0)
 }
 
 function toggleGroup(group: string) {
@@ -636,45 +917,122 @@ async function openConfirm(row: TodayRow) {
     return
   }
 
-  confirmForm.taskId = row.taskId
-  confirmForm.productionOrderNo = row.productionOrderNo
-  confirmForm.processName = row.processName
-  confirmForm.processGroup = row.processGroup
-  confirmForm.shift = row.plannedShift || shiftOptions[0] || ''
-  confirmForm.shiftLocked = Boolean(row.plannedShift)
-  confirmForm.planQuantity = row.planQuantity
-  confirmForm.targetQuantity = row.targetQuantity
-  confirmForm.remainingQuantity = row.remainingDispatchQuantity
-  confirmForm.dispatchQuantity = row.remainingDispatchQuantity
-  confirmForm.scanCode = ''
-  confirmForm.operator = operatorOptions.value[0] || ''
+  currentConfirmRow.value = row
+  resetPrintFlowState()
 
-  loadMachineOptions(row)
-  await genDispatchNo()
-  confirmForm.machine = row.machineName || machineOptions.value[0]?.value || ''
-  confirmVisible.value = true
+  try {
+    const latestRow = await syncConfirmFormWithLatestTask(false)
+    if (!latestRow) {
+      ElMessage.warning('当前任务信息丢失，请刷新后重试')
+      return
+    }
+    if (latestRow.dispatchStatus === 'material_missing') {
+      ElMessage.error('当前任务缺料，请先确认为“待派工”后再进行操作。')
+      await loadData()
+      return
+    }
+    if (latestRow.remainingDispatchQuantity <= 0) {
+      ElMessage.warning('当前任务已无可派数量')
+      await loadData()
+      return
+    }
+
+    await genDispatchNo()
+    confirmVisible.value = true
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取最新任务数据失败')
+  }
 }
 
 function simulateScan() {
   confirmForm.scanCode = confirmForm.dispatchNo
 }
 
+async function handleOpenPrintPreview() {
+  if (!currentConfirmRow.value) {
+    ElMessage.warning('当前任务信息丢失，请重新打开派工弹窗')
+    return
+  }
+  if (!validateConfirmForm()) {
+    return
+  }
+
+  previewPreparingLoading.value = true
+  try {
+    if (printFlowState.dispatched && printFlowState.dispatchNo) {
+      printPreviewList.value = await fetchDispatchPrintList(printFlowState.dispatchNo)
+    } else {
+      const orderMeta = await fetchOrderPreviewMeta(confirmForm.productionOrderNo)
+      printPreviewList.value = [buildPreviewItem(currentConfirmRow.value, orderMeta)]
+    }
+    printPreviewVisible.value = true
+  } catch (error: any) {
+    ElMessage.error(error.message || '打开打印预览失败')
+  } finally {
+    previewPreparingLoading.value = false
+  }
+}
+
+async function handlePreviewConfirm() {
+  if (!currentConfirmRow.value) {
+    ElMessage.warning('当前任务信息丢失，请关闭后重试')
+    return
+  }
+  if (!printPreviewRef.value) {
+    ElMessage.error('打印预览尚未准备完成')
+    return
+  }
+
+  printPreviewLoading.value = true
+  try {
+    if (!printFlowState.dispatched) {
+      const res = await processTaskDispatch(confirmForm.taskId, {
+        dispatch_no: confirmForm.dispatchNo,
+        dispatch_quantity: confirmForm.dispatchQuantity,
+        shift: confirmForm.shift,
+        machine: confirmForm.machine,
+        operator: confirmForm.operator
+      })
+      if (res.code !== 200) {
+        throw new Error(res.message || '派工失败')
+      }
+      printFlowState.dispatched = true
+      printFlowState.dispatchNo = confirmForm.dispatchNo
+    }
+
+    const items = await fetchDispatchPrintList(printFlowState.dispatchNo || confirmForm.dispatchNo)
+    printPreviewList.value = items
+    printFlowState.dispatchId = Number(items[0]?.dispatch_id || 0)
+
+    await nextTick()
+    await printPreviewRef.value.print()
+    await markPrintedItems(items)
+
+    ElMessage.success('派工并打印成功')
+    printPreviewVisible.value = false
+    confirmVisible.value = false
+    await loadData()
+  } catch (error: any) {
+    await handleDispatchSubmitError(error)
+  } finally {
+    printPreviewLoading.value = false
+  }
+}
+
 async function handleConfirm() {
-  if (!confirmForm.shift) {
-    ElMessage.warning('请先选择班次')
-    return
-  }
-  if (!confirmForm.machine) {
-    ElMessage.warning('请先选择机台')
-    return
-  }
-  if (!confirmForm.operator) {
-    ElMessage.warning('请先选择操作员')
+  if (!validateConfirmForm()) {
     return
   }
 
   submitLoading.value = true
   try {
+    if (printFlowState.dispatched) {
+      ElMessage.success('当前派工单已生成')
+      confirmVisible.value = false
+      await loadData()
+      return
+    }
+
     const res = await processTaskDispatch(confirmForm.taskId, {
       dispatch_no: confirmForm.dispatchNo,
       dispatch_quantity: confirmForm.dispatchQuantity,
@@ -683,17 +1041,14 @@ async function handleConfirm() {
       operator: confirmForm.operator
     })
     if (res.code === 200) {
-      ElMessage.success('派工成功，正在跳转打印页面...')
+      ElMessage.success('派工成功')
       confirmVisible.value = false
-      router.push({
-        name: 'DispatchPrint',
-        query: { dispatchNo: confirmForm.dispatchNo }
-      })
+      await loadData()
     } else {
       ElMessage.error(res.message || '派工失败')
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '派工异常')
+    await handleDispatchSubmitError(error)
   } finally {
     submitLoading.value = false
   }
@@ -711,40 +1066,7 @@ async function loadData() {
       date: selectedDateText
     })
     if (res.code === 200) {
-      rows = (res.data || []).map((task: any) => {
-        const meta = orderMetaMap.get(task.production_order_no)
-        const targetQty = task.target_quantity || 0
-        const goodQty = task.good_quantity || 0
-        const dispatchedQuantity = task.dispatched_quantity || 0
-        return {
-          taskId: task.task_id,
-          productionOrderNo: task.production_order_no,
-          productName: meta?.productName || '',
-          productSpec: meta?.productSpec || '',
-          processName: task.step_name,
-          processGroup: task.step_group || task.step_name || '未分组',
-          taskDate: String(task.task_date || '').slice(0, 10),
-          targetQuantity: targetQty,
-          goodQuantity: goodQty,
-          planQuantity: targetQty,
-          completedQuantity: goodQty,
-          remainingQuantity: Math.max(targetQty - goodQty, 0),
-          paramSummary: summarizeParams(task.process_params),
-          plannedShift: task.shift || '',
-          machineName: task.machine_name || '',
-          dispatchStatus: task.dispatch_status || 'pending',
-          inboundStatus: task.inbound_status || 'none',
-          reportedQty: task.reported_quantity || task.reported_qty || 0,
-          inboundQty: task.inbound_qty || 0,
-          hasDispatch: Boolean(task.dispatch_no || dispatchedQuantity || Number(task.reported_quantity || task.reported_qty || 0) > 0),
-          dispatchedQuantity,
-          remainingDispatchQuantity: Math.max(targetQty - dispatchedQuantity, 0),
-          dispatchNo: task.dispatch_no || '',
-          operatorName: task.operator_name || '',
-          stageText: '',
-          stageType: 'info'
-        } as TodayRow
-      })
+      rows = (res.data || []).map((task: any) => mapTaskToTodayRow(task, orderMetaMap.get(task.production_order_no)))
     }
 
     const allRows = rows.filter(row => row.taskDate === selectedDateText || (!isRowCompleted(row) && ['pending', 'material_missing', 'in_progress', 'partial'].includes(row.dispatchStatus)))
@@ -755,42 +1077,7 @@ async function loadData() {
       rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
     }
 
-    const rowMap = new Map<string, TodayRow>()
-    rows.forEach(row => {
-      const key = `${row.productionOrderNo}_${row.processName}`
-      if (rowMap.has(key)) {
-        const existing = rowMap.get(key)!
-        existing.targetQuantity += row.targetQuantity
-        existing.goodQuantity += row.goodQuantity
-        existing.planQuantity += row.planQuantity
-        existing.completedQuantity += row.completedQuantity
-        existing.remainingQuantity += row.remainingQuantity
-        existing.reportedQty += row.reportedQty
-        existing.inboundQty += row.inboundQty
-        existing.dispatchedQuantity += row.dispatchedQuantity
-        existing.remainingDispatchQuantity += row.remainingDispatchQuantity
-        existing.hasDispatch = existing.hasDispatch || row.hasDispatch
-        if (row.dispatchNo) {
-          existing.dispatchNo = mergeTextList(existing.dispatchNo, row.dispatchNo)
-        }
-        if (row.operatorName) {
-          existing.operatorName = mergeTextList(existing.operatorName, row.operatorName)
-        }
-        if (existing.machineName !== row.machineName && row.machineName && row.machineName !== '机台1') {
-          if (!existing.machineName.includes(row.machineName)) {
-            existing.machineName = existing.machineName ? `${existing.machineName}, ${row.machineName}` : row.machineName
-          }
-        }
-        if (existing.plannedShift !== row.plannedShift && row.plannedShift && row.plannedShift !== '白班') {
-          if (!existing.plannedShift.includes(row.plannedShift)) {
-            existing.plannedShift = existing.plannedShift ? `${existing.plannedShift}, ${row.plannedShift}` : row.plannedShift
-          }
-        }
-      } else {
-        rowMap.set(key, { ...row })
-      }
-    })
-    rows = Array.from(rowMap.values()).map(row => {
+    rows = rows.map(row => {
       const stage = getTaskStage(row)
       return {
         ...row,
@@ -828,7 +1115,7 @@ async function loadData() {
     })
     orderGroups.value = Object.keys(byOrder).sort()
     orderGroups.value.forEach(orderNo => {
-      groupedData[orderNo] = byOrder[orderNo] || []
+      groupedData[orderNo] = [...(byOrder[orderNo] || [])].sort(compareTodayRows)
     })
     await nextTick()
     scrollToHighlightedTask()
