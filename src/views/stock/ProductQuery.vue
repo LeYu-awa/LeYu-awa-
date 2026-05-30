@@ -102,7 +102,9 @@
           <el-table-column prop="inboundOrderNo" label="入库单号" width="160" />
           <el-table-column prop="materialCode" label="物料编码" width="160" />
           <el-table-column prop="materialName" label="材料名称" width="120" />
-          <el-table-column prop="productType" label="产品类型" width="120" />
+          <el-table-column prop="productType" label="产品类型" width="120">
+            <template #default="{ row }">{{ getProductTypeName(row.productType) }}</template>
+          </el-table-column>
           <el-table-column prop="spec" label="规格(mm)" width="150" />
           <el-table-column prop="unit" label="单位" width="60" />
           <el-table-column prop="inboundQty" label="入库数量" width="100" />
@@ -156,6 +158,8 @@ import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { productAvailableStock } from '@/api/stock'
 import { getCustomerList } from '@/api/customer'
+import { useDict } from '@/utils/dict'
+import { getProductTypeLabel } from '@/utils/productType'
 
 const router = useRouter()
 
@@ -184,18 +188,21 @@ const pageSize = ref(10)
 const total = ref(0)
 const loading = ref(false)
 const customerOptions = ref<{ label: string; value: string }[]>([])
+const productTypeDict = useDict('product_type')
 
 // 表格数据
 const tableData = ref<any[]>([])
 
-const buildOptions = (values: string[]) => {
+const buildOptions = (values: string[], labeler?: (value: string) => string) => {
   return Array.from(new Set(values.map(value => String(value || '').trim()).filter(Boolean))).map(value => ({
-    label: value,
+    label: labeler ? labeler(value) : value,
     value
   }))
 }
 
-const productTypeOptions = computed(() => buildOptions(tableData.value.map(item => item.productType)))
+const getProductTypeName = (value: string) => getProductTypeLabel(productTypeDict.value, value, '-')
+
+const productTypeOptions = computed(() => buildOptions(tableData.value.map(item => item.productType), getProductTypeName))
 
 const fetchCustomers = async () => {
   try {

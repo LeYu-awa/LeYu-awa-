@@ -1,4 +1,4 @@
-<template>
+﻿﻿<template>
   <div class="material-out-container">
     <el-card class="styled-card">
       <div class="page-title-container">
@@ -6,13 +6,13 @@
       </div>
 
       <div class="query-section">
-        <el-form :model="searchForm" label-width="80px" label-position="right">
+        <el-form :model="searchForm" label-width="90px" label-position="right">
           <el-row :gutter="20">
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="规格(mm)">
                 <el-select
                   v-model="searchForm.spec"
-                  placeholder="选择或输入"
+                  placeholder="请选择或输入规格"
                   clearable
                   filterable
                   allow-create
@@ -32,7 +32,7 @@
               <el-form-item label="材料名称">
                 <el-select
                   v-model="searchForm.materialName"
-                  placeholder="选择或输入"
+                  placeholder="请选择或输入材料名称"
                   clearable
                   filterable
                   allow-create
@@ -50,7 +50,13 @@
             </el-col>
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="材料类型">
-                <el-select v-model="searchForm.materialType" placeholder="请选择" clearable filterable style="width: 100%">
+                <el-select
+                  v-model="searchForm.materialType"
+                  placeholder="请选择材料类型"
+                  clearable
+                  filterable
+                  style="width: 100%"
+                >
                   <el-option label="原材料" value="raw_material" />
                   <el-option label="主辅材料" value="main_aux_material" />
                   <el-option label="其他" value="other" />
@@ -59,13 +65,22 @@
             </el-col>
             <el-col :xs="24" :sm="12" :md="6">
               <el-form-item label="生产单号">
-                <el-input v-model="searchForm.productionOrderNo" placeholder="输入生产单号" clearable @keyup.enter="handleSearch" />
+                <el-input
+                  v-model="searchForm.productionOrderNo"
+                  placeholder="请输入生产单号"
+                  clearable
+                  @keyup.enter="handleSearch"
+                />
               </el-form-item>
             </el-col>
           </el-row>
           <el-row class="mt-20 flex-end">
-            <el-button type="primary" icon="Search" class="mobile-full-width" @click="handleSearch">查询</el-button>
-            <el-button icon="Refresh" class="mobile-full-width" @click="resetSearch">重置</el-button>
+            <el-button type="primary" class="mobile-full-width" @click="handleSearch">
+              查询
+            </el-button>
+            <el-button class="mobile-full-width" @click="resetSearch">
+              重置
+            </el-button>
           </el-row>
         </el-form>
       </div>
@@ -107,12 +122,26 @@
           <el-table-column prop="sourceInboundDate" label="来源入库日期" width="120" />
           <el-table-column label="操作" width="170" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" size="small" :disabled="Number(row.stockQty || 0) <= 0" @click="openOutboundDialog(row)">
-                领用
-              </el-button>
-              <el-button type="danger" size="small" plain :disabled="!row.outboundId || Number(row.returnableQty || 0) <= 0" @click="openReturnDialog(row)">
-                退库
-              </el-button>
+              <div class="operation-actions">
+                <el-button
+                  type="primary"
+                  size="small"
+                  :disabled="row.rowType !== 'stock' || Number(row.stockQty || 0) <= 0"
+                  @click="openOutboundDialog(row)"
+                >
+                  领用
+                </el-button>
+                <el-dropdown trigger="click" @command="command => handleRowCommand(command, row)">
+                  <el-button size="small" plain>
+                    更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="return" :disabled="!canReturn(row)">退库</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
             </template>
           </el-table-column>
           <el-table-column prop="outboundNo" label="出库单号" width="150" />
@@ -131,8 +160,21 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="outboundDialogVisible" title="材料领用录入" width="520px" append-to-body destroy-on-close class="styled-dialog">
-      <el-form ref="outboundFormRef" :model="outboundForm" :rules="outboundRules" label-width="100px" label-position="right">
+    <el-dialog
+      v-model="outboundDialogVisible"
+      title="材料领用录入"
+      width="520px"
+      append-to-body
+      destroy-on-close
+      class="styled-dialog"
+    >
+      <el-form
+        ref="outboundFormRef"
+        :model="outboundForm"
+        :rules="outboundRules"
+        label-width="100px"
+        label-position="right"
+      >
         <el-form-item label="领用用途" prop="outboundType">
           <el-radio-group v-model="outboundForm.outboundType">
             <el-radio-button
@@ -148,7 +190,7 @@
           <el-input
             v-model="outboundForm.productionOrderNo"
             :disabled="!isProductionOutbound"
-            :placeholder="isProductionOutbound ? '请输入关联的生产订单号' : '非生产领用无需填写生产单号'"
+            :placeholder="isProductionOutbound ? '请输入关联的生产单号' : '非生产领用无需填写生产单号'"
           />
         </el-form-item>
         <el-form-item label="领用材料" prop="materialId">
@@ -163,7 +205,7 @@
             <el-option
               v-for="item in stockOptions"
               :key="item.id"
-              :label="`${item.materialName} (${item.spec || '无规格'}) - 库存: ${item.currentStock}`"
+              :label="`${item.materialName} (${item.spec || '无规格'}) - 库存: ${item.currentStock ?? item.stockQty ?? 0}`"
               :value="item.id"
             />
           </el-select>
@@ -227,7 +269,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="returnDialogVisible" title="材料退库录入" width="460px" append-to-body destroy-on-close class="styled-dialog">
+    <el-dialog
+      v-model="returnDialogVisible"
+      title="材料退库录入"
+      width="460px"
+      append-to-body
+      destroy-on-close
+      class="styled-dialog"
+    >
       <el-form :model="returnForm" label-width="100px" label-position="right">
         <el-form-item label="材料名称">
           <el-input :model-value="currentRow?.materialName" disabled />
@@ -241,7 +290,13 @@
           </el-input>
         </el-form-item>
         <el-form-item label="退库数量" required>
-          <el-input-number v-model="returnForm.returnQty" :min="0.01" :max="Number(currentRow?.returnableQty || 999999)" :precision="2" style="width: 100%" />
+          <el-input-number
+            v-model="returnForm.returnQty"
+            :min="0.01"
+            :max="Number(currentRow?.returnableQty || 999999)"
+            :precision="2"
+            style="width: 100%"
+          />
         </el-form-item>
         <el-form-item label="退库人">
           <el-input v-model="returnForm.returnBy" placeholder="请输入退库人" />
@@ -259,13 +314,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { Plus } from '@element-plus/icons-vue'
+import { ArrowDown, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 
 import { getEmployeeList } from '@/api/employee'
 import { materialOutList, materialReturn, materialStockList, materialUse } from '@/api/material'
 import { getTeamList } from '@/api/team'
+import { normalizeAssignedEmployees } from '@/utils/employee'
 
 const DEFAULT_RECEIVER_DEPARTMENT = '生产部'
 const DEFAULT_OUTBOUND_TYPE = 'production'
@@ -358,24 +414,34 @@ const returnForm = reactive({
   returnBy: ''
 })
 
+const validateProductionOrderNo = (_rule: any, value: string, callback: (error?: Error) => void) => {
+  if (isProductionOutbound.value && !String(value || '').trim()) {
+    callback(new Error('请输入生产单号'))
+    return
+  }
+  callback()
+}
+
 const outboundRules = reactive<FormRules>({
-  productionOrderNo: [{ required: true, message: '请输入生产单号', trigger: 'blur' }],
+  productionOrderNo: [{ validator: validateProductionOrderNo, trigger: 'blur' }],
   materialId: [{ required: true, message: '请选择领用材料', trigger: 'change' }],
-  outboundQty: [{ required: true, message: '请输入领料数量', trigger: 'blur' }]
+  outboundQty: [{ required: true, message: '请输入领料数量', trigger: 'blur' }],
+  receiverName: [{ required: true, message: '请选择或输入领料人', trigger: 'change' }],
+  receiverDepartment: [{ required: true, message: '请选择或输入领用部门', trigger: 'change' }]
 })
 
 const selectedMaterialStock = computed(() => {
-  const target = stockOptions.value.find(item => item.id === outboundForm.materialId)
-  return Number(target?.currentStock || target?.stockQty || 0)
+  const target = stockOptions.value.find(item => Number(item.id) === outboundForm.materialId)
+  return Number(target?.currentStock ?? target?.stockQty ?? 0)
 })
 
 const selectedMaterialUnit = computed(() => {
-  const target = stockOptions.value.find(item => item.id === outboundForm.materialId)
+  const target = stockOptions.value.find(item => Number(item.id) === outboundForm.materialId)
   return target?.unit || ''
 })
 
 const materialNameOptions = computed(() => buildOptions(stockOptions.value.map(item => item.materialName)))
-const specOptions = computed(() => buildOptions(stockOptions.value.map(item => item.spec)))
+const specOptions = computed(() => buildOptions(stockOptions.value.map(item => item.spec || item.specification)))
 const isProductionOutbound = computed(() => outboundForm.outboundType === 'production')
 
 const departmentOptions = computed(() => {
@@ -394,7 +460,7 @@ const normalizeDepartmentName = (value: string) =>
   String(value || '')
     .trim()
     .replace(/\s+/g, '')
-    .replace(/(部门|班组|部|组)$/u, '')
+    .replace(/(部门|班组|组)$/u, '')
 
 const getDepartmentMatchScore = (department: string, teamName: string) => {
   const normalizedDepartment = normalizeDepartmentName(department)
@@ -442,9 +508,13 @@ const filteredReceiverOptions = computed(() => {
 const getOutboundTypeLabel = (value: string) =>
   outboundTypeOptions.find(item => item.value === value)?.label || value || ''
 
-const normalizeDate = (value: any) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString().slice(0, 10) : ''
+const normalizeDate = (value: unknown) => {
+  if (!value) return ''
+  const date = new Date(value as string)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10)
+}
 
-const buildOptions = (values: any[]): SelectOption[] => {
+const buildOptions = (values: unknown[]): SelectOption[] => {
   const options = new Set<string>()
   values.forEach(value => {
     const text = String(value || '').trim()
@@ -488,6 +558,7 @@ const mapStockRow = (row: any): MaterialRow => ({
 const mapOutboundRow = (row: any): MaterialRow => {
   const outboundQty = Number(row.outboundQty || 0)
   const returnQty = Number(row.returnQty || 0)
+
   return {
     id: Number(row.id || 0),
     materialId: Number(row.materialId || 0),
@@ -497,7 +568,7 @@ const mapOutboundRow = (row: any): MaterialRow => {
     materialCategoryLabel: row.materialCategoryLabel || row.materialType || '',
     productType: row.productType || '',
     materialName: row.materialName || '',
-    spec: row.spec || '',
+    spec: row.spec || row.specification || '',
     unit: row.unit || '',
     stockQty: Number(row.stockQty ?? row.afterStockQty ?? 0),
     sourceInboundNo: row.sourceInboundNo || row.inboundNo || '',
@@ -505,7 +576,7 @@ const mapOutboundRow = (row: any): MaterialRow => {
     sourceInboundId: row.sourceInboundId,
     outboundNo: row.outboundNo || '',
     outboundType: row.outboundType || '',
-    outboundTypeLabel: row.outboundTypeLabel || getOutboundTypeLabel(row.outboundType),
+    outboundTypeLabel: row.outboundTypeLabel || getOutboundTypeLabel(row.outboundType || ''),
     productionOrderNo: row.productionOrderNo || parseProductionOrderNo(row.remark),
     outboundQty,
     returnQty,
@@ -522,7 +593,7 @@ const mapOutboundRow = (row: any): MaterialRow => {
 }
 
 const parseProductionOrderNo = (remark: string) => {
-  const match = String(remark || '').match(/生产单号[:：]\s*([^,，\s]+)/)
+  const match = String(remark || '').match(/生产单号[:：]\s*([^\s,，]+)/)
   return match?.[1] || ''
 }
 
@@ -569,21 +640,7 @@ const loadBasicOptions = async () => {
   }
 
   if (employeeResult.status === 'fulfilled' && employeeResult.value.code === 200) {
-    const seen = new Set<number | string>()
-    employeeOptions.value = (employeeResult.value.data || [])
-      .map((item: any) => ({
-        ...item,
-        id: Number(item.id || item.employee_id || 0),
-        name: String(item.name || item.employee_name || '').trim(),
-        teamId: Number(item.teamId || item.team_id || 0) || undefined,
-        teamName: String(item.teamName || item.team_name || item.team?.team_name || '').trim()
-      }))
-      .filter((item: EmployeeOption) => {
-        const key = item.id || item.name
-        if (!item.name || seen.has(key)) return false
-        seen.add(key)
-        return true
-      })
+    employeeOptions.value = normalizeAssignedEmployees(employeeResult.value.data || []) as EmployeeOption[]
   } else {
     employeeOptions.value = []
   }
@@ -614,6 +671,14 @@ const openReturnDialog = (row: MaterialRow) => {
   returnDialogVisible.value = true
 }
 
+const canReturn = (row: MaterialRow) => Boolean(row.outboundId) && Number(row.returnableQty || 0) > 0
+
+const handleRowCommand = (command: string, row: MaterialRow) => {
+  if (command === 'return' && canReturn(row)) {
+    openReturnDialog(row)
+  }
+}
+
 const handleMaterialChange = () => {
   outboundForm.outboundQty = 0
 }
@@ -629,10 +694,11 @@ const submitOutbound = async () => {
       const payload = {
         materialId: outboundForm.materialId!,
         sourceInboundId: currentRow.value?.sourceInboundId,
+        productionOrderNo: isProductionOutbound.value ? outboundForm.productionOrderNo.trim() : '',
         outboundQty: outboundForm.outboundQty,
         receiverName: outboundForm.receiverName,
         receiverDepartment: outboundForm.receiverDepartment,
-        remark: isProductionOutbound.value ? `生产单号: ${outboundForm.productionOrderNo}` : '',
+        remark: isProductionOutbound.value ? `生产单号: ${outboundForm.productionOrderNo.trim()}` : '',
         outboundType: outboundForm.outboundType
       }
       const res = await materialUse(payload)
@@ -702,6 +768,7 @@ const fetchList = async () => {
 
     if (stockRes.code !== 200) {
       ElMessage.error(stockRes.message || '获取库存列表失败')
+      stockOptions.value = []
       availableRows.value = []
     } else {
       stockOptions.value = stockRes.data || []
@@ -823,6 +890,18 @@ onMounted(() => {
 .material-toolbar-actions {
   display: flex;
   gap: 10px;
+}
+
+.operation-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.operation-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .mt-20 {

@@ -68,6 +68,7 @@ type MaterialUseInput struct {
 	OutboundNo         string  `json:"outboundNo"`
 	LineNo             int     `json:"lineNo"`
 	OutboundType       string  `json:"outboundType"`
+	ProductionOrderNo  string  `json:"productionOrderNo"`
 	OutboundQty        float64 `json:"outboundQty" binding:"required"`
 	ReceiverName       string  `json:"receiverName"`
 	Receiver           string  `json:"receiver"`
@@ -440,6 +441,7 @@ func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*Materia
 			OutboundNo:         outboundNo,
 			LineNo:             lineNo,
 			OutboundType:       normalizeOutboundType(input.OutboundType),
+			ProductionOrderNo:  strings.TrimSpace(input.ProductionOrderNo),
 			OutboundDate:       outboundDate,
 			MaterialID:         lockedMaterial.ID,
 			MaterialCode:       lockedMaterial.MaterialCode,

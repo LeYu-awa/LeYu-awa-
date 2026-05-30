@@ -335,6 +335,7 @@ import { getDispatchOrders, printDispatchOrder } from '@/api/dispatchOrder'
 import { processTaskDispatch, processTaskList, processTaskStatusUpdate, processTaskMaterialCheck } from '@/api/processTask'
 import { getEmployeeList } from '@/api/employee'
 import { useUserStore } from '@/stores/user'
+import { normalizeAssignedEmployees } from '@/utils/employee'
 import {
   buildEquipmentLookup,
   createEquipmentOptions,
@@ -382,6 +383,7 @@ type ProductionOrderMeta = {
   productName: string
   productSpec: string
   completedQuantity?: number
+  customerCode?: string
   customerName?: string
   customerOrderNo?: string
   customerMaterialNo?: string
@@ -590,14 +592,7 @@ async function loadOperatorOptions() {
   try {
     const res = await getEmployeeList()
     if (res.code === 200) {
-      const seen = new Set<string>()
-      operatorOptions.value = (res.data || [])
-        .map((emp: any) => String(emp.name || emp.employee_name || '').trim())
-        .filter((name: string) => {
-          if (!name || seen.has(name)) return false
-          seen.add(name)
-          return true
-        })
+      operatorOptions.value = normalizeAssignedEmployees(res.data || []).map(item => item.name)
     }
   } catch (_) {
     operatorOptions.value = []
@@ -619,6 +614,7 @@ async function loadOrderMetaMap() {
           productName: item?.product_name || '',
           productSpec: item?.specification || '',
           completedQuantity: item?.completed_quantity || 0,
+          customerCode: item?.customer?.customer_code || item?.customer_code || '',
           customerName: item?.customer_name || item?.customer?.customer_name || '',
           customerOrderNo: item?.customer_order_no || item?.order_no || '',
           customerMaterialNo: item?.customer_material_no || '',
@@ -792,6 +788,7 @@ function buildPreviewItem(row: TodayRow, meta: ProductionOrderMeta | null): Disp
     inbound_qty: 0,
     good_qty: 0,
     target_qty: confirmForm.targetQuantity || row.targetQuantity || 0,
+    customer_code: meta?.customerCode || '',
     customer_name: meta?.customerName || '',
     customer_contract_no: meta?.customerOrderNo || '',
     customer_material_code: meta?.customerMaterialNo || '',

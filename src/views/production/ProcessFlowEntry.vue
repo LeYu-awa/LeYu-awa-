@@ -377,7 +377,7 @@
             </el-form-item>
           </el-col>
           <el-col :span="6">
-            <el-form-item label="粗糙">
+            <el-form-item label="粗糙度">
               <el-input v-model="form.roughness" placeholder="文字表述，不参与计算" />
             </el-form-item>
           </el-col>
@@ -713,6 +713,7 @@ const allColumns = [
   { prop: 'roughPolishingSpec', label: '粗抛规格', width: '120' },
   { prop: 'polishingThickness', label: '抛光中心厚度', width: '120' },
   { prop: 'roughPolishingTolerance', label: '粗抛公差', width: '100' },
+  { prop: 'roughness', label: '粗糙度', width: '100' },
   { prop: 'finePolishingSpec', label: '精抛规格', width: '120' },
   { prop: 'finePolishingThickness', label: '精抛中心厚度', width: '120' },
   { prop: 'finePolishingTolerance', label: '精抛公差', width: '100' }
@@ -753,6 +754,7 @@ const toProcessRow = (item: any) => ({
   roughPolishingSpec: item.rough_polish_spec || '',
   polishingThickness: item.polishing_center_thickness || '',
   roughPolishingTolerance: item.rough_polish_tolerance || '',
+  roughness: item.roughness || '',
   finePolishingSpec: item.fine_polish_spec || '',
   finePolishingThickness: item.fine_polish_center_thickness || '',
   finePolishingTolerance: item.fine_polish_tolerance || '',
@@ -1426,6 +1428,7 @@ const buildPayload = () => ({
   rough_polish_spec: form.roughPolishingSpec,
   polishing_center_thickness: form.polishingThickness,
   rough_polish_tolerance: form.roughPolishingTolerance,
+  roughness: form.roughness,
   fine_polish_spec: form.finePolishingSpec,
   fine_polish_center_thickness: form.finePolishingThickness,
   fine_polish_tolerance: form.finePolishingTolerance,

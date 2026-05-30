@@ -126,6 +126,19 @@ func (r *ProductionOrderRepository) ListByProductionNo(productionNo string) ([]m
 	return orders, err
 }
 
+func (r *ProductionOrderRepository) FindByProductionNos(productionNos []string) ([]models.ProductionOrder, error) {
+	var orders []models.ProductionOrder
+	if len(productionNos) == 0 {
+		return orders, nil
+	}
+	err := r.DB.
+		Preload("Customer").
+		Preload("Product").
+		Where("production_no IN ?", productionNos).
+		Find(&orders).Error
+	return orders, err
+}
+
 func (r *ProductionOrderRepository) List(options ProductionOrderListOptions) ([]models.ProductionOrder, int64, error) {
 	var (
 		orders []models.ProductionOrder

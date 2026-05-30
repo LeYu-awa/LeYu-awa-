@@ -96,6 +96,8 @@ func InitRoutes(r *gin.Engine) {
 		statisticGroup.GET("/home/overview", controller.HomeOverview)
 		statisticGroup.GET("/sales_trend", controller.SalesTrend)
 		statisticGroup.GET("/sales_top_ten", controller.SalesTopTen)
+		statisticGroup.GET("/inventory_business_report", controller.InventoryBusinessReport)
+		statisticGroup.GET("/production_order_cost_report", controller.ProductionOrderCostReport)
 	}
 
 	// @Summary List customers
@@ -434,5 +436,15 @@ func InitRoutes(r *gin.Engine) {
 		equipmentGroup.POST("", middleware.AdminOnly(), controller.CreateEquipment)
 		equipmentGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdateEquipment)
 		equipmentGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeleteEquipment)
+	}
+
+	productionCostRateGroup := r.Group("/api/production_cost_rate")
+	productionCostRateGroup.Use(middleware.JWTAuth())
+	{
+		productionCostRateGroup.GET("", controller.ListProductionCostRates)
+		productionCostRateGroup.GET("/:id", controller.GetProductionCostRateByID)
+		productionCostRateGroup.POST("", middleware.AdminOnly(), controller.CreateProductionCostRate)
+		productionCostRateGroup.PUT("/:id", middleware.AdminOnly(), controller.UpdateProductionCostRate)
+		productionCostRateGroup.DELETE("/:id", middleware.AdminOnly(), controller.DeleteProductionCostRate)
 	}
 }

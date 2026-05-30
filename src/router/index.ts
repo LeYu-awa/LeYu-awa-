@@ -203,6 +203,18 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '综合查询', icon: 'Search', parentTitle: '综合查询', parentIcon: 'Search', roles: [ROLE_ADMIN] }
       },
       {
+        path: 'query/inventory-business-report',
+        name: 'InventoryBusinessReport',
+        component: () => import('../views/query/InventoryBusinessReport.vue'),
+        meta: { title: '库存统计报表', icon: 'DataAnalysis', parentTitle: '综合查询', parentIcon: 'Search', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
+      },
+      {
+        path: 'query/production-order-cost-report',
+        name: 'ProductionOrderCostReport',
+        component: () => import('../views/query/ProductionOrderCostReport.vue'),
+        meta: { title: '生产单成本核算', icon: 'DataAnalysis', parentTitle: '综合查询', parentIcon: 'Search', roles: [ROLE_ADMIN, ROLE_WAREHOUSE, 'production'] }
+      },
+      {
         path: 'basic/customer',
         name: 'CustomerManagement',
         component: () => import('../views/basic/CustomerManagement.vue'),
@@ -219,6 +231,12 @@ const routes: Array<RouteRecordRaw> = [
         name: 'EquipmentManagement',
         component: () => import('../views/basic/EquipmentManagement.vue'),
         meta: { title: '设备机台管理', icon: 'Cpu', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
+      },
+      {
+        path: 'basic/production-cost-rate',
+        name: 'ProductionCostRateManagement',
+        component: () => import('../views/basic/ProductionCostRateManagement.vue'),
+        meta: { title: '成本费率配置', icon: 'Histogram', parentTitle: '基础信息', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
       },
       {
         path: 'basic/team',

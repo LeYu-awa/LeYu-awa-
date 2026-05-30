@@ -15,7 +15,7 @@
 
           <el-tabs v-model="activeTeam" @tab-click="handleTabClick" type="card">
             <el-tab-pane
-              v-for="team in teams"
+              v-for="team in displayTeams"
               :key="team.team_id"
               :label="team.team_name"
               :name="team.team_id"
@@ -135,10 +135,12 @@ import { Delete, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { getTeamList, getTeamMembers, createEmployee, batchCreateEmployee, deleteEmployee, createTeam, deleteTeam } from '@/api/team'
+import { getEmployeeList } from '@/api/employee'
+import { normalizeEmployee } from '@/utils/employee'
 
 // --- 数据定义 ---
 interface Team {
-  team_id: number
+  team_id: number | string
   team_name: string
 }
 
@@ -154,7 +156,9 @@ interface Member {
 const teams = ref<Team[]>([])
 const activeTeam = ref<number | string>('')
 const allMembers = ref<Member[]>([])
+const ungroupedMembers = ref<Member[]>([])
 const loading = ref(false)
+const UNGROUPED_TEAM_KEY = '__ungrouped__'
 
 // 右侧批量添加表单
 const addFormRef = ref<FormInstance>()
@@ -184,7 +188,14 @@ const teamForm = reactive({
 
 // --- 计算属性 ---
 const currentTeamMembers = computed(() => {
-  return allMembers.value // 因为现在每次点击都会调接口获取当前组人员，所以这里直接返回
+  return activeTeam.value === UNGROUPED_TEAM_KEY ? ungroupedMembers.value : allMembers.value
+})
+
+const displayTeams = computed(() => {
+  if (!ungroupedMembers.value.length) {
+    return teams.value
+  }
+  return [...teams.value, { team_id: UNGROUPED_TEAM_KEY, team_name: '未分组人员' }]
 })
 
 // --- 方法 ---
@@ -194,15 +205,44 @@ const fetchTeams = async () => {
     const res = await getTeamList()
     if (res.code === 200) {
       teams.value = res.data || []
+      await fetchUngroupedMembers()
+      if (activeTeam.value === UNGROUPED_TEAM_KEY && !ungroupedMembers.value.length) {
+        activeTeam.value = ''
+      }
       if (teams.value.length > 0 && !activeTeam.value) {
         activeTeam.value = teams.value[0]?.team_id ?? ''
         addForm.teamId = activeTeam.value
-        fetchMembers(activeTeam.value as number)
+        fetchMembers(Number(activeTeam.value))
+      } else if (!activeTeam.value && ungroupedMembers.value.length > 0) {
+        activeTeam.value = UNGROUPED_TEAM_KEY
+      } else if (activeTeam.value === UNGROUPED_TEAM_KEY) {
+        fetchUngroupedMembers()
       }
     }
   } catch (error) {
     ElMessage.error('获取班组失败')
   }
+}
+
+const fetchUngroupedMembers = async () => {
+  try {
+    const res = await getEmployeeList()
+    if (res.code === 200) {
+      ungroupedMembers.value = (res.data || [])
+        .map((item: any) => normalizeEmployee(item))
+        .filter(item => !item.teamId)
+        .map(item => ({
+          id: item.id,
+          employeeId: item.employeeNo,
+          name: item.name,
+          teamId: 0,
+          teamName: '',
+          position: item.position
+        }))
+      return
+    }
+  } catch (_) {}
+  ungroupedMembers.value = []
 }
 
 const fetchMembers = async (teamId: number) => {
@@ -220,8 +260,13 @@ const fetchMembers = async (teamId: number) => {
 }
 
 const handleTabClick = (tab: any) => {
-  const tId = Number(tab.props.name)
-  activeTeam.value = tId
+  const tabName = tab.props.name
+  activeTeam.value = tabName
+  if (tabName === UNGROUPED_TEAM_KEY) {
+    fetchUngroupedMembers()
+    return
+  }
+  const tId = Number(tabName)
   addForm.teamId = tId
   fetchMembers(tId)
 }
@@ -241,7 +286,11 @@ const handleDelete = (row: Member) => {
         const res = await deleteEmployee(row.id)
         if (res.code === 200) {
           ElMessage.success('删除成功')
-          fetchMembers(activeTeam.value as number)
+          if (activeTeam.value === UNGROUPED_TEAM_KEY) {
+            fetchUngroupedMembers()
+          } else {
+            fetchMembers(Number(activeTeam.value))
+          }
         } else {
           ElMessage.error(res.message || '删除失败')
         }
@@ -257,7 +306,7 @@ const handleDeleteTeam = () => {
   if (!team) return
 
   ElMessageBox.confirm(
-    `确定要删除班组 "${team.team_name}" 吗？删除后该班组的人员可能无法正确显示。`,
+    `确定要删除班组 "${team.team_name}" 吗？该班组下的人员会一并删除。`,
     '警告',
     {
       confirmButtonText: '确定',

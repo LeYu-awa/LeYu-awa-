@@ -34,6 +34,7 @@ export interface DispatchPrintPreviewItem {
   inbound_qty?: number
   good_qty?: number
   target_qty?: number
+  customer_code?: string
   customer_name?: string
   customer_contract_no?: string
   customer_material_code?: string
@@ -82,7 +83,7 @@ export function formatDispatchDateTime(dateStr?: string) {
 }
 
 export function getDispatchReceiverName(item: DispatchPrintPreviewItem) {
-  return item.customer_name || item.customerName || ''
+  return item.customer_code || item.customer_name || item.customerName || ''
 }
 
 export function getDispatchDeliveryDate(item: DispatchPrintPreviewItem) {

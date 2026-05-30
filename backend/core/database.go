@@ -171,6 +171,7 @@ func AutoMigrate() {
 		&models.SalesStatementItem{},
 		&models.CustomerPriceSheet{},
 		&models.CustomerPrice{},
+		&models.ProductionCostRate{},
 		&models.Equipment{},
 		&models.UserRole{},
 		&models.ProcessCatalog{},
@@ -408,6 +409,11 @@ func initSystemDict() {
 		{DictType: "product_type", DictCode: "石英", DictValue: "石英", SortOrder: 1},
 		{DictType: "product_type", DictCode: "BF33", DictValue: "BF33", SortOrder: 2},
 		{DictType: "product_type", DictCode: "高硼硅", DictValue: "高硼硅", SortOrder: 3},
+		{DictType: "product_type", DictCode: "double_polished", DictValue: "双抛片", SortOrder: 4},
+		{DictType: "product_type", DictCode: "single_polished", DictValue: "单抛片", SortOrder: 5},
+		{DictType: "product_type", DictCode: "raw", DictValue: "毛坯片", SortOrder: 6},
+		{DictType: "product_type", DictCode: "double", DictValue: "双抛片", SortOrder: 7},
+		{DictType: "product_type", DictCode: "single", DictValue: "单抛片", SortOrder: 8},
 	}
 
 	for _, d := range dicts {

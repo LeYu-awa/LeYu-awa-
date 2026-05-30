@@ -139,6 +139,10 @@ func main() {
 	equipmentRepo := repository.NewEquipmentRepository(global.DB)
 	controller.InitEquipmentService(equipmentRepo)
 
+	productionCostRateRepo := repository.NewProductionCostRateRepository(global.DB)
+	productionCostRateService := service.NewProductionCostRateService(productionCostRateRepo)
+	controller.InitProductionCostRateService(productionCostRateService)
+
 	r := gin.Default()
 	routes.InitRoutes(r)
 

@@ -142,6 +142,7 @@ import { useRoute } from 'vue-router'
 import type { FormInstance } from 'element-plus'
 import { getDispatchOrders, getWorkReportByDispatch, submitWorkReport } from '@/api/dispatchOrder'
 import { getEmployeeList } from '@/api/employee'
+import { normalizeAssignedEmployees } from '@/utils/employee'
 
 type DispatchOrderOption = {
   dispatch_id: number
@@ -451,7 +452,7 @@ onMounted(async () => {
   try {
     const res = await getEmployeeList()
     if (res.code === 200) {
-      employeeList.value = res.data || []
+      employeeList.value = normalizeAssignedEmployees(res.data || [])
     }
   } catch (_) {}
 

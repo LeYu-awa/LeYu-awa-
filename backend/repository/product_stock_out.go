@@ -2,8 +2,9 @@ package repository
 
 import (
 	"erp-new/backend/models"
-	"gorm.io/gorm"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ProductStockOutRepository struct {
@@ -31,6 +32,16 @@ func (r *ProductStockOutRepository) FindByID(id uint) (*models.ProductStockOut, 
 
 func (r *ProductStockOutRepository) Create(stockOut *models.ProductStockOut) error {
 	return r.DB.Create(stockOut).Error
+}
+
+func (r *ProductStockOutRepository) CountByOutDate(outDate time.Time) (int64, error) {
+	var count int64
+	start := time.Date(outDate.Year(), outDate.Month(), outDate.Day(), 0, 0, 0, 0, outDate.Location())
+	end := start.Add(24 * time.Hour)
+	err := r.DB.Model(&models.ProductStockOut{}).
+		Where("out_date >= ? AND out_date < ?", start, end).
+		Count(&count).Error
+	return count, err
 }
 
 func (r *ProductStockOutRepository) Update(stockOut *models.ProductStockOut) error {
@@ -126,7 +137,7 @@ func (r *ProductStockOutRepository) GetAvailableStock(specification, materialNam
 		query = query.Where("DATE(stock_in_date) <= ?", endDate)
 	}
 
-	err := query.Find(&stockIns).Error
+	err := query.Order("stock_in_date DESC").Order("stock_in_id DESC").Find(&stockIns).Error
 	return stockIns, err
 }
 

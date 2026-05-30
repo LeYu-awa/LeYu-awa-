@@ -58,7 +58,7 @@
               <td class="label-cell">成品规格</td>
               <td class="label-cell">计划数量<br />（PCS）</td>
               <td class="label-cell" colspan="2">交货日期</td>
-              <td class="label-cell" colspan="3">客户名称</td>
+              <td class="label-cell" colspan="3">客户代码</td>
             </tr>
             <tr>
               <td>{{ item.product_name || '-' }}</td>

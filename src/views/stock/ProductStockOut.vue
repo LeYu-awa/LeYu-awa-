@@ -118,9 +118,13 @@
           <el-table-column prop="purchaseOrderNo" label="采购单号" width="140" />
           <el-table-column prop="customerMaterialCode" label="客户物料编码" width="140" />
           <el-table-column prop="internalMaterialCode" label="我司物料编码" width="140" />
-          <el-table-column prop="productCode" label="产品编码" width="140" />
+          <el-table-column prop="customerCode" label="客户编码" width="140" />
           <el-table-column prop="materialName" label="材料名称" width="120" />
-          <el-table-column prop="productType" label="产品类型" width="100" />
+          <el-table-column prop="productType" label="产品类型" width="100">
+            <template #default="{ row }">
+              {{ getProductTypeName(row.productType) }}
+            </template>
+          </el-table-column>
           <el-table-column prop="specification" label="规格(mm)" width="120" />
           <el-table-column prop="unit" label="单位" width="60" />
           <el-table-column prop="inventoryQuantity" label="库存数量" width="100">
@@ -334,6 +338,8 @@ import { ArrowDown, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productAvailableStock, productStockOutCreate, productStockOutList, productStockOutReturns, productStockReturnCreate } from '@/api/stock'
 import { useUserStore } from '@/stores/user'
+import { useDict } from '@/utils/dict'
+import { getProductTypeLabel } from '@/utils/productType'
 import html2pdf from 'html2pdf.js'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -341,6 +347,7 @@ import dayjs from 'dayjs'
 
 const userStore = useUserStore()
 const route = useRoute()
+const productTypeDict = useDict('product_type')
 
 const searchForm = reactive({
   workOrderNo: '',
@@ -365,6 +372,7 @@ interface StockOutItem {
   purchaseOrderNo: string
   customerMaterialCode: string
   internalMaterialCode: string
+  customerCode: string
   materialName: string
   productType: string
   specification: string
@@ -390,6 +398,7 @@ interface StockOutItem {
   returnQuantity: string
   returnOperator: string
   returnDate: string
+  outboundSortTime?: number
 }
 
 // 送货单相关类型
@@ -418,16 +427,18 @@ type DeliveryNote = {
 
 const stockOutList = ref<StockOutItem[]>([])
 
-const buildOptions = (values: string[]) => {
+const getProductTypeName = (type: string) => getProductTypeLabel(productTypeDict.value, type, '-')
+
+const buildOptions = (values: string[], labelFormatter?: (value: string) => string) => {
   return Array.from(new Set(values.filter(Boolean))).map(value => ({
-    label: value,
+    label: labelFormatter ? labelFormatter(value) : value,
     value
   }))
 }
 
 const specificationOptions = computed(() => buildOptions(stockOutList.value.map(item => item.specification)))
 const materialNameOptions = computed(() => buildOptions(stockOutList.value.map(item => item.materialName)))
-const productTypeOptions = computed(() => buildOptions(stockOutList.value.map(item => item.productType)))
+const productTypeOptions = computed(() => buildOptions(stockOutList.value.map(item => item.productType), getProductTypeName))
 
 // 弹窗相关
 const outboundDialogVisible = ref(false)
@@ -511,15 +522,16 @@ const mapStockOutRow = (item: any): StockOutItem => ({
   workOrderNo: item.production_no || '',
   stockInNo: item.stock_in_no || '',
   purchaseOrderNo: item.purchase_order_no || '',
-  customerMaterialCode: item.customer_code || '',
-  internalMaterialCode: item.material_code || '',
+  customerMaterialCode: item.customer_material_no || '',
+  internalMaterialCode: item.material_code || item.product_code || '',
+  customerCode: item.customer_code || '',
   materialName: item.material_name || '',
   productType: item.product_type || '',
   specification: item.specification || '',
   unit: item.unit || 'PCS',
   inventoryQuantity: Number(item.stock_quantity || 0),
   availableStockId: item.id,
-  customer: item.customer || item.customer_code || '',
+  customer: item.customer || item.customer_name || item.customer_code || '',
   outboundQuantity: item.out_quantity != null ? String(item.out_quantity) : '',
   price: item.price != null ? String(item.price) : '',
   receiver: item.recipient?.employee_name || '',
@@ -528,7 +540,8 @@ const mapStockOutRow = (item: any): StockOutItem => ({
   outboundOrderNo: item.stock_out_no || '',
   returnQuantity: '',
   returnOperator: '',
-  returnDate: ''
+  returnDate: '',
+  outboundSortTime: item.out_date || item.stock_in_date ? dayjs(item.out_date || item.stock_in_date).valueOf() : 0
 })
 
 const attachLatestStockOut = async (row: StockOutItem, outRows: any[]): Promise<StockOutItem> => {
@@ -550,6 +563,7 @@ const attachLatestStockOut = async (row: StockOutItem, outRows: any[]): Promise<
   row.outboundOperator = latest.out_person?.employee_name || row.outboundOperator
   row.outboundDate = normalizeDate(latest.out_date) || row.outboundDate
   row.outboundOrderNo = latest.stock_out_no || row.outboundOrderNo
+  row.outboundSortTime = dayjs(latest.out_date || latest.CreatedAt).valueOf()
 
   const returnsRes = await productStockOutReturns(latest.stock_out_id)
   const returns = returnsRes.code === 200 ? returnsRes.data || [] : []
@@ -568,6 +582,21 @@ const canReturn = (row: StockOutItem) => Boolean((row.latestStockOutId || row.id
 
 const canPreviewDelivery = (row: StockOutItem) => Number(row.outboundQuantity) > 0
 
+const sortStockOutListByOutboundTime = (rows: StockOutItem[]) => {
+  return [...rows].sort((a, b) => {
+    const aTime = Number(a.outboundSortTime || 0)
+    const bTime = Number(b.outboundSortTime || 0)
+
+    if (aTime === bTime) {
+      return String(b.outboundOrderNo || '').localeCompare(String(a.outboundOrderNo || ''))
+    }
+
+    if (!aTime) return 1
+    if (!bTime) return -1
+    return bTime - aTime
+  })
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -583,7 +612,8 @@ const fetchList = async () => {
     ])
     if (stockRes.code === 200) {
       const outRows = outRes.code === 200 ? outRes.data || [] : []
-      stockOutList.value = await Promise.all((stockRes.data || []).map((item: any) => attachLatestStockOut(mapStockOutRow(item), outRows)))
+      const mergedRows = await Promise.all((stockRes.data || []).map((item: any) => attachLatestStockOut(mapStockOutRow(item), outRows)))
+      stockOutList.value = sortStockOutListByOutboundTime(mergedRows)
       total.value = stockOutList.value.length
     } else {
       ElMessage.error(stockRes.message || '获取列表失败')
@@ -743,9 +773,11 @@ const handleOutboundSubmit = async () => {
       stock_in_id: currentRow.value.stock_in_id || 0,
       production_no: currentRow.value.workOrderNo,
       stock_in_no: currentRow.value.stockInNo,
-      customer_code: currentRow.value.customerMaterialCode,
+      purchase_order_no: currentRow.value.purchaseOrderNo,
+      customer_code: currentRow.value.customerCode,
       product_id: currentRow.value.productId || 0,
       product_code: currentRow.value.productCode,
+      material_code: currentRow.value.internalMaterialCode || currentRow.value.productCode,
       material_name: currentRow.value.materialName,
       product_type: currentRow.value.productType,
       specification: currentRow.value.specification,
@@ -873,9 +905,10 @@ const handleExport = async () => {
   sheet.columns = [
     { header: '生产单号', key: 'workOrderNo', width: 18 },
     { header: '入库单号', key: 'stockInNo', width: 18 },
+    { header: '采购单号', key: 'purchaseOrderNo', width: 18 },
     { header: '客户物料编码', key: 'customerMaterialCode', width: 18 },
     { header: '我司物料编码', key: 'internalMaterialCode', width: 18 },
-    { header: '产品编码', key: 'productCode', width: 18 },
+    { header: '客户编码', key: 'customerCode', width: 18 },
     { header: '材料名称', key: 'materialName', width: 20 },
     { header: '产品类型', key: 'productType', width: 16 },
     { header: '规格(mm)', key: 'specification', width: 18 },
@@ -891,6 +924,7 @@ const handleExport = async () => {
   stockOutList.value.forEach(row => {
     sheet.addRow({
       ...row,
+      productType: getProductTypeName(row.productType),
       remainingReturnQuantity: row.remainingReturnQuantity ?? ''
     })
   })

@@ -58,6 +58,7 @@ type DispatchOrderDTO struct {
 	InboundQty           int    `json:"inbound_qty"`
 	GoodQty              int    `json:"good_qty"`
 	TargetQty            int    `json:"target_qty"`
+	CustomerCode         string `json:"customer_code"`
 	CustomerName         string `json:"customer_name"`
 	DeliveryDate         string `json:"delivery_date"`
 	CustomerContractNo   string `json:"customer_contract_no"`
@@ -257,6 +258,9 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			if order != nil {
 				dto.ProductName = order.ProductName
 				dto.ProductSpec = order.Specification
+				if order.Customer != nil {
+					dto.CustomerCode = order.Customer.CustomerCode
+				}
 				dto.CustomerName = order.CustomerName
 				dto.CustomerContractNo = order.CustomerOrderNo
 				dto.CustomerMaterialCode = order.CustomerMaterialNo

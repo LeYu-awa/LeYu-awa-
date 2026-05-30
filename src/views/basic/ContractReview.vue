@@ -575,6 +575,7 @@ import { getCustomerList } from '@/api/customer'
 import { processCatalogList } from '@/api/processCatalog'
 import { getEmployeeList } from '@/api/employee'
 import { getProductOptions } from '@/api/product'
+import { normalizeAssignedEmployees } from '@/utils/employee'
 
 interface OperationLog {
   time: string
@@ -602,7 +603,7 @@ const customers = ref<any[]>([])
 const customerOptions = computed(() => customers.value.map(item => ({ label: item.customer_name, value: item.customer_name })))
 const processCatalogs = ref<any[]>([])
 const employees = ref<any[]>([])
-const employeeOptions = computed(() => employees.value.map(item => ({ label: item.employee_name, value: item.employee_name })))
+const employeeOptions = computed(() => employees.value.map(item => ({ label: item.name, value: item.name })))
 const productOptions = ref<any[]>([])
 
 const getToday = () => new Date().toISOString().slice(0, 10)
@@ -715,7 +716,7 @@ const fetchOptions = async () => {
     if (prodRes.code === 200) productionOrders.value = prodRes.data || []
     if (custRes.code === 200) customers.value = custRes.data || []
     if (procRes.code === 200) processCatalogs.value = procRes.data || []
-    if (empRes.code === 200) employees.value = empRes.data || []
+    if (empRes.code === 200) employees.value = normalizeAssignedEmployees(empRes.data || [])
     if (productRes.code === 200) productOptions.value = productRes.data || []
   } catch (error) {
     console.error('获取选项数据失败', error)

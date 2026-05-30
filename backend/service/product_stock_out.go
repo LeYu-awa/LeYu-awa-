@@ -4,6 +4,7 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -74,8 +75,6 @@ func (s *ProductStockOutService) GetStockOutByID(id uint) (*models.ProductStockO
 }
 
 func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput) (*models.ProductStockOut, error) {
-	stockOutNo := s.generateStockOutNo()
-
 	outDate, err := time.Parse("2006-01-02", input.OutDate)
 	if err != nil {
 		outDate = time.Now()
@@ -101,7 +100,6 @@ func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput
 	}
 
 	stockOut := &models.ProductStockOut{
-		StockOutNo:      stockOutNo,
 		StockInID:       input.StockInID,
 		ProductionNo:    pickStockOutString(input.ProductionNo, stockIn.ProductionNo),
 		StockInNo:       pickStockOutString(input.StockInNo, stockIn.StockInNo),
@@ -125,7 +123,21 @@ func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput
 		Remark:          input.Remark,
 	}
 
-	err = s.repo.Create(stockOut)
+	for attempt := 0; attempt < 5; attempt++ {
+		stockOutNo, err := s.generateStockOutNo(outDate)
+		if err != nil {
+			return nil, err
+		}
+		stockOut.StockOutNo = stockOutNo
+
+		err = s.repo.Create(stockOut)
+		if err == nil {
+			break
+		}
+		if !isDuplicateStockOutNoError(err) {
+			return nil, err
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -322,8 +334,18 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 	}
 
 	stockInIDs := make([]int, 0, len(stockIns))
+	productionNos := make([]string, 0, len(stockIns))
+	seenProductionNos := make(map[string]struct{}, len(stockIns))
 	for _, si := range stockIns {
 		stockInIDs = append(stockInIDs, si.StockInID)
+		if si.ProductionNo == "" {
+			continue
+		}
+		if _, ok := seenProductionNos[si.ProductionNo]; ok {
+			continue
+		}
+		seenProductionNos[si.ProductionNo] = struct{}{}
+		productionNos = append(productionNos, si.ProductionNo)
 	}
 
 	outQuantityMap, err := s.repo.SumOutQuantityByStockInIDs(stockInIDs)
@@ -331,35 +353,63 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 		return nil, err
 	}
 
+	orderMap := make(map[string]models.ProductionOrder, len(productionNos))
+	if s.orderRepo != nil && len(productionNos) > 0 {
+		orders, err := s.orderRepo.FindByProductionNos(productionNos)
+		if err != nil {
+			return nil, err
+		}
+		for _, order := range orders {
+			orderMap[order.ProductionNo] = order
+		}
+	}
+
 	// 按产品维度汇总真实可用库存
 	result := make([]map[string]interface{}, 0, len(stockIns))
 	for _, si := range stockIns {
+		order := orderMap[si.ProductionNo]
 		outQuantity := outQuantityMap[si.StockInID]
 		availableQuantity := si.StockInQuantity - outQuantity
 		if availableQuantity < 0 {
 			availableQuantity = 0
 		}
+		customerCode := si.CustomerCode
+		if order.Customer != nil {
+			customerCode = pickStockOutString(order.Customer.CustomerCode, customerCode)
+		}
+		productCode := strings.TrimSpace(si.ProductCode)
+		linkedProductCode := ""
+		if si.Product != nil {
+			linkedProductCode = strings.TrimSpace(si.Product.ProductCode)
+		}
+		if productCode == "" || productCode == strings.TrimSpace(si.PurchaseOrderNo) {
+			productCode = pickStockOutString(linkedProductCode, productCode)
+		}
 
 		result = append(result, map[string]interface{}{
-			"id":                si.StockInID,
-			"stock_in_id":       si.StockInID,
-			"stock_in_no":       si.StockInNo,
-			"customer_code":     si.CustomerCode,
-			"production_no":     si.ProductionNo,
-			"product_id":        si.ProductID,
-			"product_code":      si.ProductCode,
-			"material_code":     si.ProductCode,
-			"material_name":     si.MaterialName,
-			"product_type":      si.ProductType,
-			"specification":     si.Specification,
-			"unit":              si.Unit,
-			"stock_in_quantity": si.StockInQuantity,
-			"out_quantity":      outQuantity,
-			"stock_quantity":    availableQuantity,
-			"min_stock":         si.MinStock,
-			"price":             si.Price,
-			"remark":            si.Remark,
-			"stock_in_date":     si.StockInDate,
+			"id":                   si.StockInID,
+			"stock_in_id":          si.StockInID,
+			"stock_in_no":          si.StockInNo,
+			"customer_code":        customerCode,
+			"customer_name":        pickStockOutString(order.CustomerName, si.CustomerCode),
+			"customer_order_no":    pickStockOutString(order.CustomerOrderNo, si.PurchaseOrderNo),
+			"customer_material_no": order.CustomerMaterialNo,
+			"production_no":        si.ProductionNo,
+			"purchase_order_no":    si.PurchaseOrderNo,
+			"product_id":           si.ProductID,
+			"product_code":         productCode,
+			"material_code":        productCode,
+			"material_name":        si.MaterialName,
+			"product_type":         si.ProductType,
+			"specification":        si.Specification,
+			"unit":                 si.Unit,
+			"stock_in_quantity":    si.StockInQuantity,
+			"out_quantity":         outQuantity,
+			"stock_quantity":       availableQuantity,
+			"min_stock":            si.MinStock,
+			"price":                si.Price,
+			"remark":               si.Remark,
+			"stock_in_date":        si.StockInDate,
 		})
 	}
 
@@ -370,9 +420,21 @@ func (s *ProductStockOutService) GetStockOutReturns(stockOutID uint) ([]models.P
 	return s.repo.ListReturnsByStockOutID(stockOutID)
 }
 
-func (s *ProductStockOutService) generateStockOutNo() string {
-	timestamp := time.Now().Format("20060102")
-	return fmt.Sprintf("XS%s%04d", timestamp, time.Now().UnixNano()%10000)
+func (s *ProductStockOutService) generateStockOutNo(outDate time.Time) (string, error) {
+	timestamp := outDate.Format("20060102")
+	count, err := s.repo.CountByOutDate(outDate)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("XS%s%03d", timestamp, count+1), nil
+}
+
+func isDuplicateStockOutNoError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := err.Error()
+	return strings.Contains(message, "Duplicate entry") || strings.Contains(message, "UNIQUE constraint failed")
 }
 
 func pickStockOutString(values ...string) string {

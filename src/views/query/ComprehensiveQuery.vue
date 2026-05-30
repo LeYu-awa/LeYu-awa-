@@ -51,6 +51,9 @@
             :min-width="col.minWidth"
             :sortable="col.sortable"
           >
+             <template v-if="col.prop === 'productType'" #default="scope">
+               {{ getProductTypeName(scope.row.productType) }}
+             </template>
              <template v-if="col.prop === 'status'" #default="scope">
                <el-tag :type="getStatusType(scope.row.status)">{{ scope.row.status }}</el-tag>
              </template>
@@ -88,6 +91,8 @@ import { ElMessage } from 'element-plus'
 import { productionOrderList } from '@/api/production'
 import dayjs from 'dayjs'
 import printJS from 'print-js'
+import { useDict } from '@/utils/dict'
+import { getProductTypeLabel } from '@/utils/productType'
 
 const queryForm = reactive({
   orderNo: '',
@@ -102,6 +107,7 @@ const total = ref(0)
 const showColumnSetting = ref(false)
 const refreshTable = ref(true)
 const loading = ref(false)
+const productTypeDict = useDict('product_type')
 
 // 所有可用列定义
 const allColumns = [
@@ -140,6 +146,8 @@ const statusMap: Record<string, string> = {
   completed: '已完成',
   shipped: '已发货'
 }
+
+const getProductTypeName = (value: string) => getProductTypeLabel(productTypeDict.value, value, '-')
 
 const fetchList = async () => {
   loading.value = true
@@ -218,7 +226,9 @@ const printTable = () => {
   const printData = tableData.value.map(row => {
     const newRow: any = {}
     properties.forEach(prop => {
-      newRow[prop.field] = row[prop.field]
+      newRow[prop.field] = prop.field === 'productType'
+        ? getProductTypeName(row[prop.field])
+        : row[prop.field]
     })
     return newRow
   })

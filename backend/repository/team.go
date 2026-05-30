@@ -47,8 +47,13 @@ func (r *TeamRepository) Delete(id uint) error {
 		if err := tx.Model(&models.User{}).Where("team_id = ?", id).Update("team_id", nil).Error; err != nil {
 			return err
 		}
-		// 2. 将属于该班组的员工关联置为空
-		if err := tx.Model(&models.Employee{}).Where("team_id = ?", id).Update("team_id", nil).Error; err != nil {
+		// 2. 删除该班组下的员工，避免残留为“未分组”后继续出现在业务页面
+		if err := tx.Model(&models.Team{}).Where("team_leader_id IN (?)",
+			tx.Model(&models.Employee{}).Select("employee_id").Where("team_id = ?", id),
+		).Update("team_leader_id", nil).Error; err != nil {
+			return err
+		}
+		if err := tx.Unscoped().Delete(&models.Employee{}, "team_id = ?", id).Error; err != nil {
 			return err
 		}
 		// 3. 删除班组

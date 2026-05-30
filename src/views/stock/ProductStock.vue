@@ -206,6 +206,12 @@ const fetchList = async () => {
       tableData.value = (res.data || []).map((item: any) => {
         const currentStock = item.stock_quantity || 0
         const minStock = item.min_stock || 0
+        const rawProductCode = String(item.product_code || '').trim()
+        const rawPurchaseOrderNo = String(item.purchase_order_no || '').trim()
+        const fallbackProductCode = String(item.product?.product_code || '').trim()
+        const displayProductCode = !rawProductCode || rawProductCode === rawPurchaseOrderNo
+          ? (fallbackProductCode || rawProductCode)
+          : rawProductCode
         let warningStatus = 'normal'
         if (currentStock <= 0) {
           warningStatus = 'out_of_stock'
@@ -216,7 +222,7 @@ const fetchList = async () => {
         return {
           customerName: item.customer_code || item.customer || '',
           productionNo: item.production_no || '',
-          productCode: item.product_code || '',
+          productCode: displayProductCode,
           productName: item.material_name || '',
           productType: item.product_type || '',
           specification: item.specification || '',

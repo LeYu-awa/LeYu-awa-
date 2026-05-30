@@ -279,6 +279,7 @@ import { getEmployeeList } from '@/api/employee'
 import { getProductList } from '@/api/product'
 import { useUserStore } from '@/stores/user'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
+import { normalizeAssignedEmployees } from '@/utils/employee'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -314,6 +315,7 @@ interface CurrentUserOption {
 
 interface OrderOption {
   orderNo: string
+  purchaseOrderNo: string
   customerCode: string
   customerName: string
   productId: number
@@ -347,6 +349,7 @@ const stockInForm = reactive<StockInForm>({
 const currentUserName = computed(() => userStore.userInfo?.username || '')
 
 const currentOrder = reactive({
+  purchaseOrderNo: '',
   customerCode: '',
   customerName: '',
   productId: 0,
@@ -473,6 +476,7 @@ const operatorOptions = computed<SelectOption[]>(() => {
 
 const resetCurrentOrder = (overrides: Partial<OrderOption> = {}) => {
   Object.assign(currentOrder, {
+    purchaseOrderNo: '',
     customerCode: '',
     customerName: '',
     productId: 0,
@@ -490,6 +494,7 @@ const resetCurrentOrder = (overrides: Partial<OrderOption> = {}) => {
 
 const buildManualOrder = (orderNo: string): OrderOption => ({
   orderNo,
+  purchaseOrderNo: '',
   customerCode: '',
   customerName: '',
   productId: 0,
@@ -517,9 +522,9 @@ const fetchInitialData = async () => {
   try {
     const userRes = await getEmployeeList()
     if (userRes.code === 200) {
-      userList.value = (userRes.data || []).map((u: any) => ({
-        label: u.name || u.employee_name || u.username,
-        value: u.id
+      userList.value = normalizeAssignedEmployees(userRes.data || []).map(user => ({
+        label: user.name,
+        value: user.id
       }))
       const matchedUser = userList.value.find((u: any) => String(u.label || '') === currentUserName.value || String(u.value || '') === currentUserName.value || String(u.value || '') === String(userStore.userInfo?.id || ''))
       currentUserOption.value = matchedUser
@@ -546,6 +551,7 @@ const fetchInitialData = async () => {
     if (orderRes.code === 200) {
       orderList.value = (orderRes.data || []).map((o: any) => ({
         orderNo: o.production_no,
+        purchaseOrderNo: o.customer_order_no || o.order_no || '',
         customerCode: o.customer?.customer_code || o.customer_code || o.customer_name || '',
         customerName: o.customer_name || o.customer?.customer_name || '',
         productId: o.product_id || o.product?.product_id || 0,
@@ -767,6 +773,7 @@ const handleOrderChange = (val: string | number) => {
   if (!order) return
 
   resetCurrentOrder({
+    purchaseOrderNo: order.purchaseOrderNo,
     customerCode: order.customerCode,
     customerName: order.customerName,
     productId: order.productId,
@@ -817,6 +824,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const payload = {
           stock_in_date: stockInForm.stockDate,
           production_no: stockInForm.orderNo,
+          purchase_order_no: currentOrder.purchaseOrderNo,
           remark: stockInForm.dispatchNo ? `关联派工质检单: ${stockInForm.dispatchNo} | ` + stockInForm.remark : stockInForm.remark,
           customer_code: currentOrder.customerCode || currentOrder.customerName,
           customer_name: currentOrder.customerName,
