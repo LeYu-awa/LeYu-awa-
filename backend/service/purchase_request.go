@@ -143,7 +143,7 @@ func (s *PurchaseRequestService) DeleteRequest(id uint) error {
 	return s.repo.Delete(id)
 }
 
-func (s *PurchaseRequestService) ApproveRequest(id uint) error {
+func (s *PurchaseRequestService) ApproveRequest(id uint, remark string) error {
 	request, err := s.repo.FindByID(id)
 	if err != nil {
 		return err
@@ -153,10 +153,10 @@ func (s *PurchaseRequestService) ApproveRequest(id uint) error {
 		return fmt.Errorf("cannot approve request with status: %s", request.RequestStatus)
 	}
 
-	return s.repo.UpdateStatus(id, "approved")
+	return s.repo.UpdateStatusAndRemark(id, "approved", mergeReviewRemark(request.Remark, "审批通过", remark))
 }
 
-func (s *PurchaseRequestService) RejectRequest(id uint, result string) error {
+func (s *PurchaseRequestService) RejectRequest(id uint, result string, remark string) error {
 	request, err := s.repo.FindByID(id)
 	if err != nil {
 		return err
@@ -167,15 +167,7 @@ func (s *PurchaseRequestService) RejectRequest(id uint, result string) error {
 	}
 
 	decisionLabel := rejectResultLabel(result)
-	nextRemark := strings.TrimSpace(request.Remark)
-	if decisionLabel != "" {
-		if nextRemark != "" {
-			nextRemark += "\n"
-		}
-		nextRemark += "拒绝处理结果：" + decisionLabel
-	}
-
-	return s.repo.UpdateStatusAndRemark(id, "rejected", nextRemark)
+	return s.repo.UpdateStatusAndRemark(id, "rejected", mergeReviewRemark(request.Remark, decisionLabel, remark))
 }
 
 func (s *PurchaseRequestService) GetRequestsByStatus(status string) ([]models.PurchaseRequest, error) {
@@ -189,6 +181,27 @@ func (s *PurchaseRequestService) GetRequestsByDepartment(department string) ([]m
 func (s *PurchaseRequestService) generateRequestNo() string {
 	timestamp := time.Now().Format("20060102")
 	return fmt.Sprintf("PR%s%04d", timestamp, time.Now().UnixNano()%10000)
+}
+
+func mergeReviewRemark(currentRemark, decisionLabel, reviewRemark string) string {
+	nextRemark := strings.TrimSpace(currentRemark)
+	decisionLabel = strings.TrimSpace(decisionLabel)
+	reviewRemark = strings.TrimSpace(reviewRemark)
+
+	if decisionLabel != "" {
+		if nextRemark != "" {
+			nextRemark += "\n"
+		}
+		nextRemark += "审核结果：" + decisionLabel
+	}
+	if reviewRemark != "" {
+		if nextRemark != "" {
+			nextRemark += "\n"
+		}
+		nextRemark += "审核备注：" + reviewRemark
+	}
+
+	return nextRemark
 }
 
 func rejectResultLabel(value string) string {

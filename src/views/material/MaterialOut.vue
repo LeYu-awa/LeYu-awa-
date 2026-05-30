@@ -442,6 +442,8 @@ const filteredReceiverOptions = computed(() => {
 const getOutboundTypeLabel = (value: string) =>
   outboundTypeOptions.find(item => item.value === value)?.label || value || ''
 
+const normalizeDate = (value: any) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString().slice(0, 10) : ''
+
 const buildOptions = (values: any[]): SelectOption[] => {
   const options = new Set<string>()
   values.forEach(value => {
@@ -465,7 +467,7 @@ const mapStockRow = (row: any): MaterialRow => ({
   unit: row.unit || '',
   stockQty: Number(row.currentStock ?? row.stockQty ?? 0),
   sourceInboundNo: row.inboundNo || '',
-  sourceInboundDate: row.inboundDate || row.date || '',
+  sourceInboundDate: normalizeDate(row.inboundDate || row.date),
   outboundNo: '',
   outboundType: '',
   outboundTypeLabel: '',
@@ -499,7 +501,7 @@ const mapOutboundRow = (row: any): MaterialRow => {
     unit: row.unit || '',
     stockQty: Number(row.stockQty ?? row.afterStockQty ?? 0),
     sourceInboundNo: row.sourceInboundNo || row.inboundNo || '',
-    sourceInboundDate: row.sourceInboundDate || row.inboundDate || '',
+    sourceInboundDate: normalizeDate(row.sourceInboundDate || row.inboundDate),
     sourceInboundId: row.sourceInboundId,
     outboundNo: row.outboundNo || '',
     outboundType: row.outboundType || '',
@@ -511,9 +513,9 @@ const mapOutboundRow = (row: any): MaterialRow => {
     receiverName: row.receiverName || row.receiver || '',
     receiverDepartment: row.receiverDepartment || '',
     outboundBy: row.outboundBy || row.operator || row.outboundPerson || '',
-    outboundDate: row.outboundDate || '',
+    outboundDate: normalizeDate(row.outboundDate),
     returnBy: row.returnBy || row.returnOperator || '',
-    returnDate: row.returnDate || '',
+    returnDate: normalizeDate(row.returnDate),
     remark: row.remark || '',
     rowType: 'outbound'
   }

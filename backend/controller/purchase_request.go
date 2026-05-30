@@ -47,8 +47,13 @@ type UpdatePurchaseRequestInput struct {
 	Remark         string                           `json:"remark"`
 }
 
+type ApprovePurchaseRequestInput struct {
+	Remark string `json:"remark"`
+}
+
 type RejectPurchaseRequestInput struct {
 	Result string `json:"result"`
+	Remark string `json:"remark"`
 }
 
 // ListPurchaseRequests 获取采购申请列表
@@ -296,7 +301,13 @@ func ApprovePurchaseRequest(c *gin.Context) {
 		return
 	}
 
-	err = purchaseRequestService.ApproveRequest(uint(id))
+	var input ApprovePurchaseRequestInput
+	if err := c.ShouldBindJSON(&input); err != nil && !errors.Is(err, io.EOF) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	err = purchaseRequestService.ApproveRequest(uint(id), input.Remark)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
@@ -327,7 +338,7 @@ func RejectPurchaseRequest(c *gin.Context) {
 		return
 	}
 
-	err = purchaseRequestService.RejectRequest(uint(id), input.Result)
+	err = purchaseRequestService.RejectRequest(uint(id), input.Result, input.Remark)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return

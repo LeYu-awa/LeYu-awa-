@@ -197,24 +197,36 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="rejectDialogVisible" title="拒绝采购申请" width="420px">
-      <el-form label-width="100px">
-        <el-form-item label="处理选项">
-          <el-radio-group v-model="rejectForm.result">
+    <el-dialog v-model="reviewDialogVisible" :title="reviewDialogTitle" width="620px">
+      <el-descriptions :column="1" border class="review-descriptions">
+        <el-descriptions-item label="申请单号">{{ reviewingRequest?.request_no || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="采购名称">{{ reviewingRequest?.purchase_name || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="采购明细">{{ reviewingRequest?.purchase_detail || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form label-width="100px" class="review-form">
+        <el-form-item v-if="reviewForm.action === 'reject'" label="处理选项">
+          <el-radio-group v-model="reviewForm.result">
             <el-radio label="adjust_pass">调整通过</el-radio>
             <el-radio label="not_pass">不通过</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-alert :closable="false" type="info" show-icon>
-          <template #default>
-            该选项会自动追加到当前申请的备注中：{{ rejectResultPreview }}
-          </template>
-        </el-alert>
+        <el-form-item label="审核备注">
+          <el-input
+            v-model="reviewForm.remark"
+            type="textarea"
+            :rows="4"
+            placeholder="请输入需要导入备注的审核内容"
+            maxlength="300"
+            show-word-limit
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="rejectDialogVisible = false">取消</el-button>
-          <el-button type="warning" :loading="rejecting" @click="submitReject">确认拒绝</el-button>
+          <el-button @click="reviewDialogVisible = false">取消</el-button>
+          <el-button :type="reviewForm.action === 'approve' ? 'success' : 'warning'" :loading="reviewing" @click="submitReview">
+            {{ reviewForm.action === 'approve' ? '确认通过' : '确认提交' }}
+          </el-button>
         </span>
       </template>
     </el-dialog>
@@ -224,7 +236,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import dayjs from 'dayjs'
 
@@ -284,16 +296,16 @@ const requestForm = reactive({
   items: [createEmptyItem()]
 })
 
-const rejectDialogVisible = ref(false)
-const rejecting = ref(false)
-const rejectingRequestId = ref<number>()
-const rejectForm = reactive({
-  result: 'adjust_pass'
+const reviewDialogVisible = ref(false)
+const reviewing = ref(false)
+const reviewingRequest = ref<any>()
+const reviewForm = reactive({
+  action: 'approve' as 'approve' | 'reject',
+  result: 'adjust_pass',
+  remark: ''
 })
 
-const rejectResultPreview = computed(() =>
-  rejectForm.result === 'not_pass' ? '拒绝处理结果：不通过' : '拒绝处理结果：调整通过'
-)
+const reviewDialogTitle = computed(() => (reviewForm.action === 'approve' ? '通过采购申请' : '审核采购申请'))
 
 const rules = reactive<FormRules>({
   purchase_name: [{ required: true, message: '请输入采购名称', trigger: 'blur' }],
@@ -377,43 +389,44 @@ const handleView = async (row: any) => {
   }
 }
 
+const openReviewDialog = (row: any, action: 'approve' | 'reject') => {
+  reviewingRequest.value = row
+  reviewForm.action = action
+  reviewForm.result = 'adjust_pass'
+  reviewForm.remark = ''
+  reviewDialogVisible.value = true
+}
+
 const handleApprove = (row: any) => {
-  ElMessageBox.confirm('确定批准该采购申请吗？', '提示', { type: 'success' }).then(async () => {
-    try {
-      const res = await approvePurchaseRequest(row.request_id)
-      if (res.code === 200) {
-        ElMessage.success('已批准')
-        fetchList()
-      }
-    } catch (error: any) {
-      ElMessage.error(`操作失败: ${error.message}`)
-    }
-  })
+  openReviewDialog(row, 'approve')
 }
 
 const handleReject = (row: any) => {
-  rejectingRequestId.value = Number(row.request_id)
-  rejectForm.result = 'adjust_pass'
-  rejectDialogVisible.value = true
+  openReviewDialog(row, 'reject')
 }
 
-const submitReject = async () => {
-  if (!rejectingRequestId.value) return
+const submitReview = async () => {
+  const requestId = Number(reviewingRequest.value?.request_id || 0)
+  if (!requestId) return
 
-  rejecting.value = true
+  reviewing.value = true
   try {
-    const res = await rejectPurchaseRequest(rejectingRequestId.value, {
-      result: rejectForm.result
-    })
+    const payload = {
+      result: reviewForm.result,
+      remark: reviewForm.remark.trim()
+    }
+    const res = reviewForm.action === 'approve'
+      ? await approvePurchaseRequest(requestId, { remark: payload.remark })
+      : await rejectPurchaseRequest(requestId, payload)
     if (res.code === 200) {
-      ElMessage.success('已拒绝')
-      rejectDialogVisible.value = false
+      ElMessage.success(reviewForm.action === 'approve' ? '已通过' : '已提交审核结果')
+      reviewDialogVisible.value = false
       fetchList()
     }
   } catch (error: any) {
     ElMessage.error(`操作失败: ${error.message}`)
   } finally {
-    rejecting.value = false
+    reviewing.value = false
   }
 }
 
@@ -561,5 +574,19 @@ onMounted(() => {
 
 .add-item-action {
   margin-top: 10px;
+}
+
+.review-descriptions {
+  margin-bottom: 18px;
+}
+
+.review-descriptions :deep(.el-descriptions__label) {
+  width: 100px;
+  color: #1f2d3d;
+  font-weight: 600;
+}
+
+.review-form {
+  margin-top: 6px;
 }
 </style>

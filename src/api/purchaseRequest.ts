@@ -38,10 +38,11 @@ export function deletePurchaseRequest(id: number) {
   })
 }
 
-export function approvePurchaseRequest(id: number) {
+export function approvePurchaseRequest(id: number, data?: any) {
   return request({
     url: `/api/purchase_request/${id}/approve`,
-    method: 'post'
+    method: 'post',
+    data
   })
 }
 

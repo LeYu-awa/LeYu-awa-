@@ -501,7 +501,7 @@ const handleRowCommand = (command: string, row: StockOutItem) => {
   }
 }
 
-const normalizeDate = (value: string) => value ? dayjs(value).format('YYYY-MM-DD') : ''
+const normalizeDate = (value: string) => value && dayjs(value).isValid() ? dayjs(value).format('YYYY-MM-DD') : ''
 
 const mapStockOutRow = (item: any): StockOutItem => ({
   id: item.stock_out_id,
@@ -524,7 +524,7 @@ const mapStockOutRow = (item: any): StockOutItem => ({
   price: item.price != null ? String(item.price) : '',
   receiver: item.recipient?.employee_name || '',
   outboundOperator: item.out_person?.employee_name || '',
-  outboundDate: item.out_date || item.stock_in_date || '',
+  outboundDate: normalizeDate(item.out_date || item.stock_in_date),
   outboundOrderNo: item.stock_out_no || '',
   returnQuantity: '',
   returnOperator: '',
