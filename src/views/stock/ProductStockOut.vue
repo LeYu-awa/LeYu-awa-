@@ -129,11 +129,10 @@
             </template>
           </el-table-column>
 
-          <!-- 出库操作列 -->
           <el-table-column label="操作" width="180" fixed="right">
             <template #default="scope">
               <div class="operation-actions">
-                <el-button type="primary" size="small" @click="openOutboundDialog(scope.row)">出库</el-button>
+                <el-button type="primary" size="small" :disabled="Number(scope.row.inventoryQuantity || 0) <= 0" @click="openOutboundDialog(scope.row)">出库</el-button>
                 <el-dropdown trigger="click" @command="command => handleRowCommand(command, scope.row)">
                   <el-button size="small" plain>
                     更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -201,7 +200,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="outboundDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleOutboundSubmit">确认出库</el-button>
+          <el-button type="primary" :loading="submitting" @click="handleOutboundSubmit">确认出库</el-button>
         </div>
       </template>
     </el-dialog>
@@ -331,7 +330,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowDown } from '@element-plus/icons-vue'
+import { ArrowDown, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productAvailableStock, productStockOutCreate, productStockOutList, productStockOutReturns, productStockReturnCreate } from '@/api/stock'
 import { useUserStore } from '@/stores/user'
@@ -354,6 +353,7 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const loading = ref(false)
+const submitting = ref(false)
 
 interface StockOutItem {
   id?: number
@@ -708,19 +708,28 @@ const exportCurrentPdf = async () => {
   }).from(target).save()
 }
 
-// 打开出库弹窗
 const openOutboundDialog = (row: StockOutItem) => {
+  const inventoryQuantity = Number(row.inventoryQuantity || 0)
+  if (inventoryQuantity <= 0) {
+    ElMessage.warning('当前记录没有可出库库存')
+    return
+  }
   currentRow.value = row
   outboundForm.customer = row.customer || ''
-  outboundForm.quantity = 0
+  outboundForm.quantity = 1
   outboundDialogVisible.value = true
 }
 
-// 提交出库
 const handleOutboundSubmit = async () => {
-  if (!currentRow.value) return
-  if (!outboundForm.customer || !outboundForm.quantity) {
+  if (!currentRow.value || submitting.value) return
+  const quantity = Number(outboundForm.quantity || 0)
+  const inventoryQuantity = Number(currentRow.value.inventoryQuantity || 0)
+  if (!outboundForm.customer || quantity < 1) {
     ElMessage.warning('请填写完整出库信息')
+    return
+  }
+  if (quantity > inventoryQuantity) {
+    ElMessage.warning(`出库数量不能超过当前库存 ${inventoryQuantity}`)
     return
   }
   if (!currentRow.value.stock_in_id) {
@@ -728,6 +737,7 @@ const handleOutboundSubmit = async () => {
     return
   }
   
+  submitting.value = true
   try {
     const payload = {
       stock_in_id: currentRow.value.stock_in_id || 0,
@@ -742,7 +752,7 @@ const handleOutboundSubmit = async () => {
       unit: currentRow.value.unit,
       stock_quantity: Number(currentRow.value.inventoryQuantity || 0),
       price: Number(currentRow.value.price || 0),
-      out_quantity: Number(outboundForm.quantity),
+      out_quantity: quantity,
       customer: outboundForm.customer
     }
     const res = await productStockOutCreate(payload)
@@ -762,7 +772,7 @@ const handleOutboundSubmit = async () => {
         productName: currentRow.value.materialName,
         productSpec: currentRow.value.specification,
         unit: currentRow.value.unit,
-        quantity: Number(outboundForm.quantity)
+        quantity
       }
       openDeliveryDialog([shipmentRow], res.data?.stock_out_no)
     } else {
@@ -770,6 +780,8 @@ const handleOutboundSubmit = async () => {
     }
   } catch (error: any) {
     ElMessage.error(error.message || '出库报错')
+  } finally {
+    submitting.value = false
   }
 }
 
