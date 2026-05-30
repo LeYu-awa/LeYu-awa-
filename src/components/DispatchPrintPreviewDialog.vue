@@ -15,95 +15,121 @@
       >
         <div class="dispatch-delivery-header">
           <h1>铜陵智芯半导体有限公司</h1>
-          <h2>派工单</h2>
+          <h2>生产加工单</h2>
         </div>
 
-        <div class="dispatch-basic-info">
-          <div>派工单号：{{ item.dispatch_no || '-' }}</div>
-          <div>生产单号：{{ item.production_order_no || '-' }}</div>
-          <div>排产时间：{{ formatDispatchDate(item.plan_start_at) }}</div>
-          <div>打印时间：{{ dayjs().format('YYYY-MM-DD HH:mm') }}</div>
-        </div>
-
-        <table class="dispatch-detail-table">
+        <table class="dispatch-basic-grid">
           <tbody>
             <tr>
-              <th>产品名称</th>
+              <th>生产单号</th>
+              <td>{{ item.production_order_no || '-' }}</td>
+              <th>派工单号</th>
+              <td>{{ item.dispatch_no || '-' }}</td>
+              <th>工艺编号</th>
+              <td>{{ item.process_code || '-' }}</td>
+            </tr>
+            <tr>
+              <th>计划时间：</th>
+              <td>{{ formatDispatchDay(item.plan_start_at) }}</td>
+              <th>班次：</th>
+              <td>{{ item.shift || '-' }}</td>
+              <th>打印派工时间</th>
+              <td>{{ formatDispatchDateTime(getPrintedAt(item)) }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="processing-order-table">
+          <colgroup>
+            <col style="width: 14%" />
+            <col style="width: 14%" />
+            <col style="width: 16%" />
+            <col style="width: 13%" />
+            <col style="width: 8.6%" />
+            <col style="width: 8.6%" />
+            <col style="width: 8.6%" />
+            <col style="width: 8.6%" />
+            <col style="width: 8.6%" />
+          </colgroup>
+          <tbody>
+            <tr>
+              <td class="label-cell" rowspan="2">生产计划</td>
+              <td class="label-cell">产品名称</td>
+              <td class="label-cell">成品规格</td>
+              <td class="label-cell">计划数量<br />（PCS）</td>
+              <td class="label-cell" colspan="2">交货日期</td>
+              <td class="label-cell" colspan="3">客户名称</td>
+            </tr>
+            <tr>
               <td>{{ item.product_name || '-' }}</td>
-              <th>产品规格</th>
               <td>{{ item.product_spec || '-' }}</td>
-            </tr>
-            <tr>
-              <th>工序</th>
-              <td>{{ item.process_name || '-' }}</td>
-              <th>人员/班组</th>
-              <td>{{ item.operator_name || '-' }}</td>
-            </tr>
-            <tr>
-              <th>计划数量</th>
               <td>{{ item.plan_qty || 0 }}</td>
-              <th>单位</th>
-              <td>{{ item.unit || '-' }}</td>
+              <td colspan="2">{{ getDispatchDeliveryDate(item) || '-' }}</td>
+              <td colspan="3">{{ getDispatchReceiverName(item) || '-' }}</td>
             </tr>
             <tr>
-              <th>打印状态</th>
-              <td>{{ getDispatchPrintStatusText(item.print_status) }}</td>
-              <th>报工状态</th>
-              <td>{{ getDispatchReportStatusText(item.report_status) }}</td>
+              <td class="section-title" colspan="9">研磨加工参数</td>
             </tr>
             <tr>
-              <th>入库状态</th>
-              <td>{{ getDispatchInboundStatusText(item.inbound_status) }}</td>
-              <th>客户名称</th>
-              <td>{{ getDispatchReceiverName(item) || '-' }}</td>
+              <td class="label-cell">操作人</td>
+              <td class="label-cell">来料尺寸</td>
+              <td class="label-cell">投入数量<br />（PCS）</td>
+              <td class="label-cell">中心厚度<br />（mm）</td>
+              <td class="label-cell" colspan="2">加工公差<br />（mm）</td>
+              <td class="label-cell">粗糙度</td>
+              <td class="label-cell" colspan="2">备注</td>
             </tr>
             <tr>
-              <th>客户合同编号</th>
-              <td>{{ item.customer_contract_no || '-' }}</td>
-              <th>客户物料编码</th>
-              <td>{{ item.customer_material_code || '-' }}</td>
+              <td>{{ item.operator_name || '' }}</td>
+              <td>{{ getProcessingParam(item, 'materialSpec') }}</td>
+              <td>{{ item.input_qty || item.plan_qty || '' }}</td>
+              <td>{{ getProcessingParam(item, 'centerThickness') }}</td>
+              <td colspan="2">{{ getProcessingParam(item, 'machiningTolerance') }}</td>
+              <td>{{ getProcessingParam(item, 'roughness') }}</td>
+              <td colspan="2">{{ getDispatchRemark(item) }}</td>
             </tr>
             <tr>
-              <th>交付日期</th>
-              <td>{{ getDispatchDeliveryDate(item) || '-' }}</td>
-              <th>备注</th>
-              <td>{{ getDispatchRemark(item) || '-' }}</td>
+              <td class="section-title" colspan="9">品质检验</td>
+            </tr>
+            <tr>
+              <td class="label-cell" rowspan="2">检验数量</td>
+              <td class="label-cell" rowspan="2">合格数</td>
+              <td class="label-cell" rowspan="2">不合格数</td>
+              <td class="label-cell" rowspan="2">合格率</td>
+              <td class="label-cell" colspan="5">不良项目记录</td>
+            </tr>
+            <tr>
+              <td class="mini-header">裂纹</td>
+              <td class="mini-header">划伤</td>
+              <td class="mini-header">缺角</td>
+              <td class="mini-header">破损</td>
+              <td class="mini-header">其它</td>
+            </tr>
+            <tr>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr>
+              <td class="label-cell">检验员：</td>
+              <td></td>
+              <td class="label-cell">检验日期：</td>
+              <td></td>
+              <td class="label-cell" colspan="2">录入日期：</td>
+              <td colspan="3"></td>
+            </tr>
+            <tr>
+              <td class="label-cell">备注事项</td>
+              <td class="remark-cell" colspan="8"></td>
             </tr>
           </tbody>
         </table>
-
-        <div class="dispatch-work-table-title">生产执行记录</div>
-        <table class="dispatch-work-table">
-          <thead>
-            <tr>
-              <th>序号</th>
-              <th>开始时间</th>
-              <th>结束时间</th>
-              <th>完工数量</th>
-              <th>合格数量</th>
-              <th>不良数量</th>
-              <th>操作人签名</th>
-              <th>备注</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in 6" :key="`work-${item.dispatch_id || item.dispatch_no || 'preview'}-${row}`">
-              <td>{{ row }}</td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="dispatch-delivery-signature">
-          <div>制单人：{{ currentUser || '管理员' }}</div>
-          <div>接收人：</div>
-        </div>
       </div>
     </div>
   </el-dialog>
@@ -111,16 +137,15 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import dayjs from 'dayjs'
 import { Printer } from '@element-plus/icons-vue'
 import {
-  formatDispatchDate,
+  formatDispatchDateTime,
+  formatDispatchDay,
   getDispatchDeliveryDate,
-  getDispatchInboundStatusText,
-  getDispatchPrintStatusText,
   getDispatchReceiverName,
   getDispatchRemark,
-  getDispatchReportStatusText,
+  getPrintedAt,
+  getProcessingParam,
   openDispatchPrintWindow,
   type DispatchPrintPreviewItem
 } from '@/utils/dispatchPrint'
@@ -134,7 +159,7 @@ const props = withDefaults(defineProps<{
   confirmLoading?: boolean
 }>(), {
   currentUser: '管理员',
-  title: '派工单打印预览',
+  title: '加工单打印预览',
   confirmText: '打印',
   confirmLoading: false
 })
@@ -154,9 +179,9 @@ const dialogVisible = computed({
 async function print() {
   const printArea = printAreaRef.value
   if (!printArea) {
-    throw new Error('未找到派工单内容，请重新打开预览后再打印')
+    throw new Error('未找到加工单内容，请重新打开预览后再打印')
   }
-  await openDispatchPrintWindow(printArea.innerHTML, '派工单打印')
+  await openDispatchPrintWindow(printArea.innerHTML, '加工单打印')
 }
 
 defineExpose({
@@ -183,7 +208,7 @@ defineExpose({
   width: 210mm;
   height: 148mm;
   margin: 0 auto 16px;
-  padding: 6mm 10mm 4mm;
+  padding: 1.8mm 10mm 2mm;
   color: #111;
   box-sizing: border-box;
   font-family: SimSun, 'Microsoft YaHei', sans-serif;
@@ -194,36 +219,54 @@ defineExpose({
 
 .dispatch-delivery-header {
   text-align: center;
-  margin-bottom: 3mm;
+  margin-bottom: 1.4mm;
 }
 
 .dispatch-delivery-header h1 {
-  margin: 0 0 1mm;
-  font-size: 21px;
+  margin: 0;
+  font-size: 20px;
   line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: 2px;
+  font-weight: 500;
+  letter-spacing: 1px;
 }
 
 .dispatch-delivery-header h2 {
-  margin: 0;
-  font-size: 18px;
+  margin: 0.8mm 0 0;
+  font-size: 17px;
   line-height: 1.15;
   font-weight: 500;
   letter-spacing: 8px;
 }
 
-.dispatch-basic-info {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1mm 6mm;
-  margin-bottom: 2mm;
+.dispatch-basic-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
   font-size: 12px;
-  line-height: 1.35;
+  margin-bottom: 1.4mm;
 }
 
-.dispatch-detail-table,
-.dispatch-work-table {
+.dispatch-basic-grid th,
+.dispatch-basic-grid td {
+  height: 8mm;
+  padding: 0.6mm 1.4mm;
+  border: 0;
+  border-bottom: 1px solid #d9e1f2;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+
+.dispatch-basic-grid th {
+  width: 25mm;
+  text-align: right;
+  font-weight: 500;
+}
+
+.dispatch-basic-grid td {
+  text-align: center;
+}
+
+.processing-order-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
@@ -232,74 +275,33 @@ defineExpose({
   text-align: center;
 }
 
-.dispatch-detail-table th,
-.dispatch-detail-table td,
-.dispatch-work-table th,
-.dispatch-work-table td {
-  height: 6.3mm;
-  padding: 0.6mm 1.5mm;
-  border: 1px solid #333;
+.processing-order-table th,
+.processing-order-table td {
+  height: 8.6mm;
+  padding: 0.6mm 0.8mm;
+  border: 1px solid #111;
   box-sizing: border-box;
   word-break: break-all;
   vertical-align: middle;
+  font-weight: 400;
 }
 
-.dispatch-detail-table th {
-  width: 24mm;
-  background: #f7f7f7;
-  font-weight: 700;
+.processing-order-table .section-title {
+  height: 8mm;
+  font-weight: 500;
 }
 
-.dispatch-detail-table td {
-  width: 66mm;
+.processing-order-table .label-cell {
+  font-weight: 500;
 }
 
-.dispatch-work-table-title {
-  margin: 2mm 0 1mm;
-  font-size: 12px;
-  font-weight: 700;
+.processing-order-table .remark-cell {
+  text-align: left;
+  padding-left: 2mm;
 }
 
-.dispatch-work-table th {
-  font-weight: 700;
-  background: #f7f7f7;
-}
-
-.dispatch-work-table th:nth-child(1),
-.dispatch-work-table td:nth-child(1) {
-  width: 9mm;
-}
-
-.dispatch-work-table th:nth-child(2),
-.dispatch-work-table td:nth-child(2),
-.dispatch-work-table th:nth-child(3),
-.dispatch-work-table td:nth-child(3) {
-  width: 27mm;
-}
-
-.dispatch-work-table th:nth-child(4),
-.dispatch-work-table td:nth-child(4),
-.dispatch-work-table th:nth-child(5),
-.dispatch-work-table td:nth-child(5),
-.dispatch-work-table th:nth-child(6),
-.dispatch-work-table td:nth-child(6) {
-  width: 18mm;
-}
-
-.dispatch-work-table th:nth-child(7),
-.dispatch-work-table td:nth-child(7) {
-  width: 24mm;
-}
-
-.dispatch-delivery-signature {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 2mm 18mm 0;
-  font-size: 13px;
-}
-
-.dispatch-delivery-signature div:last-child {
-  text-align: center;
+.processing-order-table .mini-header {
+  height: 6mm;
 }
 
 @media print {
@@ -323,7 +325,7 @@ defineExpose({
     width: 210mm;
     height: 148mm;
     margin: 0;
-    padding: 6mm 10mm 4mm;
+    padding: 1.8mm 10mm 2mm;
     overflow: hidden;
   }
 }

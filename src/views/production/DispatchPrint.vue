@@ -3,7 +3,7 @@
     <el-card shadow="never">
       <div class="page-header">
         <div class="page-title-wrap">
-          <div class="page-title">派工单打印</div>
+          <div class="page-title">加工单打印</div>
         </div>
         <div class="header-right">
           <el-button type="primary" @click="handleBatchPrint" :disabled="selectedRows.length === 0">

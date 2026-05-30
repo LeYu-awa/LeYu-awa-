@@ -18,9 +18,19 @@ export interface DispatchPrintPreviewItem {
   dispatch_status?: string
   production_order_no?: string
   product_spec?: string
+  process_code?: string
+  shift?: string
+  production_plan_date?: string
   thickness?: string
   tolerance?: string
+  process_params?: string
+  material_spec?: string
+  input_qty?: number
+  center_thickness?: string
+  machining_tolerance?: string
+  roughness?: string
   printed_at?: string
+  dispatch_time?: string
   inbound_qty?: number
   good_qty?: number
   target_qty?: number
@@ -38,28 +48,37 @@ export const dispatchPrintStyle = `
   @page { size: A5 landscape; margin: 0; }
   body { margin: 0; color: #111; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
   .dispatch-print-area { background: #fff; }
-  .dispatch-delivery-note { width: 210mm; height: 148mm; margin: 0 auto; padding: 6mm 10mm 4mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
-  .dispatch-delivery-header { text-align: center; margin-bottom: 3mm; }
-  .dispatch-delivery-header h1 { margin: 0 0 1mm; font-size: 21px; line-height: 1.15; font-weight: 700; letter-spacing: 2px; }
-  .dispatch-delivery-header h2 { margin: 0; font-size: 18px; line-height: 1.15; font-weight: 500; letter-spacing: 8px; }
-  .dispatch-basic-info { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 6mm; margin-bottom: 2mm; font-size: 12px; line-height: 1.35; }
-  .dispatch-detail-table, .dispatch-work-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 12px; text-align: center; }
-  .dispatch-detail-table th, .dispatch-detail-table td, .dispatch-work-table th, .dispatch-work-table td { height: 6.3mm; padding: 0.6mm 1.5mm; border: 1px solid #333; box-sizing: border-box; word-break: break-all; vertical-align: middle; }
-  .dispatch-detail-table th { width: 24mm; background: #f7f7f7; font-weight: 700; }
-  .dispatch-detail-table td { width: 66mm; }
-  .dispatch-work-table-title { margin: 2mm 0 1mm; font-size: 12px; font-weight: 700; }
-  .dispatch-work-table th { font-weight: 700; background: #f7f7f7; }
-  .dispatch-work-table th:nth-child(1), .dispatch-work-table td:nth-child(1) { width: 9mm; }
-  .dispatch-work-table th:nth-child(2), .dispatch-work-table td:nth-child(2), .dispatch-work-table th:nth-child(3), .dispatch-work-table td:nth-child(3) { width: 27mm; }
-  .dispatch-work-table th:nth-child(4), .dispatch-work-table td:nth-child(4), .dispatch-work-table th:nth-child(5), .dispatch-work-table td:nth-child(5), .dispatch-work-table th:nth-child(6), .dispatch-work-table td:nth-child(6) { width: 18mm; }
-  .dispatch-work-table th:nth-child(7), .dispatch-work-table td:nth-child(7) { width: 24mm; }
-  .dispatch-delivery-signature { display: grid; grid-template-columns: 1fr 1fr; padding: 2mm 18mm 0; font-size: 13px; }
-  .dispatch-delivery-signature div:last-child { text-align: center; }
+  .dispatch-delivery-note { width: 210mm; height: 148mm; margin: 0 auto; padding: 1.8mm 10mm 2mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
+  .dispatch-delivery-header { text-align: center; margin-bottom: 1.4mm; }
+  .dispatch-delivery-header h1 { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 500; letter-spacing: 1px; }
+  .dispatch-delivery-header h2 { margin: 0.8mm 0 0; font-size: 17px; line-height: 1.15; font-weight: 500; letter-spacing: 8px; }
+  .dispatch-basic-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; margin-bottom: 1.4mm; }
+  .dispatch-basic-grid th, .dispatch-basic-grid td { height: 8mm; padding: 0.6mm 1.4mm; border: 0; border-bottom: 1px solid #d9e1f2; box-sizing: border-box; vertical-align: middle; }
+  .dispatch-basic-grid th { width: 25mm; text-align: right; font-weight: 500; }
+  .dispatch-basic-grid td { text-align: center; }
+  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 12px; text-align: center; }
+  .processing-order-table th, .processing-order-table td { height: 8.6mm; padding: 0.6mm 0.8mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
+  .processing-order-table .section-title { height: 8mm; font-weight: 500; }
+  .processing-order-table .label-cell { font-weight: 500; }
+  .processing-order-table .empty-cell { color: transparent; }
+  .processing-order-table .remark-cell { text-align: left; padding-left: 2mm; }
+  .processing-order-table .mini-header { height: 6mm; }
+  .processing-order-table .filled-cell { color: #111; }
 `
 
 export function formatDispatchDate(dateStr?: string) {
   if (!dateStr) return '-'
   return dayjs(dateStr).format('YYYY-MM-DD HH:mm')
+}
+
+export function formatDispatchDay(dateStr?: string) {
+  if (!dateStr) return '-'
+  return dayjs(dateStr).format('YYYY. M-D')
+}
+
+export function formatDispatchDateTime(dateStr?: string) {
+  if (!dateStr) return '-'
+  return dayjs(dateStr).format('YYYY. M-D-HH:mm:ss')
 }
 
 export function getDispatchReceiverName(item: DispatchPrintPreviewItem) {
@@ -68,7 +87,7 @@ export function getDispatchReceiverName(item: DispatchPrintPreviewItem) {
 
 export function getDispatchDeliveryDate(item: DispatchPrintPreviewItem) {
   const value = item.delivery_date || item.deliveryDate
-  return value ? dayjs(value).format('YYYY年MM月DD日') : ''
+  return value ? dayjs(value).format('YYYY-MM-DD') : ''
 }
 
 export function getDispatchRemark(item: DispatchPrintPreviewItem) {
@@ -109,9 +128,84 @@ export function getDispatchInboundStatusText(status?: string) {
   return map[String(status || '')] || '未知'
 }
 
-export async function openDispatchPrintWindow(innerHtml: string, title = '派工单打印') {
+export function parseProcessParams(params?: string) {
+  if (!params) return {}
+  try {
+    const parsed = JSON.parse(params)
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {}
+  } catch (_) {
+    return {}
+  }
+}
+
+function pickParam(params: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = params[key]
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      return String(value)
+    }
+  }
+  return ''
+}
+
+function withStepKeys(stepName: string | undefined, keys: string[]) {
+  const step = String(stepName || '').trim()
+  return step ? [...keys.map(key => `${step}_${key}`), ...keys] : keys
+}
+
+function getProcessParamKeyGroups(stepName?: string) {
+  const step = String(stepName || '').trim().toLowerCase()
+  if (step.includes('粗抛') || step.includes('粗拋') || step.includes('rough')) {
+    return {
+      materialSpec: ['rough_polish_spec', '粗抛规格', '粗糙规格', 'roughness_spec'],
+      centerThickness: ['polishing_center_thickness', '粗抛中心厚度', '抛光中心厚度'],
+      machiningTolerance: ['rough_polish_tolerance', '粗抛公差', '粗糙公差'],
+      roughness: ['roughness', 'surface_roughness', '粗糙度']
+    }
+  }
+  if (step.includes('精抛') || step.includes('精拋') || step.includes('fine')) {
+    return {
+      materialSpec: ['fine_polish_spec', '精抛规格'],
+      centerThickness: ['fine_polish_center_thickness', '精抛中心厚度'],
+      machiningTolerance: ['fine_polish_tolerance', '精抛公差'],
+      roughness: ['roughness', 'surface_roughness', '粗糙度']
+    }
+  }
+  if (step.includes('研磨') || step.includes('grind')) {
+    return {
+      materialSpec: ['grinding_spec', '研磨规格'],
+      centerThickness: ['grinding_center_thickness', '研磨中心厚度'],
+      machiningTolerance: ['grinding_tolerance', '研磨公差'],
+      roughness: ['roughness', 'surface_roughness', '粗糙度']
+    }
+  }
+  return {
+    materialSpec: ['来料尺寸', '来料规格', '来料尺寸规格', 'material_spec', 'input_size', 'incoming_size', 'grinding_spec', 'rough_polish_spec', 'fine_polish_spec'],
+    centerThickness: ['中心厚度', '中心厚度(mm)', 'center_thickness', 'thickness', 'grinding_center_thickness', 'polishing_center_thickness', 'fine_polish_center_thickness'],
+    machiningTolerance: ['加工公差', '加工公差(mm)', '加工厚度', '加工厚度(mm)', 'tolerance', 'machining_tolerance', 'grinding_tolerance', 'rough_polish_tolerance', 'fine_polish_tolerance'],
+    roughness: ['粗糙度', '粗糙度()', 'roughness', 'surface_roughness']
+  }
+}
+
+export function getProcessingParam(item: DispatchPrintPreviewItem, field: 'materialSpec' | 'centerThickness' | 'machiningTolerance' | 'roughness') {
+  const params = parseProcessParams(item.process_params)
+  const maps = getProcessParamKeyGroups(item.process_name)
+  const directValue: Record<typeof field, string | undefined> = {
+    materialSpec: item.material_spec,
+    centerThickness: item.center_thickness || item.thickness,
+    machiningTolerance: item.machining_tolerance || item.tolerance,
+    roughness: item.roughness
+  }
+  return String(directValue[field] || pickParam(params, withStepKeys(item.process_name, maps[field])) || '')
+}
+
+export function getPrintedAt(item: DispatchPrintPreviewItem) {
+  return item.printed_at || dayjs().format('YYYY-MM-DD HH:mm:ss')
+}
+
+export async function openDispatchPrintWindow(innerHtml: string, title = '加工单打印') {
   if (!innerHtml.trim()) {
-    throw new Error('未找到派工单内容，请重新打开预览后再打印')
+    throw new Error('未找到加工单内容，请重新打开预览后再打印')
   }
 
   const printWindow = window.open('', '_blank', 'width=1100,height=800')

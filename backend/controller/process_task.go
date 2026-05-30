@@ -69,11 +69,12 @@ func DispatchTasks(c *gin.Context) {
 		execOperator = username.(string)
 	}
 
-	if err := processTaskService.Dispatch(body.TaskID, body.DispatchNo, body.DispatchQuantity, body.Shift, body.Machine, body.Operator, execOperator); err != nil {
+	dispatchNo, err := processTaskService.Dispatch(body.TaskID, body.DispatchNo, body.DispatchQuantity, body.Shift, body.Machine, body.Operator, execOperator)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "dispatched"})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "dispatched", "data": gin.H{"dispatch_no": dispatchNo}})
 }
 func GenerateProcessTasks(c *gin.Context) {
 	var input service.GenerateTaskInput
@@ -130,11 +131,12 @@ func DispatchProcessTask(c *gin.Context) {
 		execOperator = username.(string)
 	}
 
-	if err := processTaskService.Dispatch(id, body.DispatchNo, body.DispatchQuantity, body.Shift, body.Machine, body.Operator, execOperator); err != nil {
+	dispatchNo, err := processTaskService.Dispatch(id, body.DispatchNo, body.DispatchQuantity, body.Shift, body.Machine, body.Operator, execOperator)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "dispatched"})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "dispatched", "data": gin.H{"dispatch_no": dispatchNo}})
 }
 
 func UpdateProcessTaskStatus(c *gin.Context) {

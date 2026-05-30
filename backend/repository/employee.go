@@ -66,7 +66,12 @@ func (r *EmployeeRepository) BatchCreate(employees []models.Employee) error {
 }
 
 func (r *EmployeeRepository) Delete(id uint) error {
-	return r.DB.Delete(&models.Employee{}, "employee_id = ?", id).Error
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Team{}).Where("team_leader_id = ?", id).Update("team_leader_id", nil).Error; err != nil {
+			return err
+		}
+		return tx.Unscoped().Delete(&models.Employee{}, "employee_id = ?", id).Error
+	})
 }
 
 func (r *EmployeeRepository) NextEmployeeNo() (string, error) {

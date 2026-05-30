@@ -6,8 +6,6 @@ import {
   ROLE_WORKSHOP,
   ROLE_QUALITY,
   ROLE_WAREHOUSE,
-  hasAnyRole,
-  normalizeRoleName,
 } from '@/constants/roles'
 
 const routes: Array<RouteRecordRaw> = [
@@ -276,28 +274,6 @@ router.beforeEach((to) => {
 
   if (to.meta.requiresAuth && !token) {
     return '/login'
-  }
-
-  if (token && Array.isArray(to.meta.roles) && to.meta.roles.length > 0) {
-    const rawUserInfo = localStorage.getItem('userInfo')
-    if (!rawUserInfo) {
-      return '/login'
-    }
-
-    try {
-      const userInfo = JSON.parse(rawUserInfo)
-      const roleName = normalizeRoleName(userInfo?.role?.role_name || userInfo?.role_name || '')
-      const fallbackRoleName = userInfo?.role_id === 1 ? ROLE_ADMIN : ''
-      const currentRole = roleName || fallbackRoleName
-
-      if (!hasAnyRole(currentRole, to.meta.roles as string[])) {
-        return '/home'
-      }
-    } catch {
-      localStorage.removeItem('token')
-      localStorage.removeItem('userInfo')
-      return '/login'
-    }
   }
 
   return true

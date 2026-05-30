@@ -174,29 +174,29 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	processTaskGroup := r.Group("/api/process_task")
-	processTaskGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"))
+	processTaskGroup.Use(middleware.JWTAuth())
 	{
-		processTaskGroup.POST("/generate", controller.GenerateProcessTasks)
+		processTaskGroup.POST("/generate", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.GenerateProcessTasks)
 		processTaskGroup.GET("", controller.ListProcessTasks)
 		processTaskGroup.GET("/:id/logs", controller.GetProcessTaskLogs)
-		processTaskGroup.POST("/:id/material-check", controller.CheckProcessTaskMaterial)
-		processTaskGroup.PUT("/:id/dispatch", controller.DispatchProcessTask)
-		processTaskGroup.PUT("/:id/status", controller.UpdateProcessTaskStatus)
+		processTaskGroup.POST("/:id/material-check", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.CheckProcessTaskMaterial)
+		processTaskGroup.PUT("/:id/dispatch", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.DispatchProcessTask)
+		processTaskGroup.PUT("/:id/status", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.UpdateProcessTaskStatus)
 	}
 
 	// 兼容任务与排程路径
 	tasksGroup := r.Group("/api/tasks")
-	tasksGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "production"))
+	tasksGroup.Use(middleware.JWTAuth())
 	{
 		tasksGroup.GET("/unscheduled", controller.ListUnscheduledTasks)
 		tasksGroup.GET("/awaiting-dispatch", controller.ListAwaitingDispatch)
-		tasksGroup.POST("/dispatch", controller.DispatchTasks)
+		tasksGroup.POST("/dispatch", middleware.RoleNameOnly("admin", "planner", "workshop", "production"), controller.DispatchTasks)
 	}
 
 	processScheduleGroup := r.Group("/api/process_schedule")
-	processScheduleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "production"))
+	processScheduleGroup.Use(middleware.JWTAuth())
 	{
-		processScheduleGroup.POST("/generate", controller.GenerateProcessSchedule)
+		processScheduleGroup.POST("/generate", middleware.RoleNameOnly("admin", "planner", "production"), controller.GenerateProcessSchedule)
 	}
 
 	processParamGroup := r.Group("/api/process_param")
@@ -209,19 +209,19 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	processMaterialRuleGroup := r.Group("/api/process_material_rule")
-	processMaterialRuleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "production"))
+	processMaterialRuleGroup.Use(middleware.JWTAuth())
 	{
 		processMaterialRuleGroup.GET("", controller.ListProcessMaterialRules)
-		processMaterialRuleGroup.POST("", controller.ReplaceProcessMaterialRules)
+		processMaterialRuleGroup.POST("", middleware.RoleNameOnly("admin", "planner", "production"), controller.ReplaceProcessMaterialRules)
 	}
 
 	scheduleGroup := r.Group("/api/schedule")
-	scheduleGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "production"))
+	scheduleGroup.Use(middleware.JWTAuth())
 	{
 		scheduleGroup.GET("/machines", controller.ListScheduleMachines)
-		scheduleGroup.POST("/machines", controller.SaveScheduleMachines)
-		scheduleGroup.POST("/save", controller.SaveSchedule)
-		scheduleGroup.POST("/generate-today", controller.GenerateToday)
+		scheduleGroup.POST("/machines", middleware.RoleNameOnly("admin", "planner", "production"), controller.SaveScheduleMachines)
+		scheduleGroup.POST("/save", middleware.RoleNameOnly("admin", "planner", "production"), controller.SaveSchedule)
+		scheduleGroup.POST("/generate-today", middleware.RoleNameOnly("admin", "planner", "production"), controller.GenerateToday)
 	}
 
 	stockGroup := r.Group("/api/stock")
@@ -238,10 +238,10 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	dispatchGroup := r.Group("/api/dispatch")
-	dispatchGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "production"))
+	dispatchGroup.Use(middleware.JWTAuth())
 	{
 		dispatchGroup.GET("/reference", controller.GetDispatchReference)
-		dispatchGroup.POST("", controller.CreateDispatch)
+		dispatchGroup.POST("", middleware.RoleNameOnly("admin", "planner", "workshop", "production"), controller.CreateDispatch)
 	}
 
 	dispatchOrderGroup := r.Group("/api/dispatch_orders")
@@ -281,54 +281,54 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	productionOrderGroup := r.Group("/api/production_order")
-	productionOrderGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"))
+	productionOrderGroup.Use(middleware.JWTAuth())
 	{
 		productionOrderGroup.GET("", controller.ListProductionOrders)
 		productionOrderGroup.GET("/schedule_detail", controller.GetScheduleDetail)
 		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
-		productionOrderGroup.POST("", controller.CreateProductionOrder)
-		productionOrderGroup.PUT("/:id", controller.UpdateProductionOrder)
+		productionOrderGroup.POST("", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.CreateProductionOrder)
+		productionOrderGroup.PUT("/:id", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.UpdateProductionOrder)
 		productionOrderGroup.PUT("/:id/production_plan_date", middleware.RoleNameOnly("admin", "production"), controller.UpdateProductionPlanDate)
-		productionOrderGroup.DELETE("/:id", controller.DeleteProductionOrder)
+		productionOrderGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.DeleteProductionOrder)
 		productionOrderGroup.GET("/uncompleted", controller.GetUncompletedOrders)
 		productionOrderGroup.GET("/query", controller.QueryProductionOrders)
-		productionOrderGroup.POST("/:id/complete", controller.CompleteProductionOrder)
-		productionOrderGroup.PUT("/:id/completed_quantity", controller.UpdateCompletedQuantity)
+		productionOrderGroup.POST("/:id/complete", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.CompleteProductionOrder)
+		productionOrderGroup.PUT("/:id/completed_quantity", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.UpdateCompletedQuantity)
 	}
 
 	productionGroup := r.Group("/api/production")
-	productionGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "planner", "workshop", "warehouse", "production"))
+	productionGroup.Use(middleware.JWTAuth())
 	{
 		productionGroup.GET("/pending_shipment", controller.PendingShipment)
-		productionGroup.POST("/pending_shipment/ship", controller.MarkShipment)
+		productionGroup.POST("/pending_shipment/ship", middleware.RoleNameOnly("admin", "planner", "workshop", "warehouse", "production"), controller.MarkShipment)
 		productionGroup.GET("/query/dashboard", controller.ProductionDashboardQuery)
 		productionGroup.GET("/progress-board", controller.ProgressBoard)
 		productionGroup.GET("/dispatch-plan", controller.DispatchPlan)
 	}
 
 	productStockInGroup := r.Group("/api/product_stock_in")
-	productStockInGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	productStockInGroup.Use(middleware.JWTAuth())
 	{
 		productStockInGroup.GET("", controller.ListProductStockIns)
 		productStockInGroup.GET("/:id", controller.GetProductStockInByID)
-		productStockInGroup.POST("/batch", controller.BatchCreateProductStockIn)
-		productStockInGroup.POST("", controller.CreateProductStockIn)
-		productStockInGroup.PUT("/:id", controller.UpdateProductStockIn)
-		productStockInGroup.DELETE("/:id", controller.DeleteProductStockIn)
+		productStockInGroup.POST("/batch", middleware.RoleNameOnly("admin", "warehouse"), controller.BatchCreateProductStockIn)
+		productStockInGroup.POST("", middleware.RoleNameOnly("admin", "warehouse"), controller.CreateProductStockIn)
+		productStockInGroup.PUT("/:id", middleware.RoleNameOnly("admin", "warehouse"), controller.UpdateProductStockIn)
+		productStockInGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "warehouse"), controller.DeleteProductStockIn)
 		productStockInGroup.GET("/query", controller.QueryProductStockIns)
 		productStockInGroup.GET("/summary", controller.GetProductStockInSummary)
 		productStockInGroup.GET("/production/:production_no", controller.GetStockInByProductionNo)
 	}
 
 	productStockOutGroup := r.Group("/api/product_stock_out")
-	productStockOutGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	productStockOutGroup.Use(middleware.JWTAuth())
 	{
 		productStockOutGroup.GET("", controller.ListProductStockOuts)
 		productStockOutGroup.GET("/:id", controller.GetProductStockOutByID)
-		productStockOutGroup.POST("", controller.CreateProductStockOut)
-		productStockOutGroup.POST("/:id/approve", controller.ApproveStockOut)
-		productStockOutGroup.POST("/:id/complete", controller.CompleteStockOut)
-		productStockOutGroup.POST("/return", controller.CreateProductStockReturn)
+		productStockOutGroup.POST("", middleware.RoleNameOnly("admin", "warehouse"), controller.CreateProductStockOut)
+		productStockOutGroup.POST("/:id/approve", middleware.RoleNameOnly("admin", "warehouse"), controller.ApproveStockOut)
+		productStockOutGroup.POST("/:id/complete", middleware.RoleNameOnly("admin", "warehouse"), controller.CompleteStockOut)
+		productStockOutGroup.POST("/return", middleware.RoleNameOnly("admin", "warehouse"), controller.CreateProductStockReturn)
 		productStockOutGroup.GET("/query", controller.QueryProductStockOuts)
 		productStockOutGroup.GET("/available_stock", controller.GetAvailableStock)
 		productStockOutGroup.GET("/stock_out_id/:stock_out_id/returns", controller.GetStockOutReturns)
@@ -347,50 +347,50 @@ func InitRoutes(r *gin.Engine) {
 	}
 
 	inspectionGroup := r.Group("/api/inspection")
-	inspectionGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "quality"))
+	inspectionGroup.Use(middleware.JWTAuth())
 	{
 		inspectionGroup.GET("", controller.ListInspectionEntries)
 		inspectionGroup.GET("/dispatches", controller.ListInspectionDispatches)
 		inspectionGroup.GET("/dispatch/:dispatchNo", controller.GetInspectionDispatch)
 		inspectionGroup.GET("/defect_reasons", controller.GetDefectReasons)
-		inspectionGroup.POST("", controller.CreateInspectionEntry)
-		inspectionGroup.PUT("/:id", controller.UpdateInspectionEntry)
-		inspectionGroup.DELETE("/:id", controller.DeleteInspectionEntry)
+		inspectionGroup.POST("", middleware.RoleNameOnly("admin", "quality"), controller.CreateInspectionEntry)
+		inspectionGroup.PUT("/:id", middleware.RoleNameOnly("admin", "quality"), controller.UpdateInspectionEntry)
+		inspectionGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "quality"), controller.DeleteInspectionEntry)
 	}
 
 	materialInGroup := r.Group("/api/material/in")
-	materialInGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	materialInGroup.Use(middleware.JWTAuth())
 	{
 		materialInGroup.GET("", controller.ListMaterialIn)
-		materialInGroup.POST("", controller.CreateMaterialIn)
-		materialInGroup.PUT("/:id", controller.UpdateMaterialIn)
-		materialInGroup.DELETE("/:id", controller.DeleteMaterialIn)
+		materialInGroup.POST("", middleware.RoleNameOnly("admin", "warehouse"), controller.CreateMaterialIn)
+		materialInGroup.PUT("/:id", middleware.RoleNameOnly("admin", "warehouse"), controller.UpdateMaterialIn)
+		materialInGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "warehouse"), controller.DeleteMaterialIn)
 	}
 
 	materialOutGroup := r.Group("/api/material/out")
-	materialOutGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	materialOutGroup.Use(middleware.JWTAuth())
 	{
 		materialOutGroup.GET("", controller.ListMaterialOut)
-		materialOutGroup.POST("/use", controller.MaterialUse)
-		materialOutGroup.POST("/return", controller.MaterialReturn)
+		materialOutGroup.POST("/use", middleware.RoleNameOnly("admin", "warehouse"), controller.MaterialUse)
+		materialOutGroup.POST("/return", middleware.RoleNameOnly("admin", "warehouse"), controller.MaterialReturn)
 	}
 
 	materialStockGroup := r.Group("/api/material/stock")
-	materialStockGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	materialStockGroup.Use(middleware.JWTAuth())
 	{
 		materialStockGroup.GET("", controller.ListMaterialStock)
-		materialStockGroup.PUT("/:id", controller.UpdateMaterialStock)
-		materialStockGroup.DELETE("/:id", controller.DeleteMaterialStock)
+		materialStockGroup.PUT("/:id", middleware.RoleNameOnly("admin", "warehouse"), controller.UpdateMaterialStock)
+		materialStockGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "warehouse"), controller.DeleteMaterialStock)
 	}
 
 	materialQueryGroup := r.Group("/api/material/query")
-	materialQueryGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	materialQueryGroup.Use(middleware.JWTAuth())
 	{
 		materialQueryGroup.GET("", controller.ListMaterialQuery)
 	}
 
 	materialAlarmGroup := r.Group("/api/material/alarm")
-	materialAlarmGroup.Use(middleware.JWTAuth(), middleware.RoleNameOnly("admin", "warehouse"))
+	materialAlarmGroup.Use(middleware.JWTAuth())
 	{
 		materialAlarmGroup.GET("", controller.ListMaterialAlarm)
 	}

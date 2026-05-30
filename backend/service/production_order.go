@@ -643,7 +643,7 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 			}
 		}
 
-		if order.OrderStatus != "shipped" && order.DeliveryDate.Before(startOfDay(baseDate)) {
+		if order.OrderStatus != "shipped" {
 			result.OverdueList = append(result.OverdueList, item)
 		}
 	}
@@ -1039,6 +1039,9 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 	type progressGroup struct {
 		ProductionOrderNo string
 		StepName          string
+		OrderEntryTime    time.Time
+		OrderCreatedAt    time.Time
+		OrderID           int
 		PlanQuantity      int
 		DispatchedQty     int
 		InboundQty        int
@@ -1049,6 +1052,9 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 	baseSQL := taskFilter.Select(`
 		process_tasks.production_order_no,
 		process_tasks.step_name,
+		MAX(COALESCE(order_summary.entry_time, process_tasks.created_at)) AS order_entry_time,
+		MAX(COALESCE(order_summary.created_at, process_tasks.created_at)) AS order_created_at,
+		MAX(COALESCE(order_summary.order_id, 0)) AS order_id,
 		MAX(CASE WHEN process_tasks.target_quantity > 0 THEN process_tasks.target_quantity ELSE COALESCE(order_summary.plan_quantity, 0) END) AS plan_quantity,
 		COALESCE(SUM(COALESCE(dispatch_summary.dispatched_qty, 0)), 0) AS dispatched_qty,
 		MAX(COALESCE(inbound_summary.inbound_qty, process_tasks.inbound_qty, 0)) AS inbound_qty,
@@ -1056,7 +1062,11 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 		COALESCE(SUM(COALESCE(report_summary.qualified_qty, process_tasks.good_quantity, dispatch_summary.good_qty, 0)), 0) AS qualified_qty
 	`).Joins(`
 		LEFT JOIN (
-			SELECT production_no, MAX(CASE WHEN plan_quantity > 0 THEN plan_quantity ELSE quantity END) AS plan_quantity
+			SELECT production_no,
+				MAX(order_id) AS order_id,
+				MAX(entry_time) AS entry_time,
+				MAX(created_at) AS created_at,
+				MAX(CASE WHEN plan_quantity > 0 THEN plan_quantity ELSE quantity END) AS plan_quantity
 			FROM production_orders
 			WHERE deleted_at IS NULL
 			GROUP BY production_no
@@ -1117,7 +1127,11 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 	var results []progressGroup
 	offset := (page - 1) * pageSize
 	if err := global.DB.Table("(?) AS progress_rows", baseSQL).
-		Order("production_order_no DESC, step_name").
+		Order("order_entry_time DESC").
+		Order("order_created_at DESC").
+		Order("order_id DESC").
+		Order("production_order_no DESC").
+		Order("step_name").
 		Offset(offset).Limit(pageSize).
 		Scan(&results).Error; err != nil {
 		return nil, 0, nil, err

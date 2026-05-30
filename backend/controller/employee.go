@@ -40,6 +40,8 @@ func ListEmployees(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
+	c.Header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	c.Header("Pragma", "no-cache")
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": employees})
 }
 

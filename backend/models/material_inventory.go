@@ -81,6 +81,7 @@ type MaterialOutbound struct {
 	OutboundNo         string     `gorm:"size:50;not null;index:idx_material_outbound_no_line,priority:1;index;column:outbound_no;comment:出库单号" json:"outbound_no"`
 	LineNo             int        `gorm:"not null;default:1;index:idx_material_outbound_no_line,priority:2,unique;column:line_no;comment:行号" json:"line_no"`
 	OutboundType       string     `gorm:"size:40;not null;column:outbound_type;comment:出库类型" json:"outbound_type"`
+	ProductionOrderNo  string     `gorm:"size:80;index;column:production_order_no;comment:生产单号" json:"production_order_no"`
 	OutboundDate       *time.Time `gorm:"index;column:outbound_date;comment:出库日期" json:"outbound_date"`
 	SourceInboundID    *uint      `gorm:"index;column:source_inbound_id;comment:来源入库ID" json:"source_inbound_id"`
 	SourceInboundNo    string     `gorm:"size:50;index;column:source_inbound_no;comment:来源入库单号" json:"source_inbound_no"`

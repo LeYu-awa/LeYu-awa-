@@ -70,9 +70,11 @@ func DeleteMaterialIn(c *gin.Context) {
 
 func ListMaterialOut(c *gin.Context) {
 	filters := map[string]string{
-		"materialName": c.Query("materialName"),
-		"materialType": c.Query("materialType"),
-		"spec":         c.Query("spec"),
+		"materialName":       c.Query("materialName"),
+		"materialType":       c.Query("materialType"),
+		"spec":               c.Query("spec"),
+		"outboundType":       c.Query("outboundType"),
+		"productionOrderNo":  c.Query("productionOrderNo"),
 	}
 	list, err := materialInventoryService.ListOutbound(filters)
 	if err != nil {

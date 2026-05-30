@@ -56,6 +56,7 @@ type ProcessInput struct {
 	RoughPolishSpec           string                    `json:"rough_polish_spec"`
 	PolishingCenterThickness  string                    `json:"polishing_center_thickness"`
 	RoughPolishTolerance      string                    `json:"rough_polish_tolerance"`
+	Roughness                 string                    `json:"roughness"`
 	FinePolishSpec            string                    `json:"fine_polish_spec"`
 	FinePolishCenterThickness string                    `json:"fine_polish_center_thickness"`
 	FinePolishTolerance       string                    `json:"fine_polish_tolerance"`
@@ -117,6 +118,7 @@ type ProcessVO struct {
 	RoughPolishSpec           string                    `json:"rough_polish_spec"`
 	PolishingCenterThickness  string                    `json:"polishing_center_thickness"`
 	RoughPolishTolerance      string                    `json:"rough_polish_tolerance"`
+	Roughness                 string                    `json:"roughness"`
 	FinePolishSpec            string                    `json:"fine_polish_spec"`
 	FinePolishCenterThickness string                    `json:"fine_polish_center_thickness"`
 	FinePolishTolerance       string                    `json:"fine_polish_tolerance"`
@@ -476,6 +478,7 @@ func (s *ProcessService) toVO(process models.Process) ProcessVO {
 		RoughPolishSpec:           params["rough_polish_spec"],
 		PolishingCenterThickness:  params["polishing_center_thickness"],
 		RoughPolishTolerance:      params["rough_polish_tolerance"],
+		Roughness:                 params["roughness"],
 		FinePolishSpec:            params["fine_polish_spec"],
 		FinePolishCenterThickness: params["fine_polish_center_thickness"],
 		FinePolishTolerance:       params["fine_polish_tolerance"],

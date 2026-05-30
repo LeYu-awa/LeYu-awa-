@@ -258,7 +258,7 @@
             </el-form-item>
           </el-col>
           <el-col :span="8">
-            <el-form-item label="产品名称">
+            <el-form-item label="材料名称">
               <el-input v-model="form.productName" placeholder="如 BF33双抛光片-样品A" />
             </el-form-item>
           </el-col>
@@ -361,19 +361,24 @@
           </el-col>
         </el-row>
         <el-row :gutter="20">
-          <el-col :span="8">
+          <el-col :span="6">
             <el-form-item label="粗抛规格">
               <el-input v-model="form.roughPolishingSpec" />
             </el-form-item>
           </el-col>
-          <el-col :span="8">
+          <el-col :span="6">
             <el-form-item label="抛光中心厚度">
               <el-input v-model="form.polishingThickness" />
             </el-form-item>
           </el-col>
-          <el-col :span="8">
+          <el-col :span="6">
             <el-form-item label="粗抛公差">
               <el-input v-model="form.roughPolishingTolerance" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="粗糙">
+              <el-input v-model="form.roughness" placeholder="文字表述，不参与计算" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -613,6 +618,7 @@ type ProcessTableImportItem = {
   roughPolishingSpec: string
   polishingThickness: string
   roughPolishingTolerance: string
+  roughness: string
   finePolishingSpec: string
   finePolishingThickness: string
   finePolishingTolerance: string
@@ -686,7 +692,7 @@ const allColumns = [
   { prop: 'processCode', label: '工艺编号', width: '120', fixed: 'left' },
   { prop: 'materialCode', label: '我司物料编码', width: '150' },
   { prop: 'productType', label: '产品类型', width: '150' },
-  { prop: 'productName', label: '产品名称', width: '150' },
+  { prop: 'productName', label: '材料名称', width: '150' },
   { prop: 'customer', label: '客户', width: '100' },
   { prop: 'customerMaterialNo', label: '客户物料号', width: '150' },
   { prop: 'spec', label: '规格', width: '150' },
@@ -839,6 +845,7 @@ const form = reactive({
   roughPolishingSpec: '',
   polishingThickness: '',
   roughPolishingTolerance: '',
+  roughness: '',
   finePolishingSpec: '',
   finePolishingThickness: '',
   finePolishingTolerance: ''
@@ -1107,8 +1114,8 @@ const mapProcessTableRows = (rows: Record<string, any>[]) => rows
     id: null as number | null,
     processCode: getImportedValue(row, ['工艺编号', 'process_code', 'processCode']),
     materialCode: getImportedValue(row, ['物料编码', '我司物料编码', 'material_code', 'materialCode']),
-    productName: getImportedValue(row, ['产品名称', 'product_name', 'productName']),
-    productType: getImportedValue(row, ['产品类型', 'product_type', 'productType', '产品名称', 'product_name', 'productName']),
+    productName: getImportedValue(row, ['材料名称', '产品名称', 'product_name', 'productName']),
+    productType: getImportedValue(row, ['产品类型', 'product_type', 'productType', '材料名称', '产品名称', 'product_name', 'productName']),
     spec: getImportedValue(row, ['规格', 'specification', 'spec']),
     incomingSize: getImportedValue(row, ['投料厚度mm', '投料厚度', '来料尺寸', 'incoming_size', 'incomingSize']),
     grindingSpec: getImportedValue(row, ['研磨规格', 'grinding_spec', 'grindingSpec']),
@@ -1117,6 +1124,7 @@ const mapProcessTableRows = (rows: Record<string, any>[]) => rows
     roughPolishingSpec: getImportedValue(row, ['粗抛规格', 'rough_polish_spec', 'roughPolishingSpec']),
     polishingThickness: getImportedValue(row, ['抛光中心厚度', 'polishing_center_thickness', 'polishingThickness']),
     roughPolishingTolerance: getImportedValue(row, ['粗抛公差', 'rough_polish_tolerance', 'roughPolishingTolerance']),
+    roughness: getImportedValue(row, ['粗糙', 'roughness']),
     finePolishingSpec: getImportedValue(row, ['精抛规格', 'fine_polish_spec', 'finePolishingSpec']),
     finePolishingThickness: getImportedValue(row, ['精抛中心厚度', 'fine_polish_center_thickness', 'finePolishingThickness']),
     finePolishingTolerance: getImportedValue(row, ['精抛公差', 'fine_polish_tolerance', 'finePolishingTolerance'])
@@ -1138,6 +1146,7 @@ const buildProcessPayloadFromImportItem = (item: ProcessTableImportItem) => {
     rough_polish_spec: item.roughPolishingSpec,
     polishing_center_thickness: item.polishingThickness,
     rough_polish_tolerance: item.roughPolishingTolerance,
+    roughness: item.roughness,
     fine_polish_spec: item.finePolishingSpec,
     fine_polish_center_thickness: item.finePolishingThickness,
     fine_polish_tolerance: item.finePolishingTolerance,
@@ -1707,7 +1716,7 @@ const buildParamTemplatesFromForm = () => {
   // 粗抛
   add('粗抛', '粗抛规格', 'rough_polish_spec', 'text', 'mm', form.roughPolishingSpec || '')
   add('粗抛', '粗抛公差', 'rough_polish_tolerance', 'text', 'mm', form.roughPolishingTolerance || '')
-  add('粗抛', '粗糙度', 'roughness', 'text', 'Ra', '')
+  add('粗抛', '粗糙', 'roughness', 'text', '', form.roughness || '')
   add('粗抛', '光洁度', 'glossiness', 'text', '', '')
   // 精抛
   add('精抛', '精抛规格', 'fine_polish_spec', 'text', 'mm', form.finePolishingSpec || '')

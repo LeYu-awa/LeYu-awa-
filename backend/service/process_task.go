@@ -100,7 +100,7 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
 	return s.repo.List(repoQuery)
 }
 
-func (s *ProcessTaskService) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, execOperator string) error {
+func (s *ProcessTaskService) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, execOperator string) (string, error) {
 	return s.repo.Dispatch(taskID, dispatchNo, qty, shift, machine, operator, time.Now(), execOperator)
 }
 

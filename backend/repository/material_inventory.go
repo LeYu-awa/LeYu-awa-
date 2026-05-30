@@ -246,6 +246,12 @@ func (r *MaterialInventoryRepository) ListOutbounds(filters map[string]string) (
 	if v := strings.TrimSpace(filters["materialCode"]); v != "" {
 		tx = tx.Where("material_code LIKE ?", "%"+v+"%")
 	}
+	if v := strings.TrimSpace(filters["outboundType"]); v != "" {
+		tx = tx.Where("outbound_type = ?", v)
+	}
+	if v := strings.TrimSpace(filters["productionOrderNo"]); v != "" {
+		tx = tx.Where("production_order_no LIKE ?", "%"+v+"%")
+	}
 	tx = applyMaterialKeywordSearch(tx, filters["materialName"], "material_name", "material_code", "specification", "product_type")
 	if v := strings.TrimSpace(filters["materialCategory"]); v != "" {
 		tx = tx.Where("material_category = ?", v)

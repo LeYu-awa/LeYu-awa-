@@ -183,10 +183,9 @@
             </template>
           </el-table-column>
         </el-table>
-      </div>
+      </div>/
       </div>
     </div>
-
     <!-- 手动录入对话框 -->
     <el-dialog
       v-model="manualDialogVisible"

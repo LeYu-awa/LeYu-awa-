@@ -5,7 +5,6 @@ import (
 	"erp-new/backend/repository"
 	"errors"
 	"fmt"
-	"math/rand"
 	"time"
 
 	"gorm.io/gorm"
@@ -137,6 +136,5 @@ func (s *DispatchService) CreateDispatch(input CreateDispatchInput) (*models.Dis
 }
 
 func generateDispatchNo() string {
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-	return fmt.Sprintf("PG%s-%03d", time.Now().Format("200601"), r.Intn(1000))
+	return fmt.Sprintf("PG%s", time.Now().Format("20060102150405"))
 }

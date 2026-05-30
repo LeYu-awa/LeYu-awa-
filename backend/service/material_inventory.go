@@ -132,6 +132,7 @@ type MaterialOutboundVO struct {
 	LineNo                int     `json:"lineNo"`
 	OutboundType          string  `json:"outboundType"`
 	OutboundTypeLabel     string  `json:"outboundTypeLabel"`
+	ProductionOrderNo     string  `json:"productionOrderNo"`
 	OutboundDate          string  `json:"outboundDate"`
 	SourceInboundID       *uint   `json:"sourceInboundId"`
 	SourceInboundNo       string  `json:"sourceInboundNo"`
@@ -1263,6 +1264,12 @@ func normalizeOutboundType(value string) string {
 	switch strings.TrimSpace(strings.ToLower(value)) {
 	case "", "receive_use", "领用", "领料":
 		return "receive_use"
+	case "production", "生产领料", "生产用料":
+		return "production"
+	case "office", "办公用品", "办公领用":
+		return "office"
+	case "other_use", "other", "其他领用", "非生产领用":
+		return "other_use"
 	case "return_to_stock", "退库":
 		return "return_to_stock"
 	case "adjust_out", "调整出库":

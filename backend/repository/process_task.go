@@ -2,8 +2,11 @@ package repository
 
 import (
 	"erp-new/backend/models"
+	"errors"
 	"fmt"
 	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -201,8 +204,34 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	return tasks, nil
 }
 
-func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, when time.Time, execOperator string) error {
-	return r.DB.Transaction(func(tx *gorm.DB) error {
+func (r *ProcessTaskRepository) nextDispatchNo(tx *gorm.DB) (string, error) {
+	var records []models.DispatchRecord
+	if err := tx.Unscoped().Select("dispatch_no").Where("dispatch_no LIKE ?", "PG%").Find(&records).Error; err != nil {
+		return "", err
+	}
+
+	pattern := regexp.MustCompile(`^PG(?:[0-9]{6}-)?([0-9]+)$`)
+	maxSeq := 0
+	for _, record := range records {
+		matches := pattern.FindStringSubmatch(strings.TrimSpace(record.DispatchNo))
+		if len(matches) != 2 {
+			continue
+		}
+		seq, err := strconv.Atoi(matches[1])
+		if err != nil {
+			continue
+		}
+		if seq > maxSeq {
+			maxSeq = seq
+		}
+	}
+
+	return fmt.Sprintf("PG%03d", maxSeq+1), nil
+}
+
+func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, when time.Time, execOperator string) (string, error) {
+	normalizedDispatchNo := ""
+	err := r.DB.Transaction(func(tx *gorm.DB) error {
 		var task models.ProcessTask
 		if err := tx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
 			return err
@@ -223,9 +252,40 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 			return fmt.Errorf("派工数量超出剩余可派数量，当前剩余可派数量为%d", remainingQty)
 		}
 
+		normalizedDispatchNo = strings.TrimSpace(dispatchNo)
+		if normalizedDispatchNo == "" {
+			var err error
+			normalizedDispatchNo, err = r.nextDispatchNo(tx)
+			if err != nil {
+				return err
+			}
+		} else {
+			var count int64
+			if err := tx.Unscoped().Model(&models.DispatchRecord{}).Where("dispatch_no = ?", normalizedDispatchNo).Count(&count).Error; err != nil {
+				return err
+			}
+			if count > 0 {
+				return errors.New("派工单号已存在，请重新获取派工单号")
+			}
+		}
+		for retry := 0; retry < 3; retry++ {
+			var count int64
+			if err := tx.Unscoped().Model(&models.DispatchRecord{}).Where("dispatch_no = ?", normalizedDispatchNo).Count(&count).Error; err != nil {
+				return err
+			}
+			if count == 0 {
+				break
+			}
+			var err error
+			normalizedDispatchNo, err = r.nextDispatchNo(tx)
+			if err != nil {
+				return err
+			}
+		}
+
 		record := models.DispatchRecord{
 			TaskID:           taskID,
-			DispatchNo:       dispatchNo,
+			DispatchNo:       normalizedDispatchNo,
 			DispatchQuantity: qty,
 			MachineName:      machine,
 			OperatorName:     operator,
@@ -248,12 +308,13 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 		log := models.TaskLog{
 			TaskID:    taskID,
 			Timestamp: time.Now(),
-			Content:   fmt.Sprintf("正式派工 (派工单号: %s, 数量: %d)", dispatchNo, qty),
+			Content:   fmt.Sprintf("正式派工 (派工单号: %s, 数量: %d)", normalizedDispatchNo, qty),
 			Type:      "success",
 			Operator:  execOperator,
 		}
 		return tx.Create(&log).Error
 	})
+	return normalizedDispatchNo, err
 }
 
 func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {

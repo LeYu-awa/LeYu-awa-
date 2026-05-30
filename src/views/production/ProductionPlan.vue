@@ -489,7 +489,7 @@
               filterable
               collapse-tags
               collapse-tags-tooltip
-              placeholder="从设备机台管理中选择设备"
+              :placeholder="machineDialogPlaceholder"
               style="width: 100%"
             >
               <el-option
@@ -512,9 +512,9 @@
               </el-option>
             </el-select>
           </el-form-item>
-          <el-form-item v-if="schedulableEquipmentOptions.length === 0" label="提示">
+          <el-form-item v-if="machineDialogOptions.length === 0" label="提示">
             <el-alert
-              title="还没有可用于排程的设备，请先到“设备机台管理”新增状态为“空闲/运行中”的机台。"
+              :title="machineDialogEmptyTip"
               type="warning"
               :closable="false"
             />
@@ -1158,11 +1158,67 @@ const showTaskLog = async (row: PlanRow, dateISO: string) => {
 
 const equipmentList = ref<EquipmentRecord[]>([])
 const equipmentLookup = computed(() => buildEquipmentLookup(equipmentList.value))
-const schedulableEquipmentOptions = computed(() =>
-  createEquipmentOptions(equipmentList.value.filter(item => isSchedulableEquipment(item)))
+
+function normalizeCategoryText(value: string) {
+  return String(value || '').trim().toLowerCase()
+}
+
+function isGrindingStep(stepName: string, stepGroup: string) {
+  const text = `${stepName} ${stepGroup}`
+  return text.includes('研磨')
+}
+
+function isPolishingStep(stepName: string, stepGroup: string) {
+  const text = `${stepName} ${stepGroup}`
+  return text.includes('抛光')
+}
+
+function isGrindingEquipment(item: EquipmentRecord) {
+  const category = normalizeCategoryText(item.category)
+  return category.includes('研磨') || category.includes('磨床') || category.includes('grind')
+}
+
+function isPolishingEquipment(item: EquipmentRecord) {
+  const category = normalizeCategoryText(item.category)
+  return category.includes('抛光') || category.includes('polish')
+}
+
+function isEquipmentMatchedToCurrentStep(item: EquipmentRecord) {
+  if (!isSchedulableEquipment(item)) {
+    return false
+  }
+  if (isGrindingStep(machineDialog.stepName, machineDialog.stepGroup)) {
+    return isGrindingEquipment(item)
+  }
+  if (isPolishingStep(machineDialog.stepName, machineDialog.stepGroup)) {
+    return isPolishingEquipment(item)
+  }
+  return true
+}
+
+const matchedEquipmentOptions = computed(() =>
+  createEquipmentOptions(equipmentList.value.filter(item => isEquipmentMatchedToCurrentStep(item)))
 )
+const machineDialogPlaceholder = computed(() => {
+  if (isGrindingStep(machineDialog.stepName, machineDialog.stepGroup)) {
+    return '请选择设备类别为研磨/磨床的机台'
+  }
+  if (isPolishingStep(machineDialog.stepName, machineDialog.stepGroup)) {
+    return '请选择设备类别为抛光的机台'
+  }
+  return '从设备机台管理中选择设备'
+})
+const machineDialogEmptyTip = computed(() => {
+  if (isGrindingStep(machineDialog.stepName, machineDialog.stepGroup)) {
+    return '还没有可用于研磨组的机台，请先到“设备机台管理”新增类别为“研磨”或“磨床”、状态为“空闲/运行中”的机台。'
+  }
+  if (isPolishingStep(machineDialog.stepName, machineDialog.stepGroup)) {
+    return '还没有可用于抛光的机台，请先到“设备机台管理”新增类别为“抛光”、状态为“空闲/运行中”的机台。'
+  }
+  return '还没有可用于排程的设备，请先到“设备机台管理”新增状态为“空闲/运行中”的机台。'
+})
 const machineDialogOptions = computed(() => {
-  const options = [...schedulableEquipmentOptions.value]
+  const options = [...matchedEquipmentOptions.value]
   const seen = new Set(options.map(item => item.value))
   machineDialog.selectedMachines.forEach(value => {
     if (seen.has(value)) {

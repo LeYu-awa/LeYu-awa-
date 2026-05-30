@@ -124,7 +124,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="deliveryDialogVisible" title="送货单预览" width="980px" class="delivery-dialog" top="4vh">
+    <el-dialog v-model="deliveryDialogVisible" title="送货单预览" width="1060px" class="delivery-dialog" top="4vh">
       <div class="shipper-floating-panel no-print">
         <span class="shipper-label">发货人</span>
         <el-input v-model="shipperName" placeholder="请输入实际发货人" clearable class="shipper-input" @input="applyShipperName" />
@@ -153,11 +153,11 @@
             <h1>铜陵智芯半导体有限公司</h1>
             <h2>送货单</h2>
           </div>
-          <div class="delivery-info">
-            <div>收货单位：{{ note.customerName }}</div>
-            <div>送货日期：{{ note.deliveryDate }}</div>
-            <div>送货单号：{{ note.documentNo }}</div>
-            <div>明细数量：{{ note.items.length }} 条</div>
+          <div class="delivery-meta">
+            <div class="delivery-meta-item">收货单位：<span>{{ note.customerName }}</span></div>
+            <div class="delivery-meta-item">送货日期：<span>{{ note.deliveryDate }}</span></div>
+            <div class="delivery-meta-item">送货单号：<span>{{ note.documentNo }}</span></div>
+            <div class="delivery-meta-item">明细数量：<span>{{ note.items.length }} 条</span></div>
           </div>
           <table class="delivery-table">
             <thead>
@@ -185,11 +185,25 @@
                 <td>{{ item.quantity }}</td>
                 <td>{{ item.remark || '' }}</td>
               </tr>
+              <tr v-for="emptyIndex in Math.max(0, 8 - note.items.length)" :key="`${note.documentNo}-empty-${emptyIndex}`" class="empty-row">
+                <td>{{ note.items.length + emptyIndex }}</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+              </tr>
             </tbody>
           </table>
-          <div class="delivery-terms">
-            <p>1、收货单位收到货物后，请于48小时内核对产品名称、规格、数量，如有异议请及时反馈。</p>
-            <p>2、品质检验请在到货后一周内完成，逾期未反馈视为验收合格。</p>
+          <div class="delivery-notes-box">
+            <div class="delivery-notes-label">验收说明</div>
+            <div class="delivery-notes-content">
+              <p>1、收货单位收到货物后，请于48小时内核对产品名称、规格、数量，如有异议请及时反馈。</p>
+              <p>2、品质检验请在到货后一周内完成，逾期未反馈视为验收合格。</p>
+            </div>
           </div>
           <div class="signature-area">
             <div>发货人：{{ note.shipper }}</div>
@@ -360,8 +374,68 @@ const handleBatchDeliveryNote = () => {
   openDeliveryDialog(selectedRows.value)
 }
 
+const deliveryPrintStyle = `
+  @page { size: A5 landscape; margin: 6mm; }
+  html, body { margin: 0; padding: 0; color: #111827; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
+  .delivery-print-area { background: #fff; padding: 0; }
+  .delivery-note { width: 188mm; min-height: 128mm; margin: 0 auto; padding: 6mm 7mm 5mm; box-sizing: border-box; page-break-after: always; background: #fff; }
+  .delivery-header { text-align: center; margin-bottom: 10px; }
+  .delivery-header h1 { margin: 0 0 6px; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
+  .delivery-header h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 8px; }
+  .delivery-meta { display: grid; grid-template-columns: 1.2fr 1fr; gap: 4px 18px; margin-bottom: 10px; font-size: 11px; font-weight: 700; line-height: 1.5; }
+  .delivery-meta-item span { font-weight: 600; }
+  .delivery-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px; }
+  .delivery-table th, .delivery-table td { border: 1px solid #111827; padding: 4px 3px; text-align: center; word-break: break-all; vertical-align: middle; }
+  .delivery-table th { font-weight: 700; background: #f8fafc; }
+  .delivery-table th:nth-child(1) { width: 6%; }
+  .delivery-table th:nth-child(2) { width: 15%; }
+  .delivery-table th:nth-child(3) { width: 16%; }
+  .delivery-table th:nth-child(4) { width: 16%; }
+  .delivery-table th:nth-child(5) { width: 16%; }
+  .delivery-table th:nth-child(6) { width: 12%; }
+  .delivery-table th:nth-child(7) { width: 8%; }
+  .delivery-table th:nth-child(8) { width: 9%; }
+  .delivery-table th:nth-child(9) { width: 12%; }
+  .delivery-table tbody tr { height: 24px; }
+  .empty-row td { color: transparent; }
+  .delivery-notes-box { display: grid; grid-template-columns: 36px 1fr; margin-top: 8px; border: 1px solid #111827; font-size: 10px; }
+  .delivery-notes-label { display: flex; align-items: center; justify-content: center; border-right: 1px solid #111827; font-weight: 700; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 2px; }
+  .delivery-notes-content { padding: 4px 6px; line-height: 1.55; }
+  .delivery-notes-content p { margin: 0; }
+  .signature-area { display: flex; justify-content: space-between; margin-top: 10px; padding: 0 10px; font-size: 12px; font-weight: 700; }
+  .signature-area div { min-width: 40%; }
+`
+
 const printDeliveryNotes = () => {
-  window.print()
+  const printArea = document.querySelector('.delivery-print-area')
+  if (!printArea || !printArea.innerHTML.trim()) {
+    ElMessage.warning('未找到送货单内容，请重新打开预览后再打印')
+    return
+  }
+
+  const printWindow = window.open('', '_blank', 'width=1100,height=800')
+  if (!printWindow) {
+    ElMessage.warning('浏览器拦截了打印窗口，请允许弹出窗口后重试')
+    return
+  }
+
+  printWindow.document.open()
+  printWindow.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>送货单打印</title>
+  <style>${deliveryPrintStyle}</style>
+</head>
+<body>
+  <div class="delivery-print-area">${printArea.innerHTML}</div>
+</body>
+</html>`)
+  printWindow.document.close()
+  printWindow.focus()
+  setTimeout(() => {
+    printWindow.print()
+  }, 300)
 }
 
 const exportCurrentPdf = async () => {
@@ -376,7 +450,7 @@ const exportCurrentPdf = async () => {
     filename: `${currentNote?.documentNo || '送货单'}.pdf`,
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    jsPDF: { unit: 'mm', format: 'a5', orientation: 'landscape' }
   }).from(target).save()
 }
 
@@ -477,10 +551,10 @@ const handleShip = async (row: ShipmentRow) => {
   overflow: auto;
 }
 .delivery-note {
-  width: 760px;
-  min-height: 1075px;
+  width: 900px;
+  min-height: 610px;
   margin: 0 auto 20px;
-  padding: 34px 36px;
+  padding: 28px 34px 24px;
   background: #fff;
   color: #111827;
   box-sizing: border-box;
@@ -489,26 +563,31 @@ const handleShip = async (row: ShipmentRow) => {
 }
 .delivery-header {
   text-align: center;
-  margin-bottom: 26px;
+  margin-bottom: 16px;
 }
 .delivery-header h1 {
-  margin: 0 0 12px;
-  font-size: 26px;
+  margin: 0 0 8px;
+  font-size: 28px;
   font-weight: 700;
+  letter-spacing: 1px;
 }
 .delivery-header h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: 10px;
 }
-.delivery-info {
+.delivery-meta {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 28px;
-  margin-bottom: 18px;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 8px 36px;
+  margin-bottom: 12px;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1.5;
+}
+.delivery-meta-item span {
+  font-weight: 600;
 }
 .delivery-table {
   width: 100%;
@@ -519,47 +598,87 @@ const handleShip = async (row: ShipmentRow) => {
 .delivery-table th,
 .delivery-table td {
   border: 1px solid #111827;
-  padding: 8px 6px;
+  padding: 6px 4px;
   text-align: center;
   word-break: break-all;
+  vertical-align: middle;
 }
 .delivery-table th {
   font-weight: 700;
   background: #f8fafc;
 }
 .delivery-table th:nth-child(1) {
-  width: 40px;
+  width: 6%;
 }
 .delivery-table th:nth-child(2) {
-  width: 92px;
+  width: 15%;
 }
-.delivery-table th:nth-child(7),
+.delivery-table th:nth-child(3) {
+  width: 16%;
+}
+.delivery-table th:nth-child(4) {
+  width: 16%;
+}
+.delivery-table th:nth-child(5) {
+  width: 16%;
+}
+.delivery-table th:nth-child(6) {
+  width: 12%;
+}
+.delivery-table th:nth-child(7) {
+  width: 8%;
+}
 .delivery-table th:nth-child(8) {
-  width: 52px;
+  width: 9%;
 }
 .delivery-table th:nth-child(9) {
-  width: 68px;
+  width: 12%;
 }
-.delivery-terms {
-  margin-top: 34px;
-  line-height: 1.9;
+.delivery-table tbody tr {
+  height: 34px;
+}
+.empty-row td {
+  color: transparent;
+}
+.delivery-notes-box {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  margin-top: 10px;
+  border: 1px solid #111827;
   font-size: 15px;
 }
-.delivery-terms p {
-  margin: 0 0 8px;
+.delivery-notes-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid #111827;
+  font-weight: 700;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 3px;
+}
+.delivery-notes-content {
+  padding: 6px 8px;
+  line-height: 1.65;
+}
+.delivery-notes-content p {
+  margin: 0;
 }
 .signature-area {
   display: flex;
   justify-content: space-between;
-  margin-top: 70px;
-  padding: 0 40px;
-  font-size: 16px;
+  margin-top: 16px;
+  padding: 0 28px;
+  font-size: 17px;
   font-weight: 700;
+}
+.signature-area div {
+  min-width: 40%;
 }
 @media print {
   :global(@page) {
-    size: A4 portrait;
-    margin: 8mm;
+    size: A5 landscape;
+    margin: 6mm;
   }
   :global(body *) {
     visibility: hidden;
@@ -582,19 +701,52 @@ const handleShip = async (row: ShipmentRow) => {
     display: none !important;
   }
   .delivery-note {
-    width: 194mm;
-    min-height: auto;
+    width: 188mm;
+    min-height: 128mm;
     margin: 0 auto;
-    padding: 10mm 8mm;
+    padding: 6mm 7mm 5mm;
     box-shadow: none;
     overflow: hidden;
   }
+  .delivery-header {
+    margin-bottom: 10px;
+  }
+  .delivery-header h1 {
+    margin-bottom: 6px;
+    font-size: 17px;
+  }
+  .delivery-header h2 {
+    font-size: 16px;
+    letter-spacing: 8px;
+  }
+  .delivery-meta {
+    gap: 4px 18px;
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
   .delivery-table {
-    font-size: 12px;
+    font-size: 10px;
   }
   .delivery-table th,
   .delivery-table td {
-    padding: 6px 4px;
+    padding: 4px 3px;
+  }
+  .delivery-table tbody tr {
+    height: 24px;
+  }
+  .delivery-notes-box {
+    grid-template-columns: 36px 1fr;
+    margin-top: 8px;
+    font-size: 10px;
+  }
+  .delivery-notes-content {
+    padding: 4px 6px;
+    line-height: 1.55;
+  }
+  .signature-area {
+    margin-top: 10px;
+    padding: 0 10px;
+    font-size: 12px;
   }
 }
 </style>

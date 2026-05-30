@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -223,7 +223,7 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="派工单号">
-              <el-input v-model="confirmForm.dispatchNo" readonly />
+              <el-input :model-value="confirmForm.dispatchNo || '确认派工后自动生成'" readonly />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -266,7 +266,15 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="操作员">
-              <el-select v-model="confirmForm.operator" placeholder="选择操作员" style="width: 100%">
+              <el-select
+                v-model="confirmForm.operator"
+                filterable
+                allow-create
+                clearable
+                default-first-option
+                placeholder="请输入或选择操作员"
+                style="width: 100%"
+              >
                 <el-option v-for="item in operatorOptions" :key="item" :label="item" :value="item" />
               </el-select>
             </el-form-item>
@@ -322,7 +330,7 @@ import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import DispatchPrintPreviewDialog from '@/components/DispatchPrintPreviewDialog.vue'
 import { getEquipmentList } from '@/api/equipment'
-import { dispatchReference, productionOrderList } from '@/api/production'
+import { productionOrderList } from '@/api/production'
 import { getDispatchOrders, printDispatchOrder } from '@/api/dispatchOrder'
 import { processTaskDispatch, processTaskList, processTaskStatusUpdate, processTaskMaterialCheck } from '@/api/processTask'
 import { getEmployeeList } from '@/api/employee'
@@ -582,9 +590,18 @@ async function loadOperatorOptions() {
   try {
     const res = await getEmployeeList()
     if (res.code === 200) {
-      operatorOptions.value = res.data.map((emp: any) => emp.name || emp.employee_name)
+      const seen = new Set<string>()
+      operatorOptions.value = (res.data || [])
+        .map((emp: any) => String(emp.name || emp.employee_name || '').trim())
+        .filter((name: string) => {
+          if (!name || seen.has(name)) return false
+          seen.add(name)
+          return true
+        })
     }
-  } catch (_) {}
+  } catch (_) {
+    operatorOptions.value = []
+  }
 }
 
 async function loadOrderMetaMap() {
@@ -617,15 +634,8 @@ async function loadOrderMetaMap() {
   return orderMetaMap
 }
 
-async function genDispatchNo() {
-  try {
-    const res = await dispatchReference()
-    if (res.code === 200 && res.data?.dispatch_no) {
-      confirmForm.dispatchNo = res.data.dispatch_no
-      return
-    }
-  } catch (_) {}
-  confirmForm.dispatchNo = `DP-${dayjs().format('YYYYMMDDHHmmss')}`
+function genDispatchNo() {
+  confirmForm.dispatchNo = ''
 }
 
 function resetPrintFlowState() {
@@ -763,7 +773,7 @@ function buildPreviewItem(row: TodayRow, meta: ProductionOrderMeta | null): Disp
   return {
     dispatch_id: printFlowState.dispatchId || 0,
     task_id: row.taskId,
-    dispatch_no: printFlowState.dispatchNo || confirmForm.dispatchNo,
+    dispatch_no: printFlowState.dispatchNo || confirmForm.dispatchNo || '确认派工后自动生成',
     product_name: row.productName || meta?.productName || '',
     process_name: row.processName,
     operator_name: confirmForm.operator || row.operatorName || '',
@@ -917,6 +927,7 @@ async function openConfirm(row: TodayRow) {
     return
   }
 
+  await loadOperatorOptions()
   currentConfirmRow.value = row
   resetPrintFlowState()
 
@@ -987,7 +998,6 @@ async function handlePreviewConfirm() {
   try {
     if (!printFlowState.dispatched) {
       const res = await processTaskDispatch(confirmForm.taskId, {
-        dispatch_no: confirmForm.dispatchNo,
         dispatch_quantity: confirmForm.dispatchQuantity,
         shift: confirmForm.shift,
         machine: confirmForm.machine,
@@ -996,8 +1006,10 @@ async function handlePreviewConfirm() {
       if (res.code !== 200) {
         throw new Error(res.message || '派工失败')
       }
+      const dispatchNo = res.data?.dispatch_no || confirmForm.dispatchNo
+      confirmForm.dispatchNo = dispatchNo
       printFlowState.dispatched = true
-      printFlowState.dispatchNo = confirmForm.dispatchNo
+      printFlowState.dispatchNo = dispatchNo
     }
 
     const items = await fetchDispatchPrintList(printFlowState.dispatchNo || confirmForm.dispatchNo)
@@ -1034,13 +1046,13 @@ async function handleConfirm() {
     }
 
     const res = await processTaskDispatch(confirmForm.taskId, {
-      dispatch_no: confirmForm.dispatchNo,
       dispatch_quantity: confirmForm.dispatchQuantity,
       shift: confirmForm.shift,
       machine: confirmForm.machine,
       operator: confirmForm.operator
     })
     if (res.code === 200) {
+      confirmForm.dispatchNo = res.data?.dispatch_no || confirmForm.dispatchNo
       ElMessage.success('派工成功')
       confirmVisible.value = false
       await loadData()

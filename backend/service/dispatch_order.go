@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
@@ -41,9 +42,19 @@ type DispatchOrderDTO struct {
 	DispatchStatus       string `json:"dispatch_status"`
 	ProductionOrderNo    string `json:"production_order_no"`
 	ProductSpec          string `json:"product_spec"`
+	ProcessCode          string `json:"process_code"`
+	Shift                string `json:"shift"`
+	ProductionPlanDate   string `json:"production_plan_date"`
+	ProcessParams        string `json:"process_params"`
+	MaterialSpec         string `json:"material_spec"`
+	CenterThickness      string `json:"center_thickness"`
+	MachiningTolerance   string `json:"machining_tolerance"`
+	Roughness            string `json:"roughness"`
 	Thickness            string `json:"thickness"`
 	Tolerance            string `json:"tolerance"`
 	PrintedAt            string `json:"printed_at"`
+	DispatchTime         string `json:"dispatch_time"`
+	InputQty             int    `json:"input_qty"`
 	InboundQty           int    `json:"inbound_qty"`
 	GoodQty              int    `json:"good_qty"`
 	TargetQty            int    `json:"target_qty"`
@@ -53,6 +64,126 @@ type DispatchOrderDTO struct {
 	CustomerMaterialCode string `json:"customer_material_code"`
 	Unit                 string `json:"unit"`
 	Remark               string `json:"remark"`
+}
+
+func mergeDispatchProcessParams(base string, extras map[string]string) string {
+	result := map[string]string{}
+	if strings.TrimSpace(base) != "" {
+		_ = json.Unmarshal([]byte(base), &result)
+	}
+	for key, value := range extras {
+		if strings.TrimSpace(key) == "" || strings.TrimSpace(value) == "" {
+			continue
+		}
+		result[key] = value
+	}
+	if len(result) == 0 {
+		return ""
+	}
+	bytes, err := json.Marshal(result)
+	if err != nil {
+		return base
+	}
+	return string(bytes)
+}
+
+func shouldReplaceDispatchParamValue(oldValue string, newValue string) bool {
+	oldValue = strings.TrimSpace(oldValue)
+	newValue = strings.TrimSpace(newValue)
+	if newValue == "" {
+		return false
+	}
+	if oldValue == "" {
+		return true
+	}
+	if strings.Contains(newValue, ".") && !strings.Contains(oldValue, ".") {
+		return true
+	}
+	if strings.Contains(newValue, ".") && strings.Contains(oldValue, ".") {
+		return len(newValue) > len(oldValue)
+	}
+	return false
+}
+
+func setDispatchParamValue(result map[string]string, key string, value string) {
+	key = strings.TrimSpace(key)
+	value = strings.TrimSpace(value)
+	if key == "" || value == "" {
+		return
+	}
+	if shouldReplaceDispatchParamValue(result[key], value) {
+		result[key] = value
+	}
+}
+
+func (s *DispatchOrderService) loadProcessParamMap(processCode string) map[string]string {
+	result := map[string]string{}
+	if strings.TrimSpace(processCode) == "" || s.repo == nil || s.repo.DB == nil {
+		return result
+	}
+
+	var process models.Process
+	if err := s.repo.DB.Preload("Parameters").Where("process_code = ?", processCode).First(&process).Error; err == nil {
+		for _, item := range process.Parameters {
+			setDispatchParamValue(result, item.ParamName, item.ParamValue)
+		}
+	}
+
+	var values []models.ProcessParamValue
+	if err := s.repo.DB.Where("process_code = ?", processCode).Find(&values).Error; err == nil {
+		for _, item := range values {
+			setDispatchParamValue(result, item.ParamField, item.ParamValue)
+			if strings.TrimSpace(item.StepName) != "" {
+				setDispatchParamValue(result, item.StepName+"_"+item.ParamField, item.ParamValue)
+			}
+		}
+	}
+
+	return result
+}
+
+func pickDispatchParam(params map[string]string, keys ...string) string {
+	for _, key := range keys {
+		if value := strings.TrimSpace(params[key]); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func getDispatchProcessParamKeys(stepName string) (specKeys []string, thicknessKeys []string, toleranceKeys []string, roughnessKeys []string) {
+	step := strings.ToLower(strings.TrimSpace(stepName))
+	if strings.Contains(step, "粗抛") || strings.Contains(step, "粗拋") || strings.Contains(step, "rough") {
+		return []string{"rough_polish_spec", "粗抛规格", "粗糙规格", "roughness_spec"},
+			[]string{"polishing_center_thickness", "粗抛中心厚度", "抛光中心厚度"},
+			[]string{"rough_polish_tolerance", "粗抛公差", "粗糙公差"},
+			[]string{"roughness", "surface_roughness", "粗糙度"}
+	}
+	if strings.Contains(step, "精抛") || strings.Contains(step, "精拋") || strings.Contains(step, "fine") {
+		return []string{"fine_polish_spec", "精抛规格"},
+			[]string{"fine_polish_center_thickness", "精抛中心厚度"},
+			[]string{"fine_polish_tolerance", "精抛公差"},
+			[]string{"roughness", "surface_roughness", "粗糙度"}
+	}
+	if strings.Contains(step, "研磨") || strings.Contains(step, "grind") {
+		return []string{"grinding_spec", "研磨规格"},
+			[]string{"grinding_center_thickness", "研磨中心厚度"},
+			[]string{"grinding_tolerance", "研磨公差"},
+			[]string{"roughness", "surface_roughness", "粗糙度"}
+	}
+	return []string{"incoming_size", "grinding_spec", "rough_polish_spec", "fine_polish_spec", "wire_cut_spec"},
+		[]string{"grinding_center_thickness", "polishing_center_thickness", "fine_polish_center_thickness"},
+		[]string{"grinding_tolerance", "rough_polish_tolerance", "fine_polish_tolerance", "cutting_tolerance", "shaping_tolerance", "rounding_tolerance", "engraving_tolerance"},
+		[]string{"roughness", "surface_roughness", "粗糙度"}
+}
+
+func withStepParamKeys(stepName string, keys []string) []string {
+	result := make([]string, 0, len(keys)*2)
+	for _, key := range keys {
+		result = append(result, stepName+"_"+key)
+	}
+	result = append(result, keys...)
+	return result
 }
 
 func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
@@ -71,6 +202,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		if remainingQty < 0 {
 			remainingQty = 0
 		}
+		processParams := s.loadProcessParamMap(t.ProcessCode)
 		dto := DispatchOrderDTO{
 			DispatchID:        r.RecordID,
 			TaskID:            r.TaskID,
@@ -86,6 +218,10 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			ReportStatus:      r.Status,
 			DispatchStatus:    t.DispatchStatus,
 			ProductionOrderNo: t.ProductionOrderNo,
+			ProcessCode:       t.ProcessCode,
+			Shift:             r.Shift,
+			ProcessParams:     t.ProcessParams,
+			InputQty:          r.DispatchQuantity,
 			InboundQty:        t.InboundQty,
 			GoodQty:           r.GoodQuantity,
 			TargetQty:         t.TargetQuantity,
@@ -97,8 +233,23 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			dto.PlanStartAt = t.TaskDate.Format("2006-01-02")
 		}
 
+		specKeys, thicknessKeys, toleranceKeys, roughnessKeys := getDispatchProcessParamKeys(t.StepName)
+		dto.MaterialSpec = pickDispatchParam(processParams, withStepParamKeys(t.StepName, specKeys)...)
+		dto.CenterThickness = pickDispatchParam(processParams, withStepParamKeys(t.StepName, thicknessKeys)...)
+		dto.MachiningTolerance = pickDispatchParam(processParams, withStepParamKeys(t.StepName, toleranceKeys)...)
+		dto.Roughness = pickDispatchParam(processParams, withStepParamKeys(t.StepName, roughnessKeys)...)
+		dto.Thickness = dto.CenterThickness
+		dto.Tolerance = dto.MachiningTolerance
+		dto.ProcessParams = mergeDispatchProcessParams(t.ProcessParams, processParams)
+
+		if r.DispatchTime != nil {
+			dto.DispatchTime = r.DispatchTime.Format("2006-01-02 15:04:05")
+		}
+
 		if t.PrintedAt != nil {
 			dto.PrintedAt = t.PrintedAt.Format("2006-01-02 15:04:05")
+		} else {
+			dto.PrintedAt = dto.DispatchTime
 		}
 
 		if s.orderRepo != nil {
@@ -114,8 +265,9 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 				if order.Product != nil {
 					dto.Unit = order.Product.Unit
 				}
-				dto.Thickness = "-"
-				dto.Tolerance = "-"
+				if order.ProductionPlanDate != nil {
+					dto.ProductionPlanDate = order.ProductionPlanDate.Format("2006-01-02")
+				}
 			}
 		}
 

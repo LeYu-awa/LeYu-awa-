@@ -15,9 +15,9 @@
               </el-form-item>
             </el-col>
             <el-col :span="6">
-              <el-form-item label="产品类型" class="search-form-item">
-                <el-select v-model="searchForm.productType" placeholder="全部类型" clearable class="search-select">
-                  <el-option v-for="item in PRODUCT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+              <el-form-item label="材料名称" class="search-form-item">
+                <el-select v-model="searchForm.productType" placeholder="全部材料" clearable class="search-select">
+                  <el-option v-for="item in MATERIAL_NAME_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
                 </el-select>
               </el-form-item>
             </el-col>
@@ -42,7 +42,7 @@
         <el-table-column prop="product_code" label="产品编码" width="150" sortable />
         <el-table-column prop="product_name" label="产品名称" min-width="180" sortable />
         <el-table-column prop="specification" label="规格" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="product_type" label="产品类型" width="150">
+        <el-table-column prop="product_type" label="材料名称" width="150">
           <template #default="{ row }">
             <el-tag>{{ getProductTypeLabel(row.product_type) }}</el-tag>
           </template>
@@ -100,9 +100,9 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="产品类型" prop="product_type">
-              <el-select v-model="productForm.product_type" placeholder="请选择产品类型" style="width: 100%">
-                <el-option v-for="item in PRODUCT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+            <el-form-item label="材料名称" prop="product_type">
+              <el-select v-model="productForm.product_type" placeholder="请选择或输入材料名称" filterable allow-create default-first-option style="width: 100%">
+                <el-option v-for="item in MATERIAL_NAME_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -171,10 +171,10 @@ type ProductFormModel = {
   remark: string
 }
 
-const PRODUCT_TYPE_OPTIONS = [
-  { label: '双抛片', value: 'double_polished' },
-  { label: '单抛片', value: 'single_polished' },
-  { label: '毛坯片', value: 'rough' }
+const MATERIAL_NAME_OPTIONS = [
+  { label: '石英', value: '石英' },
+  { label: 'BF33', value: 'BF33' },
+  { label: '高硼硅', value: '高硼硅' }
 ]
 
 const searchForm = reactive({
@@ -199,7 +199,7 @@ const productForm = reactive<ProductFormModel>({
   product_name: '',
   product_code: '',
   specification: '',
-  product_type: 'double_polished',
+  product_type: '',
   unit: 'PCS',
   default_process_code: '',
   is_enabled: true,
@@ -209,7 +209,7 @@ const productForm = reactive<ProductFormModel>({
 const rules = reactive<FormRules<ProductFormModel>>({
   product_name: [{ required: true, message: '请输入产品名称', trigger: 'blur' }],
   specification: [{ required: true, message: '请输入规格', trigger: 'blur' }],
-  product_type: [{ required: true, message: '请选择产品类型', trigger: 'change' }],
+  product_type: [{ required: true, message: '请选择材料名称', trigger: 'change' }],
   unit: [{ required: true, message: '请输入单位', trigger: 'blur' }]
 })
 
@@ -219,7 +219,7 @@ const pagedTableData = computed(() => {
 })
 
 function getProductTypeLabel(value: string) {
-  return PRODUCT_TYPE_OPTIONS.find(item => item.value === value)?.label || value || '-'
+  return MATERIAL_NAME_OPTIONS.find(item => item.value === value)?.label || value || '-'
 }
 
 function resetProductForm() {
@@ -228,7 +228,7 @@ function resetProductForm() {
     product_name: '',
     product_code: '',
     specification: '',
-    product_type: 'double_polished',
+    product_type: '',
     unit: 'PCS',
     default_process_code: '',
     is_enabled: true,
@@ -310,7 +310,7 @@ function handleEdit(row: any) {
     product_name: row.product_name || '',
     product_code: row.product_code || '',
     specification: row.specification || '',
-    product_type: row.product_type || 'double_polished',
+    product_type: row.product_type || '',
     unit: row.unit || 'PCS',
     default_process_code: row.default_process_code || '',
     is_enabled: row.is_enabled !== false,

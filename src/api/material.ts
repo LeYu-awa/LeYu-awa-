@@ -42,6 +42,7 @@ export interface MaterialUsePayload {
   outboundNo?: string
   lineNo?: number
   outboundType?: string
+  productionOrderNo?: string
   outboundQty: number
   receiverName?: string
   receiver?: string

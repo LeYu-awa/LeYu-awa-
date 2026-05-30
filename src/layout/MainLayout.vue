@@ -162,7 +162,7 @@ import {
 import { useUserStore } from '../stores/user'
 import logo from '../assets/logo.png'
 import CustomIcon from '../components/CustomIcon.vue'
-import { ROLE_ADMIN, getRoleLabel, hasAnyRole, normalizeRoleName } from '@/constants/roles'
+import { ROLE_ADMIN, getRoleLabel, normalizeRoleName } from '@/constants/roles'
 
 const menuIconMap = {
   Avatar,
@@ -292,18 +292,12 @@ const filteredMenus = computed(() => {
   const mainRoute = allRoutes.find(r => r.path === '/')
   if (!mainRoute || !mainRoute.children) return []
 
-  const currentRole = userRole.value
   const menus: any[] = []
 
   mainRoute.children.forEach(r => {
     // 过滤掉没有 meta、没有标题或标记隐藏的路由
     if (!r.meta || !r.meta.title || r.meta.hidden) return
     
-    // 如果是管理员，不过滤权限；否则检查 roles
-    if (currentRole !== ROLE_ADMIN && !hasAnyRole(currentRole, (r.meta.roles as string[] | undefined) || [])) {
-      return
-    }
-
     const parentTitle = r.meta.parentTitle as string
     // 如果没有父级标题，说明是顶级菜单项（如系统首页）
     if (!parentTitle) {

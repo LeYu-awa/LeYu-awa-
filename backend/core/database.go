@@ -405,9 +405,9 @@ func initSystemDict() {
 		{DictType: "defect_reason", DictCode: "out_of_tolerance", DictValue: "尺寸超差", SortOrder: 6},
 		{DictType: "defect_reason", DictCode: "other", DictValue: "其它", SortOrder: 7},
 
-		{DictType: "product_type", DictCode: "double_polished", DictValue: "双抛片", SortOrder: 1},
-		{DictType: "product_type", DictCode: "single_polished", DictValue: "单抛片", SortOrder: 2},
-		{DictType: "product_type", DictCode: "rough", DictValue: "毛坯片", SortOrder: 3},
+		{DictType: "product_type", DictCode: "石英", DictValue: "石英", SortOrder: 1},
+		{DictType: "product_type", DictCode: "BF33", DictValue: "BF33", SortOrder: 2},
+		{DictType: "product_type", DictCode: "高硼硅", DictValue: "高硼硅", SortOrder: 3},
 	}
 
 	for _, d := range dicts {
