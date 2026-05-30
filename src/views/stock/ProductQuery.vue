@@ -119,6 +119,11 @@
             </template>
           </el-table-column>
           <el-table-column prop="receiveDate" label="领用日期" width="120" />
+          <el-table-column label="操作" width="110" fixed="right">
+            <template #default="scope">
+              <el-button type="primary" link size="small" @click="goStockOut(scope.row)">领用/退库</el-button>
+            </template>
+          </el-table-column>
           <el-table-column prop="returnStatus" label="状态" width="100">
             <template #default="scope">
               <el-tag v-if="scope.row.returnStatus" type="danger">已退库</el-tag>
@@ -145,11 +150,14 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { productAvailableStock } from '@/api/stock'
 import { getCustomerList } from '@/api/customer'
+
+const router = useRouter()
 
 // 查询表单
 const queryForm = reactive({
@@ -251,6 +259,18 @@ onMounted(() => {
 const handleSearch = () => {
   currentPage.value = 1
   fetchList()
+}
+
+const goStockOut = (row: any) => {
+  router.push({
+    name: 'ProductStockOut',
+    query: {
+      workOrderNo: row.productionOrderNo,
+      materialName: row.materialName,
+      specification: row.spec,
+      productType: row.productType
+    }
+  })
 }
 
 const resetQuery = () => {

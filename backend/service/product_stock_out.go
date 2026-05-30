@@ -121,12 +121,15 @@ func (s *ProductStockOutService) CreateStockOut(input CreateProductStockOutInput
 		RecipientID:     input.RecipientID,
 		OutPersonID:     input.OutPersonID,
 		OutDate:         outDate,
-		OutStatus:       "pending",
+		OutStatus:       "completed",
 		Remark:          input.Remark,
 	}
 
 	err = s.repo.Create(stockOut)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.syncProductionOrderShipment(stockOut.ProductionNo); err != nil {
 		return nil, err
 	}
 

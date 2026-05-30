@@ -130,17 +130,22 @@
           </el-table-column>
 
           <!-- 出库操作列 -->
-          <el-table-column label="操作" width="230" fixed="right">
+          <el-table-column label="操作" width="180" fixed="right">
             <template #default="scope">
-              <el-button type="primary" size="small" @click="openOutboundDialog(scope.row)">
-                出库
-              </el-button>
-              <el-button type="danger" size="small" plain :disabled="!scope.row.id" @click="openReturnDialog(scope.row)">
-                退库
-              </el-button>
-              <el-button v-if="Number(scope.row.outboundQuantity) > 0" type="success" size="small" plain @click="previewDeliveryNote(scope.row)">
-                预览送货单
-              </el-button>
+              <div class="operation-actions">
+                <el-button type="primary" size="small" @click="openOutboundDialog(scope.row)">出库</el-button>
+                <el-dropdown trigger="click" @command="command => handleRowCommand(command, scope.row)">
+                  <el-button size="small" plain>
+                    更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="return" :disabled="!canReturn(scope.row)">退库</el-dropdown-item>
+                      <el-dropdown-item command="delivery" :disabled="!canPreviewDelivery(scope.row)">预览送货单</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
             </template>
           </el-table-column>
 
@@ -210,8 +215,17 @@
       class="styled-dialog"
     >
       <el-form :model="returnForm" label-width="100px" label-position="right">
+        <el-form-item label="原出库单号">
+          <el-input :model-value="currentRow?.latestStockOutNo || currentRow?.outboundOrderNo || '-'" disabled />
+        </el-form-item>
+        <el-form-item label="退库说明">
+          <el-alert title="当前可退数量已扣减历史退库数量。" type="info" :closable="false" show-icon />
+        </el-form-item>
+        <el-form-item label="可退数量">
+          <el-input :model-value="currentRow?.remainingReturnQuantity || currentRow?.outboundQuantity || 0" disabled />
+        </el-form-item>
         <el-form-item label="退库数量" required>
-          <el-input-number v-model="returnForm.quantity" :min="1" style="width: 100%" />
+          <el-input-number v-model="returnForm.quantity" :min="1" :max="Number(currentRow?.remainingReturnQuantity || currentRow?.outboundQuantity || 1)" style="width: 100%" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -252,11 +266,11 @@
             <h1>铜陵智芯半导体有限公司</h1>
             <h2>送货单</h2>
           </div>
-          <div class="delivery-info">
-            <div>收货单位：{{ note.customerName }}</div>
-            <div>送货日期：{{ note.deliveryDate }}</div>
-            <div>送货单号：{{ note.documentNo }}</div>
-            <div>明细数量：{{ note.items.length }} 条</div>
+          <div class="delivery-meta">
+            <div class="delivery-meta-item">收货单位：<span>{{ note.customerName }}</span></div>
+            <div class="delivery-meta-item">送货日期：<span>{{ note.deliveryDate }}</span></div>
+            <div class="delivery-meta-item">送货单号：<span>{{ note.documentNo }}</span></div>
+            <div class="delivery-meta-item">明细数量：<span>{{ note.items.length }} 条</span></div>
           </div>
           <table class="delivery-table">
             <thead>
@@ -284,15 +298,29 @@
                 <td>{{ item.quantity }}</td>
                 <td>{{ item.remark || '' }}</td>
               </tr>
+              <tr v-for="emptyIndex in Math.max(0, 9 - note.items.length)" :key="`${note.documentNo}-empty-${emptyIndex}`" class="empty-row">
+                <td>{{ note.items.length + emptyIndex }}</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+                <td>&nbsp;</td>
+              </tr>
             </tbody>
           </table>
-          <div class="delivery-terms">
-            <p>1、收货单位收到货物后，请于48小时内核对产品名称、规格、数量，如有异议请及时反馈。</p>
-            <p>2、品质检验请在到货后一周内完成，逾期未反馈视为验收合格。</p>
+          <div class="delivery-notes-box">
+            <div class="delivery-notes-label">验收说明</div>
+            <div class="delivery-notes-content">
+              <p>1、收货单位收到货物后，请于48小时内核对产品名称、规格、数量，如有异议请及时反馈。</p>
+              <p>2、品质检验请在到货后一周内完成，逾期未反馈视为验收合格。</p>
+            </div>
           </div>
           <div class="signature-area">
             <div>发货人：{{ note.shipper }}</div>
-            <div>收货人：{{ note.receiverName }}</div>
+            <div>收货人：</div>
           </div>
         </div>
       </div>
@@ -302,13 +330,18 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
+import { ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { productAvailableStock, productStockOutCreate, productStockReturnCreate } from '@/api/stock'
+import { productAvailableStock, productStockOutCreate, productStockOutList, productStockOutReturns, productStockReturnCreate } from '@/api/stock'
 import { useUserStore } from '@/stores/user'
 import html2pdf from 'html2pdf.js'
+import ExcelJS from 'exceljs'
+import { saveAs } from 'file-saver'
 import dayjs from 'dayjs'
 
 const userStore = useUserStore()
+const route = useRoute()
 
 const searchForm = reactive({
   workOrderNo: '',
@@ -337,6 +370,12 @@ interface StockOutItem {
   specification: string
   unit: string
   inventoryQuantity: number
+  availableStockId?: number
+  latestStockOutId?: number
+  latestStockOutNo?: string
+  latestOutQuantity?: number
+  remainingReturnQuantity?: number
+  latestOutStatus?: string
   
   // 出库信息
   customer: string
@@ -410,7 +449,8 @@ const deliveryPrintStyle = `
   .delivery-header { text-align: center; margin-bottom: 10px; }
   .delivery-header h1 { margin: 0 0 6px; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
   .delivery-header h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 8px; }
-  .delivery-meta { display: grid; grid-template-columns: 1.2fr 1fr; gap: 4px 18px; margin-bottom: 10px; font-size: 11px; font-weight: 700; line-height: 1.5; }
+  .delivery-meta { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 10px; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+  .delivery-meta-item { flex: 0 0 auto; }
   .delivery-meta-item span { font-weight: 600; }
   .delivery-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px; }
   .delivery-table th, .delivery-table td { border: 1px solid #111827; padding: 4px 3px; text-align: center; word-break: break-all; vertical-align: middle; }
@@ -432,15 +472,6 @@ const deliveryPrintStyle = `
   .delivery-notes-content p { margin: 0; }
   .signature-area { display: flex; justify-content: space-between; margin-top: 10px; padding: 0 10px; font-size: 12px; font-weight: 700; }
   .signature-area div { min-width: 40%; }
-  @media print {
-    :global(@page) { size: A5 landscape; margin: 6mm; }
-    :global(body) { margin: 0; }
-    :global(.delivery-print-area) { width: 100%; max-height: none; overflow: visible; padding: 0; background: #fff; }
-    :global(.delivery-note) { width: 188mm; min-height: 128mm; margin: 0 auto; padding: 6mm 7mm 5mm; box-shadow: none; overflow: hidden; }
-    :global(.delivery-table) { font-size: 10px; }
-    :global(.delivery-table th), :global(.delivery-table td) { padding: 4px 3px; }
-    .no-print { display: none !important; }
-  }
 `
 
 const handleSelectionChange = (rows: StockOutItem[]) => {
@@ -456,8 +487,24 @@ const returnForm = reactive({
   quantity: 0
 })
 
+const handleRowCommand = (command: string, row: StockOutItem) => {
+  if (command === 'outbound') {
+    openOutboundDialog(row)
+    return
+  }
+  if (command === 'return') {
+    openReturnDialog(row)
+    return
+  }
+  if (command === 'delivery') {
+    previewDeliveryNote(row)
+  }
+}
+
+const normalizeDate = (value: string) => value ? dayjs(value).format('YYYY-MM-DD') : ''
+
 const mapStockOutRow = (item: any): StockOutItem => ({
-  id: item.stock_out_id || item.id,
+  id: item.stock_out_id,
   stock_in_id: item.stock_in_id || item.id,
   productId: item.product_id || 0,
   productCode: item.product_code || '',
@@ -471,29 +518,72 @@ const mapStockOutRow = (item: any): StockOutItem => ({
   specification: item.specification || '',
   unit: item.unit || 'PCS',
   inventoryQuantity: Number(item.stock_quantity || 0),
-  customer: item.customer_code || item.customer || '',
+  availableStockId: item.id,
+  customer: item.customer || item.customer_code || '',
   outboundQuantity: item.out_quantity != null ? String(item.out_quantity) : '',
   price: item.price != null ? String(item.price) : '',
   receiver: item.recipient?.employee_name || '',
   outboundOperator: item.out_person?.employee_name || '',
-  outboundDate: item.stock_in_date || item.out_date || '',
+  outboundDate: item.out_date || item.stock_in_date || '',
   outboundOrderNo: item.stock_out_no || '',
   returnQuantity: '',
   returnOperator: '',
   returnDate: ''
 })
 
+const attachLatestStockOut = async (row: StockOutItem, outRows: any[]): Promise<StockOutItem> => {
+  const matchedRows = outRows
+    .filter(item => Number(item.stock_in_id) === Number(row.stock_in_id))
+    .sort((a, b) => dayjs(b.out_date || b.CreatedAt).valueOf() - dayjs(a.out_date || a.CreatedAt).valueOf())
+  const latest = matchedRows[0]
+  if (!latest) return row
+
+  row.id = latest.stock_out_id
+  row.latestStockOutId = latest.stock_out_id
+  row.latestStockOutNo = latest.stock_out_no || ''
+  row.latestOutQuantity = Number(latest.out_quantity || 0)
+  row.latestOutStatus = latest.out_status || ''
+  row.customer = latest.customer || row.customer
+  row.outboundQuantity = latest.out_quantity != null ? String(latest.out_quantity) : row.outboundQuantity
+  row.price = latest.price != null ? String(latest.price) : row.price
+  row.receiver = latest.recipient?.employee_name || row.receiver
+  row.outboundOperator = latest.out_person?.employee_name || row.outboundOperator
+  row.outboundDate = normalizeDate(latest.out_date) || row.outboundDate
+  row.outboundOrderNo = latest.stock_out_no || row.outboundOrderNo
+
+  const returnsRes = await productStockOutReturns(latest.stock_out_id)
+  const returns = returnsRes.code === 200 ? returnsRes.data || [] : []
+  const returnedQuantity = returns.reduce((sum: number, item: any) => sum + Number(item.return_quantity || 0), 0)
+  const latestReturn = [...returns].sort((a, b) => dayjs(b.return_date || b.CreatedAt).valueOf() - dayjs(a.return_date || a.CreatedAt).valueOf())[0]
+
+  row.remainingReturnQuantity = Math.max(Number(latest.out_quantity || 0) - returnedQuantity, 0)
+  row.returnQuantity = returnedQuantity ? String(returnedQuantity) : ''
+  row.returnOperator = latestReturn?.return_person?.employee_name || ''
+  row.returnDate = latestReturn ? normalizeDate(latestReturn.return_date) : ''
+
+  return row
+}
+
+const canReturn = (row: StockOutItem) => Boolean((row.latestStockOutId || row.id) && row.latestOutStatus === 'completed' && Number(row.remainingReturnQuantity || 0) > 0)
+
+const canPreviewDelivery = (row: StockOutItem) => Number(row.outboundQuantity) > 0
+
 const fetchList = async () => {
   loading.value = true
   try {
-    const stockRes = await productAvailableStock({
+    const params = {
       production_no: searchForm.workOrderNo,
       specification: searchForm.specification,
       material_name: searchForm.materialName,
       product_type: searchForm.productType
-    })
+    }
+    const [stockRes, outRes] = await Promise.all([
+      productAvailableStock(params),
+      productStockOutList(params)
+    ])
     if (stockRes.code === 200) {
-      stockOutList.value = (stockRes.data || []).map(mapStockOutRow)
+      const outRows = outRes.code === 200 ? outRes.data || [] : []
+      stockOutList.value = await Promise.all((stockRes.data || []).map((item: any) => attachLatestStockOut(mapStockOutRow(item), outRows)))
       total.value = stockOutList.value.length
     } else {
       ElMessage.error(stockRes.message || '获取列表失败')
@@ -506,6 +596,12 @@ const fetchList = async () => {
 }
 
 onMounted(() => {
+  if (route.query.productionNo || route.query.workOrderNo || route.query.materialName || route.query.specification || route.query.productType) {
+    searchForm.workOrderNo = String(route.query.productionNo || route.query.workOrderNo || '')
+    searchForm.materialName = String(route.query.materialName || '')
+    searchForm.specification = String(route.query.specification || '')
+    searchForm.productType = String(route.query.productType || '')
+  }
   fetchList()
 })
 
@@ -679,8 +775,12 @@ const handleOutboundSubmit = async () => {
 
 // 打开退库弹窗
 const openReturnDialog = (row: StockOutItem) => {
+  if (!canReturn(row)) {
+    ElMessage.warning('当前记录没有可退数量，或出库单尚未完成')
+    return
+  }
   currentRow.value = row
-  returnForm.quantity = 0
+  returnForm.quantity = Math.min(Number(row.remainingReturnQuantity || row.outboundQuantity || 0), 1)
   returnDialogVisible.value = true
 }
 
@@ -694,7 +794,7 @@ const handleReturnSubmit = async () => {
   
   try {
     const payload = {
-      stock_out_id: currentRow.value.id,
+      stock_out_id: currentRow.value.latestStockOutId || currentRow.value.id,
       return_quantity: Number(returnForm.quantity)
     }
     const res = await productStockReturnCreate(payload)
@@ -750,8 +850,46 @@ const handleBatchDeliveryNote = () => {
   openDeliveryDialog(shipmentRows)
 }
 
-const handleExport = () => {
-  ElMessage.success('正在导出 Excel...')
+const handleExport = async () => {
+  if (!stockOutList.value.length) {
+    ElMessage.warning('当前没有可导出的数据')
+    return
+  }
+
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('产品出库')
+  sheet.columns = [
+    { header: '生产单号', key: 'workOrderNo', width: 18 },
+    { header: '入库单号', key: 'stockInNo', width: 18 },
+    { header: '客户物料编码', key: 'customerMaterialCode', width: 18 },
+    { header: '我司物料编码', key: 'internalMaterialCode', width: 18 },
+    { header: '产品编码', key: 'productCode', width: 18 },
+    { header: '材料名称', key: 'materialName', width: 20 },
+    { header: '产品类型', key: 'productType', width: 16 },
+    { header: '规格(mm)', key: 'specification', width: 18 },
+    { header: '单位', key: 'unit', width: 10 },
+    { header: '库存数量', key: 'inventoryQuantity', width: 12 },
+    { header: '出库数量', key: 'outboundQuantity', width: 12 },
+    { header: '出库单号', key: 'outboundOrderNo', width: 20 },
+    { header: '出库日期', key: 'outboundDate', width: 14 },
+    { header: '退库数量', key: 'returnQuantity', width: 12 },
+    { header: '可退数量', key: 'remainingReturnQuantity', width: 12 },
+    { header: '退库日期', key: 'returnDate', width: 14 }
+  ]
+  stockOutList.value.forEach(row => {
+    sheet.addRow({
+      ...row,
+      remainingReturnQuantity: row.remainingReturnQuantity ?? ''
+    })
+  })
+  sheet.getRow(1).font = { bold: true }
+  sheet.eachRow(row => {
+    row.eachCell(cell => {
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }
+    })
+  })
+  const buffer = await workbook.xlsx.writeBuffer()
+  saveAs(new Blob([buffer]), `产品出库_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`)
 }
 
 const handleSizeChange = (val: number) => {
@@ -810,6 +948,18 @@ const handleCurrentChange = (val: number) => {
 .delivery-toolbar-actions {
   display: flex;
   gap: 10px;
+}
+
+.operation-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.operation-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .mt-20 {
@@ -931,13 +1081,18 @@ const handleCurrentChange = (val: number) => {
   letter-spacing: 10px;
 }
 .delivery-meta {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 8px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
   margin-bottom: 12px;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.5;
+  white-space: nowrap;
+}
+.delivery-meta-item {
+  flex: 0 0 auto;
 }
 .delivery-meta-item span {
   font-weight: 600;

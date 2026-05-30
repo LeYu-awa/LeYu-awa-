@@ -185,7 +185,7 @@
                 <td>{{ item.quantity }}</td>
                 <td>{{ item.remark || '' }}</td>
               </tr>
-              <tr v-for="emptyIndex in Math.max(0, 8 - note.items.length)" :key="`${note.documentNo}-empty-${emptyIndex}`" class="empty-row">
+              <tr v-for="emptyIndex in Math.max(0, 9 - note.items.length)" :key="`${note.documentNo}-empty-${emptyIndex}`" class="empty-row">
                 <td>{{ note.items.length + emptyIndex }}</td>
                 <td>&nbsp;</td>
                 <td>&nbsp;</td>
@@ -207,7 +207,7 @@
           </div>
           <div class="signature-area">
             <div>发货人：{{ note.shipper }}</div>
-            <div>收货人：{{ note.receiverName }}</div>
+            <div>收货人：</div>
           </div>
         </div>
       </div>
@@ -382,7 +382,8 @@ const deliveryPrintStyle = `
   .delivery-header { text-align: center; margin-bottom: 10px; }
   .delivery-header h1 { margin: 0 0 6px; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
   .delivery-header h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 8px; }
-  .delivery-meta { display: grid; grid-template-columns: 1.2fr 1fr; gap: 4px 18px; margin-bottom: 10px; font-size: 11px; font-weight: 700; line-height: 1.5; }
+  .delivery-meta { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 10px; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+  .delivery-meta-item { flex: 0 0 auto; }
   .delivery-meta-item span { font-weight: 600; }
   .delivery-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px; }
   .delivery-table th, .delivery-table td { border: 1px solid #111827; padding: 4px 3px; text-align: center; word-break: break-all; vertical-align: middle; }
@@ -578,13 +579,18 @@ const handleShip = async (row: ShipmentRow) => {
   letter-spacing: 10px;
 }
 .delivery-meta {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 8px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
   margin-bottom: 12px;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.5;
+  white-space: nowrap;
+}
+.delivery-meta-item {
+  flex: 0 0 auto;
 }
 .delivery-meta-item span {
   font-weight: 600;

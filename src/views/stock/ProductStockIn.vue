@@ -42,7 +42,7 @@
               </div>
             </div>
             <el-row :gutter="18">
-              <el-col :xs="24" :sm="12">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="入库类别" prop="category">
                   <el-radio-group v-model="stockInForm.category" class="category-tabs">
                     <el-radio-button label="self_made">自制</el-radio-button>
@@ -50,7 +50,7 @@
                   </el-radio-group>
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :sm="12">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="入库单号">
                   <template #label>
                     <span>入库单号</span>
@@ -72,7 +72,7 @@
               </div>
             </div>
             <el-row :gutter="18">
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="生产单号" prop="orderNo">
                   <QuickCreateSelect
                     v-model="stockInForm.orderNo"
@@ -84,7 +84,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="客户名称">
                   <QuickCreateSelect
                     v-model="currentOrder.customerName"
@@ -95,7 +95,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="产品名称">
                   <QuickCreateSelect
                     v-model="currentOrder.productName"
@@ -106,7 +106,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="产品编码">
                   <QuickCreateSelect
                     v-model="currentOrder.productCode"
@@ -117,7 +117,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="规格型号">
                   <QuickCreateSelect
                     v-model="currentOrder.specification"
@@ -128,7 +128,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="单位">
                   <QuickCreateSelect
                     v-model="currentOrder.unit"
@@ -139,7 +139,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :md="6">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="入库数量" prop="quantity">
                   <el-input-number
                     v-model="stockInForm.quantity"
@@ -163,7 +163,7 @@
               </div>
             </div>
             <el-row :gutter="18">
-              <el-col :xs="24" :sm="12">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="入库日期" prop="stockDate">
                   <el-date-picker
                     v-model="stockInForm.stockDate"
@@ -175,7 +175,7 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :xs="24" :sm="12">
+              <el-col :xs="24" :lg="8">
                 <el-form-item label="操作员" prop="operator">
                   <QuickCreateSelect
                     v-model="stockInForm.operator"
@@ -194,60 +194,6 @@
             </el-row>
           </div>
         </el-form>
-
-        <aside class="stock-summary-panel">
-          <div class="summary-card highlight-card">
-            <div class="summary-label">本次入库数量</div>
-            <div class="summary-value">{{ stockInForm.quantity || 0 }}</div>
-            <div class="summary-meta">单位：{{ currentOrder.unit || '未选择' }}</div>
-          </div>
-          <div class="summary-card">
-            <div class="summary-card-title">订单概览</div>
-            <div class="summary-list">
-              <div class="summary-row">
-                <span>生产单号</span>
-                <strong>{{ stockInForm.orderNo || '待选择' }}</strong>
-              </div>
-              <div class="summary-row">
-                <span>客户名称</span>
-                <strong>{{ currentOrder.customerName || '待补充' }}</strong>
-              </div>
-              <div class="summary-row">
-                <span>产品名称</span>
-                <strong>{{ currentOrder.productName || '待补充' }}</strong>
-              </div>
-              <div class="summary-row">
-                <span>产品编码</span>
-                <strong>{{ currentOrder.productCode || '待补充' }}</strong>
-              </div>
-              <div class="summary-row">
-                <span>规格型号</span>
-                <strong>{{ currentOrder.specification || '待补充' }}</strong>
-              </div>
-            </div>
-          </div>
-          <div class="summary-card soft-card">
-            <div class="summary-card-title">入库进度</div>
-            <div class="progress-grid">
-              <div>
-                <span>订单数量</span>
-                <strong>{{ isManualOrder ? '手动' : currentOrder.totalQty || 0 }}</strong>
-              </div>
-              <div>
-                <span>已入库</span>
-                <strong>{{ currentOrder.stockedQty || 0 }}</strong>
-              </div>
-              <div>
-                <span>剩余可入库</span>
-                <strong>{{ isManualOrder ? '不限' : remainingQty }}</strong>
-              </div>
-              <div>
-                <span>入库日期</span>
-                <strong>{{ stockInForm.stockDate || '未选择' }}</strong>
-              </div>
-            </div>
-          </div>
-        </aside>
       </div>
 
       <div class="records-preview">
@@ -1031,20 +977,17 @@ const handleCancel = () => {
 }
 
 .stock-in-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 24px;
-  align-items: start;
   padding: 28px 32px 8px;
 }
 
 .stock-in-form {
+  width: 100%;
   min-width: 0;
 }
 
 .form-section {
-  margin-bottom: 18px;
-  padding: 22px 22px 4px;
+  margin-bottom: 20px;
+  padding: 24px 28px 6px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(80, 121, 158, 0.1);
   border-radius: 16px;
@@ -1139,111 +1082,24 @@ const handleCancel = () => {
   border-radius: 0 10px 10px 0;
 }
 
-.stock-summary-panel {
-  position: sticky;
-  top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.summary-card {
-  padding: 20px;
-  border-radius: 18px;
-  border: 1px solid rgba(80, 121, 158, 0.1);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 14px 34px rgba(31, 45, 61, 0.06);
-}
-
-.highlight-card {
-  color: #fff;
-  border: 0;
-  background: linear-gradient(135deg, #50799e 0%, #6d9dc5 100%);
-  box-shadow: 0 16px 36px rgba(80, 121, 158, 0.26);
-}
-
-.soft-card {
-  background: linear-gradient(135deg, #f8fafc, #eef5fb);
-}
-
-.summary-label,
-.summary-meta {
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 13px;
-}
-
-.summary-value {
-  margin: 8px 0 4px;
-  font-size: 42px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.summary-card-title {
-  margin-bottom: 16px;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text-primary);
-}
-
-.summary-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.summary-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed rgba(80, 121, 158, 0.14);
-}
-
-.summary-row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.summary-row span,
-.progress-grid span {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.summary-row strong,
-.progress-grid strong {
+.stock-in-form :deep(.quick-create-select__control) {
   min-width: 0;
-  color: var(--text-primary);
-  font-size: 13px;
-  text-align: right;
-  word-break: break-all;
 }
 
-.progress-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.stock-in-form :deep(.quick-create-select__control .el-select__wrapper) {
+  min-height: 34px;
 }
 
-.progress-grid > div {
-  min-width: 0;
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.72);
+.stock-in-form :deep(.el-select__placeholder),
+.stock-in-form :deep(.el-select__selected-item),
+.stock-in-form :deep(.el-input__inner) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.progress-grid span,
-.progress-grid strong {
-  display: block;
-  text-align: left;
-}
-
-.progress-grid strong {
-  margin-top: 6px;
-  font-size: 15px;
+.stock-in-form :deep(.el-input-number) {
+  width: 100%;
 }
 
 .qty-hint {
@@ -1287,18 +1143,6 @@ const handleCancel = () => {
   width: 100%;
 }
 
-@media screen and (max-width: 1200px) {
-  .stock-in-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .stock-summary-panel {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 @media screen and (max-width: 768px) {
   .stock-in-container {
     padding: 12px;
@@ -1327,10 +1171,6 @@ const handleCancel = () => {
   .records-preview {
     padding: 18px 16px 2px;
     border-radius: 14px;
-  }
-
-  .stock-summary-panel {
-    grid-template-columns: 1fr;
   }
 
   .records-preview {

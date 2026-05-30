@@ -65,9 +65,16 @@ export function productStockOutCreate(data: any) {
 
 export function productStockOutList(params?: any) {
   return request({
-    url: '/api/product_stock_out',
+    url: '/api/product_stock_out/query',
     method: 'get',
     params
+  })
+}
+
+export function productStockOutReturns(stockOutId: number) {
+  return request({
+    url: `/api/product_stock_out/stock_out_id/${stockOutId}/returns`,
+    method: 'get'
   })
 }
 
