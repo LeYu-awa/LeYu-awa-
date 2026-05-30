@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"erp-new/backend/global"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
@@ -187,6 +188,31 @@ func withStepParamKeys(stepName string, keys []string) []string {
 	return result
 }
 
+func (s *DispatchOrderService) resolveDispatchCustomerCode(order *models.ProductionOrder) string {
+	if order == nil {
+		return ""
+	}
+	if order.Customer != nil && strings.TrimSpace(order.Customer.CustomerCode) != "" {
+		return strings.TrimSpace(order.Customer.CustomerCode)
+	}
+	if global.DB == nil {
+		return ""
+	}
+	if order.CustomerID > 0 {
+		var customer models.Customer
+		if err := global.DB.Select("customer_code").Where("customer_id = ?", order.CustomerID).First(&customer).Error; err == nil {
+			return strings.TrimSpace(customer.CustomerCode)
+		}
+	}
+	if strings.TrimSpace(order.CustomerName) != "" {
+		var customer models.Customer
+		if err := global.DB.Select("customer_code").Where("customer_name = ?", strings.TrimSpace(order.CustomerName)).First(&customer).Error; err == nil {
+			return strings.TrimSpace(customer.CustomerCode)
+		}
+	}
+	return ""
+}
+
 func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
 	if len(records) == 0 {
 		return []DispatchOrderDTO{}, nil
@@ -258,9 +284,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			if order != nil {
 				dto.ProductName = order.ProductName
 				dto.ProductSpec = order.Specification
-				if order.Customer != nil {
-					dto.CustomerCode = order.Customer.CustomerCode
-				}
+				dto.CustomerCode = s.resolveDispatchCustomerCode(order)
 				dto.CustomerName = order.CustomerName
 				dto.CustomerContractNo = order.CustomerOrderNo
 				dto.CustomerMaterialCode = order.CustomerMaterialNo
