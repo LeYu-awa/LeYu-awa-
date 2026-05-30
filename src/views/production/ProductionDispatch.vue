@@ -64,7 +64,7 @@
           </el-table-column>
           <el-table-column prop="taskDate" label="任务日期" width="120" />
           <el-table-column prop="productionOrderNo" label="生产单号" min-width="150" />
-          <el-table-column prop="customerName" label="客户名称" min-width="160" />
+          <el-table-column prop="customerCode" label="客户编码" min-width="160" />
           <el-table-column prop="contractNo" label="合同号" min-width="150" />
           <el-table-column prop="productName" label="产品名称" min-width="180" />
           <el-table-column prop="productSpec" label="产品规格" min-width="180" />
@@ -163,6 +163,7 @@ interface DispatchTask {
   processName: string
   processGroup: string
   productionOrderNo: string
+  customerCode: string
   customerName: string
   contractNo: string
   productName: string
@@ -187,6 +188,7 @@ interface ProcessRow {
 }
 
 interface OrderMeta {
+  customerCode: string
   customerName: string
   contractNo: string
   productName: string
@@ -371,6 +373,7 @@ async function loadOrderMetaMap() {
         const key = String(item?.production_no || '')
         if (!key) return
         map.set(key, {
+          customerCode: String(item?.customer?.customer_code || item?.customer_code || ''),
           customerName: String(item?.customer_name || item?.customer?.customer_name || ''),
           contractNo: String(item?.order_no || ''),
           productName: String(item?.product_name || ''),
@@ -392,6 +395,7 @@ function normalizeTask(raw: any, metaMap: Map<string, OrderMeta>): DispatchTask 
     processName: String(raw?.step_name || ''),
     processGroup: String(raw?.step_group || ''),
     productionOrderNo,
+    customerCode: String(meta?.customerCode || meta?.customerName || ''),
     customerName: String(meta?.customerName || ''),
     contractNo: String(meta?.contractNo || ''),
     productName: String(meta?.productName || ''),

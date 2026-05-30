@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -687,6 +687,7 @@ async function fetchOrderPreviewMeta(productionOrderNo: string) {
         productName: item?.product_name || '',
         productSpec: item?.specification || '',
         completedQuantity: item?.completed_quantity || 0,
+        customerCode: item?.customer?.customer_code || item?.customer_code || '',
         customerName: item?.customer_name || item?.customer?.customer_name || '',
         customerOrderNo: item?.customer_order_no || item?.order_no || '',
         customerMaterialNo: item?.customer_material_no || '',
