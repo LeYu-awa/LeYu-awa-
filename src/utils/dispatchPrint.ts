@@ -53,24 +53,24 @@ export interface DispatchPrintPreviewItem {
 }
 
 export const dispatchPrintStyle = `
-  @page { size: A5 landscape; margin: 0; }
+  @page { size: A4 landscape; margin: 0; }
   body { margin: 0; color: #111; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
   .dispatch-print-area { background: #fff; }
-  .dispatch-delivery-note { width: 210mm; height: 148mm; margin: 0 auto; padding: 1.8mm 10mm 2mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
-  .dispatch-delivery-header { text-align: center; margin-bottom: 1.4mm; }
-  .dispatch-delivery-header h1 { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 500; letter-spacing: 1px; }
-  .dispatch-delivery-header h2 { margin: 0.8mm 0 0; font-size: 17px; line-height: 1.15; font-weight: 500; letter-spacing: 8px; }
-  .dispatch-basic-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; margin-bottom: 1.4mm; }
-  .dispatch-basic-grid th, .dispatch-basic-grid td { height: 8mm; padding: 0.6mm 1.4mm; border: 0; border-bottom: 1px solid #d9e1f2; box-sizing: border-box; vertical-align: middle; }
-  .dispatch-basic-grid th { width: 25mm; text-align: right; font-weight: 500; }
+  .dispatch-delivery-note { width: 297mm; height: 210mm; margin: 0 auto; padding: 5mm 12mm 5mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
+  .dispatch-delivery-header { text-align: center; margin-bottom: 3.6mm; }
+  .dispatch-delivery-header h1 { margin: 0; font-size: 32px; line-height: 1.18; font-weight: 600; letter-spacing: 1px; }
+  .dispatch-delivery-header h2 { margin: 1.6mm 0 0; font-size: 24px; line-height: 1.15; font-weight: 500; letter-spacing: 10px; }
+  .dispatch-basic-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; margin-bottom: 3.2mm; }
+  .dispatch-basic-grid th, .dispatch-basic-grid td { height: 12mm; padding: 1mm 2mm; border: 0; border-bottom: 1px solid #d9e1f2; box-sizing: border-box; vertical-align: middle; }
+  .dispatch-basic-grid th { width: 34mm; text-align: right; font-weight: 500; white-space: nowrap; }
   .dispatch-basic-grid td { text-align: center; }
-  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 12px; text-align: center; }
-  .processing-order-table th, .processing-order-table td { height: 8.6mm; padding: 0.6mm 0.8mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
-  .processing-order-table .section-title { height: 8mm; font-weight: 500; }
+  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 16px; text-align: center; }
+  .processing-order-table th, .processing-order-table td { height: 12.8mm; padding: 1mm 1.2mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
+  .processing-order-table .section-title { height: 11.5mm; font-weight: 500; font-size: 18px; }
   .processing-order-table .label-cell { font-weight: 500; }
   .processing-order-table .empty-cell { color: transparent; }
-  .processing-order-table .remark-cell { text-align: left; padding-left: 2mm; }
-  .processing-order-table .mini-header { height: 6mm; }
+  .processing-order-table .remark-cell { text-align: left; padding-left: 3mm; }
+  .processing-order-table .mini-header { height: 9mm; font-size: 15px; }
   .processing-order-table .filled-cell { color: #111; }
 `
 
