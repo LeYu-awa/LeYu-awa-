@@ -1,6 +1,7 @@
 package service
 
 import (
+	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"time"
 )
@@ -73,7 +74,29 @@ type ProcessTaskQuery struct {
 	ProductionOrderNo string
 }
 
-func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
+type ProcessTaskDTO struct {
+	models.ProcessTask
+	PlanQuantity              int `json:"plan_quantity"`
+	RemainingDispatchQuantity int `json:"remaining_dispatch_quantity"`
+}
+
+func mapProcessTasks(tasks []models.ProcessTask) []ProcessTaskDTO {
+	result := make([]ProcessTaskDTO, 0, len(tasks))
+	for _, task := range tasks {
+		remainingDispatchQuantity := task.TargetQuantity - task.DispatchedQuantity
+		if remainingDispatchQuantity < 0 {
+			remainingDispatchQuantity = 0
+		}
+		result = append(result, ProcessTaskDTO{
+			ProcessTask:               task,
+			PlanQuantity:              task.TargetQuantity,
+			RemainingDispatchQuantity: remainingDispatchQuantity,
+		})
+	}
+	return result
+}
+
+func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, error) {
 	repoQuery := repository.ProcessTaskListQuery{
 		Status:            query.Status,
 		ProductionOrderNo: query.ProductionOrderNo,
@@ -83,7 +106,11 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
 		if t, err := parseDateOnly(query.Date); err == nil {
 			repoQuery.Date = &t
 		}
-		return s.repo.List(repoQuery)
+		tasks, err := s.repo.List(repoQuery)
+		if err != nil {
+			return nil, err
+		}
+		return mapProcessTasks(tasks), nil
 	}
 
 	if query.StartDate != "" {
@@ -97,7 +124,11 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) (interface{}, error) {
 		}
 	}
 
-	return s.repo.List(repoQuery)
+	tasks, err := s.repo.List(repoQuery)
+	if err != nil {
+		return nil, err
+	}
+	return mapProcessTasks(tasks), nil
 }
 
 func (s *ProcessTaskService) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, execOperator string) (string, error) {

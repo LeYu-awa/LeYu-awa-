@@ -84,8 +84,9 @@
 
       <div class="dispatch-hint mb-10" v-if="activeTab === 'pending' || activeTab === 'material_missing' || activeTab === 'partial' || activeTab === 'in_progress'">
         <el-icon><InfoFilled /></el-icon>
-        <span v-if="activeTab === 'pending' || activeTab === 'material_missing'" class="hint-text">只有 <b>待派工</b> 状态的任务才能执行派工操作。待料任务需先确认物料到齐。</span>
-        <span v-else class="hint-text">合格数量保存后会自动生成产品入库记录；如卡点显示待退库/待入库，请点击右侧 <b>去退库/确认入库</b>。</span>
+        <span v-if="activeTab === 'pending' || activeTab === 'material_missing'" class="hint-text">只要还有 <b>待派工数量</b>，任务就保留在待派工，可继续点击右侧 <b>派工/继续派工</b>。待料任务需先确认物料到齐。</span>
+        <span v-else-if="activeTab === 'partial'" class="hint-text">当前任务已全部派完，但仍有待确认入库的数量，请点击右侧 <b>去退库/确认入库</b> 继续流转。</span>
+        <span v-else class="hint-text">当前任务仍有未报工或待确认入库数量，请点击右侧 <b>去退库/确认入库</b> 继续流转。</span>
       </div>
 
       <!-- 任务列表 -->
@@ -146,7 +147,7 @@
                 <template #default="scope">
                   <div class="table-actions">
                     <el-button
-                      v-if="scope.row.dispatchStatus === 'pending'"
+                      v-if="isPendingDispatchRow(scope.row)"
                       type="info"
                       size="small"
                       @click="handleMaterialCheck(scope.row)"
@@ -154,28 +155,36 @@
                       物料检查
                     </el-button>
                     <el-button
-                      v-if="scope.row.dispatchStatus === 'pending'"
+                      v-if="canStartDispatch(scope.row)"
                       type="primary"
                       size="small"
                       @click="openConfirm(scope.row)"
                     >
                       派工
                     </el-button>
+                    <el-button
+                      v-if="canContinueDispatch(scope.row)"
+                      type="primary"
+                      size="small"
+                      @click="openConfirm(scope.row)"
+                    >
+                      继续派工
+                    </el-button>
                     <el-tag v-if="isRowCompleted(scope.row)" type="success">已完成</el-tag>
                     <el-button
-                      v-else-if="scope.row.hasDispatch"
+                      v-else-if="needsReportingAction(scope.row)"
                       type="success"
                       size="small"
                       link
                       @click="goReporting(scope.row)"
                     >
-                      {{ scope.row.goodQuantity > 0 && scope.row.inboundQty < scope.row.goodQuantity ? '去退库/确认入库' : '去退库' }}
+                      {{ getReportingActionLabel(scope.row) }}
                     </el-button>
                     <el-tag v-else-if="scope.row.dispatchStatus === 'material_missing'" type="danger">待料</el-tag>
                     <el-tag v-else type="warning">{{ scope.row.stageText }}</el-tag>
 
                     <el-button
-                      v-if="scope.row.dispatchStatus === 'pending'"
+                      v-if="isPendingDispatchRow(scope.row)"
                       type="warning"
                       size="small"
                       link
@@ -464,6 +473,7 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
   const targetQty = Number(task?.target_quantity || 0)
   const goodQty = Number(task?.good_quantity || 0)
   const dispatchedQuantity = Number(task?.dispatched_quantity || 0)
+  const remainingDispatchQuantity = Number(task?.remaining_dispatch_quantity ?? Math.max(targetQty - dispatchedQuantity, 0))
   return {
     taskId: Number(task?.task_id || 0),
     productionOrderNo: String(task?.production_order_no || ''),
@@ -487,7 +497,7 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
     inboundQty: Number(task?.inbound_qty || 0),
     hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
     dispatchedQuantity,
-    remainingDispatchQuantity: Math.max(targetQty - dispatchedQuantity, 0),
+    remainingDispatchQuantity: Math.max(remainingDispatchQuantity, 0),
     dispatchNo: String(task?.dispatch_no || ''),
     operatorName: String(task?.operator_name || ''),
     stageText: '',
@@ -517,7 +527,7 @@ async function handleMaterialCheck(row: TodayRow) {
 
 async function handleToPendingMaterial(row: TodayRow) {
   try {
-    const { value } = await ElMessageBox.prompt('请填写待料原因，便于采购/仓库追踪处理', '转待料确认', {
+    const promptResult = await ElMessageBox.prompt('请填写待料原因，便于采购/仓库追踪处理', '转待料确认', {
       confirmButtonText: '确认转待料',
       cancelButtonText: '取消',
       inputType: 'textarea',
@@ -525,7 +535,7 @@ async function handleToPendingMaterial(row: TodayRow) {
       inputValidator: value => Boolean(value && value.trim()),
       inputErrorMessage: '待料原因不能为空'
     })
-    const reason = String(value || '').trim()
+    const reason = String((promptResult as { value?: string })?.value || '').trim()
     const res = await processTaskStatusUpdate(row.taskId, {
       dispatch_status: 'material_missing',
       reason,
@@ -828,21 +838,53 @@ function isRowCompleted(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' |
   return row.inboundStatus === 'completed' || row.dispatchStatus === 'done' || enoughInbound || (enoughReported && enoughGood)
 }
 
-function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'dispatchedQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
+function hasRemainingDispatch(row: Pick<TodayRow, 'remainingDispatchQuantity'>) {
+  return row.remainingDispatchQuantity > 0
+}
+
+function isPendingDispatchRow(row: Pick<TodayRow, 'dispatchStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
+  return row.dispatchStatus !== 'material_missing' && !isRowCompleted(row) && hasRemainingDispatch(row)
+}
+
+function hasPendingReport(row: Pick<TodayRow, 'hasDispatch' | 'reportedQty' | 'dispatchedQuantity'>) {
+  return row.hasDispatch && row.reportedQty < row.dispatchedQuantity
+}
+
+function hasPendingInbound(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
+  return row.goodQuantity > 0 && row.inboundQty < row.goodQuantity
+}
+
+function canContinueDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
+  return isPendingDispatchRow(row) && row.dispatchedQuantity > 0
+}
+
+function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
+  return isPendingDispatchRow(row) && row.dispatchedQuantity <= 0
+}
+
+function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
+  return !isRowCompleted(row) && row.hasDispatch && (hasPendingReport(row) || hasPendingInbound(row))
+}
+
+function getReportingActionLabel(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
+  return hasPendingInbound(row) ? '去退库/确认入库' : '去退库'
+}
+
+function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'remainingDispatchQuantity' | 'dispatchedQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
   if (row.dispatchStatus === 'material_missing') {
     return { stageText: '待料', stageType: 'danger' as const }
   }
   if (isRowCompleted(row)) {
     return { stageText: '已完成', stageType: 'success' as const }
   }
-  if (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) {
-    return { stageText: '待确认入库', stageType: 'warning' as const }
+  if (isPendingDispatchRow(row)) {
+    return { stageText: '待派工', stageType: 'primary' as const }
   }
-  if (row.reportedQty > 0 && row.reportedQty < row.dispatchedQuantity) {
+  if (row.reportedQty > 0 && hasPendingReport(row)) {
     return { stageText: '部分退库', stageType: 'warning' as const }
   }
-  if (row.dispatchedQuantity > 0 && row.dispatchedQuantity < row.planQuantity && row.reportedQty > 0) {
-    return { stageText: '部分派工', stageType: 'warning' as const }
+  if (hasPendingInbound(row)) {
+    return { stageText: '待确认入库', stageType: 'warning' as const }
   }
   if (row.hasDispatch) {
     return { stageText: '生产进行中', stageType: 'warning' as const }
@@ -1178,18 +1220,13 @@ function matchesActiveTab(row: TodayRow, tab: string) {
     return row.dispatchStatus === 'material_missing'
   }
   if (tab === 'pending') {
-    return row.dispatchStatus === 'pending' && row.remainingDispatchQuantity > 0 && !row.hasDispatch
+    return isPendingDispatchRow(row)
   }
   if (tab === 'in_progress') {
-    return !isRowCompleted(row) && row.hasDispatch && row.reportedQty < row.dispatchedQuantity && row.dispatchStatus !== 'partial' && !(row.goodQuantity > 0 && row.inboundQty < row.goodQuantity)
+    return !isRowCompleted(row) && !isPendingDispatchRow(row) && row.hasDispatch && hasPendingReport(row)
   }
   if (tab === 'partial') {
-    return !isRowCompleted(row) && row.hasDispatch && (
-      row.remainingDispatchQuantity > 0 ||
-      (row.reportedQty > 0 && row.reportedQty < row.dispatchedQuantity) ||
-      (row.goodQuantity > 0 && row.inboundQty < row.goodQuantity) ||
-      row.dispatchStatus === 'partial'
-    )
+    return !isRowCompleted(row) && !isPendingDispatchRow(row) && !hasPendingReport(row) && hasPendingInbound(row)
   }
   if (tab === 'done') {
     return isRowCompleted(row)
