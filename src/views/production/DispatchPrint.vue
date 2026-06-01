@@ -114,6 +114,7 @@ import { ElMessage } from 'element-plus'
 import { Printer } from '@element-plus/icons-vue'
 import DispatchPrintPreviewDialog from '@/components/DispatchPrintPreviewDialog.vue'
 import { getDispatchOrders, printDispatchOrder } from '@/api/dispatchOrder'
+import { inspectionList } from '@/api/inspection'
 import { useUserStore } from '@/stores/user'
 import {
   formatDispatchDate,
@@ -200,20 +201,62 @@ async function markPrinted(items: DispatchPrintPreviewItem[]) {
 }
 
 function doPrint(items: DispatchPrintPreviewItem[]) {
-  printList.value = items.map(item => ({ ...item }))
-  printDialogVisible.value = true
+  preparePrintList(items)
 }
 
-function handlePrint(row: DispatchPrintPreviewItem) {
-  doPrint([row])
+async function handlePrint(row: DispatchPrintPreviewItem) {
+  await doPrint([row])
 }
 
-function handleBatchPrint() {
+async function handleBatchPrint() {
   if (selectedRows.value.length === 0) {
     ElMessage.warning('请先勾选需要打印的派工单')
     return
   }
-  doPrint(selectedRows.value)
+  await doPrint(selectedRows.value)
+}
+
+async function fetchLatestInspectionMap(dispatchNos: string[]) {
+  const normalizedNos = Array.from(new Set(dispatchNos.map(item => String(item || '').trim()).filter(Boolean)))
+  const result = new Map<string, any>()
+  await Promise.all(
+    normalizedNos.map(async dispatchNo => {
+      try {
+        const res = await inspectionList({ dispatchNo })
+        if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+          result.set(dispatchNo, res.data[0])
+        }
+      } catch (_) {}
+    })
+  )
+  return result
+}
+
+async function preparePrintList(items: DispatchPrintPreviewItem[]) {
+  previewLoading.value = true
+  try {
+    const inspectionMap = await fetchLatestInspectionMap(items.map(item => String(item.dispatch_no || '')))
+    printList.value = items.map(item => {
+      const inspection = inspectionMap.get(String(item.dispatch_no || '').trim())
+      const qualifiedQty = Number(inspection?.qualified_qty || 0)
+      const unqualifiedQty = Number(inspection?.unqualified_qty || 0)
+      return {
+        ...item,
+        inspection_total_qty: qualifiedQty + unqualifiedQty,
+        inspection_qualified_qty: qualifiedQty,
+        inspection_unqualified_qty: unqualifiedQty,
+        inspection_defect_reasons: inspection?.defect_reasons || '',
+        inspection_remark: inspection?.remark || '',
+        inspection_inspector: inspection?.operator_name || '',
+        inspection_date: inspection?.inspectionDate || ''
+      }
+    })
+    printDialogVisible.value = true
+  } catch (error: any) {
+    ElMessage.error(error.message || '加载检验记录失败')
+  } finally {
+    previewLoading.value = false
+  }
 }
 
 async function handlePreviewConfirm() {

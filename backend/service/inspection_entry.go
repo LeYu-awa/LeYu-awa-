@@ -461,7 +461,7 @@ func toInspectionVO(item models.InspectionEntry) InspectionEntryVO {
 		ProcessParams:    normalizeInspectionProcessParams(item.ProcessParams),
 		DefectReasons:    item.DefectReasons,
 		Remark:           item.Remark,
-		InspectionDate:   item.InspectionDate.Format("2006-01-02"),
+		InspectionDate:   item.InspectionDate.Format("2006-01-02 15:04:05"),
 	}
 }
 
@@ -804,15 +804,17 @@ func parseInspectionDate(dateText string) (time.Time, error) {
 		return time.Now(), nil
 	}
 
-	layouts := []string{
+	localLayouts := []string{
 		"2006-01-02",
 		"2006-01-02 15:04:05",
-		time.RFC3339,
 	}
-	for _, layout := range layouts {
-		if parsed, err := time.Parse(layout, text); err == nil {
+	for _, layout := range localLayouts {
+		if parsed, err := time.ParseInLocation(layout, text, time.Local); err == nil {
 			return parsed, nil
 		}
+	}
+	if parsed, err := time.Parse(time.RFC3339, text); err == nil {
+		return parsed, nil
 	}
 	return time.Time{}, errors.New("invalid inspectionDate")
 }

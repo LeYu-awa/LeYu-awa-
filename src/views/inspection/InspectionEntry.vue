@@ -23,78 +23,89 @@
             <div class="report-cell full-width center">铜陵智芯半导体有限公司</div>
           </div>
           <!-- 第一行：工序与操作人 -->
-          <div class="report-row">
-            <div class="report-cell label">{{ dispatchInfo.processName }}</div>
-            <div class="report-cell label">操作人</div>
-            <div class="report-cell value">{{ dispatchInfo.operatorName }}</div>
+          <div class="report-row basic-row">
+            <div class="report-cell label span-2">工序</div>
+            <div class="report-cell value span-4 nowrap-cell">{{ dispatchInfo.processName || '-' }}</div>
+            <div class="report-cell label span-2">操作人</div>
+            <div class="report-cell value span-4 nowrap-cell">{{ displayOperatorName }}</div>
           </div>
-          <!-- 第二行：派工日期 -->
-          <div class="report-row">
-            <div class="report-cell label">派工日期</div>
-            <div class="report-cell value full-width">{{ dispatchInfo.dispatchDate }}</div>
+          <!-- 第二行：派工日期 + 派工单号 -->
+          <div class="report-row basic-row">
+            <div class="report-cell label span-2">派工日期</div>
+            <div class="report-cell value span-4 nowrap-cell">{{ dispatchInfo.dispatchDate || '-' }}</div>
+            <div class="report-cell label span-2">派工单号</div>
+            <div class="report-cell value span-4 nowrap-cell">{{ dispatchInfo.dispatchNo || '-' }}</div>
           </div>
-          <!-- 第三行：派工单号 -->
-          <div class="report-row">
-            <div class="report-cell label">派工单号</div>
-            <div class="report-cell value full-width">{{ dispatchInfo.dispatchNo }}</div>
-          </div>
-          <!-- 第四行：加工厚度与加工公差 -->
-          <div class="report-row">
-            <div class="report-cell label">加工厚度</div>
-            <div class="report-cell value editable-param-cell readonly-param-cell">
+          <!-- 第三行：加工厚度与加工公差 -->
+          <div class="report-row size-row">
+            <div class="report-cell label span-2">加工厚度</div>
+            <div class="report-cell value editable-param-cell readonly-param-cell span-3 nowrap-cell">
               {{ dispatchInfo.thickness || '-' }}
             </div>
-            <div class="report-cell unit">mm</div>
-            <div class="report-cell label">加工公差</div>
-            <div class="report-cell value editable-param-cell readonly-param-cell">
+            <div class="report-cell unit span-1">mm</div>
+            <div class="report-cell label span-2">加工公差</div>
+            <div class="report-cell value editable-param-cell readonly-param-cell span-3 nowrap-cell">
               {{ dispatchInfo.tolerance || '-' }}
             </div>
-            <div class="report-cell unit">mm</div>
+            <div class="report-cell unit span-1">mm</div>
           </div>
-          <!-- 第五行：检验数据表头 -->
-          <div class="report-row header-row">
-            <div class="report-cell">检验员</div>
-            <div class="report-cell">检验数量</div>
-            <div class="report-cell">合格数</div>
-            <div class="report-cell">合格率</div>
-            <div class="report-cell">不良项目</div>
+          <!-- 第四行：检验数据表头 -->
+          <div class="report-row header-row metrics-row">
+            <div class="report-cell span-3">检验员</div>
+            <div class="report-cell span-3">检验数量</div>
+            <div class="report-cell span-3">合格数</div>
+            <div class="report-cell span-3">合格率</div>
           </div>
-          <div class="report-row input-row">
-            <div class="report-cell inspector-cell">
-              <el-input v-model.trim="entryForm.inspector" placeholder="姓名" class="no-border-input inspector-input" />
-            </div>
-            <div class="report-cell">
-              <el-input-number v-model="entryForm.totalQty" :min="0" controls-position="right" class="report-number" @change="handleQtyChange" />
-            </div>
-            <div class="report-cell">
-              <el-input-number v-model="entryForm.qualifiedQty" :min="0" :max="entryForm.totalQty" controls-position="right" class="report-number" @change="handleQtyChange" />
-            </div>
-            <div class="report-cell">
-              <span class="pass-rate" :class="passRateStatus">{{ passRateDisplay }}</span>
-            </div>
-            <div class="report-cell defect-cell">
+          <div class="report-row input-row metrics-row">
+            <div class="report-cell inspector-cell span-3">
               <el-select
-                v-model="entryForm.defects"
-                multiple
+                v-model="entryForm.inspector"
                 filterable
                 allow-create
                 default-first-option
-                placeholder="裂纹、缺角、划伤、脏污、其它"
-                class="defect-select"
+                placeholder="请选择或输入检验员"
+                class="inspector-select"
               >
                 <el-option
-                  v-for="reason in defectReasonOptions"
-                  :key="reason"
-                  :label="reason"
-                  :value="reason"
+                  v-for="item in inspectorOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
                 />
               </el-select>
             </div>
+            <div class="report-cell span-3">
+              <el-input-number v-model="entryForm.totalQty" :min="0" :controls="false" class="report-number" @change="handleQtyChange" />
+            </div>
+            <div class="report-cell span-3">
+              <el-input-number v-model="entryForm.qualifiedQty" :min="0" :max="entryForm.totalQty" :controls="false" class="report-number" @change="handleQtyChange" />
+            </div>
+            <div class="report-cell span-3">
+              <span class="pass-rate" :class="passRateStatus">{{ passRateDisplay }}</span>
+            </div>
           </div>
-          <div class="report-row remark-row">
-            <div class="report-cell label">备注</div>
-            <div class="report-cell value full-width remark-cell">
-              <el-input v-model.trim="entryForm.remark" placeholder="请输入自定义备注" class="no-border-input remark-input" />
+          <div class="report-row remark-row defect-row">
+            <div class="report-cell label span-2">不良项目</div>
+            <div class="report-cell value full-width remark-cell span-10">
+              <div class="report-defect-layout">
+                <el-checkbox-group v-model="entryForm.defects" class="report-defect-group">
+                  <el-checkbox
+                    v-for="reason in defectReasonOptions"
+                    :key="reason"
+                    :label="reason"
+                    :value="reason"
+                    border
+                    class="report-defect-option"
+                  >
+                    {{ reason }}
+                  </el-checkbox>
+                </el-checkbox-group>
+                <el-input
+                  v-model.trim="entryForm.otherDefect"
+                  placeholder="其他不良项目手动输入"
+                  class="report-other-defect-input no-border-input"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -183,7 +194,7 @@
             </template>
           </el-table-column>
         </el-table>
-      </div>/
+      </div>
       </div>
     </div>
     <!-- 手动录入对话框 -->
@@ -212,7 +223,14 @@
         <el-row :gutter="20">
           <el-col :span="8">
             <el-form-item label="检验员" prop="inspector">
-              <el-input v-model="manualForm.inspector" placeholder="必填" />
+              <el-select v-model="manualForm.inspector" filterable allow-create default-first-option placeholder="请选择或输入检验员" style="width: 100%">
+                <el-option
+                  v-for="item in inspectorOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -255,6 +273,9 @@
               {{ reason }}
             </el-checkbox>
           </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="其他不良项目">
+          <el-input v-model.trim="manualForm.otherDefect" placeholder="请输入自定义不良项目" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model.trim="manualForm.remark" type="textarea" placeholder="请输入自定义备注" />
@@ -322,6 +343,10 @@ import { useRoute } from 'vue-router'
 import { Clock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { inspectionDispatch, inspectionCreate, inspectionList, inspectionDispatchList, getDefectReasons } from '@/api/inspection'
+import { getUserList } from '@/api/user'
+import { getEmployeeList } from '@/api/employee'
+import { ROLE_QUALITY, normalizeRoleName } from '@/constants/roles'
+import { normalizeAssignedEmployees } from '@/utils/employee'
 import dayjs from 'dayjs'
 
 const route = useRoute()
@@ -340,6 +365,10 @@ const currentOrderNo = ref('')
 const currentDispatchNo = ref('')
 const orderPageCount = computed(() => Math.max(1, Math.ceil(orderTotal.value / orderPageSize)))
 const orderJumpPageInput = ref('1')
+const inspectorOptions = ref<Array<{ label: string; value: string }>>([])
+const displayOperatorName = computed(() => {
+  return dispatchInfo.operatorName || '-'
+})
 
 // 手动录入相关
 const manualDialogVisible = ref(false)
@@ -353,6 +382,7 @@ const manualForm = reactive({
   totalQty: 0,
   qualifiedQty: 0,
   defectReasons: [] as string[],
+  otherDefect: '',
   remark: ''
 })
 
@@ -415,6 +445,7 @@ const showManualEntry = () => {
     totalQty: 0,
     qualifiedQty: 0,
     defectReasons: [],
+    otherDefect: '',
     remark: ''
   })
   manualDialogVisible.value = true
@@ -457,8 +488,8 @@ const submitManualEntry = async () => {
           qualifiedQty: manualForm.qualifiedQty,
           unqualifiedQty: normalizedTotalQty - manualForm.qualifiedQty,
           processParams,
-          defectReasons: manualForm.defectReasons.join('、'),
-          remark: manualForm.remark,
+          defectReasons: mergeDefectReasons(manualForm.defectReasons),
+          remark: buildInspectionRemark(manualForm.remark, manualForm.otherDefect),
           inspectionDate: manualForm.inspectionDate
         }
 
@@ -500,6 +531,7 @@ const entryForm = reactive({
   totalQty: 0,
   qualifiedQty: 0,
   defects: [] as string[],
+  otherDefect: '',
   remark: '',
   inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
 })
@@ -648,6 +680,24 @@ const splitDefectReasons = (remark: string) => {
     .filter(Boolean)
 }
 
+const mergeDefectReasons = (selectedReasons: string[]) => {
+  return Array.from(
+    new Set(
+      (selectedReasons || [])
+        .map(item => String(item || '').trim())
+        .filter(Boolean)
+    )
+  ).join('、')
+}
+
+const buildInspectionRemark = (remark: string, otherDefect: string) => {
+  const parts = [
+    String(remark || '').trim(),
+    String(otherDefect || '').trim() ? `其他不良项目: ${String(otherDefect || '').trim()}` : ''
+  ].filter(Boolean)
+  return parts.join('；')
+}
+
 const submitEntry = async () => {
   if (!dispatchInfo.dispatchNo) {
     ElMessage.warning('请先扫描或选择派工单号')
@@ -677,8 +727,8 @@ const submitEntry = async () => {
       result: parseFloat(passRateDisplay.value) >= 98 ? '合格' : '不合格',
       qualifiedQty: entryForm.qualifiedQty,
       unqualifiedQty: unqualifiedQty,
-      defectReasons: entryForm.defects.join('、'),
-      remark: entryForm.remark,
+      defectReasons: mergeDefectReasons(entryForm.defects),
+      remark: buildInspectionRemark(entryForm.remark, entryForm.otherDefect),
       inspectionDate: dayjs().format('YYYY-MM-DD HH:mm:ss')
     }
 
@@ -707,6 +757,7 @@ const resetEntryOnly = () => {
     totalQty: 0,
     qualifiedQty: 0,
     defects: [],
+    otherDefect: '',
     remark: ''
   })
 }
@@ -745,6 +796,44 @@ const fetchDefectReasons = async () => {
     if (res.code === 200) {
       const defaults = ['裂纹', '缺角', '划伤', '脏污', '其它']
       defectReasonOptions.value = Array.from(new Set([...(res.data || []), ...defaults]))
+        .filter(item => !['其他', '其它'].includes(String(item || '').trim()))
+    }
+  } catch (e) {}
+}
+
+const applyInspectorOptions = (values: string[]) => {
+  const seen = new Set<string>()
+  inspectorOptions.value = values
+    .map(item => String(item || '').trim())
+    .filter(Boolean)
+    .filter(item => {
+      if (seen.has(item)) return false
+      seen.add(item)
+      return true
+    })
+    .map(item => ({ label: item, value: item }))
+}
+
+const fetchInspectorOptions = async () => {
+  try {
+    const res = await getUserList()
+    if (res.code === 200) {
+      const qualityUsers = (res.data || [])
+        .filter((item: any) => normalizeRoleName(item?.role?.role_name || item?.role_name) === ROLE_QUALITY)
+        .map((item: any) => String(item?.username || '').trim())
+        .filter(Boolean)
+      if (qualityUsers.length) {
+        applyInspectorOptions(qualityUsers)
+        return
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const res = await getEmployeeList()
+    if (res.code === 200) {
+      const employees = normalizeAssignedEmployees(res.data || []).map(item => item.name)
+      applyInspectorOptions(employees)
     }
   } catch (e) {}
 }
@@ -752,6 +841,7 @@ const fetchDefectReasons = async () => {
 onMounted(() => {
   fetchOrders()
   fetchDefectReasons()
+  fetchInspectorOptions()
   
   if (route.query.dispatch_no) {
     scanDispatchNo.value = route.query.dispatch_no as string
@@ -990,18 +1080,20 @@ watch(orderPage, () => {
 /* 报表 UI */
 .report-container {
   background: var(--card-bg);
-  padding: 20px;
+  padding: 28px 24px;
   border-radius: var(--card-radius);
 }
 
 .report-table {
+  width: 100%;
   border: 1px solid #000;
-  max-width: 1000px;
+  max-width: none;
   margin: 0 auto;
 }
 
 .report-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   border-bottom: 1px solid #000;
 }
 
@@ -1010,16 +1102,17 @@ watch(orderPage, () => {
 }
 
 .report-cell {
-  padding: 12px 20px;
+  padding: 16px 20px;
   display: flex;
   align-items: center;
   font-size: 20px;
   color: var(--text-primary);
-  min-height: 60px;
+  min-height: 78px;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .report-cell.label {
-  width: 160px;
   font-weight: bold;
   border-right: 1px solid #000;
   background-color: #f8fafc;
@@ -1027,8 +1120,10 @@ watch(orderPage, () => {
 }
 
 .report-cell.value {
-  flex: 1;
   border-right: 1px solid #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .report-cell.value:last-child {
@@ -1036,8 +1131,18 @@ watch(orderPage, () => {
 }
 
 .report-cell.full-width {
-  flex: 1;
   border-right: none;
+}
+
+.span-1 { grid-column: span 1; }
+.span-2 { grid-column: span 2; }
+.span-3 { grid-column: span 3; }
+.span-4 { grid-column: span 4; }
+.span-10 { grid-column: span 10; }
+.span-12 { grid-column: span 12; }
+
+.nowrap-cell {
+  white-space: nowrap;
 }
 
 .report-cell.center {
@@ -1045,7 +1150,6 @@ watch(orderPage, () => {
 }
 
 .report-cell.unit {
-  width: 80px;
   justify-content: center;
   border-right: 1px solid #000;
 }
@@ -1055,9 +1159,13 @@ watch(orderPage, () => {
 }
 
 .title-row .report-cell {
-  font-size: 32px;
+  font-size: 34px;
   font-weight: bold;
-  height: 80px;
+  min-height: 100px;
+}
+
+.title-row .full-width {
+  grid-column: 1 / -1;
 }
 
 .scan-cell {
@@ -1077,10 +1185,10 @@ watch(orderPage, () => {
 }
 
 .header-row .report-cell {
-  flex: 1;
   justify-content: center;
   border-right: 1px solid #000;
-  font-size: 18px;
+  font-size: 22px;
+  min-height: 68px;
 }
 
 .header-row .report-cell:last-child {
@@ -1088,10 +1196,11 @@ watch(orderPage, () => {
 }
 
 .input-row .report-cell {
-  flex: 1;
   padding: 0;
   border-right: 1px solid #000;
-  height: 82px;
+  min-height: 92px;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .input-row .report-cell:last-child {
@@ -1099,11 +1208,12 @@ watch(orderPage, () => {
 }
 
 .remark-row .report-cell {
-  min-height: 68px;
+  min-height: 86px;
 }
 
 .remark-cell {
-  padding: 0;
+  padding: 10px 16px;
+  align-items: stretch;
 }
 
 .remark-input {
@@ -1112,7 +1222,10 @@ watch(orderPage, () => {
 
 .no-border-input :deep(.el-input__wrapper) {
   box-shadow: none !important;
-  min-height: 58px;
+  min-height: 100%;
+  background: transparent !important;
+  border-radius: 0;
+  padding: 0 18px;
 }
 
 .no-border-input :deep(.el-input__inner) {
@@ -1127,6 +1240,24 @@ watch(orderPage, () => {
   width: 100%;
 }
 
+.inspector-select {
+  width: 100%;
+  height: 100%;
+}
+
+.inspector-select :deep(.el-select__wrapper) {
+  min-height: 100%;
+  box-shadow: none !important;
+  border-radius: 0;
+  background: transparent !important;
+  padding: 0 18px;
+}
+
+.inspector-select :deep(.el-select__selected-item),
+.inspector-select :deep(.el-select__placeholder) {
+  font-size: 18px;
+}
+
 .readonly-param-cell {
   justify-content: center;
   font-size: 20px;
@@ -1135,30 +1266,96 @@ watch(orderPage, () => {
 
 .report-number {
   width: 100%;
+  height: 100%;
+}
+
+.report-number :deep(.el-input-number) {
+  width: 100%;
+  height: 100%;
 }
 
 .report-number :deep(.el-input__wrapper) {
   box-shadow: none !important;
-  height: 80px;
+  height: 100%;
+  min-height: 100%;
+  background: transparent !important;
+  border-radius: 0;
+  padding: 0 18px;
+}
+
+.report-number :deep(.el-input) {
+  height: 100%;
 }
 
 .report-number :deep(.el-input__inner) {
   font-size: 20px;
   font-weight: bold;
+  text-align: center;
+  color: var(--text-primary);
+  background: transparent !important;
 }
 
-.defect-cell {
-  align-items: stretch;
+.report-number :deep(.el-input-number__decrease),
+.report-number :deep(.el-input-number__increase) {
+  display: none !important;
 }
 
-.defect-select {
+.report-defect-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  align-items: center;
+}
+
+.report-defect-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  justify-content: center;
+}
+
+.report-defect-option {
+  margin-right: 0;
+  min-width: 108px;
+  height: 40px;
+  border-radius: 999px;
+  border-color: #d7dbe3;
+  background: #fff;
+}
+
+.report-defect-option.is-checked {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+
+.report-defect-option :deep(.el-checkbox__label) {
+  padding-left: 8px;
+  font-size: 15px;
+  color: #4a5568;
+}
+
+.report-defect-option.is-checked :deep(.el-checkbox__label) {
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+.report-other-defect-input {
   width: 100%;
 }
 
-.defect-select :deep(.el-select__wrapper) {
-  min-height: 80px;
-  border-radius: 0;
+.report-other-defect-input :deep(.el-input__wrapper) {
+  min-height: 44px;
+  border: 1px solid #d7dbe3;
+  border-radius: 10px;
   box-shadow: none !important;
+  background: #fff !important;
+  padding: 0 14px;
+}
+
+.report-other-defect-input :deep(.el-input__inner) {
+  font-size: 15px;
 }
 
 .pass-rate {

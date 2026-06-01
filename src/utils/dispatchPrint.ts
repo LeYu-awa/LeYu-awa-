@@ -43,27 +43,34 @@ export interface DispatchPrintPreviewItem {
   remark?: string
   customerName?: string
   deliveryDate?: string
+  inspection_total_qty?: number
+  inspection_qualified_qty?: number
+  inspection_unqualified_qty?: number
+  inspection_defect_reasons?: string
+  inspection_remark?: string
+  inspection_inspector?: string
+  inspection_date?: string
 }
 
 export const dispatchPrintStyle = `
-  @page { size: A5 landscape; margin: 0; }
+  @page { size: A4 landscape; margin: 0; }
   body { margin: 0; color: #111; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
   .dispatch-print-area { background: #fff; }
-  .dispatch-delivery-note { width: 210mm; height: 148mm; margin: 0 auto; padding: 1.8mm 10mm 2mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
-  .dispatch-delivery-header { text-align: center; margin-bottom: 1.4mm; }
-  .dispatch-delivery-header h1 { margin: 0; font-size: 20px; line-height: 1.15; font-weight: 500; letter-spacing: 1px; }
-  .dispatch-delivery-header h2 { margin: 0.8mm 0 0; font-size: 17px; line-height: 1.15; font-weight: 500; letter-spacing: 8px; }
-  .dispatch-basic-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; margin-bottom: 1.4mm; }
-  .dispatch-basic-grid th, .dispatch-basic-grid td { height: 8mm; padding: 0.6mm 1.4mm; border: 0; border-bottom: 1px solid #d9e1f2; box-sizing: border-box; vertical-align: middle; }
-  .dispatch-basic-grid th { width: 25mm; text-align: right; font-weight: 500; }
+  .dispatch-delivery-note { width: 297mm; height: 210mm; margin: 0 auto; padding: 5mm 12mm 5mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
+  .dispatch-delivery-header { text-align: center; margin-bottom: 3.6mm; }
+  .dispatch-delivery-header h1 { margin: 0; font-size: 32px; line-height: 1.18; font-weight: 600; letter-spacing: 1px; }
+  .dispatch-delivery-header h2 { margin: 1.6mm 0 0; font-size: 24px; line-height: 1.15; font-weight: 500; letter-spacing: 10px; }
+  .dispatch-basic-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 16px; margin-bottom: 3.2mm; }
+  .dispatch-basic-grid th, .dispatch-basic-grid td { height: 12mm; padding: 1mm 2mm; border: 0; border-bottom: 1px solid #d9e1f2; box-sizing: border-box; vertical-align: middle; }
+  .dispatch-basic-grid th { width: 34mm; text-align: right; font-weight: 500; white-space: nowrap; }
   .dispatch-basic-grid td { text-align: center; }
-  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 12px; text-align: center; }
-  .processing-order-table th, .processing-order-table td { height: 8.6mm; padding: 0.6mm 0.8mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
-  .processing-order-table .section-title { height: 8mm; font-weight: 500; }
+  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 16px; text-align: center; }
+  .processing-order-table th, .processing-order-table td { height: 12.8mm; padding: 1mm 1.2mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
+  .processing-order-table .section-title { height: 11.5mm; font-weight: 500; font-size: 18px; }
   .processing-order-table .label-cell { font-weight: 500; }
   .processing-order-table .empty-cell { color: transparent; }
-  .processing-order-table .remark-cell { text-align: left; padding-left: 2mm; }
-  .processing-order-table .mini-header { height: 6mm; }
+  .processing-order-table .remark-cell { text-align: left; padding-left: 3mm; }
+  .processing-order-table .mini-header { height: 9mm; font-size: 15px; }
   .processing-order-table .filled-cell { color: #111; }
 `
 
@@ -93,6 +100,76 @@ export function getDispatchDeliveryDate(item: DispatchPrintPreviewItem) {
 
 export function getDispatchRemark(item: DispatchPrintPreviewItem) {
   return item.remark || ''
+}
+
+function parseInspectionReasons(value?: string) {
+  return String(value || '')
+    .split(/[、,，;；\s]+/)
+    .map(item => item.trim())
+    .filter(Boolean)
+}
+
+function extractOtherDefectFromRemark(remark?: string) {
+  const text = String(remark || '').trim()
+  if (!text) return ''
+  const match = text.match(/其他不良项目[:：]\s*(.+?)(?:；|$)/)
+  return match?.[1]?.trim() || ''
+}
+
+export function getInspectionQty(item: DispatchPrintPreviewItem) {
+  return Number(item.inspection_total_qty || 0)
+}
+
+export function getInspectionQualifiedQty(item: DispatchPrintPreviewItem) {
+  return Number(item.inspection_qualified_qty || 0)
+}
+
+export function getInspectionUnqualifiedQty(item: DispatchPrintPreviewItem) {
+  return Number(item.inspection_unqualified_qty || 0)
+}
+
+export function getInspectionPassRate(item: DispatchPrintPreviewItem) {
+  const total = getInspectionQty(item)
+  if (!total) return ''
+  return `${((getInspectionQualifiedQty(item) / total) * 100).toFixed(2)}%`
+}
+
+export function getInspectionDefectMark(item: DispatchPrintPreviewItem, defectName: string) {
+  const reasons = parseInspectionReasons(item.inspection_defect_reasons)
+  return reasons.includes(defectName) ? '√' : ''
+}
+
+export function getInspectionOtherDefect(item: DispatchPrintPreviewItem) {
+  const fromRemark = extractOtherDefectFromRemark(item.inspection_remark)
+  if (fromRemark) return fromRemark
+  const reasons = parseInspectionReasons(item.inspection_defect_reasons)
+  const known = new Set(['裂纹', '划伤', '缺角', '破损'])
+  return reasons.filter(item => !known.has(item)).join('、')
+}
+
+export function getInspectionInspector(item: DispatchPrintPreviewItem) {
+  return String(item.inspection_inspector || '').trim()
+}
+
+export function getInspectionDate(item: DispatchPrintPreviewItem) {
+  return item.inspection_date || ''
+}
+
+export function getInspectionDateOnly(item: DispatchPrintPreviewItem) {
+  const value = getInspectionDate(item)
+  return value ? dayjs(value).format('YYYY-MM-DD') : ''
+}
+
+export function getInspectionEntryDateTime(item: DispatchPrintPreviewItem) {
+  const value = getInspectionDate(item)
+  return value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : ''
+}
+
+export function getInspectionRemark(item: DispatchPrintPreviewItem) {
+  return String(item.inspection_remark || '')
+    .replace(/(?:^|；)\s*其他不良项目[:：]\s*.+?(?=；|$)/g, '')
+    .replace(/^；|；$/g, '')
+    .trim()
 }
 
 export function getDispatchPrintStatusText(status?: string) {

@@ -440,6 +440,7 @@ func (s *ProcessService) toParamMap(input ProcessInput) map[string]string {
 		"rough_polish_spec":            strings.TrimSpace(input.RoughPolishSpec),
 		"polishing_center_thickness":   strings.TrimSpace(input.PolishingCenterThickness),
 		"rough_polish_tolerance":       strings.TrimSpace(input.RoughPolishTolerance),
+		"roughness":                    strings.TrimSpace(input.Roughness),
 		"fine_polish_spec":             strings.TrimSpace(input.FinePolishSpec),
 		"fine_polish_center_thickness": strings.TrimSpace(input.FinePolishCenterThickness),
 		"fine_polish_tolerance":        strings.TrimSpace(input.FinePolishTolerance),
