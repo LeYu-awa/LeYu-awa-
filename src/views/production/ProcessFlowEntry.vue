@@ -1126,7 +1126,7 @@ const mapProcessTableRows = (rows: Record<string, any>[]) => rows
     roughPolishingSpec: getImportedValue(row, ['粗抛规格', 'rough_polish_spec', 'roughPolishingSpec']),
     polishingThickness: getImportedValue(row, ['抛光中心厚度', 'polishing_center_thickness', 'polishingThickness']),
     roughPolishingTolerance: getImportedValue(row, ['粗抛公差', 'rough_polish_tolerance', 'roughPolishingTolerance']),
-    roughness: getImportedValue(row, ['粗糙', 'roughness']),
+    roughness: getImportedValue(row, ['粗糙度', '粗糙', 'roughness']),
     finePolishingSpec: getImportedValue(row, ['精抛规格', 'fine_polish_spec', 'finePolishingSpec']),
     finePolishingThickness: getImportedValue(row, ['精抛中心厚度', 'fine_polish_center_thickness', 'finePolishingThickness']),
     finePolishingTolerance: getImportedValue(row, ['精抛公差', 'fine_polish_tolerance', 'finePolishingTolerance'])

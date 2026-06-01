@@ -43,6 +43,13 @@ export interface DispatchPrintPreviewItem {
   remark?: string
   customerName?: string
   deliveryDate?: string
+  inspection_total_qty?: number
+  inspection_qualified_qty?: number
+  inspection_unqualified_qty?: number
+  inspection_defect_reasons?: string
+  inspection_remark?: string
+  inspection_inspector?: string
+  inspection_date?: string
 }
 
 export const dispatchPrintStyle = `
@@ -93,6 +100,76 @@ export function getDispatchDeliveryDate(item: DispatchPrintPreviewItem) {
 
 export function getDispatchRemark(item: DispatchPrintPreviewItem) {
   return item.remark || ''
+}
+
+function parseInspectionReasons(value?: string) {
+  return String(value || '')
+    .split(/[、,，;；\s]+/)
+    .map(item => item.trim())
+    .filter(Boolean)
+}
+
+function extractOtherDefectFromRemark(remark?: string) {
+  const text = String(remark || '').trim()
+  if (!text) return ''
+  const match = text.match(/其他不良项目[:：]\s*(.+?)(?:；|$)/)
+  return match?.[1]?.trim() || ''
+}
+
+export function getInspectionQty(item: DispatchPrintPreviewItem) {
+  return Number(item.inspection_total_qty || 0)
+}
+
+export function getInspectionQualifiedQty(item: DispatchPrintPreviewItem) {
+  return Number(item.inspection_qualified_qty || 0)
+}
+
+export function getInspectionUnqualifiedQty(item: DispatchPrintPreviewItem) {
+  return Number(item.inspection_unqualified_qty || 0)
+}
+
+export function getInspectionPassRate(item: DispatchPrintPreviewItem) {
+  const total = getInspectionQty(item)
+  if (!total) return ''
+  return `${((getInspectionQualifiedQty(item) / total) * 100).toFixed(2)}%`
+}
+
+export function getInspectionDefectMark(item: DispatchPrintPreviewItem, defectName: string) {
+  const reasons = parseInspectionReasons(item.inspection_defect_reasons)
+  return reasons.includes(defectName) ? '√' : ''
+}
+
+export function getInspectionOtherDefect(item: DispatchPrintPreviewItem) {
+  const fromRemark = extractOtherDefectFromRemark(item.inspection_remark)
+  if (fromRemark) return fromRemark
+  const reasons = parseInspectionReasons(item.inspection_defect_reasons)
+  const known = new Set(['裂纹', '划伤', '缺角', '破损'])
+  return reasons.filter(item => !known.has(item)).join('、')
+}
+
+export function getInspectionInspector(item: DispatchPrintPreviewItem) {
+  return String(item.inspection_inspector || '').trim()
+}
+
+export function getInspectionDate(item: DispatchPrintPreviewItem) {
+  return item.inspection_date || ''
+}
+
+export function getInspectionDateOnly(item: DispatchPrintPreviewItem) {
+  const value = getInspectionDate(item)
+  return value ? dayjs(value).format('YYYY-MM-DD') : ''
+}
+
+export function getInspectionEntryDateTime(item: DispatchPrintPreviewItem) {
+  const value = getInspectionDate(item)
+  return value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : ''
+}
+
+export function getInspectionRemark(item: DispatchPrintPreviewItem) {
+  return String(item.inspection_remark || '')
+    .replace(/(?:^|；)\s*其他不良项目[:：]\s*.+?(?=；|$)/g, '')
+    .replace(/^；|；$/g, '')
+    .trim()
 }
 
 export function getDispatchPrintStatusText(status?: string) {

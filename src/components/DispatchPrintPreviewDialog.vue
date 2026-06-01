@@ -106,27 +106,27 @@
               <td class="mini-header">其它</td>
             </tr>
             <tr>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
+              <td>{{ getInspectionQty(item) || '' }}</td>
+              <td>{{ getInspectionQualifiedQty(item) || '' }}</td>
+              <td>{{ getInspectionUnqualifiedQty(item) || '' }}</td>
+              <td>{{ getInspectionPassRate(item) }}</td>
+              <td>{{ getInspectionDefectMark(item, '裂纹') }}</td>
+              <td>{{ getInspectionDefectMark(item, '划伤') }}</td>
+              <td>{{ getInspectionDefectMark(item, '缺角') }}</td>
+              <td>{{ getInspectionDefectMark(item, '破损') }}</td>
+              <td>{{ getInspectionOtherDefect(item) }}</td>
             </tr>
             <tr>
               <td class="label-cell">检验员：</td>
-              <td></td>
+              <td>{{ getInspectionInspector(item) }}</td>
               <td class="label-cell">检验日期：</td>
-              <td></td>
+              <td>{{ getInspectionDateOnly(item) }}</td>
               <td class="label-cell" colspan="2">录入日期：</td>
-              <td colspan="3"></td>
+              <td colspan="3">{{ getInspectionEntryDateTime(item) }}</td>
             </tr>
             <tr>
               <td class="label-cell">备注事项</td>
-              <td class="remark-cell" colspan="8"></td>
+              <td class="remark-cell" colspan="8">{{ getInspectionRemark(item) }}</td>
             </tr>
           </tbody>
         </table>
@@ -144,6 +144,16 @@ import {
   getDispatchDeliveryDate,
   getDispatchReceiverName,
   getDispatchRemark,
+  getInspectionDateOnly,
+  getInspectionDefectMark,
+  getInspectionEntryDateTime,
+  getInspectionInspector,
+  getInspectionOtherDefect,
+  getInspectionPassRate,
+  getInspectionQualifiedQty,
+  getInspectionQty,
+  getInspectionRemark,
+  getInspectionUnqualifiedQty,
   getPrintedAt,
   getProcessingParam,
   openDispatchPrintWindow,
