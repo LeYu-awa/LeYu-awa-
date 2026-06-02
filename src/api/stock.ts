@@ -94,3 +94,11 @@ export function productAvailableStock(params?: any) {
   })
 }
 
+export function productStockReport(params?: any) {
+  return request({
+    url: '/api/product_stock_out/stock_report',
+    method: 'get',
+    params
+  })
+}
+

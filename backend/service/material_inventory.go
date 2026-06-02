@@ -634,20 +634,20 @@ func (s *MaterialInventoryService) DeleteStock(idStr string) error {
 	})
 }
 
-func (s *MaterialInventoryService) ListQuery(filters map[string]string) ([]MaterialQueryVO, error) {
+func (s *MaterialInventoryService) ListQuery(filters map[string]string, queryMode string) ([]MaterialQueryVO, float64, float64, error) {
 	normFilters := normalizeFilterMap(filters)
 	inbounds, err := s.repo.ListInbounds(normFilters)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	outbounds, err := s.repo.ListOutbounds(normFilters)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	materialIDs := appendMissingMaterialIDs(materialIDsFromInbounds(inbounds), materialIDsFromOutbounds(outbounds))
 	materialStocks, err := s.materialStockMap(materialIDs)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	reportMap := make(map[uint]*materialQueryAggregate)
 	for _, inbound := range inbounds {
@@ -670,9 +670,22 @@ func (s *MaterialInventoryService) ListQuery(filters map[string]string) ([]Mater
 			}
 		}
 	}
+	var totalInbound, totalOutbound float64
 	report := make([]MaterialQueryVO, 0, len(reportMap))
 	for materialID, aggregate := range reportMap {
-		report = append(report, MaterialQueryVO{
+		totalInbound += aggregate.InboundQty
+		totalOutbound += aggregate.OutboundQty
+		switch queryMode {
+		case "inbound":
+			if aggregate.InboundQty <= 0 {
+				continue
+			}
+		case "outbound":
+			if aggregate.OutboundQty <= 0 {
+				continue
+			}
+		}
+		vo := MaterialQueryVO{
 			Date:           formatMaterialDate(aggregate.LatestInboundDate),
 			MaterialCode:   aggregate.MaterialCode,
 			InboundNo:      aggregate.LatestInboundNo,
@@ -682,14 +695,21 @@ func (s *MaterialInventoryService) ListQuery(filters map[string]string) ([]Mater
 			ProductType:    aggregate.ProductType,
 			Spec:           aggregate.Spec,
 			Unit:           aggregate.Unit,
-			InboundQty:     aggregate.InboundQty,
-			OutboundQty:    aggregate.OutboundQty,
 			OutboundPerson: aggregate.OutboundPerson,
 			StockQty:       materialStocks[materialID],
-		})
+		}
+		if queryMode == "outbound" {
+			vo.OutboundQty = aggregate.OutboundQty
+		} else if queryMode == "inbound" {
+			vo.InboundQty = aggregate.InboundQty
+		} else {
+			vo.InboundQty = aggregate.InboundQty
+			vo.OutboundQty = aggregate.OutboundQty
+		}
+		report = append(report, vo)
 	}
 	sortMaterialQueryReport(report)
-	return report, nil
+	return report, totalInbound, totalOutbound, nil
 }
 
 func (s *MaterialInventoryService) createInboundInTx(txRepo *repository.MaterialInventoryRepository, input MaterialInboundInput) (*models.MaterialInbound, error) {

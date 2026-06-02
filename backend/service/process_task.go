@@ -7,7 +7,14 @@ import (
 )
 
 func parseDateOnly(value string) (time.Time, error) {
-	return time.ParseInLocation("2006-01-02", value, time.Local)
+	if t, err := time.ParseInLocation("2006-01-02 15:04:05", value, time.Local); err == nil {
+		return t, nil
+	}
+	if t, err := time.ParseInLocation("2006-01-02", value, time.Local); err == nil {
+		now := time.Now()
+		return time.Date(t.Year(), t.Month(), t.Day(), now.Hour(), now.Minute(), now.Second(), 0, time.Local), nil
+	}
+	return time.Time{}, &time.ParseError{Layout: "2006-01-02", Value: value}
 }
 
 type ProcessTaskService struct {

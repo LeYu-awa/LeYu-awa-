@@ -36,14 +36,14 @@
         :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }"
       >
-        <el-table-column prop="supplierName" label="厂家" width="150" />
-        <el-table-column prop="materialCode" label="物料编码" min-width="180" />
-        <el-table-column prop="materialCategoryLabel" label="材料类型" width="120" />
-        <el-table-column prop="materialName" label="材料名称" width="150" />
-        <el-table-column prop="spec" label="规格" min-width="160" />
-        <el-table-column prop="unit" label="单位" width="90" />
-        <el-table-column prop="currentStock" label="当前库存" width="120" />
-        <el-table-column prop="minStock" label="最低库存量" width="120" />
+        <el-table-column prop="supplierName" label="厂家" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="materialCode" label="物料编码" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="materialCategoryLabel" label="材料类型" width="100" />
+        <el-table-column prop="materialName" label="材料名称" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="unit" label="单位" width="80" />
+        <el-table-column prop="currentStock" label="当前库存" width="100" />
+        <el-table-column prop="minStock" label="最低库存量" width="110" />
       </el-table>
     </el-card>
   </div>

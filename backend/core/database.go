@@ -193,6 +193,9 @@ func AutoMigrate() {
 	if err := backfillProductionOrderPlanDates(); err != nil {
 		panic(fmt.Sprintf("failed to backfill production order plan dates: %v", err))
 	}
+	if err := fixTaskDateColumnType(); err != nil {
+		panic(fmt.Sprintf("failed to fix task_date column type: %v", err))
+	}
 
 	InitDefaultData()
 	SeedContractReviews()
@@ -374,6 +377,25 @@ UPDATE production_orders
 SET production_plan_date = delivery_date
 WHERE production_plan_date IS NULL
   AND delivery_date IS NOT NULL
+`).Error
+}
+
+func fixTaskDateColumnType() error {
+	if !global.DB.Migrator().HasTable(&models.ProcessTask{}) {
+		return nil
+	}
+	if !global.DB.Migrator().HasColumn(&models.ProcessTask{}, "task_date") {
+		return nil
+	}
+
+	if err := global.DB.Exec("ALTER TABLE process_tasks MODIFY COLUMN task_date DATETIME").Error; err != nil {
+		return err
+	}
+
+	return global.DB.Exec(`
+UPDATE process_tasks
+SET task_date = CONCAT(DATE_FORMAT(task_date, '%Y-%m-%d'), ' ', TIME(updated_at))
+WHERE TIME(task_date) = '00:00:00'
 `).Error
 }
 

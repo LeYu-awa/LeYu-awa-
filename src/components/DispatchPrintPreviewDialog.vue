@@ -30,7 +30,7 @@
             </tr>
             <tr>
               <th>计划时间：</th>
-              <td>{{ formatDispatchDay(item.plan_start_at) }}</td>
+              <td>{{ formatDispatchDate(item.plan_start_at) }}</td>
               <th>班次：</th>
               <td>{{ item.shift || '-' }}</td>
               <th>打印派工时间</th>
@@ -139,6 +139,7 @@
 import { computed, ref } from 'vue'
 import { Printer } from '@element-plus/icons-vue'
 import {
+  formatDispatchDate,
   formatDispatchDateTime,
   formatDispatchDay,
   getDispatchDeliveryDate,

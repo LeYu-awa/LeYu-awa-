@@ -334,6 +334,7 @@ func InitRoutes(r *gin.Engine) {
 		productStockOutGroup.GET("/query", controller.QueryProductStockOuts)
 		productStockOutGroup.GET("/available_stock", controller.GetAvailableStock)
 		productStockOutGroup.GET("/stock_out_id/:stock_out_id/returns", controller.GetStockOutReturns)
+		productStockOutGroup.GET("/stock_report", controller.GetStockReport)
 	}
 
 	contractReviewGroup := r.Group("/api/contract_review")

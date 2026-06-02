@@ -64,6 +64,18 @@ type StockOutQuery struct {
 	MaterialName  string `form:"material_name"`
 	ProductType   string `form:"product_type"`
 	ProductionNo  string `form:"production_no"`
+	CustomerCode  string `form:"customer_code"`
+	StartDate     string `form:"start_date"`
+	EndDate       string `form:"end_date"`
+}
+
+type StockReportQuery struct {
+	StartDate     string `form:"start_date"`
+	EndDate       string `form:"end_date"`
+	CustomerCode  string `form:"customer_code"`
+	ProductType   string `form:"product_type"`
+	Specification string `form:"specification"`
+	MaterialName  string `form:"material_name"`
 }
 
 func (s *ProductStockOutService) GetAllStockOuts() ([]models.ProductStockOut, error) {
@@ -300,7 +312,16 @@ func (s *ProductStockOutService) QueryStockOuts(query StockOutQuery) ([]models.P
 	var stockOuts []models.ProductStockOut
 	var err error
 
-	if query.ProductionNo != "" {
+	if query.StartDate != "" && query.EndDate != "" {
+		startDate, parseErr := time.Parse("2006-01-02", query.StartDate)
+		endDate, parseErr2 := time.Parse("2006-01-02", query.EndDate)
+		if parseErr == nil && parseErr2 == nil {
+			endDate = endDate.Add(24 * time.Hour)
+			stockOuts, err = s.repo.ListByDateRange(startDate, endDate)
+		} else {
+			stockOuts, err = s.repo.FindAll()
+		}
+	} else if query.ProductionNo != "" {
 		stockOuts, err = s.repo.ListByProductionNo(query.ProductionNo)
 	} else {
 		stockOuts, err = s.repo.FindAll()
@@ -319,6 +340,9 @@ func (s *ProductStockOutService) QueryStockOuts(query StockOutQuery) ([]models.P
 			continue
 		}
 		if query.ProductType != "" && stockOut.ProductType != query.ProductType {
+			continue
+		}
+		if query.CustomerCode != "" && stockOut.CustomerCode != query.CustomerCode {
 			continue
 		}
 		filtered = append(filtered, stockOut)
@@ -418,6 +442,100 @@ func (s *ProductStockOutService) GetAvailableStock(specification, materialName, 
 
 func (s *ProductStockOutService) GetStockOutReturns(stockOutID uint) ([]models.ProductStockReturn, error) {
 	return s.repo.ListReturnsByStockOutID(stockOutID)
+}
+
+func (s *ProductStockOutService) GetStockReport(query StockReportQuery) (map[string]interface{}, error) {
+	var parseErr error
+	hasDateRange := false
+
+	if query.StartDate != "" && query.EndDate != "" {
+		_, parseErr = time.Parse("2006-01-02", query.StartDate)
+		if parseErr == nil {
+			_, parseErr = time.Parse("2006-01-02", query.EndDate)
+			if parseErr == nil {
+				hasDateRange = true
+			}
+		}
+	}
+
+	stockIns, err := s.repo.GetAvailableStock(query.Specification, query.MaterialName, query.ProductType, query.CustomerCode, "", query.StartDate, query.EndDate)
+	if err != nil {
+		return nil, err
+	}
+
+	outQuery := StockOutQuery{
+		Specification: query.Specification,
+		MaterialName:  query.MaterialName,
+		ProductType:   query.ProductType,
+		CustomerCode:  query.CustomerCode,
+		StartDate:     query.StartDate,
+		EndDate:       query.EndDate,
+	}
+
+	outFilters := StockOutQuery{
+		Specification: outQuery.Specification,
+		MaterialName:  outQuery.MaterialName,
+		ProductType:   outQuery.ProductType,
+		CustomerCode:  outQuery.CustomerCode,
+	}
+	if hasDateRange {
+		outFilters.StartDate = query.StartDate
+		outFilters.EndDate = query.EndDate
+	}
+
+	stockOuts, err := s.QueryStockOuts(outFilters)
+	if err != nil {
+		return nil, err
+	}
+
+	totalInQty := 0
+	totalOutQty := 0
+	for _, si := range stockIns {
+		totalInQty += si.StockInQuantity
+	}
+	for _, so := range stockOuts {
+		totalOutQty += so.OutQuantity
+	}
+
+	inRecords := make([]map[string]interface{}, 0)
+	for _, si := range stockIns {
+		inRecords = append(inRecords, map[string]interface{}{
+			"stock_in_no":       si.StockInNo,
+			"production_no":     si.ProductionNo,
+			"customer_code":     si.CustomerCode,
+			"material_name":     si.MaterialName,
+			"product_type":      si.ProductType,
+			"specification":     si.Specification,
+			"unit":              si.Unit,
+			"stock_in_quantity": si.StockInQuantity,
+			"stock_in_date":     si.StockInDate,
+		})
+	}
+
+	outRecords := make([]map[string]interface{}, 0)
+	for _, so := range stockOuts {
+		outRecords = append(outRecords, map[string]interface{}{
+			"stock_out_no":  so.StockOutNo,
+			"stock_in_no":   so.StockInNo,
+			"production_no": so.ProductionNo,
+			"customer_code": so.CustomerCode,
+			"material_name": so.MaterialName,
+			"product_type":  so.ProductType,
+			"specification": so.Specification,
+			"unit":          so.Unit,
+			"out_quantity":  so.OutQuantity,
+			"out_date":      so.OutDate,
+			"customer":      so.Customer,
+		})
+	}
+
+	return map[string]interface{}{
+		"total_in_quantity":  totalInQty,
+		"total_out_quantity": totalOutQty,
+		"balance_quantity":   totalInQty - totalOutQty,
+		"in_records":         inRecords,
+		"out_records":        outRecords,
+	}, nil
 }
 
 func (s *ProductStockOutService) generateStockOutNo(outDate time.Time) (string, error) {

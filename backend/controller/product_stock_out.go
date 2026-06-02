@@ -256,6 +256,9 @@ func QueryProductStockOuts(c *gin.Context) {
 		MaterialName:  c.Query("material_name"),
 		ProductType:   c.Query("product_type"),
 		ProductionNo:  c.Query("production_no"),
+		CustomerCode:  c.Query("customer_code"),
+		StartDate:     c.Query("start_date"),
+		EndDate:       c.Query("end_date"),
 	}
 
 	stockOuts, err := productStockOutService.QueryStockOuts(query)
@@ -318,4 +321,22 @@ func GetStockOutReturns(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": returns})
+}
+
+func GetStockReport(c *gin.Context) {
+	query := service.StockReportQuery{
+		StartDate:     c.Query("start_date"),
+		EndDate:       c.Query("end_date"),
+		CustomerCode:  c.Query("customer_code"),
+		ProductType:   c.Query("product_type"),
+		Specification: c.Query("specification"),
+		MaterialName:  c.Query("material_name"),
+	}
+
+	report, err := productStockOutService.GetStockReport(query)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": report})
 }

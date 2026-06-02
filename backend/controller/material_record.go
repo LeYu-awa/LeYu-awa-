@@ -70,11 +70,11 @@ func DeleteMaterialIn(c *gin.Context) {
 
 func ListMaterialOut(c *gin.Context) {
 	filters := map[string]string{
-		"materialName":       c.Query("materialName"),
-		"materialType":       c.Query("materialType"),
-		"spec":               c.Query("spec"),
-		"outboundType":       c.Query("outboundType"),
-		"productionOrderNo":  c.Query("productionOrderNo"),
+		"materialName":      c.Query("materialName"),
+		"materialType":      c.Query("materialType"),
+		"spec":              c.Query("spec"),
+		"outboundType":      c.Query("outboundType"),
+		"productionOrderNo": c.Query("productionOrderNo"),
 	}
 	list, err := materialInventoryService.ListOutbound(filters)
 	if err != nil {
@@ -164,12 +164,13 @@ func ListMaterialQuery(c *gin.Context) {
 		"startDate":    c.Query("startDate"),
 		"endDate":      c.Query("endDate"),
 	}
-	list, err := materialInventoryService.ListQuery(filters)
+	queryMode := c.Query("queryMode")
+	list, totalInbound, totalOutbound, err := materialInventoryService.ListQuery(filters, queryMode)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "totalInboundQty": totalInbound, "totalOutboundQty": totalOutbound})
 }
 
 func ListMaterialAlarm(c *gin.Context) {

@@ -138,7 +138,7 @@ type ProcessTask struct {
 	DefectQuantity      int        `gorm:"not null;default:0;column:defect_quantity;comment:不良数量" json:"defect_quantity"`
 	ReportedQuantity    int        `gorm:"not null;default:0;column:reported_quantity;comment:累计报工数" json:"reported_quantity"`
 	ProcessParams       string     `gorm:"type:text;column:process_params;comment:工艺参数JSON" json:"process_params"`
-	TaskDate            time.Time  `gorm:"column:task_date;comment:任务日期" json:"task_date"`
+	TaskDate            time.Time  `gorm:"type:datetime;column:task_date;comment:任务日期" json:"task_date"`
 	Shift               string     `gorm:"size:20;column:shift;comment:计划班次" json:"shift"`
 	MachineName         string     `gorm:"size:50;column:machine_name;comment:计划机台" json:"machine_name"`
 	DispatchStatus      string     `gorm:"size:20;not null;default:pending;column:dispatch_status;comment:派工状态" json:"dispatch_status"`

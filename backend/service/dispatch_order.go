@@ -257,7 +257,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		if t.TaskDate.IsZero() {
 			dto.PlanStartAt = ""
 		} else {
-			dto.PlanStartAt = t.TaskDate.Format("2006-01-02")
+			dto.PlanStartAt = t.TaskDate.Format("2006-01-02 15:04:05")
 		}
 
 		specKeys, thicknessKeys, toleranceKeys, roughnessKeys := getDispatchProcessParamKeys(t.StepName)

@@ -149,6 +149,7 @@ export function materialQueryList(params?: {
   queryItem?: string
   startDate?: string
   endDate?: string
+  queryMode?: string
 }) {
   return request({
     url: '/api/material/query',
