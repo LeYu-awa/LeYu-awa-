@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode"
@@ -273,6 +274,43 @@ func (r *MaterialInventoryRepository) CreateOutbound(outbound *models.MaterialOu
 
 func (r *MaterialInventoryRepository) SaveOutbound(outbound *models.MaterialOutbound) error {
 	return r.DB.Save(outbound).Error
+}
+
+func (r *MaterialInventoryRepository) GenerateInboundNo(date time.Time) (string, error) {
+	prefix := fmt.Sprintf("MI%s", date.Format("20060102"))
+	count, err := r.CountInboundsByNoPrefix(prefix)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s-%03d", prefix, count+1), nil
+}
+
+func (r *MaterialInventoryRepository) NextInboundLineNo(inboundNo string) (int, error) {
+	count, err := r.CountInboundLines(inboundNo)
+	if err != nil {
+		return 0, err
+	}
+	return int(count) + 1, nil
+}
+
+func (r *MaterialInventoryRepository) GenerateOutboundNo(date time.Time) (string, error) {
+	prefix := fmt.Sprintf("MO%s", date.Format("20060102"))
+	var count int64
+	err := r.DB.Model(&models.MaterialOutbound{}).
+		Where("outbound_no LIKE ?", prefix+"%").
+		Count(&count).Error
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s-%03d", prefix, count+1), nil
+}
+
+func (r *MaterialInventoryRepository) NextOutboundLineNo(outboundNo string) (int, error) {
+	count, err := r.CountOutboundLines(outboundNo)
+	if err != nil {
+		return 0, err
+	}
+	return int(count) + 1, nil
 }
 
 func applyMaterialFilters(tx *gorm.DB, filters map[string]string) *gorm.DB {

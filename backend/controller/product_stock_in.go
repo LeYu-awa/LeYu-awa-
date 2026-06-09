@@ -146,6 +146,10 @@ func CreateProductStockIn(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
+	if stockIn == nil {
+		c.JSON(http.StatusOK, gin.H{"code": 200, "message": "中间工序产出已自动转入材料库存"})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Product stock in created", "data": stockIn})
 }
 

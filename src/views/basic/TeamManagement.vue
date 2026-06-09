@@ -230,8 +230,8 @@ const fetchUngroupedMembers = async () => {
     if (res.code === 200) {
       ungroupedMembers.value = (res.data || [])
         .map((item: any) => normalizeEmployee(item))
-        .filter(item => !item.teamId)
-        .map(item => ({
+        .filter((item: any) => !item.teamId)
+        .map((item: any) => ({
           id: item.id,
           employeeId: item.employeeNo,
           name: item.name,
@@ -316,7 +316,7 @@ const handleDeleteTeam = () => {
   )
     .then(async () => {
       try {
-        const res = await deleteTeam(team.team_id)
+        const res = await deleteTeam(Number(team.team_id))
         if (res.code === 200) {
           ElMessage.success('班组删除成功')
           activeTeam.value = ''

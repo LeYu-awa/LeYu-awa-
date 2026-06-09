@@ -1,9 +1,13 @@
 package service
 
 import (
+	"encoding/json"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
+	"errors"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 func parseDateOnly(value string) (time.Time, error) {
@@ -39,6 +43,9 @@ func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
 	if err != nil {
 		return err
 	}
+	if len(routes) == 0 {
+		return errors.New("当前工艺未配置工序路线，无法生成生产任务")
+	}
 
 	paramsMap := map[string]string{}
 	values, _ := s.paramRepo.ListValues(input.ProcessCode)
@@ -50,17 +57,11 @@ func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
 		byStep[v.StepName][v.ParamField] = v.ParamValue
 	}
 	for step, kv := range byStep {
-		buf := "{"
-		i := 0
-		for k, val := range kv {
-			if i > 0 {
-				buf += ","
-			}
-			buf += `"` + k + `":"` + val + `"`
-			i++
+		payload, err := json.Marshal(kv)
+		if err != nil {
+			return err
 		}
-		buf += "}"
-		paramsMap[step] = buf
+		paramsMap[step] = string(payload)
 	}
 
 	var d time.Time
@@ -83,11 +84,14 @@ type ProcessTaskQuery struct {
 
 type ProcessTaskDTO struct {
 	models.ProcessTask
-	PlanQuantity              int `json:"plan_quantity"`
-	RemainingDispatchQuantity int `json:"remaining_dispatch_quantity"`
+	PlanQuantity              int                              `json:"plan_quantity"`
+	RemainingDispatchQuantity int                              `json:"remaining_dispatch_quantity"`
+	MaterialRequirements      []models.TaskMaterialRequirement `json:"material_requirements,omitempty"`
+	MaterialProgress          []models.TaskMaterialProgress    `json:"material_progress,omitempty"`
+	MaterialWaitRecords       []models.MaterialWaitRecord      `json:"material_wait_records,omitempty"`
 }
 
-func mapProcessTasks(tasks []models.ProcessTask) []ProcessTaskDTO {
+func mapProcessTasks(tasks []models.ProcessTask, requirementMap map[int][]models.TaskMaterialRequirement, progressMap map[int][]models.TaskMaterialProgress, materialWaitMap map[int][]models.MaterialWaitRecord) []ProcessTaskDTO {
 	result := make([]ProcessTaskDTO, 0, len(tasks))
 	for _, task := range tasks {
 		remainingDispatchQuantity := task.TargetQuantity - task.DispatchedQuantity
@@ -98,7 +102,73 @@ func mapProcessTasks(tasks []models.ProcessTask) []ProcessTaskDTO {
 			ProcessTask:               task,
 			PlanQuantity:              task.TargetQuantity,
 			RemainingDispatchQuantity: remainingDispatchQuantity,
+			MaterialRequirements:      requirementMap[task.TaskID],
+			MaterialProgress:          progressMap[task.TaskID],
+			MaterialWaitRecords:       materialWaitMap[task.TaskID],
 		})
+	}
+	return result
+}
+
+func (s *ProcessTaskService) buildRequirementMap(tasks []models.ProcessTask) map[int][]models.TaskMaterialRequirement {
+	result := make(map[int][]models.TaskMaterialRequirement)
+	if len(tasks) == 0 {
+		return result
+	}
+
+	taskIDs := make([]int, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.TaskID)
+	}
+
+	var requirements []models.TaskMaterialRequirement
+	if err := s.repo.DB.Where("task_id IN ?", taskIDs).Order("task_id asc, requirement_id asc").Find(&requirements).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return result
+	}
+	for _, item := range requirements {
+		result[item.TaskID] = append(result[item.TaskID], item)
+	}
+	return result
+}
+
+func (s *ProcessTaskService) buildProgressMap(tasks []models.ProcessTask) map[int][]models.TaskMaterialProgress {
+	result := make(map[int][]models.TaskMaterialProgress)
+	if len(tasks) == 0 {
+		return result
+	}
+
+	taskIDs := make([]int, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.TaskID)
+	}
+
+	var progressItems []models.TaskMaterialProgress
+	if err := s.repo.DB.Where("task_id IN ?", taskIDs).Order("task_id asc, material_id asc").Find(&progressItems).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return result
+	}
+	for _, item := range progressItems {
+		result[item.TaskID] = append(result[item.TaskID], item)
+	}
+	return result
+}
+
+func (s *ProcessTaskService) buildMaterialWaitMap(tasks []models.ProcessTask) map[int][]models.MaterialWaitRecord {
+	result := make(map[int][]models.MaterialWaitRecord)
+	if len(tasks) == 0 {
+		return result
+	}
+
+	taskIDs := make([]int, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.TaskID)
+	}
+
+	var waitRecords []models.MaterialWaitRecord
+	if err := s.repo.DB.Where("task_id IN ?", taskIDs).Order("task_id asc, wait_at desc, record_id desc").Find(&waitRecords).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return result
+	}
+	for _, item := range waitRecords {
+		result[item.TaskID] = append(result[item.TaskID], item)
 	}
 	return result
 }
@@ -117,7 +187,7 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, err
 		if err != nil {
 			return nil, err
 		}
-		return mapProcessTasks(tasks), nil
+		return mapProcessTasks(tasks, s.buildRequirementMap(tasks), s.buildProgressMap(tasks), s.buildMaterialWaitMap(tasks)), nil
 	}
 
 	if query.StartDate != "" {
@@ -135,7 +205,7 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, err
 	if err != nil {
 		return nil, err
 	}
-	return mapProcessTasks(tasks), nil
+	return mapProcessTasks(tasks, s.buildRequirementMap(tasks), s.buildProgressMap(tasks), s.buildMaterialWaitMap(tasks)), nil
 }
 
 func (s *ProcessTaskService) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, execOperator string) (string, error) {

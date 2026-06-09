@@ -272,6 +272,10 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 	if productionPlanDate.IsZero() {
 		productionPlanDate = input.DeliveryDate
 	}
+	planQuantity := input.PlanQuantity
+	if planQuantity <= 0 {
+		planQuantity = input.Quantity
+	}
 
 	order := &models.ProductionOrder{
 		OrderNo:            input.OrderNo,
@@ -289,7 +293,7 @@ func (s *ProductionOrderService) CreateOrder(input CreateProductionOrderInput) (
 		Specification:      specification,
 		QualityRequirement: strings.TrimSpace(input.QualityRequirement),
 		Quantity:           input.Quantity,
-		PlanQuantity:       input.PlanQuantity,
+		PlanQuantity:       planQuantity,
 		Price:              input.Price,
 		YieldRate:          input.YieldRate,
 		DeliveryDate:       input.DeliveryDate,

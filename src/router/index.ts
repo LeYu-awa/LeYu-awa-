@@ -87,7 +87,7 @@ const routes: Array<RouteRecordRaw> = [
         path: 'production/reporting',
         name: 'ReportingOperation',
         component: () => import('../views/production/ReportingOperation.vue'),
-        meta: { title: '生产退库', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
+        meta: { title: '生产退库/异常登记', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
       },
       {
         path: 'production/dashboard',
@@ -152,13 +152,19 @@ const routes: Array<RouteRecordRaw> = [
         path: 'stock/in',
         name: 'ProductStockIn',
         component: () => import('../views/stock/ProductStockIn.vue'),
-        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+        meta: { title: '产品入库', icon: 'Download', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin', 'quality', 'warehouse'] }
       },
       {
         path: 'stock/out',
         name: 'ProductStockOut',
         component: () => import('../views/stock/ProductStockOut.vue'),
         meta: { title: '产品出库', icon: 'Upload', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+      },
+      {
+        path: 'stock/return',
+        name: 'ProductStockReturn',
+        component: () => import('../views/stock/ProductStockOut.vue'),
+        meta: { title: '产品退库', icon: 'RefreshLeft', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
       },
       {
         path: 'stock/query',
@@ -182,7 +188,13 @@ const routes: Array<RouteRecordRaw> = [
         path: 'material/out',
         name: 'MaterialOut',
         component: () => import('../views/material/MaterialOut.vue'),
-        meta: { title: '材料领用', icon: 'Upload', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
+        meta: { title: '生产领料', icon: 'Upload', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE, ROLE_WORKSHOP] }
+      },
+      {
+        path: 'material/return',
+        name: 'MaterialReturn',
+        component: () => import('../views/material/MaterialReturn.vue'),
+        meta: { title: '材料退库', icon: 'RefreshLeft', parentTitle: '材料管理', parentIcon: 'Files', roles: [ROLE_ADMIN, ROLE_WAREHOUSE] }
       },
       {
         path: 'material/alarm',
@@ -260,41 +272,36 @@ const routes: Array<RouteRecordRaw> = [
         path: 'system/user',
         name: 'UserManagement',
         component: () => import('../views/system/UserManagement.vue'),
-        meta: { title: '用户管理', icon: 'User', parentTitle: '系统管理', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
+        meta: { title: '用户管理', icon: 'User', parentTitle: '系统管理', parentIcon: 'Tools', roles: [ROLE_ADMIN] }
       },
       {
         path: 'system/role',
         name: 'RoleManagement',
         component: () => import('../views/system/RoleManagement.vue'),
-        meta: { title: '角色管理', icon: 'Avatar', parentTitle: '系统管理', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
+        meta: { title: '角色管理', icon: 'Lock', parentTitle: '系统管理', parentIcon: 'Tools', roles: [ROLE_ADMIN] }
       },
       {
         path: 'system/menu',
         name: 'MenuManagement',
         component: () => import('../views/system/MenuManagement.vue'),
-        meta: { title: '菜单管理', icon: 'Menu', parentTitle: '系统管理', parentIcon: 'Setting', roles: [ROLE_ADMIN] }
-      }
+        meta: { title: '菜单管理', icon: 'Menu', parentTitle: '系统管理', parentIcon: 'Tools', roles: [ROLE_ADMIN] }
+      },
     ]
   }
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
-  routes
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
 })
 
-router.beforeEach((to) => {
+router.beforeEach((to, _from, next) => {
   const token = localStorage.getItem('token')
-
-  if (to.path === '/') {
-    return '/login'
-  }
-
   if (to.meta.requiresAuth && !token) {
-    return '/login'
+    next('/login')
+    return
   }
-
-  return true
+  next()
 })
 
 export default router

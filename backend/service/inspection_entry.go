@@ -207,7 +207,6 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 		repo := repository.NewInspectionEntryRepository(tx)
 		taskRepo := repository.NewProcessTaskRepository(tx)
 		orderRepo := repository.NewProductionOrderRepository(tx)
-		stockInRepo := repository.NewProductStockInRepository(tx)
 		dispatchRepo := repository.NewDispatchRepository(tx)
 		employeeRepo := repository.NewEmployeeRepository(tx)
 
@@ -279,7 +278,6 @@ func (s *InspectionEntryService) Create(input InspectionEntryInput) (*Inspection
 		}
 
 		_ = syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo)
-		_ = upsertStockInForInspection(stockInRepo, orderRepo, item)
 		_ = syncQualityInspection(dispatchRepo, employeeRepo, tx, item)
 
 		created = item
@@ -304,7 +302,6 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 		repo := repository.NewInspectionEntryRepository(tx)
 		taskRepo := repository.NewProcessTaskRepository(tx)
 		orderRepo := repository.NewProductionOrderRepository(tx)
-		stockInRepo := repository.NewProductStockInRepository(tx)
 		dispatchRepo := repository.NewDispatchRepository(tx)
 		employeeRepo := repository.NewEmployeeRepository(tx)
 
@@ -384,7 +381,6 @@ func (s *InspectionEntryService) Update(idStr string, input InspectionEntryInput
 		}
 
 		_ = syncOrderCompletedQuantity(repo, orderRepo, item.OrderNo)
-		_ = upsertStockInForInspection(stockInRepo, orderRepo, item)
 		_ = syncQualityInspection(dispatchRepo, employeeRepo, tx, item)
 
 		updated = item
@@ -740,7 +736,7 @@ func syncDispatchInspectionQuantities(repo *repository.InspectionEntryRepository
 	if record.ProcessTask != nil && record.ProcessTask.TargetQuantity > 0 && totals.ReportedQty >= record.ProcessTask.TargetQuantity {
 		dispatchStatus = "done"
 	}
-	return tx.Model(&models.ProcessTask{}).
+	if err := tx.Model(&models.ProcessTask{}).
 		Where("task_id = ?", record.TaskID).
 		Updates(map[string]interface{}{
 			"reported_quantity": totals.ReportedQty,
@@ -748,7 +744,13 @@ func syncDispatchInspectionQuantities(repo *repository.InspectionEntryRepository
 			"defect_quantity":   totals.DefectQty,
 			"dispatch_status":   dispatchStatus,
 			"report_status":     reportStatus,
-		}).Error
+		}).Error; err != nil {
+		return err
+	}
+	if err := repository.NewProcessTaskRepository(tx).RecalculateTaskClosure(record.TaskID); err != nil {
+		return err
+	}
+	return nil
 }
 
 func syncQualityInspection(dispatchRepo *repository.DispatchRepository, employeeRepo *repository.EmployeeRepository, tx *gorm.DB, item *models.InspectionEntry) error {

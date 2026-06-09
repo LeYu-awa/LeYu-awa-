@@ -12,16 +12,14 @@ import (
 )
 
 type DispatchOrderService struct {
-	repo           *repository.DispatchOrderRepository
-	orderRepo      *repository.ProductionOrderRepository
-	stockInService *ProductStockInService
+	repo      *repository.DispatchOrderRepository
+	orderRepo *repository.ProductionOrderRepository
 }
 
-func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository, stockInService *ProductStockInService) *DispatchOrderService {
+func NewDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository) *DispatchOrderService {
 	return &DispatchOrderService{
-		repo:           repo,
-		orderRepo:      orderRepo,
-		stockInService: stockInService,
+		repo:      repo,
+		orderRepo: orderRepo,
 	}
 }
 
@@ -35,6 +33,9 @@ type DispatchOrderDTO struct {
 	PlanQty              int    `json:"plan_qty"`
 	ReportedQty          int    `json:"reported_qty"`
 	QualifiedQty         int    `json:"qualified_qty"`
+	LineSideQty          int    `json:"line_side_qty"`
+	ScrappedQty          int    `json:"scrapped_qty"`
+	ReturnedQty          int    `json:"returned_qty"`
 	RemainingQty         int    `json:"remaining_qty"`
 	PlanStartAt          string `json:"plan_start_at"`
 	PrintStatus          string `json:"print_status"`
@@ -66,6 +67,13 @@ type DispatchOrderDTO struct {
 	CustomerMaterialCode string `json:"customer_material_code"`
 	Unit                 string `json:"unit"`
 	Remark               string `json:"remark"`
+}
+
+type DispatchRemainingActionInput struct {
+	ActionType   string `json:"action_type"`
+	Quantity     int    `json:"quantity"`
+	Remark       string `json:"remark"`
+	OperatorName string `json:"operator_name"`
 }
 
 func mergeDispatchProcessParams(base string, extras map[string]string) string {
@@ -213,6 +221,19 @@ func (s *DispatchOrderService) resolveDispatchCustomerCode(order *models.Product
 	return ""
 }
 
+func calculateDispatchRemainingQty(record models.DispatchRecord) int {
+	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ScrappedQty - record.ReturnedQty
+	if remainingQty < 0 {
+		return 0
+	}
+	return remainingQty
+}
+
+type WorkReportByDispatchResponse struct {
+	DispatchOrder    DispatchOrderDTO                 `json:"dispatch_order"`
+	RemainingActions []models.DispatchRemainingAction `json:"remaining_actions"`
+}
+
 func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]DispatchOrderDTO, error) {
 	if len(records) == 0 {
 		return []DispatchOrderDTO{}, nil
@@ -225,10 +246,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			t = &models.ProcessTask{}
 		}
 		reportedQty := r.ReportedQuantity
-		remainingQty := r.DispatchQuantity - reportedQty
-		if remainingQty < 0 {
-			remainingQty = 0
-		}
+		remainingQty := calculateDispatchRemainingQty(r)
 		processParams := s.loadProcessParamMap(t.ProcessCode)
 		dto := DispatchOrderDTO{
 			DispatchID:        r.RecordID,
@@ -239,6 +257,9 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			PlanQty:           r.DispatchQuantity,
 			ReportedQty:       reportedQty,
 			QualifiedQty:      r.GoodQuantity,
+			LineSideQty:       r.LineSideQty,
+			ScrappedQty:       r.ScrappedQty,
+			ReturnedQty:       r.ReturnedQty,
 			RemainingQty:      remainingQty,
 			PrintStatus:       t.PrintStatus,
 			InboundStatus:     t.InboundStatus,
@@ -425,38 +446,6 @@ func (s *DispatchOrderService) ConfirmInbound(id int, inboundQty int, operator s
 		s.orderRepo.UpdateStatus(uint(order.OrderID), "in_progress")
 	}
 
-	if s.stockInService != nil && inboundQty > 0 {
-		unit := "PCS"
-		if order.Product != nil && order.Product.Unit != "" {
-			unit = order.Product.Unit
-		}
-
-		_, err := s.stockInService.CreateStockIn(CreateProductStockInInput{
-			StockInDate:  time.Now().Format("2006-01-02"),
-			ProductionNo: order.ProductionNo,
-			CustomerCode: order.CustomerName,
-			ProductID:    order.ProductID,
-			ProductCode: func() string {
-				if order.Product != nil {
-					return order.Product.ProductCode
-				}
-				return ""
-			}(),
-			MaterialName:    order.ProductName,
-			ProductType:     order.ProductType,
-			Specification:   order.Specification,
-			Unit:            unit,
-			StockInQuantity: inboundQty,
-			TotalQuantity:   order.Quantity,
-			Remark:          "派工单自动入库",
-			OperatorName:    operator,
-		})
-		if err != nil {
-			fmt.Printf("CreateStockIn error: %v\n", err)
-			return err
-		}
-	}
-
 	return nil
 }
 
@@ -471,9 +460,44 @@ func (s *DispatchOrderService) GetWorkReportByDispatch(dispatchNo string) (map[s
 		return nil, errors.New("failed to build dispatch info")
 	}
 
-	dto := dtos[0]
+	actions, err := s.repo.ListRemainingActionsByDispatchNo(dispatchNo)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]interface{}{
-		"dispatch_order": dto,
+		"dispatch_order":    dtos[0],
+		"remaining_actions": actions,
+	}, nil
+}
+
+func (s *DispatchOrderService) SaveRemainingAction(id int, input DispatchRemainingActionInput, fallbackOperator string) (map[string]interface{}, error) {
+	input.ActionType = strings.TrimSpace(input.ActionType)
+	if input.OperatorName == "" {
+		input.OperatorName = fallbackOperator
+	}
+	if input.OperatorName == "" {
+		input.OperatorName = "system"
+	}
+
+	record, actions, err := s.repo.SaveRemainingAction(id, repository.DispatchRemainingActionInput{
+		ActionType:   input.ActionType,
+		Quantity:     input.Quantity,
+		Remark:       input.Remark,
+		OperatorName: input.OperatorName,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	dtos, err := s.buildDTO([]models.DispatchRecord{*record})
+	if err != nil || len(dtos) == 0 {
+		return nil, errors.New("failed to build dispatch info")
+	}
+
+	return map[string]interface{}{
+		"dispatch_order":    dtos[0],
+		"remaining_actions": actions,
 	}, nil
 }
 
@@ -485,15 +509,27 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if err != nil {
 		return err
 	}
-	remainingQty := record.DispatchQuantity - record.ReportedQuantity
-	if remainingQty < 0 {
-		remainingQty = 0
+	remainingQty := calculateDispatchRemainingQty(*record)
+	availableReportQty := remainingQty + record.LineSideQty
+	if availableReportQty < 0 {
+		availableReportQty = 0
 	}
-	if input.ReportQty > remainingQty {
-		return fmt.Errorf("报工数量超出剩余可报数量，当前剩余可报数量为%d", remainingQty)
+	if input.ReportQty > availableReportQty {
+		return fmt.Errorf("报工数量超出当前可报数量，当前可报数量为%d", availableReportQty)
 	}
 	if input.QualifiedQty < 0 || input.QualifiedQty > input.ReportQty {
 		return errors.New("invalid qualified quantity")
+	}
+
+	consumeLineSideQty := input.ReportQty
+	if consumeLineSideQty > record.LineSideQty {
+		consumeLineSideQty = record.LineSideQty
+	}
+	if consumeLineSideQty > 0 {
+		record.LineSideQty -= consumeLineSideQty
+		if err := s.repo.DB.Model(&models.DispatchRecord{}).Where("record_id = ?", record.RecordID).Update("line_side_qty", record.LineSideQty).Error; err != nil {
+			return err
+		}
 	}
 
 	input.DefectiveQty = input.CrackQty + input.ScratchQty + input.MissingCornerQty + input.DirtyQty + input.OtherDefectQty
@@ -505,9 +541,6 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	}
 	if input.StockInQty < 0 || input.StockInQty > input.QualifiedQty {
 		return errors.New("invalid stock in quantity")
-	}
-	if input.StockInQty == 0 {
-		input.StockInQty = input.QualifiedQty
 	}
 	return s.repo.SaveWorkReport(&input)
 }

@@ -133,7 +133,12 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	var tasks []models.ProcessTask
 	tx := r.DB.Model(&models.ProcessTask{})
 	if query.ProductionOrderNo != "" {
-		tx = tx.Where("production_order_no = ?", query.ProductionOrderNo)
+		keyword := strings.TrimSpace(query.ProductionOrderNo)
+		if strings.ContainsAny(keyword, "%_") {
+			tx = tx.Where("production_order_no LIKE ?", keyword)
+		} else {
+			tx = tx.Where("production_order_no = ?", keyword)
+		}
 	}
 	if query.Date != nil {
 		startOfDay := time.Date(query.Date.Year(), query.Date.Month(), query.Date.Day(), 0, 0, 0, 0, query.Date.Location())
@@ -330,6 +335,7 @@ func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, stat
 }
 
 type MaterialCheckItem struct {
+	MaterialID       uint    `json:"material_id"`
 	MaterialCode     string  `json:"material_code"`
 	MaterialName     string  `json:"material_name"`
 	Specification    string  `json:"specification"`
@@ -357,12 +363,12 @@ func (r *ProcessTaskRepository) EnsureTaskMaterialRequirements(tx *gorm.DB, task
 	if err := tx.Where("process_code = ? AND step_name = ? AND is_enabled = ?", task.ProcessCode, task.StepName, true).Find(&rules).Error; err != nil {
 		return err
 	}
-	if len(rules) == 0 {
-		return nil
-	}
 
 	if err := tx.Where("task_id = ?", task.TaskID).Delete(&models.TaskMaterialRequirement{}).Error; err != nil {
 		return err
+	}
+	if len(rules) == 0 {
+		return nil
 	}
 
 	for _, rule := range rules {
@@ -468,6 +474,7 @@ func (r *ProcessTaskRepository) CheckMaterialByTaskID(id int, operator string, a
 			missingParts = append(missingParts, fmt.Sprintf("%s缺%.2f%s", summary.MaterialName, shortageQty, summary.Unit))
 		}
 		result.Items = append(result.Items, MaterialCheckItem{
+			MaterialID:       summary.MaterialID,
 			MaterialCode:     summary.MaterialCode,
 			MaterialName:     summary.MaterialName,
 			Specification:    summary.Specification,
@@ -502,6 +509,81 @@ func (r *ProcessTaskRepository) CheckMaterialByTaskID(id int, operator string, a
 	}
 
 	return result, nil
+}
+
+func (r *ProcessTaskRepository) RecalculateTaskClosure(taskID int) error {
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		var task models.ProcessTask
+		if err := tx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
+			return err
+		}
+
+		var materialWaitCount int64
+		if err := tx.Model(&models.MaterialWaitRecord{}).Where("task_id = ? AND status = ?", taskID, "waiting").Count(&materialWaitCount).Error; err != nil {
+			return err
+		}
+		if materialWaitCount > 0 {
+			return tx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Updates(map[string]interface{}{
+				"dispatch_status": "material_missing",
+			}).Error
+		}
+
+		var requirementCount int64
+		if err := tx.Model(&models.TaskMaterialRequirement{}).Where("task_id = ?", taskID).Count(&requirementCount).Error; err != nil {
+			return err
+		}
+		var doneMaterialCount int64
+		if requirementCount > 0 {
+			if err := tx.Model(&models.TaskMaterialProgress{}).Where("task_id = ? AND status = ?", taskID, "done").Count(&doneMaterialCount).Error; err != nil {
+				return err
+			}
+		}
+		materialClosed := requirementCount == 0 || doneMaterialCount >= requirementCount
+
+		var closedQty struct {
+			Value int
+		}
+		if err := tx.Model(&models.DispatchRecord{}).
+			Where("task_id = ?", taskID).
+			Select("COALESCE(SUM(reported_quantity + scrapped_qty + returned_qty), 0) AS value").
+			Scan(&closedQty).Error; err != nil {
+			return err
+		}
+
+		reportClosed := closedQty.Value >= task.TargetQuantity && task.TargetQuantity > 0
+		inboundClosed := task.GoodQuantity == 0 || task.InboundQty >= task.GoodQuantity
+
+		dispatchStatus := task.DispatchStatus
+		switch {
+		case reportClosed && inboundClosed && materialClosed:
+			dispatchStatus = "done"
+		case closedQty.Value > 0 || task.InboundQty > 0:
+			dispatchStatus = "partial"
+		default:
+			dispatchStatus = "in_progress"
+		}
+
+		inboundStatus := "none"
+		switch {
+		case task.InboundQty <= 0:
+			inboundStatus = "none"
+		case task.GoodQuantity > 0 && task.InboundQty >= task.GoodQuantity:
+			inboundStatus = "completed"
+		default:
+			inboundStatus = "partial"
+		}
+
+		reportStatus := "none"
+		if task.ReportedQuantity > 0 {
+			reportStatus = "reported"
+		}
+
+		return tx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Updates(map[string]interface{}{
+			"dispatch_status": dispatchStatus,
+			"inbound_status":  inboundStatus,
+			"report_status":   reportStatus,
+		}).Error
+	})
 }
 
 func (r *ProcessTaskRepository) UpdateStatusByTaskID(id int, status string, operator string) error {

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -62,14 +62,16 @@
         </el-col>
       </el-row>
 
+      <div class="section-spacer"></div>
+
       <!-- 筛选 Tab -->
       <div class="filter-tabs mb-20">
         <el-tabs v-model="activeTab" @tab-change="handleTabChange">
           <el-tab-pane label="待料" name="material_missing" />
-          <el-tab-pane label="待派工" name="pending" />
-          <el-tab-pane label="进行中" name="in_progress" />
-          <el-tab-pane label="部分完成" name="partial" />
-          <el-tab-pane label="已完成" name="done" />
+        <el-tab-pane label="待派工" name="pending" />
+        <el-tab-pane label="生产中" name="in_progress" />
+        <el-tab-pane label="部分完成" name="partial" />
+        <el-tab-pane label="已完成" name="done" />
         </el-tabs>
       </div>
 
@@ -84,9 +86,24 @@
 
       <div class="dispatch-hint mb-10" v-if="activeTab === 'pending' || activeTab === 'material_missing' || activeTab === 'partial' || activeTab === 'in_progress'">
         <el-icon><InfoFilled /></el-icon>
-        <span v-if="activeTab === 'pending' || activeTab === 'material_missing'" class="hint-text">只要还有 <b>待派工数量</b>，任务就保留在待派工，可继续点击右侧 <b>派工/继续派工</b>。待料任务需先确认物料到齐。</span>
-        <span v-else-if="activeTab === 'partial'" class="hint-text">当前任务已全部派完，但仍有待确认入库的数量，请点击右侧 <b>去退库/确认入库</b> 继续流转。</span>
-        <span v-else class="hint-text">当前任务仍有未报工或待确认入库数量，请点击右侧 <b>去退库/确认入库</b> 继续流转。</span>
+        <span v-if="activeTab === 'material_missing'" class="hint-text">待料任务请先做 <b>物料检查</b> 查看缺什么，再去 <b>生产领料</b> 或联系仓库备料；物料齐后再转回待派工。</span>
+        <span v-else-if="activeTab === 'pending'" class="hint-text">派工前先确认物料是否到齐；派工后先去 <b>生产领料</b>，再开始生产。</span>
+        <span v-else-if="activeTab === 'partial'" class="hint-text">当前任务已派工但未全部完成，请根据现场情况继续做 <b>生产登记</b>、<b>完工入库</b>、<b>结余处理</b>，或把完好剩料转去 <b>材料退库</b>。</span>
+        <span v-else class="hint-text">当前任务正在生产中；做完一部分后先去 <b>生产登记</b>，需要留线/转废料/回仓时可做 <b>结余处理</b>，完工产品再去 <b>确认入库</b>，完好剩料回仓请走 <b>材料退库</b>。</span>
+      </div>
+
+      <div class="flow-tip-bar mb-20">
+        <span class="flow-step is-active">1. 今日任务</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step">2. 派工</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step">3. 备料/领料</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step">4. 生产登记</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step">5. 产品入库</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step is-warning">6. 剩料退仓</span>
       </div>
 
       <!-- 任务列表 -->
@@ -133,7 +150,7 @@
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
               <el-table-column prop="dispatchedQuantity" label="已派工" width="90" />
               <el-table-column prop="remainingDispatchQuantity" label="待派工" width="90" />
-              <el-table-column prop="reportedQty" label="已退库" width="90" />
+              <el-table-column prop="reportedQty" label="已生产登记" width="100" />
               <el-table-column prop="goodQuantity" label="合格" width="80" />
               <el-table-column prop="inboundQty" label="已入库" width="90" />
               <el-table-column label="当前卡点" min-width="130">
@@ -141,66 +158,65 @@
                   <el-tag :type="scope.row.stageType" effect="plain">{{ scope.row.stageText }}</el-tag>
                 </template>
               </el-table-column>
+              <el-table-column label="材料处理进度" min-width="180">
+                <template #default="scope">
+                  <div class="material-progress-cell">
+                    <el-tag :type="scope.row.materialProgressType || 'info'" effect="plain">{{ scope.row.materialProgressText || '未检查' }}</el-tag>
+                    <el-tag v-if="getMaterialWaitBadge(scope.row)" :type="getMaterialWaitBadge(scope.row)?.type || 'info'" effect="light" size="small">
+                      {{ getMaterialWaitBadge(scope.row)?.text }}
+                    </el-tag>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="下一步去向" min-width="260">
+                <template #default="scope">
+                  <div class="next-step-cell">
+                    <span class="next-step-text">{{ getNextActionText(scope.row) }}</span>
+                    <div v-if="scope.row.dispatchStatus === 'material_missing' && latestMaterialWaitRecord(scope.row)" class="wait-record-card">
+                      <div class="wait-record-title">待料记录</div>
+                      <div class="wait-record-line">原因：{{ latestMaterialWaitRecord(scope.row)?.reason || '未填写' }}</div>
+                      <div v-if="latestMaterialWaitRecord(scope.row)?.materialInfo" class="wait-record-line">缺料信息：{{ latestMaterialWaitRecord(scope.row)?.materialInfo }}</div>
+                      <div class="wait-record-line">转待料：{{ formatWaitRecordTime(latestMaterialWaitRecord(scope.row)?.waitAt) }} / {{ latestMaterialWaitRecord(scope.row)?.waitOperator || '未知' }}</div>
+                      <div v-if="latestMaterialWaitRecord(scope.row)?.status === 'resolved' && latestMaterialWaitRecord(scope.row)?.resolveAt" class="wait-record-line is-success">
+                        已恢复：{{ formatWaitRecordTime(latestMaterialWaitRecord(scope.row)?.resolveAt) }} / {{ latestMaterialWaitRecord(scope.row)?.resolveOperator || '未知' }}
+                      </div>
+                    </div>
+                    <div v-if="scope.row.dispatchStatus === 'material_missing' && scope.row.materialShortages?.length" class="shortage-list">
+                      <div class="shortage-title">缺料明细：</div>
+                      <div v-for="item in scope.row.materialShortages" :key="`${scope.row.taskId}-${item.materialCode || item.materialName}`" class="shortage-item">
+                        <div class="shortage-row">
+                          <span class="shortage-name">{{ item.materialName }}</span>
+                          <el-button type="primary" link size="small" @click="goMaterialIssueByShortage(scope.row, item)">按此缺料去领料</el-button>
+                        </div>
+                        <span class="shortage-detail">需 {{ item.requiredQty }}{{ item.unit }} / 可用 {{ item.availableForPlan }}{{ item.unit }} / 缺 {{ item.shortageQty }}{{ item.unit }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </el-table-column>
               <el-table-column prop="dispatchNo" label="派工单号" min-width="160" show-overflow-tooltip />
               <el-table-column prop="operatorName" label="操作人" width="120" show-overflow-tooltip />
-              <el-table-column label="操作" width="340" fixed="right">
+              <el-table-column label="操作" width="220" fixed="right">
                 <template #default="scope">
-                  <div class="table-actions">
-                    <el-button
-                      v-if="isPendingDispatchRow(scope.row)"
-                      type="info"
-                      size="small"
-                      @click="handleMaterialCheck(scope.row)"
-                    >
-                      物料检查
+                  <div class="table-actions compact">
+                    <el-button v-if="getPrimaryAction(scope.row)" :type="getPrimaryAction(scope.row)?.type || 'primary'" size="small" @click="handleRowAction(getPrimaryAction(scope.row)?.key, scope.row)">
+                      {{ getPrimaryAction(scope.row)?.label }}
                     </el-button>
-                    <el-button
-                      v-if="canStartDispatch(scope.row)"
-                      type="primary"
-                      size="small"
-                      @click="openConfirm(scope.row)"
-                    >
-                      派工
-                    </el-button>
-                    <el-button
-                      v-if="canContinueDispatch(scope.row)"
-                      type="primary"
-                      size="small"
-                      @click="openConfirm(scope.row)"
-                    >
-                      继续派工
-                    </el-button>
-                    <el-tag v-if="isRowCompleted(scope.row)" type="success">已完成</el-tag>
-                    <el-button
-                      v-else-if="needsReportingAction(scope.row)"
-                      type="success"
-                      size="small"
-                      link
-                      @click="goReporting(scope.row)"
-                    >
-                      {{ getReportingActionLabel(scope.row) }}
-                    </el-button>
-                    <el-tag v-else-if="scope.row.dispatchStatus === 'material_missing'" type="danger">待料</el-tag>
-                    <el-tag v-else type="warning">{{ scope.row.stageText }}</el-tag>
-
-                    <el-button
-                      v-if="isPendingDispatchRow(scope.row)"
-                      type="warning"
-                      size="small"
-                      link
-                      @click="handleToPendingMaterial(scope.row)"
-                    >
-                      转待料
-                    </el-button>
-                    <el-button
-                      v-if="scope.row.dispatchStatus === 'material_missing'"
-                      type="success"
-                      size="small"
-                      link
-                      @click="handleMaterialArrived(scope.row)"
-                    >
-                      物料已齐
-                    </el-button>
+                    <el-tag v-else-if="isRowCompleted(scope.row)" type="success">已完成</el-tag>
+                    <el-tag v-else type="info" effect="plain">{{ scope.row.stageText }}</el-tag>
+                    <el-dropdown v-if="getMoreActions(scope.row).length" trigger="click" @command="command => handleRowAction(command as RowActionKey, scope.row)">
+                      <el-button size="small">
+                        更多
+                        <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                      </el-button>
+                      <template #dropdown>
+                        <el-dropdown-menu>
+                          <el-dropdown-item v-for="action in getMoreActions(scope.row)" :key="action.key" :command="action.key">
+                            {{ action.label }}
+                          </el-dropdown-item>
+                        </el-dropdown-menu>
+                      </template>
+                    </el-dropdown>
                   </div>
                 </template>
               </el-table-column>
@@ -332,7 +348,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { CaretBottom, InfoFilled } from '@element-plus/icons-vue'
@@ -356,6 +372,63 @@ import {
   type EquipmentRecord
 } from '@/utils/equipment'
 import type { DispatchPrintPreviewItem } from '@/utils/dispatchPrint'
+
+type MaterialCheckItem = {
+  materialId?: number
+  materialCode: string
+  materialName: string
+  specification: string
+  unit: string
+  requiredQty: number
+  currentStock: number
+  minStock: number
+  availableForPlan: number
+  shortageQty: number
+  isEnough: boolean
+}
+
+type MaterialProgressState = 'not_checked' | 'waiting' | 'partially_ready' | 'ready'
+
+type MaterialProgressItem = {
+  materialId?: number
+  shortageQty?: number
+  pickedQty?: number
+  status?: string
+  lastOutboundNo?: string
+}
+
+type MaterialWaitRecordItem = {
+  recordId?: number
+  reason?: string
+  materialInfo?: string
+  status?: string
+  waitOperator?: string
+  waitAt?: string
+  resolveOperator?: string
+  resolveAt?: string
+}
+
+type RowActionKey =
+  | 'material_issue'
+  | 'start_dispatch'
+  | 'continue_dispatch'
+  | 'reporting'
+  | 'material_return'
+  | 'material_check'
+  | 'to_pending_material'
+  | 'material_arrived'
+  | 'remaining_action'
+
+type RowAction = {
+  key: RowActionKey
+  label: string
+  type: 'primary' | 'success' | 'warning' | 'danger' | 'info'
+}
+
+type MaterialWaitBadge = {
+  text: string
+  type: 'success' | 'warning' | 'danger' | 'info'
+}
 
 type TodayRow = {
   taskId: number
@@ -385,6 +458,14 @@ type TodayRow = {
   operatorName: string
   stageText: string
   stageType: 'success' | 'warning' | 'danger' | 'primary' | 'info'
+  materialShortages?: MaterialCheckItem[]
+  materialCheckMessage?: string
+  materialProgress?: MaterialProgressItem[]
+  materialWaitRecords?: MaterialWaitRecordItem[]
+  materialProgressText?: string
+  materialProgressType?: 'info' | 'warning' | 'success' | 'danger'
+  materialProgressState?: MaterialProgressState
+  nextActionText?: string
 }
 
 type ProductionOrderMeta = {
@@ -469,11 +550,256 @@ const confirmForm = reactive({
   remainingQuantity: 0
 })
 
+function getMaterialProgressMap(row: Pick<TodayRow, 'materialProgress'>) {
+  const progressList = Array.isArray(row.materialProgress) ? row.materialProgress : []
+  const progressMap = new Map<number, MaterialProgressItem>()
+  progressList.forEach(item => {
+    const materialId = Number(item.materialId || 0)
+    if (materialId > 0) {
+      progressMap.set(materialId, item)
+    }
+  })
+  return progressMap
+}
+
+function getMaterialProgress(row: Pick<TodayRow, 'dispatchStatus' | 'materialShortages' | 'materialCheckMessage' | 'materialProgress' | 'materialWaitRecords'>) {
+  const shortages = row.materialShortages || []
+  const progressMap = getMaterialProgressMap(row)
+  const processedCount = shortages.filter(item => {
+    const materialId = Number(item.materialId || 0)
+    if (materialId <= 0) {
+      return false
+    }
+    const progressItem = progressMap.get(materialId)
+    const pickedQty = Number(progressItem?.pickedQty || 0)
+    return pickedQty > 0 || progressItem?.status === 'done'
+  }).length
+  const remainingCount = Math.max(shortages.length - processedCount, 0)
+
+  if (shortages.length > 0 && processedCount > 0 && remainingCount > 0) {
+    return {
+      text: `已处理 ${processedCount} 项，还差 ${remainingCount} 项`,
+      type: 'warning' as const,
+      state: 'partially_ready' as const
+    }
+  }
+  if (shortages.length > 0 && remainingCount === 0) {
+    return {
+      text: `缺料已处理 ${processedCount} 项`,
+      type: 'success' as const,
+      state: 'ready' as const
+    }
+  }
+  const latestWaitRecord = latestMaterialWaitRecord(row)
+  if (latestWaitRecord?.status === 'resolved') {
+    return {
+      text: shortages.length > 0 ? `已恢复，仍待处理 ${shortages.length} 项` : '待料已恢复',
+      type: shortages.length > 0 ? 'warning' as const : 'success' as const,
+      state: shortages.length > 0 ? 'partially_ready' as const : 'ready' as const
+    }
+  }
+  if (row.dispatchStatus === 'material_missing') {
+    if (shortages.length > 1) {
+      return {
+        text: `仍缺 ${shortages.length} 项`,
+        type: 'danger' as const,
+        state: 'waiting' as const
+      }
+    }
+    if (shortages.length === 1) {
+      return {
+        text: `仍缺 1 项`,
+        type: 'danger' as const,
+        state: 'waiting' as const
+      }
+    }
+    return {
+      text: '待料处理中',
+      type: 'warning' as const,
+      state: 'waiting' as const
+    }
+  }
+  if (shortages.length > 0) {
+    return {
+      text: `缺料待处理 ${shortages.length} 项`,
+      type: 'warning' as const,
+      state: 'partially_ready' as const
+    }
+  }
+  if (row.materialCheckMessage) {
+    return {
+      text: '已齐料',
+      type: 'success' as const,
+      state: 'ready' as const
+    }
+  }
+  return {
+    text: '未检查',
+    type: 'info' as const,
+    state: 'not_checked' as const
+  }
+}
+
+function latestMaterialWaitRecord(row: Pick<TodayRow, 'materialWaitRecords'>) {
+  const records = Array.isArray(row.materialWaitRecords) ? row.materialWaitRecords : []
+  return records[0]
+}
+
+function getMaterialWaitBadge(row: Pick<TodayRow, 'dispatchStatus' | 'materialShortages' | 'materialWaitRecords'>): MaterialWaitBadge | null {
+  if (row.dispatchStatus === 'material_missing') {
+    const shortageCount = row.materialShortages?.length || 0
+    return {
+      text: shortageCount > 0 ? `待料中 · 缺料${shortageCount}项` : '待料中',
+      type: 'danger'
+    }
+  }
+  const latestRecord = latestMaterialWaitRecord(row)
+  if (latestRecord?.status === 'resolved') {
+    return {
+      text: '已恢复',
+      type: 'success'
+    }
+  }
+  return null
+}
+
+function formatWaitRecordTime(value?: string) {
+  if (!value) {
+    return '--'
+  }
+  const time = dayjs(value)
+  return time.isValid() ? time.format('MM-DD HH:mm') : value
+}
+
+function hasRemainingActionEntry(row: Pick<TodayRow, 'dispatchNo'>) {
+  return Boolean(String(row.dispatchNo || '').trim())
+}
+
+function buildPrimaryAction(row: TodayRow): RowAction | null {
+  if (row.dispatchStatus === 'material_missing') {
+    return { key: 'material_issue', label: '去备料/领料', type: 'primary' }
+  }
+  if (canStartDispatch(row)) {
+    return { key: 'start_dispatch', label: '开始派工', type: 'primary' }
+  }
+  if (needsReportingAction(row)) {
+    return { key: 'reporting', label: getReportingActionLabel(row), type: 'success' }
+  }
+  if (canGoMaterialReturn(row)) {
+    return { key: 'material_return', label: '完好剩料退仓', type: 'warning' }
+  }
+  if (canContinueDispatch(row)) {
+    return { key: 'continue_dispatch', label: '继续派工', type: 'primary' }
+  }
+  return null
+}
+
+function buildMoreActions(row: TodayRow): RowAction[] {
+  const primaryActionKey = buildPrimaryAction(row)?.key
+  const actions: RowAction[] = []
+  if (row.dispatchStatus === 'material_missing') {
+    actions.push({ key: 'material_check', label: '查看缺料', type: 'info' })
+    actions.push({ key: 'material_arrived', label: '物料已齐', type: 'success' })
+    if (hasRemainingActionEntry(row)) {
+      actions.push({ key: 'remaining_action', label: '结余处理', type: 'warning' })
+    }
+    return actions.filter(action => action.key !== primaryActionKey)
+  }
+  if (isPendingDispatchRow(row)) {
+    actions.push({ key: 'material_check', label: '物料检查', type: 'info' })
+    actions.push({ key: 'to_pending_material', label: '转待料', type: 'warning' })
+    if (canContinueDispatch(row)) {
+      actions.push({ key: 'continue_dispatch', label: '继续派工', type: 'primary' })
+    }
+    actions.push({ key: 'material_issue', label: '去备料/领料', type: 'primary' })
+    if (hasRemainingActionEntry(row)) {
+      actions.push({ key: 'remaining_action', label: '结余处理', type: 'warning' })
+    }
+    return actions.filter(action => action.key !== primaryActionKey)
+  }
+  if (canGoMaterialReturn(row) && primaryActionKey !== 'material_return') {
+    actions.push({ key: 'material_return', label: '完好剩料退仓', type: 'warning' })
+  }
+  if (hasRemainingActionEntry(row) && primaryActionKey !== 'remaining_action') {
+    actions.push({ key: 'remaining_action', label: '结余处理', type: 'warning' })
+  }
+  return actions.filter(action => action.key !== primaryActionKey)
+}
+
+function getPrimaryAction(row: TodayRow) {
+  return buildPrimaryAction(row)
+}
+
+function getMoreActions(row: TodayRow) {
+  return buildMoreActions(row)
+}
+
+function handleRowAction(actionKey: RowActionKey | undefined, row: TodayRow) {
+  if (!actionKey) {
+    return
+  }
+  switch (actionKey) {
+    case 'material_issue':
+      goMaterialIssue(row)
+      return
+    case 'start_dispatch':
+    case 'continue_dispatch':
+      openConfirm(row)
+      return
+    case 'reporting':
+      goReporting(row)
+      return
+    case 'material_return':
+      goMaterialReturn(row)
+      return
+    case 'material_check':
+      handleMaterialCheck(row)
+      return
+    case 'to_pending_material':
+      handleToPendingMaterial(row)
+      return
+    case 'material_arrived':
+      handleMaterialArrived(row)
+      return
+    case 'remaining_action':
+      goRemainingAction(row)
+      return
+  }
+}
+
 function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayRow {
   const targetQty = Number(task?.target_quantity || 0)
   const goodQty = Number(task?.good_quantity || 0)
   const dispatchedQuantity = Number(task?.dispatched_quantity || 0)
   const remainingDispatchQuantity = Number(task?.remaining_dispatch_quantity ?? Math.max(targetQty - dispatchedQuantity, 0))
+  const materialProgressList = Array.isArray(task?.material_progress)
+    ? task.material_progress.map((item: any) => ({
+      materialId: Number(item?.material_id || item?.materialId || 0) || undefined,
+      shortageQty: Number(item?.shortage_qty || item?.shortageQty || 0),
+      pickedQty: Number(item?.picked_qty || item?.pickedQty || 0),
+      status: String(item?.status || ''),
+      lastOutboundNo: String(item?.last_outbound_no || item?.lastOutboundNo || '')
+    }))
+    : []
+  const materialWaitRecords = Array.isArray(task?.material_wait_records)
+    ? task.material_wait_records.map((item: any) => ({
+      recordId: Number(item?.record_id || item?.recordId || 0) || undefined,
+      reason: String(item?.reason || ''),
+      materialInfo: String(item?.material_info || item?.materialInfo || ''),
+      status: String(item?.status || ''),
+      waitOperator: String(item?.wait_operator || item?.waitOperator || ''),
+      waitAt: String(item?.wait_at || item?.waitAt || ''),
+      resolveOperator: String(item?.resolve_operator || item?.resolveOperator || ''),
+      resolveAt: String(item?.resolve_at || item?.resolveAt || '')
+    }))
+    : []
+  const materialProgress = getMaterialProgress({
+    dispatchStatus: String(task?.dispatch_status || 'pending'),
+    materialShortages: [],
+    materialCheckMessage: '',
+    materialProgress: materialProgressList,
+    materialWaitRecords
+  })
   return {
     taskId: Number(task?.task_id || 0),
     productionOrderNo: String(task?.production_order_no || ''),
@@ -501,7 +827,25 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
     dispatchNo: String(task?.dispatch_no || ''),
     operatorName: String(task?.operator_name || ''),
     stageText: '',
-    stageType: 'info'
+    stageType: 'info',
+    materialProgress: materialProgressList,
+    materialWaitRecords,
+    materialProgressText: materialProgress.text,
+    materialProgressType: materialProgress.type,
+    materialProgressState: materialProgress.state,
+    nextActionText: getNextActionText({
+      dispatchStatus: String(task?.dispatch_status || 'pending'),
+      inboundStatus: String(task?.inbound_status || 'none'),
+      remainingDispatchQuantity: Math.max(remainingDispatchQuantity, 0),
+      planQuantity: Number(task?.plan_quantity || 0),
+      reportedQty: Number(task?.reported_quantity || task?.reported_qty || 0),
+      dispatchedQuantity,
+      goodQuantity: goodQty,
+      inboundQty: Number(task?.inbound_qty || 0),
+      hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
+      materialProgress: materialProgressList,
+      dispatchNo: String(task?.dispatch_no || '')
+    })
   }
 }
 
@@ -514,11 +858,71 @@ async function handleMaterialCheck(row: TodayRow) {
   try {
     const res = await processTaskMaterialCheck(row.taskId, { auto_update: true })
     const result = res.data
-    if (result?.is_enough) {
-      ElMessage.success(result.message || '物料齐套，可派工')
-    } else {
-      ElMessage.warning(result?.message || '物料不足，已标记待料')
+    row.materialShortages = Array.isArray(result?.items)
+      ? result.items
+        .filter((item: any) => !item?.is_enough)
+        .map((item: any) => ({
+          materialId: Number(item?.material_id || item?.materialId || 0) || undefined,
+          materialCode: String(item?.material_code || item?.materialCode || ''),
+          materialName: String(item?.material_name || item?.materialName || ''),
+          specification: String(item?.specification || ''),
+          unit: String(item?.unit || ''),
+          requiredQty: Number(item?.required_qty || item?.requiredQty || 0),
+          currentStock: Number(item?.current_stock || item?.currentStock || 0),
+          minStock: Number(item?.min_stock || item?.minStock || 0),
+          availableForPlan: Number(item?.available_for_plan || item?.availableForPlan || 0),
+          shortageQty: Number(item?.shortage_qty || item?.shortageQty || 0),
+          isEnough: Boolean(item?.is_enough ?? item?.isEnough)
+        }))
+      : []
+    row.materialCheckMessage = String(result?.message || '')
+    {
+      const materialProgress = getMaterialProgress(row)
+      row.materialProgressText = materialProgress.text
+      row.materialProgressType = materialProgress.type
+      row.materialProgressState = materialProgress.state
     }
+
+    if (result?.is_enough) {
+      row.materialShortages = []
+      row.materialCheckMessage = '物料齐套，可派工'
+      {
+        const materialProgress = getMaterialProgress(row)
+        row.materialProgressText = materialProgress.text
+        row.materialProgressType = materialProgress.type
+        row.materialProgressState = materialProgress.state
+      }
+      ElMessage.success(result.message || '物料齐套，可派工')
+      await loadData()
+      return
+    }
+
+    const shortages = row.materialShortages || []
+    const shortageSummary = shortages.length > 0
+      ? shortages.map(item => `${item.materialName} 缺 ${item.shortageQty}${item.unit}`).join('；')
+      : String(result?.message || '物料不足，已标记待料')
+
+    try {
+      await ElMessageBox.confirm(
+        `${shortageSummary}。是否现在去生产领料页查看对应材料并处理备料？`,
+        '待料处理',
+        {
+          confirmButtonText: '去生产领料',
+          cancelButtonText: '留在当前页',
+          type: 'warning'
+        }
+      )
+      const firstShortage = shortages[0]
+      router.push({
+        name: 'MaterialOut',
+        query: {
+          productionOrderNo: row.productionOrderNo,
+          taskId: String(row.taskId),
+          materialId: String(firstShortage?.materialId || ''),
+          shortageQty: String(firstShortage?.shortageQty || '')
+        }
+      })
+    } catch (_) {}
     await loadData()
   } catch (error: any) {
     ElMessage.error(error.message || '物料检查失败')
@@ -562,6 +966,14 @@ async function handleMaterialArrived(row: TodayRow) {
     if (res.code !== 200) {
       ElMessage.error(res.message || '更新待派工失败')
       return
+    }
+    row.materialShortages = []
+    row.materialCheckMessage = '物料已齐，可恢复派工'
+    {
+      const materialProgress = getMaterialProgress(row)
+      row.materialProgressText = materialProgress.text
+      row.materialProgressType = materialProgress.type
+      row.materialProgressState = materialProgress.state
     }
     activeTab.value = 'pending'
     ElMessage.success(`订单 ${row.productionOrderNo} 物料已齐，已转回“待派工”`)
@@ -830,19 +1242,15 @@ async function markPrintedItems(items: DispatchPrintPreviewItem[]) {
   await Promise.all(pendingItems.map(item => printDispatchOrder(item.dispatch_id as number)))
 }
 
-function isRowCompleted(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
-  const targetQty = row.planQuantity || 0
-  const enoughInbound = targetQty > 0 && row.inboundQty >= targetQty
-  const enoughReported = targetQty > 0 && row.reportedQty >= targetQty
-  const enoughGood = targetQty > 0 && row.goodQuantity >= targetQty
-  return row.inboundStatus === 'completed' || row.dispatchStatus === 'done' || enoughInbound || (enoughReported && enoughGood)
+function isRowCompleted(row: Pick<TodayRow, 'dispatchStatus'>) {
+  return row.dispatchStatus === 'done'
 }
 
 function hasRemainingDispatch(row: Pick<TodayRow, 'remainingDispatchQuantity'>) {
   return row.remainingDispatchQuantity > 0
 }
 
-function isPendingDispatchRow(row: Pick<TodayRow, 'dispatchStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
+function isPendingDispatchRow(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
   return row.dispatchStatus !== 'material_missing' && !isRowCompleted(row) && hasRemainingDispatch(row)
 }
 
@@ -854,11 +1262,11 @@ function hasPendingInbound(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
   return row.goodQuantity > 0 && row.inboundQty < row.goodQuantity
 }
 
-function canContinueDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
+function canContinueDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
   return isPendingDispatchRow(row) && row.dispatchedQuantity > 0
 }
 
-function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
+function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
   return isPendingDispatchRow(row) && row.dispatchedQuantity <= 0
 }
 
@@ -867,37 +1275,123 @@ function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundSta
 }
 
 function getReportingActionLabel(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
-  return hasPendingInbound(row) ? '去退库/确认入库' : '去退库'
+  return hasPendingInbound(row) ? '去生产登记/确认入库' : '去生产登记'
 }
 
-function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'remainingDispatchQuantity' | 'dispatchedQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
+function canGoMaterialReturn(row: Pick<TodayRow, 'hasDispatch' | 'dispatchStatus' | 'materialProgress'>) {
+  if (!row.hasDispatch || row.dispatchStatus === 'done') {
+    return false
+  }
+  const progressList = Array.isArray(row.materialProgress) ? row.materialProgress : []
+  return progressList.some(item => Number(item.pickedQty || 0) > 0)
+}
+function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'materialProgress' | 'dispatchNo'>) {
   if (row.dispatchStatus === 'material_missing') {
-    return { stageText: '待料', stageType: 'danger' as const }
+    return '当前卡在备料/领料，请先补齐缺料，恢复后再继续派工、生产登记或结余处理'
   }
-  if (isRowCompleted(row)) {
-    return { stageText: '已完成', stageType: 'success' as const }
+  if (row.dispatchStatus === 'done') {
+    return '本工序已完成：生产登记、产品入库、材料闭环均已结束'
   }
-  if (isPendingDispatchRow(row)) {
-    return { stageText: '待派工', stageType: 'primary' as const }
+  if (!row.hasDispatch && isPendingDispatchRow(row)) {
+    return row.dispatchedQuantity > 0 ? '还有待派数量，继续派工后再安排备料/领料' : '先开始派工，再进入备料/领料'
   }
-  if (row.reportedQty > 0 && hasPendingReport(row)) {
-    return { stageText: '部分退库', stageType: 'warning' as const }
+  if (row.hasDispatch && row.reportedQty <= 0) {
+    return hasRemainingActionEntry(row) ? '已派工，下一步去生产登记；若现场需留线/转废料/回仓，也可做结余处理' : '已派工，下一步去生产登记；有完工品后再做产品入库'
   }
   if (hasPendingInbound(row)) {
-    return { stageText: '待确认入库', stageType: 'warning' as const }
+    return '已有合格品待入库，请先完成产品入库，再确认是否需要做结余处理或剩料退仓'
   }
-  if (row.hasDispatch) {
-    return { stageText: '生产进行中', stageType: 'warning' as const }
+  if (hasPendingReport(row)) {
+    return hasRemainingActionEntry(row) ? '还有已派数量未登记，请继续生产登记；如本次结余需处理，可走结余处理' : '还有已派数量未登记，请继续生产登记，再进入产品入库'
   }
-  return { stageText: '待派工', stageType: 'primary' as const }
+  if (canGoMaterialReturn(row)) {
+    return hasRemainingActionEntry(row) ? '产品已处理完成，可视现场情况先做结余处理或完好剩料退仓，完成材料闭环' : '产品已处理完成，下一步做完好剩料退仓，完成材料闭环'
+  }
+  return '等待进入下一生产环节'
+}
+
+function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'materialProgress'>) {
+  if (row.dispatchStatus === 'material_missing') {
+    return { stageText: '待料中', stageType: 'danger' as const }
+  }
+  if (row.dispatchStatus === 'done') {
+    return { stageText: '已完成', stageType: 'success' as const }
+  }
+  if (!row.hasDispatch) {
+    return { stageText: '待派工', stageType: 'primary' as const }
+  }
+  if (row.reportedQty <= 0) {
+    return { stageText: '已派工待生产登记', stageType: 'warning' as const }
+  }
+  if (hasPendingInbound(row)) {
+    return { stageText: '待产品入库', stageType: 'warning' as const }
+  }
+  if (canGoMaterialReturn(row)) {
+    return { stageText: '待剩料退仓', stageType: 'warning' as const }
+  }
+  return { stageText: '生产执行中', stageType: 'warning' as const }
+}
+
+function goMaterialIssue(row: TodayRow) {
+  router.push({
+    name: 'MaterialOut',
+    query: {
+      productionOrderNo: row.productionOrderNo,
+      taskId: String(row.taskId)
+    }
+  })
+}
+
+function goMaterialIssueByShortage(row: TodayRow, item: MaterialCheckItem) {
+  router.push({
+    name: 'MaterialOut',
+    query: {
+      productionOrderNo: row.productionOrderNo,
+      taskId: String(row.taskId),
+      materialId: String(item.materialId || ''),
+      shortageQty: String(item.shortageQty || '')
+    }
+  })
+}
+
+function goMaterialReturn(row: TodayRow) {
+  const dispatchNoList = row.dispatchNo.split(',').map(item => item.trim()).filter(Boolean)
+  router.push({
+    name: 'MaterialReturn',
+    query: {
+      productionOrderNo: row.productionOrderNo,
+      outboundType: 'production',
+      dispatchNo: dispatchNoList[0] || '',
+      dispatchNos: dispatchNoList.join(','),
+      taskId: String(row.taskId)
+    }
+  })
 }
 
 function goReporting(row: TodayRow) {
   const dispatchNoList = row.dispatchNo.split(',').map(item => item.trim()).filter(Boolean)
   const query = dispatchNoList.length > 0
-    ? { dispatchNo: dispatchNoList[0], dispatchNos: dispatchNoList.join(',') }
-    : { orderNo: row.productionOrderNo }
+    ? { dispatchNo: dispatchNoList[0], dispatchNos: dispatchNoList.join(','), taskId: String(row.taskId), productionOrderNo: row.productionOrderNo }
+    : { orderNo: row.productionOrderNo, taskId: String(row.taskId), productionOrderNo: row.productionOrderNo }
   router.push({ name: 'ReportingOperation', query })
+}
+
+function goRemainingAction(row: TodayRow) {
+  const dispatchNoList = row.dispatchNo.split(',').map(item => item.trim()).filter(Boolean)
+  if (dispatchNoList.length <= 0) {
+    ElMessage.warning('当前任务暂无派工单号，无法进行结余处理')
+    return
+  }
+  router.push({
+    name: 'ReportingOperation',
+    query: {
+      dispatchNo: dispatchNoList[0],
+      dispatchNos: dispatchNoList.join(','),
+      taskId: String(row.taskId),
+      productionOrderNo: row.productionOrderNo,
+      openRemainingAction: '1'
+    }
+  })
 }
 
 function summarizeParams(jsonStr?: string) {
@@ -987,261 +1481,200 @@ async function openConfirm(row: TodayRow) {
       await loadData()
       return
     }
-
-    await genDispatchNo()
     confirmVisible.value = true
   } catch (error: any) {
-    ElMessage.error(error.message || '获取最新任务数据失败')
+    ElMessage.error(error.message || '获取任务信息失败')
   }
 }
 
+async function ensureCurrentConfirmRow() {
+  if (!currentConfirmRow.value) {
+    throw new Error('当前未选择任务')
+  }
+  const latestRow = await syncConfirmFormWithLatestTask(false)
+  if (!latestRow) {
+    throw new Error('当前任务信息丢失，请刷新后重试')
+  }
+  if (latestRow.dispatchStatus === 'material_missing') {
+    throw new Error('当前任务缺料，请先恢复待派工后再派工')
+  }
+  if (latestRow.remainingDispatchQuantity <= 0) {
+    throw new Error('当前任务已无可派数量')
+  }
+  return latestRow
+}
+
+async function submitDispatch(printAfter = false) {
+  if (!validateConfirmForm()) {
+    return null
+  }
+  submitLoading.value = true
+  try {
+    const latestRow = await ensureCurrentConfirmRow()
+    const res = await processTaskDispatch(latestRow.taskId, {
+      shift: confirmForm.shift,
+      machine: confirmForm.machine,
+      operator: confirmForm.operator,
+      dispatch_quantity: confirmForm.dispatchQuantity
+    })
+    if (res.code !== 200) {
+      throw new Error(res.message || '派工失败')
+    }
+    const dispatchNo = String(res.data?.dispatch_no || '')
+    const dispatchId = Number(res.data?.dispatch_id || 0)
+    confirmForm.dispatchNo = dispatchNo
+    printFlowState.dispatched = true
+    printFlowState.dispatchNo = dispatchNo
+    printFlowState.dispatchId = dispatchId
+    genDispatchNo()
+    confirmVisible.value = false
+    ElMessage.success('派工成功')
+    await loadData()
+    return {
+      dispatchNo,
+      dispatchId,
+      row: latestRow
+    }
+  } catch (error: any) {
+    await handleDispatchSubmitError(error)
+    return null
+  } finally {
+    submitLoading.value = false
+  }
+}
+
+async function handleConfirm() {
+  await submitDispatch(false)
+}
+
 function simulateScan() {
+  if (!confirmForm.dispatchNo) {
+    confirmForm.scanCode = `SIM-${Date.now()}`
+    return
+  }
   confirmForm.scanCode = confirmForm.dispatchNo
 }
 
 async function handleOpenPrintPreview() {
-  if (!currentConfirmRow.value) {
-    ElMessage.warning('当前任务信息丢失，请重新打开派工弹窗')
-    return
-  }
   if (!validateConfirmForm()) {
     return
   }
-
   previewPreparingLoading.value = true
   try {
-    if (printFlowState.dispatched && printFlowState.dispatchNo) {
-      printPreviewList.value = await fetchDispatchPrintList(printFlowState.dispatchNo)
-    } else {
-      const orderMeta = await fetchOrderPreviewMeta(confirmForm.productionOrderNo)
-      printPreviewList.value = [buildPreviewItem(currentConfirmRow.value, orderMeta)]
+    let dispatchInfo
+    if (!printFlowState.dispatched || !printFlowState.dispatchNo) {
+      dispatchInfo = await submitDispatch(true)
+      if (!dispatchInfo) {
+        return
+      }
     }
+
+    const row = currentConfirmRow.value || dispatchInfo?.row
+    if (!row) {
+      throw new Error('当前任务信息丢失，请刷新后重试')
+    }
+    const meta = orderPreviewCache.get(row.productionOrderNo) || await fetchOrderPreviewMeta(row.productionOrderNo)
+    const dispatchNo = printFlowState.dispatchNo || dispatchInfo?.dispatchNo || confirmForm.dispatchNo
+    const dispatchList = dispatchNo ? await fetchDispatchPrintList(dispatchNo) : []
+    printPreviewList.value = dispatchList.length > 0 ? dispatchList : [buildPreviewItem(row, meta)]
     printPreviewVisible.value = true
+    await nextTick()
   } catch (error: any) {
-    ElMessage.error(error.message || '打开打印预览失败')
+    ElMessage.error(error.message || '准备打印预览失败')
   } finally {
     previewPreparingLoading.value = false
   }
 }
 
 async function handlePreviewConfirm() {
-  if (!currentConfirmRow.value) {
-    ElMessage.warning('当前任务信息丢失，请关闭后重试')
+  if (printPreviewList.value.length <= 0) {
+    ElMessage.warning('暂无可打印的派工单')
     return
   }
-  if (!printPreviewRef.value) {
-    ElMessage.error('打印预览尚未准备完成')
-    return
-  }
-
   printPreviewLoading.value = true
   try {
-    if (!printFlowState.dispatched) {
-      const res = await processTaskDispatch(confirmForm.taskId, {
-        dispatch_quantity: confirmForm.dispatchQuantity,
-        shift: confirmForm.shift,
-        machine: confirmForm.machine,
-        operator: confirmForm.operator
-      })
-      if (res.code !== 200) {
-        throw new Error(res.message || '派工失败')
-      }
-      const dispatchNo = res.data?.dispatch_no || confirmForm.dispatchNo
-      confirmForm.dispatchNo = dispatchNo
-      printFlowState.dispatched = true
-      printFlowState.dispatchNo = dispatchNo
-    }
-
-    const items = await fetchDispatchPrintList(printFlowState.dispatchNo || confirmForm.dispatchNo)
-    printPreviewList.value = items
-    printFlowState.dispatchId = Number(items[0]?.dispatch_id || 0)
-
-    await nextTick()
-    await printPreviewRef.value.print()
-    await markPrintedItems(items)
-
-    ElMessage.success('派工并打印成功')
+    await markPrintedItems(printPreviewList.value)
+    await printPreviewRef.value?.print()
     printPreviewVisible.value = false
-    confirmVisible.value = false
+    ElMessage.success('派工单已打印')
     await loadData()
   } catch (error: any) {
-    await handleDispatchSubmitError(error)
+    ElMessage.error(error.message || '打印派工单失败')
   } finally {
     printPreviewLoading.value = false
-  }
-}
-
-async function handleConfirm() {
-  if (!validateConfirmForm()) {
-    return
-  }
-
-  submitLoading.value = true
-  try {
-    if (printFlowState.dispatched) {
-      ElMessage.success('当前派工单已生成')
-      confirmVisible.value = false
-      await loadData()
-      return
-    }
-
-    const res = await processTaskDispatch(confirmForm.taskId, {
-      dispatch_quantity: confirmForm.dispatchQuantity,
-      shift: confirmForm.shift,
-      machine: confirmForm.machine,
-      operator: confirmForm.operator
-    })
-    if (res.code === 200) {
-      confirmForm.dispatchNo = res.data?.dispatch_no || confirmForm.dispatchNo
-      ElMessage.success('派工成功')
-      confirmVisible.value = false
-      await loadData()
-    } else {
-      ElMessage.error(res.message || '派工失败')
-    }
-  } catch (error: any) {
-    await handleDispatchSubmitError(error)
-  } finally {
-    submitLoading.value = false
   }
 }
 
 async function loadData() {
   loading.value = true
   try {
-    const [orderMetaMap] = await Promise.all([loadOrderMetaMap()])
-    let rows: TodayRow[] = []
-    const selectedDateText = dayjs(selectedDate.value).format('YYYY-MM-DD')
-    const queryOrderNo = String(route.query.orderNo || '')
+    const [taskRes, orderMetaMap] = await Promise.all([
+      processTaskList({
+        date: selectedDate.value,
+        status: activeTab.value
+      }),
+      loadOrderMetaMap()
+    ])
 
-    const res = await processTaskList({
-      date: selectedDateText
-    })
-    if (res.code === 200) {
-      rows = (res.data || []).map((task: any) => mapTaskToTodayRow(task, orderMetaMap.get(task.production_order_no)))
+    if (taskRes.code !== 200 || !Array.isArray(taskRes.data)) {
+      throw new Error(taskRes.message || '获取今日任务失败')
     }
 
-    const allRows = rows.filter(row => row.taskDate === selectedDateText || (!isRowCompleted(row) && ['pending', 'material_missing', 'in_progress', 'partial'].includes(row.dispatchStatus)))
-    applyRouteTarget(allRows)
-    rows = allRows.filter(row => matchesActiveTab(row, activeTab.value))
-
-    if (queryOrderNo) {
-      rows = rows.filter(row => row.productionOrderNo === queryOrderNo)
-    }
-
-    rows = rows.map(row => {
-      const stage = getTaskStage(row)
-      return {
-        ...row,
-        ...stage
-      }
-    })
-
-    const enrichedAllRows = allRows.map(row => {
-      const stage = getTaskStage(row)
-      return {
-        ...row,
-        ...stage
-      }
-    })
-
-    pendingCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'pending')).length
-    materialMissingCount.value = enrichedAllRows.filter(r => r.dispatchStatus === 'material_missing').length
-    inProgressCount.value = enrichedAllRows.filter(r => matchesActiveTab(r, 'in_progress')).length
-
-    stats.total = enrichedAllRows.reduce((sum, row) => sum + row.planQuantity, 0)
-    stats.completed = enrichedAllRows.reduce((sum, row) => sum + row.inboundQty, 0)
-    stats.remaining = Math.max(stats.total - stats.completed, 0)
-
-    const byOrder: Record<string, TodayRow[]> = {}
+    const rows = taskRes.data.map((task: any) => mapTaskToTodayRow(task, orderMetaMap.get(String(task?.production_order_no || ''))))
     rows.forEach(row => {
-      const key = row.productionOrderNo
-      if (!byOrder[key]) {
-        byOrder[key] = []
+      const stage = getTaskStage(row)
+      row.stageText = stage.stageText
+      row.stageType = stage.stageType
+    })
+
+    const groupMap: Record<string, TodayRow[]> = {}
+    rows.forEach(row => {
+      const orderNo = row.productionOrderNo || '未关联生产单'
+      if (!groupMap[orderNo]) {
+        groupMap[orderNo] = []
       }
-      byOrder[key].push(row)
+      groupMap[orderNo].push(row)
     })
 
     Object.keys(groupedData).forEach(key => {
       delete groupedData[key]
     })
-    orderGroups.value = Object.keys(byOrder).sort()
-    orderGroups.value.forEach(orderNo => {
-      groupedData[orderNo] = [...(byOrder[orderNo] || [])].sort(compareTodayRows)
+
+    Object.entries(groupMap).forEach(([key, value]) => {
+      groupedData[key] = value.sort(compareTodayRows)
     })
-    await nextTick()
-    scrollToHighlightedTask()
+
+    orderGroups.value = Object.keys(groupMap).sort((a, b) => a.localeCompare(b, 'zh-CN'))
+
+    pendingCount.value = rows.filter(row => row.dispatchStatus === 'pending').length
+    materialMissingCount.value = rows.filter(row => row.dispatchStatus === 'material_missing').length
+    inProgressCount.value = rows.filter(row => row.dispatchStatus === 'in_progress' || row.dispatchStatus === 'partial').length
+    stats.total = rows.reduce((sum, row) => sum + Number(row.planQuantity || 0), 0)
+    stats.completed = rows.reduce((sum, row) => sum + Number(row.inboundQty || 0), 0)
+    stats.remaining = rows.reduce((sum, row) => sum + Math.max(Number(row.planQuantity || 0) - Number(row.inboundQty || 0), 0), 0)
+  } catch (error: any) {
+    ElMessage.error(error.message || '加载今日任务失败')
   } finally {
     loading.value = false
   }
-}
-
-function resolveTabByStatus(status: string) {
-  if (status === 'material_missing') return 'material_missing'
-  if (status === 'in_progress') return 'in_progress'
-  if (status === 'partial') return 'partial'
-  if (status === 'done') return 'done'
-  return 'pending'
-}
-
-function resolveTabByRow(row: TodayRow) {
-  if (row.dispatchStatus === 'material_missing') return 'material_missing'
-  if (matchesActiveTab(row, 'done')) return 'done'
-  if (matchesActiveTab(row, 'partial')) return 'partial'
-  if (matchesActiveTab(row, 'in_progress')) return 'in_progress'
-  return 'pending'
-}
-
-function applyRouteTarget(rows: TodayRow[]) {
-  const routeTaskId = route.query.taskId ? Number(route.query.taskId) : null
-  highlightedTaskId.value = routeTaskId
-  const targetRow = routeTaskId ? rows.find(row => row.taskId === routeTaskId) : null
-  if (targetRow) {
-    activeTab.value = resolveTabByRow(targetRow)
-    collapsedGroups.value = collapsedGroups.value.filter(orderNo => orderNo !== targetRow.productionOrderNo)
-    return
-  }
-  const routeStatus = String(route.query.status || '')
-  if (routeStatus) {
-    activeTab.value = resolveTabByStatus(routeStatus)
-  }
-}
-
-function scrollToHighlightedTask() {
-  if (!highlightedTaskId.value) return
-  const element = document.querySelector('.highlighted-task-row')
-  if (element instanceof HTMLElement) {
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }
-}
-
-function matchesActiveTab(row: TodayRow, tab: string) {
-  if (tab === 'material_missing') {
-    return row.dispatchStatus === 'material_missing'
-  }
-  if (tab === 'pending') {
-    return isPendingDispatchRow(row)
-  }
-  if (tab === 'in_progress') {
-    return !isRowCompleted(row) && !isPendingDispatchRow(row) && row.hasDispatch && hasPendingReport(row)
-  }
-  if (tab === 'partial') {
-    return !isRowCompleted(row) && !isPendingDispatchRow(row) && !hasPendingReport(row) && hasPendingInbound(row)
-  }
-  if (tab === 'done') {
-    return isRowCompleted(row)
-  }
-  return row.dispatchStatus === tab
 }
 
 function refresh() {
   loadData()
 }
 
-onMounted(() => {
-  Promise.all([loadEquipmentCatalog(), loadOperatorOptions()]).finally(() => {
+watch(
+  () => route.query.taskId,
+  value => {
+    highlightedTaskId.value = value ? Number(value) : null
+  }
+)
+
+onMounted(async () => {
+  await Promise.all([
+    loadEquipmentCatalog(),
     loadData()
-  })
+  ])
 })
 </script>
 
@@ -1249,136 +1682,296 @@ onMounted(() => {
 .today-dispatch-container {
   padding: 20px;
 }
+
 .page-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   margin-bottom: 20px;
 }
+
 .page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 20px;
   font-weight: 700;
   color: #1d2129;
 }
+
 .page-title-tag {
-  margin-left: 10px;
-  font-weight: normal;
+  font-size: 12px;
 }
-.page-title-wrap {
+
+.header-right {
   display: flex;
   align-items: center;
+  gap: 12px;
 }
+
 .metric-card {
+  height: 100%;
+  padding: 18px 20px;
   background: #fff;
-  border-radius: 8px;
-  padding: 20px;
   border: 1px solid #ebeef5;
-  box-shadow: 0 2px 12px 0 rgba(0,0,0,0.02);
+  border-radius: 10px;
 }
+
 .metric-content {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
+
 .metric-label {
   font-size: 14px;
   color: #606266;
-  margin-bottom: 10px;
 }
+
 .metric-value {
-  font-size: 28px;
-  font-weight: bold;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 700;
   color: #303133;
 }
-.metric-value.success { color: #67c23a; }
-.metric-value.warning { color: #e6a23c; }
-.metric-value.danger { color: #f56c6c; }
+
+.metric-value.success {
+  color: #67c23a;
+}
+
+.metric-value.warning {
+  color: #e6a23c;
+}
+
+.metric-value.danger {
+  color: #f56c6c;
+}
+
 .metric-sub-label {
   font-size: 12px;
   color: #909399;
-  margin-top: 8px;
 }
-.ml-20 {
-  margin-left: 20px;
-}
-.mr-10 {
-  margin-right: 10px;
-}
-.mb-20 {
-  margin-bottom: 20px;
-}
-.mb-10 {
-  margin-bottom: 10px;
-}
-.group-section {
-  margin-bottom: 15px;
-  border: 1px solid rgba(80, 121, 158, 0.1);
+
+.filter-tabs {
+  background: #fff;
   border-radius: 10px;
-  overflow: hidden;
-  transition: box-shadow 0.3s ease;
+  padding: 0 12px;
+  border: 1px solid #ebeef5;
 }
-.group-section:hover {
-  box-shadow: 0 4px 16px rgba(80, 121, 158, 0.06);
+
+.section-spacer {
+  height: 16px;
+  width: 100%;
 }
-.group-section.is-highlighted {
-  border-color: #f56c6c;
-  box-shadow: 0 0 0 2px rgba(245, 108, 108, 0.12);
+
+.dispatch-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f8fb;
+  border: 1px solid #d9ecff;
+  color: #606266;
 }
-.dispatch-table :deep(.highlighted-task-row) {
-  --el-table-tr-bg-color: #fff1f0;
+
+.hint-text {
+  line-height: 1.6;
 }
-.muted-text {
-  color: #c0c4cc;
-}
-.group-header {
-  padding: 12px 18px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f0f5fa 100%);
-  cursor: pointer;
+
+.flow-tip-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff7e6;
+  border: 1px solid #f7d9a7;
 }
+
+.flow-step {
+  font-size: 13px;
+  color: #8c5a11;
+}
+
+.flow-step.is-active {
+  font-weight: 700;
+}
+
+.flow-step.is-warning {
+  color: #e6a23c;
+  font-weight: 700;
+}
+
+.flow-arrow {
+  color: #c08a3f;
+}
+
+.group-section {
+  margin-bottom: 20px;
+  border: 1px solid #ebeef5;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.group-section.is-highlighted {
+  border-color: #f56c6c;
+  box-shadow: 0 0 0 2px rgba(245, 108, 108, 0.08);
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #ebeef5;
+  cursor: pointer;
+}
+
 .group-name {
   font-weight: 700;
-  font-size: 15px;
-  color: #1d2129;
+  color: #303133;
 }
+
+.product-info {
+  color: #606266;
+  font-size: 13px;
+}
+
 .toggle-icon {
-  margin-right: 8px;
-  transition: transform 0.3s;
+  transition: transform 0.2s ease;
 }
+
 .toggle-icon.is-collapsed {
   transform: rotate(-90deg);
 }
-.dispatch-hint {
+
+.ml-20 {
+  margin-left: 20px;
+}
+
+.material-progress-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.next-step-cell {
+  text-align: left;
+}
+
+.next-step-text {
+  color: #606266;
+  line-height: 1.6;
+}
+
+.wait-record-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fafafa;
+  border: 1px dashed #dcdfe6;
+}
+
+.wait-record-title {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.wait-record-line {
+  line-height: 1.6;
+  color: #606266;
+  font-size: 12px;
+}
+
+.wait-record-line.is-success {
+  color: #67c23a;
+}
+
+.shortage-list {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff7f7;
+  border: 1px solid #fde2e2;
+}
+
+.shortage-title {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.shortage-item + .shortage-item {
+  margin-top: 8px;
+}
+
+.shortage-row {
   display: flex;
   align-items: center;
-  padding: 10px 16px;
-  background-color: #fdf6ec;
-  color: #e6a23c;
-  border-radius: 8px;
-  font-size: 14px;
-}
-.hint-text {
-  margin-left: 8px;
-}
-.table-actions {
-  display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 8px;
-  justify-content: center;
 }
+
+.shortage-name {
+  font-weight: 600;
+  color: #303133;
+}
+
+.shortage-detail {
+  display: inline-block;
+  margin-top: 4px;
+  color: #909399;
+  font-size: 12px;
+}
+
+.table-actions.compact {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .dialog-actions {
   display: flex;
-  margin-top: 20px;
+  align-items: center;
+  margin-top: 12px;
 }
+
 .dialog-spacer {
   flex: 1;
 }
 
-/* 待料行灰色背景 */
-:deep(.material-missing-row) {
-  background-color: #f5f7fa !important;
-  color: #909399;
+.empty-state {
+  padding: 30px 0;
 }
-:deep(.material-missing-row .el-table__cell) {
-  background-color: #f5f7fa !important;
+
+.muted-text {
+  color: #c0c4cc;
+}
+
+.mb-10 {
+  margin-bottom: 10px;
+}
+
+.mb-20 {
+  margin-bottom: 20px;
+}
+
+:deep(.dispatch-table .material-missing-row) {
+  --el-table-tr-bg-color: #fff7f7;
+}
+
+:deep(.dispatch-table .highlighted-task-row) {
+  --el-table-tr-bg-color: #fff4e8;
 }
 </style>

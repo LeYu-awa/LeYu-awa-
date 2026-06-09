@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ProductStockOutService struct {
@@ -273,11 +275,6 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 		Remark:         input.Remark,
 	}
 
-	err = s.repo.CreateReturn(stockReturn)
-	if err != nil {
-		return nil, err
-	}
-
 	stockIn := &models.ProductStockIn{
 		StockInDate:       returnDate,
 		StockInNo:         fmt.Sprintf("RKZ%s%04d", time.Now().Format("20060102"), time.Now().UnixNano()%10000),
@@ -297,7 +294,17 @@ func (s *ProductStockOutService) CreateStockReturn(input CreateProductStockRetur
 		OperatorID:        input.ReturnPersonID,
 	}
 
-	err = s.stockInRepo.Create(stockIn)
+	err = s.repo.DB.Transaction(func(tx *gorm.DB) error {
+		txOutRepo := repository.NewProductStockOutRepository(tx)
+		txInRepo := repository.NewProductStockInRepository(tx)
+		if err := txOutRepo.CreateReturn(stockReturn); err != nil {
+			return err
+		}
+		if err := txInRepo.Create(stockIn); err != nil {
+			return err
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}

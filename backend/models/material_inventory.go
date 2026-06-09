@@ -4,13 +4,13 @@ import "time"
 
 type Supplier struct {
 	BaseModel
-	ID           uint   `gorm:"primaryKey;autoIncrement;column:id" json:"id"`
-	SupplierCode string `gorm:"size:50;not null;uniqueIndex;column:supplier_code;comment:供应商编码" json:"supplier_code"`
+	ID            uint   `gorm:"primaryKey;autoIncrement;column:id" json:"id"`
+	SupplierCode  string `gorm:"size:50;not null;uniqueIndex;column:supplier_code;comment:供应商编码" json:"supplier_code"`
 	SupplierName  string `gorm:"size:120;not null;index;column:supplier_name;comment:供应商名称" json:"supplier_name"`
 	ContactPerson string `gorm:"size:60;column:contact_person;comment:联系人" json:"contact_person"`
 	ContactPhone  string `gorm:"size:60;column:contact_phone;comment:联系电话" json:"contact_phone"`
 	Remark        string `gorm:"size:500;column:remark;comment:备注" json:"remark"`
-	IsEnabled    bool   `gorm:"not null;default:true;index;column:is_enabled;comment:是否启用" json:"is_enabled"`
+	IsEnabled     bool   `gorm:"not null;default:true;index;column:is_enabled;comment:是否启用" json:"is_enabled"`
 }
 
 func (Supplier) TableName() string {
@@ -82,6 +82,7 @@ type MaterialOutbound struct {
 	LineNo             int        `gorm:"not null;default:1;index:idx_material_outbound_no_line,priority:2,unique;column:line_no;comment:行号" json:"line_no"`
 	OutboundType       string     `gorm:"size:40;not null;column:outbound_type;comment:出库类型" json:"outbound_type"`
 	ProductionOrderNo  string     `gorm:"size:80;index;column:production_order_no;comment:生产单号" json:"production_order_no"`
+	TaskID             *uint      `gorm:"index;column:task_id;comment:关联工序任务ID" json:"task_id"`
 	OutboundDate       *time.Time `gorm:"index;column:outbound_date;comment:出库日期" json:"outbound_date"`
 	SourceInboundID    *uint      `gorm:"index;column:source_inbound_id;comment:来源入库ID" json:"source_inbound_id"`
 	SourceInboundNo    string     `gorm:"size:50;index;column:source_inbound_no;comment:来源入库单号" json:"source_inbound_no"`
@@ -100,6 +101,7 @@ type MaterialOutbound struct {
 	ReceiverDepartment string     `gorm:"size:80;column:receiver_department;comment:领用部门" json:"receiver_department"`
 	OutboundBy         string     `gorm:"size:80;column:outbound_by;comment:出库人" json:"outbound_by"`
 	ReturnQty          float64    `gorm:"type:decimal(18,4);column:return_qty;comment:退库数量" json:"return_qty"`
+	LineSideQty        float64    `gorm:"type:decimal(18,4);column:line_side_qty;comment:留线数量" json:"line_side_qty"`
 	ReturnBy           string     `gorm:"size:80;column:return_by;comment:退库人" json:"return_by"`
 	ReturnDate         *time.Time `gorm:"column:return_date;comment:退库日期" json:"return_date"`
 	Remark             string     `gorm:"size:500;column:remark;comment:备注" json:"remark"`

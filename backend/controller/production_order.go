@@ -261,6 +261,9 @@ func CreateProductionOrder(c *gin.Context) {
 		Remark:             input.Remark,
 		BatchDates:         make([]service.CreateProductionBatchInput, len(input.BatchDates)),
 	}
+	if serviceInput.PlanQuantity <= 0 {
+		serviceInput.PlanQuantity = serviceInput.Quantity
+	}
 
 	for i, batch := range input.BatchDates {
 		serviceInput.BatchDates[i] = service.CreateProductionBatchInput{
@@ -280,28 +283,7 @@ func CreateProductionOrder(c *gin.Context) {
 		return
 	}
 
-	autoWarning := ""
-	planDate := resolveAutoPlanDate(order)
-	processCode := resolveProcessCodeByCatalogID(order.ProcessID)
-	if processCode != "" && processTaskService != nil {
-		if err := processTaskService.Generate(service.GenerateTaskInput{
-			ProductionOrderNo: order.ProductionNo,
-			ProcessCode:       processCode,
-			PlanQuantity:      order.PlanQuantity,
-			TaskDate:          planDate,
-		}); err != nil {
-			autoWarning = "订单已创建，但自动生成生产任务失败：" + err.Error()
-		} else if processScheduleService != nil {
-			if err := processScheduleService.GenerateToday(order.ProductionNo, planDate); err != nil {
-				autoWarning = "订单已创建，但自动生成排程失败：" + err.Error()
-			}
-		}
-	}
-
 	resp := gin.H{"code": 200, "message": "Production order created", "data": order}
-	if autoWarning != "" {
-		resp["warning"] = autoWarning
-	}
 	c.JSON(http.StatusOK, resp)
 }
 

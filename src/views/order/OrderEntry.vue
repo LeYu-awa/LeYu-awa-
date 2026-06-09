@@ -508,6 +508,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           specification: orderForm.specification,
           quality_requirement: orderForm.qualityRequirement,
           quantity: orderForm.quantity || 1,
+          plan_quantity: orderForm.quantity || 1,
           price: Number(orderForm.unitPrice || 0),
           yield_rate: Number(orderForm.yieldRate || 85),
           start_date: orderForm.startDate || dayjs().format('YYYY-MM-DD'),

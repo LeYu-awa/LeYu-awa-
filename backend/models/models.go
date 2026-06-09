@@ -162,6 +162,9 @@ type DispatchRecord struct {
 	DispatchNo       string       `gorm:"size:50;uniqueIndex;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
 	DispatchQuantity int          `gorm:"not null;column:dispatch_quantity;comment:本次派发数量" json:"dispatch_quantity"`
 	ReportedQuantity int          `gorm:"not null;default:0;column:reported_quantity;comment:已报工数量" json:"reported_quantity"`
+	LineSideQty      int          `gorm:"not null;default:0;column:line_side_qty;comment:留线数量" json:"line_side_qty"`
+	ScrappedQty      int          `gorm:"not null;default:0;column:scrapped_qty;comment:报废数量" json:"scrapped_qty"`
+	ReturnedQty      int          `gorm:"not null;default:0;column:returned_qty;comment:回仓数量" json:"returned_qty"`
 	GoodQuantity     int          `gorm:"not null;default:0;column:good_quantity;comment:合格数量" json:"good_quantity"`
 	DefectQuantity   int          `gorm:"not null;default:0;column:defect_quantity;comment:不良数量" json:"defect_quantity"`
 	DefectReason     string       `gorm:"size:255;column:defect_reason;comment:不良原因" json:"defect_reason"`
@@ -169,7 +172,21 @@ type DispatchRecord struct {
 	OperatorName     string       `gorm:"size:50;column:operator_name;comment:操作工" json:"operator_name"`
 	Shift            string       `gorm:"size:20;column:shift;comment:班次" json:"shift"`
 	DispatchTime     *time.Time   `gorm:"column:dispatch_time;comment:派工时间" json:"dispatch_time"`
-	Status           string       `gorm:"size:20;not null;default:pending;column:status;comment:状态(pending, reported)" json:"status"`
+	Status           string       `gorm:"size:20;not null;default:pending;column:status;comment:状态(pending, partial_reported, reported)" json:"status"`
+}
+
+// DispatchRemainingAction 派工结余处理动作日志
+type DispatchRemainingAction struct {
+	BaseModel
+	ActionID      int       `gorm:"primaryKey;autoIncrement;column:action_id;comment:动作ID" json:"action_id"`
+	RecordID      int       `gorm:"not null;index;column:record_id;comment:小派工单ID" json:"record_id"`
+	TaskID        int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
+	DispatchNo    string    `gorm:"size:50;index;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
+	ActionType    string    `gorm:"size:30;not null;column:action_type;comment:动作类型" json:"action_type"`
+	Quantity      int       `gorm:"not null;default:0;column:quantity;comment:数量" json:"quantity"`
+	Remark        string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	OperatorName  string    `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
+	ActionAt      time.Time `gorm:"not null;column:action_at;comment:操作时间" json:"action_at"`
 }
 
 // TaskLog 任务日志表
@@ -913,3 +930,25 @@ type SalesStatementItem struct {
 	Price           float64   `gorm:"type:decimal(18,2);column:price;comment:单价" json:"price"`
 	Amount          float64   `gorm:"type:decimal(18,2);column:amount;comment:金额" json:"amount"`
 }
+
+// TaskMaterialProgress 任务物料进度表
+type TaskMaterialProgress struct {
+	BaseModel
+	ProgressID        int       `gorm:"primaryKey;autoIncrement;column:progress_id;comment:材料处理进度ID" json:"progress_id"`
+	TaskID            int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
+	ProductionOrderNo string    `gorm:"size:50;index;column:production_order_no;comment:生产单号" json:"production_order_no"`
+	MaterialID        uint      `gorm:"not null;index;column:material_id;comment:材料ID" json:"material_id"`
+	MaterialCode      string    `gorm:"size:120;index;column:material_code;comment:材料编码" json:"material_code"`
+	MaterialName      string    `gorm:"size:120;column:material_name;comment:材料名称" json:"material_name"`
+	RequiredQty       float64   `gorm:"type:decimal(18,4);column:required_qty;comment:任务需求数量" json:"required_qty"`
+	ShortageQty       float64   `gorm:"type:decimal(18,4);column:shortage_qty;comment:当前缺口数量" json:"shortage_qty"`
+	PickedQty         float64   `gorm:"type:decimal(18,4);column:picked_qty;comment:已领数量" json:"picked_qty"`
+	ReturnedQty       float64   `gorm:"type:decimal(18,4);column:returned_qty;comment:已退回数量" json:"returned_qty"`
+	LineSideQty       float64   `gorm:"type:decimal(18,4);column:line_side_qty;comment:留线数量" json:"line_side_qty"`
+	ConsumedQty       float64   `gorm:"type:decimal(18,4);column:consumed_qty;comment:已消耗数量" json:"consumed_qty"`
+	Status            string    `gorm:"size:20;not null;default:pending;column:status;comment:状态(pending,partial,done)" json:"status"`
+	LastOutboundNo    string    `gorm:"size:50;column:last_outbound_no;comment:最近领料单号" json:"last_outbound_no"`
+	LastHandledAt     time.Time `gorm:"column:last_handled_at;comment:最近处理时间" json:"last_handled_at"`
+	OperatorName      string    `gorm:"size:50;column:operator_name;comment:处理人" json:"operator_name"`
+}
+

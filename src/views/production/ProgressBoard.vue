@@ -10,24 +10,23 @@
         </div>
       </div>
 
-      <!-- 搜索栏 -->
       <div class="search-bar mb-20">
         <el-form :inline="true" :model="searchForm">
           <el-form-item label="生产单号">
-            <el-select 
-                v-model="searchForm.orderNo" 
-                placeholder="请选择或搜索生产单号" 
-                filterable 
-                allow-create
-                default-first-option
-                clearable 
-                style="width: 200px"
-              >
-              <el-option 
-                v-for="item in productionOrders" 
-                :key="item.production_no" 
-                :label="item.production_no + (item.product_name ? ` (${item.product_name})` : '')" 
-                :value="item.production_no" 
+            <el-select
+              v-model="searchForm.orderNo"
+              placeholder="请选择或搜索生产单号"
+              filterable
+              allow-create
+              default-first-option
+              clearable
+              style="width: 200px"
+            >
+              <el-option
+                v-for="item in productionOrders"
+                :key="item.production_no"
+                :label="item.production_no + (item.product_name ? ` (${item.product_name})` : '')"
+                :value="item.production_no"
               />
             </el-select>
           </el-form-item>
@@ -40,7 +39,6 @@
         </el-form>
       </div>
 
-      <!-- 看板统计汇总卡片 -->
       <el-row :gutter="20" class="summary-cards mb-20">
         <el-col :span="6">
           <el-card shadow="hover" class="summary-card">
@@ -50,7 +48,7 @@
         </el-col>
         <el-col :span="6">
           <el-card shadow="hover" class="summary-card">
-            <div class="card-title">已入库数量</div>
+            <div class="card-title">完工入库数量</div>
             <div class="card-value text-success">{{ summaryData.totalInboundQty }}</div>
           </el-card>
         </el-col>
@@ -62,15 +60,12 @@
         </el-col>
         <el-col :span="6">
           <el-card shadow="hover" class="summary-card">
-            <div class="card-title">综合合格率</div>
-            <div class="card-value" :class="summaryData.avgQualifiedRate >= 95 ? 'text-success' : 'text-danger'">
-              {{ summaryData.avgQualifiedRate }}%
-            </div>
+            <div class="card-title">材料退库数量</div>
+            <div class="card-value text-warning">{{ summaryData.totalMaterialReturnQty }}</div>
           </el-card>
         </el-col>
       </el-row>
 
-      <!-- 进度列表 -->
       <el-table
         :data="tableData"
         border
@@ -84,9 +79,10 @@
         <el-table-column prop="process_name" label="工序" width="120" fixed />
         <el-table-column prop="plan_qty" label="计划数量" width="100" />
         <el-table-column prop="dispatched_qty" label="已派工" width="100" />
-        <el-table-column prop="inbound_qty" label="已入库" width="100" />
         <el-table-column prop="report_qty" label="报工数量" width="100" />
         <el-table-column prop="qualified_qty" label="合格数" width="100" />
+        <el-table-column prop="inbound_qty" label="完工入库" width="100" />
+        <el-table-column prop="material_return_qty" label="材料退库" width="100" />
         <el-table-column prop="qualified_rate" label="合格率" width="100">
           <template #default="scope">
             <span :class="scope.row.qualified_rate < 95 ? 'text-danger' : ''">
@@ -96,19 +92,19 @@
         </el-table-column>
         <el-table-column label="完成率" width="160">
           <template #default="scope">
-            <el-progress 
-              :percentage="scope.row.completion_rate" 
-              :status="scope.row.completion_rate === 100 ? 'success' : ''" 
+            <el-progress
+              :percentage="scope.row.completion_rate"
+              :status="scope.row.completion_rate === 100 ? 'success' : ''"
             />
           </template>
         </el-table-column>
-        <el-table-column label="异常状态" min-width="200">
+        <el-table-column label="异常状态" min-width="220">
           <template #default="scope">
             <div class="exception-tags">
-              <el-tag 
-                v-for="(tag, index) in scope.row.exception_tags" 
-                :key="index" 
-                :type="getExceptionTagType(tag)" 
+              <el-tag
+                v-for="(tag, index) in scope.row.exception_tags"
+                :key="index"
+                :type="getExceptionTagType(tag)"
                 size="small"
                 class="mr-5 mb-5 cursor-pointer"
                 @click="handleExceptionClick(tag)"
@@ -121,7 +117,6 @@
         </el-table-column>
       </el-table>
 
-      <!-- 分页 -->
       <div class="pagination-container mt-20" style="display: flex; justify-content: flex-end;">
         <el-pagination
           v-model:current-page="page"
@@ -140,7 +135,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getProgressBoard } from '@/api/dispatchOrder'
+import { getProgressBoard, getProductionMaterialReturnSummary } from '@/api/dispatchOrder'
 import { productionOrderList } from '@/api/production'
 
 const router = useRouter()
@@ -157,6 +152,7 @@ const summaryData = reactive({
   totalPlanQty: 0,
   totalInboundQty: 0,
   totalReportQty: 0,
+  totalMaterialReturnQty: 0,
   avgQualifiedRate: 0
 })
 
@@ -180,28 +176,53 @@ const fetchProductionOrders = async () => {
   }
 }
 
+const buildMaterialReturnMap = (rows: any[]) => {
+  const map: Record<string, number> = {}
+  rows.forEach(item => {
+    const productionOrderNo = String(item.productionOrderNo || item.production_order_no || '')
+    if (!productionOrderNo) return
+    map[productionOrderNo] = (map[productionOrderNo] || 0) + Number(item.returnQty || item.return_qty || 0)
+  })
+  return map
+}
+
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await getProgressBoard({
-      page: page.value,
-      page_size: pageSize.value,
-      order_no: searchForm.orderNo,
-      process_name: searchForm.processName
-    })
-    if (res.code === 200) {
-      tableData.value = res.data || []
-      total.value = res.total || 0
-      if (res.summary) {
-        summaryData.totalPlanQty = res.summary.totalPlanQty || 0
-        summaryData.totalInboundQty = res.summary.totalInboundQty || 0
-        summaryData.totalReportQty = res.summary.totalReportQty || 0
-        const qual = res.summary.totalQualQty || 0
+    const [progressRes, materialReturnRes] = await Promise.all([
+      getProgressBoard({
+        page: page.value,
+        page_size: pageSize.value,
+        order_no: searchForm.orderNo,
+        process_name: searchForm.processName
+      }),
+      getProductionMaterialReturnSummary({
+        page: 1,
+        page_size: 5000,
+        productionOrderNo: searchForm.orderNo || undefined,
+        processName: searchForm.processName || undefined
+      })
+    ])
+
+    const materialReturnMap = buildMaterialReturnMap(materialReturnRes?.data || [])
+
+    if (progressRes.code === 200) {
+      tableData.value = (progressRes.data || []).map((item: any) => ({
+        ...item,
+        material_return_qty: Number(materialReturnMap[item.order_no] || 0)
+      }))
+      total.value = progressRes.total || 0
+      if (progressRes.summary) {
+        summaryData.totalPlanQty = progressRes.summary.totalPlanQty || 0
+        summaryData.totalInboundQty = progressRes.summary.totalInboundQty || 0
+        summaryData.totalReportQty = progressRes.summary.totalReportQty || 0
+        const qual = progressRes.summary.totalQualQty || 0
         const report = summaryData.totalReportQty
         summaryData.avgQualifiedRate = report > 0 ? Number(((qual / report) * 100).toFixed(2)) : 0
       } else {
-        calculateSummary(res.data || [])
+        calculateSummary(tableData.value)
       }
+      summaryData.totalMaterialReturnQty = Object.values(materialReturnMap).reduce((sum, qty) => sum + Number(qty || 0), 0)
     }
   } catch (error: any) {
     console.error('Failed to load progress board data:', error)
@@ -211,16 +232,18 @@ const loadData = async () => {
 }
 
 const calculateSummary = (data: any[]) => {
-  let plan = 0, inbound = 0, report = 0, qual = 0
+  let plan = 0, inbound = 0, report = 0, qual = 0, materialReturn = 0
   data.forEach(item => {
     plan += item.plan_qty || 0
     inbound += item.inbound_qty || 0
     report += item.report_qty || 0
     qual += item.qualified_qty || 0
+    materialReturn += item.material_return_qty || 0
   })
   summaryData.totalPlanQty = plan
   summaryData.totalInboundQty = inbound
   summaryData.totalReportQty = report
+  summaryData.totalMaterialReturnQty = materialReturn
   summaryData.avgQualifiedRate = report > 0 ? Number(((qual / report) * 100).toFixed(2)) : 0
 }
 
@@ -245,8 +268,6 @@ const handleExceptionClick = (tag: string) => {
     router.push({ name: 'DispatchInbound' })
   } else if (tag.includes('未报工')) {
     router.push({ name: 'ReportingOperation' })
-  } else if (tag.includes('合格率')) {
-    // maybe navigate to quality report
   }
 }
 </script>
@@ -279,14 +300,20 @@ const handleExceptionClick = (tag: string) => {
 .text-success {
   color: #67c23a;
 }
-.text-danger {
-  color: #f56c6c;
-}
 .text-primary {
   color: #409eff;
 }
-.text-gray {
-  color: #909399;
+.text-danger {
+  color: #f56c6c;
+}
+.text-warning {
+  color: #e6a23c;
+}
+.mb-20 {
+  margin-bottom: 20px;
+}
+.mt-20 {
+  margin-top: 20px;
 }
 .mr-5 {
   margin-right: 5px;
@@ -296,5 +323,13 @@ const handleExceptionClick = (tag: string) => {
 }
 .cursor-pointer {
   cursor: pointer;
+}
+.exception-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.text-gray {
+  color: #909399;
 }
 </style>

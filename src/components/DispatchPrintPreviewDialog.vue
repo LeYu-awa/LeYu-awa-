@@ -68,7 +68,7 @@
               <td colspan="3">{{ getDispatchReceiverName(item) || '-' }}</td>
             </tr>
             <tr>
-              <td class="section-title" colspan="9">研磨加工参数</td>
+              <td class="section-title" colspan="9">{{ getProcessSectionTitle(item) }}</td>
             </tr>
             <tr>
               <td class="label-cell">操作人</td>
@@ -141,7 +141,6 @@ import { Printer } from '@element-plus/icons-vue'
 import {
   formatDispatchDate,
   formatDispatchDateTime,
-  formatDispatchDay,
   getDispatchDeliveryDate,
   getDispatchReceiverName,
   getDispatchRemark,
@@ -181,6 +180,11 @@ const emit = defineEmits<{
 }>()
 
 const printAreaRef = ref<HTMLElement | null>(null)
+
+function getProcessSectionTitle(item: DispatchPrintPreviewItem) {
+  const processName = String((item as any).process_name || (item as any).step_name || '').trim()
+  return processName ? `${processName}加工参数` : '加工参数'
+}
 
 const dialogVisible = computed({
   get: () => props.modelValue,

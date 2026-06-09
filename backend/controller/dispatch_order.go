@@ -7,14 +7,15 @@ import (
 	"erp-new/backend/service"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
 
 var dispatchOrderService *service.DispatchOrderService
 
-func InitDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository, stockInService *service.ProductStockInService) {
-	dispatchOrderService = service.NewDispatchOrderService(repo, orderRepo, stockInService)
+func InitDispatchOrderService(repo *repository.DispatchOrderRepository, orderRepo *repository.ProductionOrderRepository) {
+	dispatchOrderService = service.NewDispatchOrderService(repo, orderRepo)
 }
 
 func ListDispatchOrders(c *gin.Context) {
@@ -90,6 +91,35 @@ func ConfirmDispatchInbound(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "confirmed"})
 }
 
+func RemainingActionDispatchOrder(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
+		return
+	}
+
+	var req service.DispatchRemainingActionInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	operator := c.GetString("username")
+	res, err := dispatchOrderService.SaveRemainingAction(id, req, operator)
+	if err != nil {
+		message := err.Error()
+		if message == "quantity must be greater than 0" || message == "invalid action type" || strings.Contains(message, "报废数量超出剩余可处理数量") || strings.Contains(message, "回仓数量超出剩余可处理数量") {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": message})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": message})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": res})
+}
+
 func GetWorkReportByDispatch(c *gin.Context) {
 	dispatchNo := c.Param("dispatchNo")
 	res, err := dispatchOrderService.GetWorkReportByDispatch(dispatchNo)
@@ -123,7 +153,12 @@ func SubmitWorkReport(c *gin.Context) {
 	}
 
 	if err := dispatchOrderService.SubmitWorkReport(report); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		message := err.Error()
+		if message == "report quantity must be greater than 0" || message == "invalid qualified quantity" || strings.Contains(message, "报工数量超出当前可报数量") {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": message})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": message})
 		return
 	}
 

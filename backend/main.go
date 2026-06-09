@@ -106,11 +106,13 @@ func main() {
 	productionOrderService := service.NewProductionOrderService(productionOrderRepo, inspectionEntryRepo, processTaskRepo, productStockOutRepo, customerService, productService)
 	controller.InitProductionOrderService(productionOrderService)
 
+	materialInventoryRepo := repository.NewMaterialInventoryRepository(global.DB)
+
 	productStockInRepo := repository.NewProductStockInRepository(global.DB)
-	productStockInService := service.NewProductStockInService(productStockInRepo, productService)
+	productStockInService := service.NewProductStockInService(productStockInRepo, productService, processTaskRepo, materialInventoryRepo)
 	controller.InitProductStockInService(productStockInService)
 
-	controller.InitDispatchOrderService(dispatchOrderRepo, productionOrderRepo, productStockInService)
+	controller.InitDispatchOrderService(dispatchOrderRepo, productionOrderRepo)
 
 	productStockOutService := service.NewProductStockOutService(productStockOutRepo, productStockInRepo, productionOrderRepo)
 	controller.InitProductStockOutService(productStockOutService)
@@ -120,7 +122,6 @@ func main() {
 
 	controller.InitInspectionEntryService(inspectionEntryRepo, processTaskRepo, productionOrderRepo, productStockInRepo, dispatchRepo, employeeRepo)
 
-	materialInventoryRepo := repository.NewMaterialInventoryRepository(global.DB)
 	materialInventoryService := service.NewMaterialInventoryService(materialInventoryRepo)
 	controller.InitMaterialInventoryService(materialInventoryService)
 

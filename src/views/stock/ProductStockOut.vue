@@ -2,7 +2,9 @@
   <div class="stock-out-container">
     <el-card class="styled-card">
       <div class="page-title-container">
-        <div class="page-title">产品出库</div>
+        <div class="page-title-block">
+          <div class="page-title">{{ pageTitle }}</div>
+        </div>
         <div class="header-actions">
           <el-button type="success" @click="handleExport">
             <el-icon><Download /></el-icon> 导出 Excel
@@ -90,18 +92,18 @@
       <!-- 表格区域 -->
       <div class="table-section">
         <div class="delivery-toolbar">
-          <div class="delivery-toolbar-info">
-            已选择 {{ selectedRows.length }} 条出库记录
-          </div>
-          <div class="delivery-toolbar-actions">
-            <el-button type="primary" :disabled="selectedRows.length !== 1" @click="handleSelectedDeliveryPreview">
-              打印送货单
-            </el-button>
-            <el-button type="success" :disabled="selectedRows.length === 0" @click="handleBatchDeliveryNote">
-              批量打印送货单
-            </el-button>
-          </div>
+        <div class="delivery-toolbar-info">
+          {{ isReturnMode ? `当前可退库产品 ${stockOutList.length} 条` : `已选择 ${selectedRows.length} 条出库记录` }}
         </div>
+        <div v-if="!isReturnMode" class="delivery-toolbar-actions">
+          <el-button type="primary" :disabled="selectedRows.length !== 1" @click="handleSelectedDeliveryPreview">
+            打印送货单
+          </el-button>
+          <el-button type="success" :disabled="selectedRows.length === 0" @click="handleBatchDeliveryNote">
+            批量打印送货单
+          </el-button>
+        </div>
+      </div>
         <el-table
           v-loading="loading"
           :data="stockOutList"
@@ -136,15 +138,28 @@
           <el-table-column label="操作" width="180" fixed="right">
             <template #default="scope">
               <div class="operation-actions">
-                <el-button type="primary" size="small" :disabled="Number(scope.row.inventoryQuantity || 0) <= 0" @click="openOutboundDialog(scope.row)">出库</el-button>
+                <el-button
+                  v-if="!isReturnMode"
+                  type="primary"
+                  size="small"
+                  :disabled="Number(scope.row.inventoryQuantity || 0) <= 0"
+                  @click="openOutboundDialog(scope.row)"
+                >出库</el-button>
+                <el-button
+                  v-else
+                  type="danger"
+                  size="small"
+                  :disabled="!canReturn(scope.row)"
+                  @click="openReturnDialog(scope.row)"
+                >退库</el-button>
                 <el-dropdown trigger="click" @command="command => handleRowCommand(command, scope.row)">
                   <el-button size="small" plain>
                     更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item command="return" :disabled="!canReturn(scope.row)">退库</el-dropdown-item>
-                      <el-dropdown-item command="delivery" :disabled="!canPreviewDelivery(scope.row)">预览送货单</el-dropdown-item>
+                      <el-dropdown-item v-if="!isReturnMode" command="return" :disabled="!canReturn(scope.row)">退库</el-dropdown-item>
+                      <el-dropdown-item v-if="!isReturnMode" command="delivery" :disabled="!canPreviewDelivery(scope.row)">预览送货单</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -234,7 +249,7 @@
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="returnDialogVisible = false">取消</el-button>
-          <el-button type="danger" @click="handleReturnSubmit">确认退库</el-button>
+          <el-button type="danger" :loading="submitting" @click="handleReturnSubmit">确认退库</el-button>
         </div>
       </template>
     </el-dialog>
@@ -348,6 +363,12 @@ import dayjs from 'dayjs'
 const userStore = useUserStore()
 const route = useRoute()
 const productTypeDict = useDict('product_type')
+
+const isReturnMode = computed(() => route.name === 'ProductStockReturn')
+const pageTitle = computed(() => isReturnMode.value ? '产品退库' : '产品出库')
+const pageSubtitle = computed(() => isReturnMode.value
+  ? '客户退货请走产品退库，退库后产品库存增加。'
+  : '产品出库用于成品发货；客户退货请走产品退库，不要和生产退库、材料退库混用。')
 
 const searchForm = reactive({
   workOrderNo: '',
@@ -507,7 +528,7 @@ const handleRowCommand = (command: string, row: StockOutItem) => {
     openReturnDialog(row)
     return
   }
-  if (command === 'delivery') {
+  if (command === 'delivery' && !isReturnMode.value) {
     previewDeliveryNote(row)
   }
 }
@@ -606,12 +627,20 @@ const fetchList = async () => {
       material_name: searchForm.materialName,
       product_type: searchForm.productType
     }
-    const [stockRes, outRes] = await Promise.all([
-      productAvailableStock(params),
-      productStockOutList(params)
-    ])
+    const outRes = await productStockOutList(params)
+    const outRows = outRes.code === 200 ? outRes.data || [] : []
+
+    if (isReturnMode.value) {
+      const completedRows = outRows.filter((item: any) => item.out_status === 'completed')
+      const returnRows = await Promise.all(completedRows.map((item: any) => attachLatestStockOut(mapStockOutRow(item), [item])))
+      const filteredRows = returnRows.filter(row => Number(row.remainingReturnQuantity || 0) > 0)
+      stockOutList.value = sortStockOutListByOutboundTime(filteredRows)
+      total.value = stockOutList.value.length
+      return
+    }
+
+    const stockRes = await productAvailableStock(params)
     if (stockRes.code === 200) {
-      const outRows = outRes.code === 200 ? outRes.data || [] : []
       const mergedRows = await Promise.all((stockRes.data || []).map((item: any) => attachLatestStockOut(mapStockOutRow(item), outRows)))
       stockOutList.value = sortStockOutListByOutboundTime(mergedRows)
       total.value = stockOutList.value.length
@@ -824,33 +853,51 @@ const openReturnDialog = (row: StockOutItem) => {
     return
   }
   currentRow.value = row
-  returnForm.quantity = Math.min(Number(row.remainingReturnQuantity || row.outboundQuantity || 0), 1)
+  returnForm.quantity = 1
   returnDialogVisible.value = true
 }
 
 // 提交退库
 const handleReturnSubmit = async () => {
-  if (!currentRow.value) return
-  if (!returnForm.quantity) {
+  if (!currentRow.value || submitting.value) return
+  const quantity = Number(returnForm.quantity || 0)
+  const remainingQty = Number(currentRow.value.remainingReturnQuantity || currentRow.value.outboundQuantity || 0)
+  const stockOutId = Number(currentRow.value.latestStockOutId || currentRow.value.id || 0)
+
+  if (!stockOutId) {
+    ElMessage.warning('当前记录缺少原出库单，暂时无法退库')
+    return
+  }
+  if (quantity < 1) {
     ElMessage.warning('请填写退库数量')
     return
   }
-  
+  if (quantity > remainingQty) {
+    ElMessage.warning(`退库数量不能超过可退数量 ${remainingQty}`)
+    return
+  }
+
+  submitting.value = true
   try {
     const payload = {
-      stock_out_id: currentRow.value.latestStockOutId || currentRow.value.id,
-      return_quantity: Number(returnForm.quantity)
+      stock_out_id: stockOutId,
+      return_quantity: quantity,
+      return_person_id: Number(userStore.userInfo?.employee_id || userStore.userInfo?.id || 0),
+      return_date: dayjs().format('YYYY-MM-DD'),
+      remark: `产品退库，原出库单号：${currentRow.value.latestStockOutNo || currentRow.value.outboundOrderNo || ''}`
     }
     const res = await productStockReturnCreate(payload)
     if (res.code === 200) {
       ElMessage.success('退库成功')
       returnDialogVisible.value = false
-      fetchList()
+      await fetchList()
     } else {
       ElMessage.error(res.message || '退库失败')
     }
   } catch (error: any) {
     ElMessage.error(error.message || '退库报错')
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -895,13 +942,18 @@ const handleBatchDeliveryNote = () => {
 }
 
 const handleExport = async () => {
-  if (!stockOutList.value.length) {
+  const exportData = stockOutList.value.map(item => ({
+    ...item,
+    productType: getProductTypeName(item.productType)
+  }))
+
+  if (!exportData.length) {
     ElMessage.warning('当前没有可导出的数据')
     return
   }
 
   const workbook = new ExcelJS.Workbook()
-  const sheet = workbook.addWorksheet('产品出库')
+  const sheet = workbook.addWorksheet(pageTitle.value)
   sheet.columns = [
     { header: '生产单号', key: 'workOrderNo', width: 18 },
     { header: '入库单号', key: 'stockInNo', width: 18 },
@@ -935,7 +987,7 @@ const handleExport = async () => {
     })
   })
   const buffer = await workbook.xlsx.writeBuffer()
-  saveAs(new Blob([buffer]), `产品出库_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`)
+  saveAs(new Blob([buffer]), `${pageTitle.value}_${dayjs().format('YYYYMMDDHHmmss')}.xlsx`)
 }
 
 const handleSizeChange = (val: number) => {
@@ -954,6 +1006,28 @@ const handleCurrentChange = (val: number) => {
   padding: 20px;
   background-color: var(--page-bg);
   min-height: calc(100vh - 64px);
+}
+
+.page-title-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.page-title-block {
+  display: flex;
+  align-items: center;
+}
+
+.page-title {
+  padding-left: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1f2d3d;
+  border-left: 4px solid #4f7da5;
 }
 
 .header-actions {

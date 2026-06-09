@@ -251,6 +251,7 @@ func InitRoutes(r *gin.Engine) {
 	{
 		dispatchOrderGroup.GET("", controller.ListDispatchOrders)
 		dispatchOrderGroup.POST("/:id/print", controller.PrintDispatchOrder)
+		dispatchOrderGroup.POST("/:id/remaining_action", controller.RemainingActionDispatchOrder)
 	}
 
 	dispatchInboundGroup := r.Group("/api/dispatch_inbounds")
@@ -374,8 +375,8 @@ func InitRoutes(r *gin.Engine) {
 	materialOutGroup.Use(middleware.JWTAuth())
 	{
 		materialOutGroup.GET("", controller.ListMaterialOut)
-		materialOutGroup.POST("/use", middleware.RoleNameOnly("admin", "warehouse"), controller.MaterialUse)
-		materialOutGroup.POST("/return", middleware.RoleNameOnly("admin", "warehouse"), controller.MaterialReturn)
+		materialOutGroup.POST("/use", middleware.RoleNameOnly("admin", "warehouse", "production", "workshop"), controller.MaterialUse)
+		materialOutGroup.POST("/return", middleware.RoleNameOnly("admin", "warehouse", "production", "workshop"), controller.MaterialReturn)
 	}
 
 	materialStockGroup := r.Group("/api/material/stock")

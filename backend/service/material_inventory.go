@@ -62,6 +62,7 @@ type MaterialInboundInput struct {
 
 type MaterialUseInput struct {
 	RecordID           int     `json:"recordId"`
+	TaskID             int     `json:"taskId"`
 	MaterialID         uint    `json:"materialId"`
 	MaterialCode       string  `json:"materialCode"`
 	SourceInboundID    uint    `json:"sourceInboundId"`
@@ -84,6 +85,7 @@ type MaterialReturnInput struct {
 	RecordID       int     `json:"recordId"`
 	OutboundID     uint    `json:"outboundId"`
 	ReturnQty      float64 `json:"returnQty" binding:"required"`
+	LineSideQty    float64 `json:"lineSideQty"`
 	ReturnBy       string  `json:"returnBy"`
 	ReturnOperator string  `json:"returnOperator"`
 	ReturnDate     string  `json:"returnDate"`
@@ -134,6 +136,7 @@ type MaterialOutboundVO struct {
 	OutboundType          string  `json:"outboundType"`
 	OutboundTypeLabel     string  `json:"outboundTypeLabel"`
 	ProductionOrderNo     string  `json:"productionOrderNo"`
+	TaskID                *uint   `json:"taskId"`
 	OutboundDate          string  `json:"outboundDate"`
 	SourceInboundID       *uint   `json:"sourceInboundId"`
 	SourceInboundNo       string  `json:"sourceInboundNo"`
@@ -397,6 +400,10 @@ func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*Materia
 		return nil, errors.New("outboundQty must be greater than 0")
 	}
 	var created models.MaterialOutbound
+	var autoMarkMaterialWait bool
+	var materialWaitOperator string
+	var materialWaitReason string
+	var materialWaitInfo string
 	err := s.repo.DB.Transaction(func(tx *gorm.DB) error {
 		txRepo := s.repo.WithTx(tx)
 		material, sourceInbound, err := s.resolveMaterialForOutbound(txRepo, input)
@@ -407,7 +414,22 @@ func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*Materia
 		if err != nil {
 			return err
 		}
+		outboundType := normalizeOutboundType(input.OutboundType)
 		if lockedMaterial.CurrentStock < input.OutboundQty {
+			if input.TaskID > 0 && outboundType == "production" {
+				autoMarkMaterialWait = true
+				materialWaitOperator = firstNonEmpty(strings.TrimSpace(input.Operator), strings.TrimSpace(input.OutboundBy), strings.TrimSpace(input.OutboundPerson), strings.TrimSpace(input.ReceiverName), strings.TrimSpace(input.Receiver))
+				materialWaitReason = fmt.Sprintf("生产领料库存不足，当前库存 %.4f%s，申请领料 %.4f%s", lockedMaterial.CurrentStock, lockedMaterial.Unit, input.OutboundQty, lockedMaterial.Unit)
+				materialWaitInfo = fmt.Sprintf("物料编码:%s，物料名称:%s，规格:%s，当前库存:%.4f%s，申请领料:%.4f%s",
+					strings.TrimSpace(lockedMaterial.MaterialCode),
+					strings.TrimSpace(lockedMaterial.MaterialName),
+					strings.TrimSpace(lockedMaterial.Specification),
+					lockedMaterial.CurrentStock,
+					lockedMaterial.Unit,
+					input.OutboundQty,
+					lockedMaterial.Unit,
+				)
+			}
 			return errors.New("insufficient stock")
 		}
 		outboundDate, err := parseFlexibleDate(input.OutboundDate)
@@ -440,8 +462,9 @@ func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*Materia
 		outbound := &models.MaterialOutbound{
 			OutboundNo:         outboundNo,
 			LineNo:             lineNo,
-			OutboundType:       normalizeOutboundType(input.OutboundType),
+			OutboundType:       outboundType,
 			ProductionOrderNo:  strings.TrimSpace(input.ProductionOrderNo),
+			TaskID:             intToUintPtr(input.TaskID),
 			OutboundDate:       outboundDate,
 			MaterialID:         lockedMaterial.ID,
 			MaterialCode:       lockedMaterial.MaterialCode,
@@ -473,6 +496,12 @@ func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*Materia
 		return nil
 	})
 	if err != nil {
+		if autoMarkMaterialWait {
+			if markErr := repository.NewProcessTaskRepository(s.repo.DB).UpdateStatusByTaskIDWithMaterialWait(input.TaskID, "material_missing", materialWaitOperator, materialWaitReason, materialWaitInfo); markErr != nil {
+				return nil, markErr
+			}
+			return nil, errors.New("库存不足，已自动标记该工序为待料")
+		}
 		return nil, err
 	}
 	vo := toMaterialOutboundVO(created)
@@ -516,6 +545,9 @@ func (s *MaterialInventoryService) ReturnMaterial(input MaterialReturnInput) (*M
 			returnDate = &now
 		}
 		outbound.ReturnQty += input.ReturnQty
+		if input.LineSideQty > 0 {
+			outbound.LineSideQty += input.LineSideQty
+		}
 		outbound.ReturnBy = firstNonEmpty(strings.TrimSpace(input.ReturnBy), strings.TrimSpace(input.ReturnOperator))
 		outbound.ReturnDate = returnDate
 		if err := txRepo.SaveOutbound(outbound); err != nil {
@@ -1083,6 +1115,8 @@ func toMaterialOutboundVO(outbound models.MaterialOutbound) MaterialOutboundVO {
 		LineNo:                outbound.LineNo,
 		OutboundType:          outbound.OutboundType,
 		OutboundTypeLabel:     outboundTypeLabel(outbound.OutboundType),
+		ProductionOrderNo:     outbound.ProductionOrderNo,
+		TaskID:                outbound.TaskID,
 		OutboundDate:          formatMaterialDate(outbound.OutboundDate),
 		SourceInboundID:       outbound.SourceInboundID,
 		SourceInboundNo:       outbound.SourceInboundNo,
@@ -1427,6 +1461,14 @@ func formatMaterialDate(value *time.Time) string {
 
 func generateMaterialNo(prefix string) string {
 	return fmt.Sprintf("%s%s%04d", prefix, time.Now().Format("20060102"), time.Now().UnixNano()%10000)
+}
+
+func intToUintPtr(v int) *uint {
+	if v <= 0 {
+		return nil
+	}
+	u := uint(v)
+	return &u
 }
 
 func firstNonEmpty(values ...string) string {

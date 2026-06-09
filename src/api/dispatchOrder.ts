@@ -16,6 +16,14 @@ export function printDispatchOrder(id: number | string, data?: any) {
   })
 }
 
+export function submitDispatchRemainingAction(id: number | string, data: any) {
+  return request({
+    url: `/api/dispatch_orders/${id}/remaining_action`,
+    method: 'post',
+    data
+  })
+}
+
 export function getDispatchInbounds(params?: any) {
   return request({
     url: '/api/dispatch_inbounds',
@@ -60,5 +68,16 @@ export function getProgressBoard(params?: any) {
     url: '/api/production/progress-board',
     method: 'get',
     params
+  })
+}
+
+export function getProductionMaterialReturnSummary(params?: any) {
+  return request({
+    url: '/api/material/out',
+    method: 'get',
+    params: {
+      ...params,
+      outboundType: 'production'
+    }
   })
 }

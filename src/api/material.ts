@@ -36,6 +36,7 @@ export interface MaterialInboundPayload {
 
 export interface MaterialUsePayload {
   recordId?: number
+  taskId?: number
   materialId?: number
   materialCode?: string
   sourceInboundId?: number
@@ -58,9 +59,11 @@ export interface MaterialReturnPayload {
   recordId?: number
   outboundId?: number
   returnQty: number
+  lineSideQty?: number
   returnBy?: string
   returnOperator?: string
   returnDate?: string
+  remark?: string
 }
 
 export function materialInList(params?: any) {

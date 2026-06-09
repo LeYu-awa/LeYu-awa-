@@ -4,24 +4,30 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"fmt"
+	"strings"
 	"time"
 )
 
 type ProductStockInService struct {
-	repo       *repository.ProductStockInRepository
-	productSvc *ProductService
+	repo         *repository.ProductStockInRepository
+	productSvc   *ProductService
+	processTasks *repository.ProcessTaskRepository
+	materialRepo *repository.MaterialInventoryRepository
 }
 
-func NewProductStockInService(repo *repository.ProductStockInRepository, productSvc *ProductService) *ProductStockInService {
+func NewProductStockInService(repo *repository.ProductStockInRepository, productSvc *ProductService, processTasks *repository.ProcessTaskRepository, materialRepo *repository.MaterialInventoryRepository) *ProductStockInService {
 	return &ProductStockInService{
-		repo:       repo,
-		productSvc: productSvc,
+		repo:         repo,
+		productSvc:   productSvc,
+		processTasks: processTasks,
+		materialRepo: materialRepo,
 	}
 }
 
 type CreateProductStockInInput struct {
 	StockInDate       string  `json:"stock_in_date"`
 	ProductionNo      string  `json:"production_no"`
+	DispatchNo        string  `json:"dispatch_no"`
 	PurchaseOrderNo   string  `json:"purchase_order_no"`
 	CustomerCode      string  `json:"customer_code"`
 	ProductID         int     `json:"product_id"`
@@ -77,6 +83,30 @@ func (s *ProductStockInService) GetStockInByID(id uint) (*models.ProductStockIn,
 }
 
 func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (*models.ProductStockIn, error) {
+	if err := s.validateStockInQuantity(input.ProductionNo, input.StockInQuantity); err != nil {
+		return nil, err
+	}
+
+	// 中间工序产出自动路由到材料入库
+	if s.materialRepo != nil && input.ProductionNo != "" && input.DispatchNo != "" {
+		var dispatchRecord models.DispatchRecord
+		if err := s.materialRepo.DB.Where("dispatch_no = ?", input.DispatchNo).First(&dispatchRecord).Error; err == nil {
+			var task models.ProcessTask
+			if err := s.materialRepo.DB.Where("task_id = ?", dispatchRecord.TaskID).First(&task).Error; err == nil {
+				// 检查是否为该生产单的最后一个工序
+				var maxSeq int
+				s.materialRepo.DB.Model(&models.ProcessTask{}).
+					Where("production_order_no = ?", input.ProductionNo).
+					Select("COALESCE(MAX(sequence), 0)").
+					Scan(&maxSeq)
+				if maxSeq > 0 && task.Sequence < maxSeq {
+					// 中间工序 → 创建材料入库记录
+					return nil, s.createMaterialInboundForProcess(input, task, dispatchRecord)
+				}
+			}
+		}
+	}
+
 	stockInNo := s.generateStockInNo()
 
 	stockInDate, err := time.Parse("2006-01-02", input.StockInDate)
@@ -119,8 +149,62 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 	if err != nil {
 		return nil, err
 	}
+	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo); err != nil {
+		return nil, err
+	}
 
 	return stockIn, nil
+}
+
+// createMaterialInboundForProcess 为中间工序创建材料入库记录
+func (s *ProductStockInService) createMaterialInboundForProcess(input CreateProductStockInInput, task models.ProcessTask, dispatch models.DispatchRecord) error {
+	// 查询任务物料需求，确定产出材料
+	var taskReq models.TaskMaterialRequirement
+	if err := s.materialRepo.DB.Where("task_id = ?", task.TaskID).First(&taskReq).Error; err != nil || taskReq.MaterialID == 0 {
+		return fmt.Errorf("中间工序缺少物料需求配置，无法自动生成材料入库")
+	}
+
+	material, err := s.materialRepo.FindMaterialByIDForUpdate(taskReq.MaterialID)
+	if err != nil {
+		return fmt.Errorf("查找关联材料失败: %w", err)
+	}
+
+	now := time.Now()
+	if parsed, err := time.Parse("2006-01-02", input.StockInDate); err == nil {
+		now = parsed
+	}
+
+	inboundNo, genErr := s.materialRepo.GenerateInboundNo(now)
+	if genErr != nil {
+		inboundNo = fmt.Sprintf("MI%s-PR", now.Format("20060102150405"))
+	}
+
+	inbound := &models.MaterialInbound{
+		InboundNo:        inboundNo,
+		InboundType:      "self_made",
+		InboundDate:      &now,
+		InboundBy:        input.OperatorName,
+		MaterialID:       material.ID,
+		MaterialCode:     material.MaterialCode,
+		MaterialName:     material.MaterialName,
+		MaterialCategory: material.MaterialCategory,
+		ProductType:      material.ProductType,
+		Specification:    material.Specification,
+		Unit:             material.Unit,
+		InboundQty:       float64(input.StockInQuantity),
+		Remark:           fmt.Sprintf("中间工序产出-工序%s-派工单%s %s", task.StepName, dispatch.DispatchNo, input.Remark),
+	}
+
+	if err := s.materialRepo.CreateInbound(inbound); err != nil {
+		return fmt.Errorf("创建材料入库记录失败: %w", err)
+	}
+
+	material.CurrentStock += float64(input.StockInQuantity)
+	if err := s.materialRepo.SaveMaterial(material); err != nil {
+		return fmt.Errorf("更新材料库存失败: %w", err)
+	}
+
+	return nil
 }
 
 func (s *ProductStockInService) BatchCreateStockIn(inputs []CreateProductStockInInput) ([]models.ProductStockIn, error) {
@@ -188,6 +272,9 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 	if err != nil {
 		return nil, err
 	}
+	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo); err != nil {
+		return nil, err
+	}
 
 	return stockIn, nil
 }
@@ -245,6 +332,61 @@ func (s *ProductStockInService) GetStockInByProductionNo(productionNo string) ([
 
 func (s *ProductStockInService) GetStockInSummary() ([]map[string]interface{}, error) {
 	return s.repo.GetStockInSummary()
+}
+
+func (s *ProductStockInService) validateStockInQuantity(productionNo string, stockInQty int) error {
+	productionNo = strings.TrimSpace(productionNo)
+	if s.processTasks == nil || productionNo == "" || stockInQty <= 0 {
+		return nil
+	}
+
+	var finalTask models.ProcessTask
+	if err := s.processTasks.DB.Where("production_order_no = ?", productionNo).Order("sequence desc, task_id desc").First(&finalTask).Error; err != nil {
+		return nil
+	}
+
+	remainingInbound := finalTask.GoodQuantity - finalTask.InboundQty
+	if remainingInbound < 0 {
+		remainingInbound = 0
+	}
+	if stockInQty > remainingInbound {
+		return fmt.Errorf("入库数量超出剩余可入库量，当前最多可入库 %d", remainingInbound)
+	}
+	return nil
+}
+
+func (s *ProductStockInService) syncProcessTaskInboundStatus(productionNo string) error {
+	if s.processTasks == nil || productionNo == "" {
+		return nil
+	}
+
+	var tasks []models.ProcessTask
+	if err := s.processTasks.DB.Where("production_order_no = ?", productionNo).Order("sequence desc, task_id desc").Find(&tasks).Error; err != nil {
+		return err
+	}
+	if len(tasks) == 0 {
+		return nil
+	}
+
+	var totalInbound int64
+	if err := s.repo.DB.Model(&models.ProductStockIn{}).Where("production_no = ?", productionNo).Select("COALESCE(SUM(stock_in_quantity), 0)").Scan(&totalInbound).Error; err != nil {
+		return err
+	}
+
+	finalTask := tasks[0]
+	finalInbound := int(totalInbound)
+	if finalTask.GoodQuantity > 0 && finalInbound > finalTask.GoodQuantity {
+		finalInbound = finalTask.GoodQuantity
+	}
+	if err := s.processTasks.DB.Model(&models.ProcessTask{}).Where("task_id = ?", finalTask.TaskID).Update("inbound_qty", finalInbound).Error; err != nil {
+		return err
+	}
+	for _, task := range tasks {
+		if err := s.processTasks.RecalculateTaskClosure(task.TaskID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *ProductStockInService) generateStockInNo() string {

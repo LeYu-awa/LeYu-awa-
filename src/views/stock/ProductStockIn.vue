@@ -68,7 +68,7 @@
             <div class="section-head">
               <div>
                 <div class="section-title">订单关联</div>
-                <div class="section-subtitle">选择生产单后自动带出产品资料，入库数量按实际入库填写</div>
+                <div class="section-subtitle">选择生产单后自动带出产品资料，入库数量按实际待入库数量填写</div>
               </div>
             </div>
             <el-row :gutter="18">
@@ -144,11 +144,12 @@
                   <el-input-number
                     v-model="stockInForm.quantity"
                     :min="0"
+                    :max="inputMaxQty"
                     class="full-input"
                     :disabled="!stockInForm.orderNo || (!isManualOrder && remainingQty <= 0)"
                   />
-                  <div v-if="!isManualOrder && stockInForm.quantity > 0" class="qty-hint">
-                    累计已入库：{{ totalStockedQty }}
+                  <div v-if="!isManualOrder && stockInForm.quantity >= 0" class="qty-hint">
+                    合格数：{{ currentOrder.goodQty }}，已入库：{{ currentOrder.stockedQty }}，剩余可入库：{{ remainingQty }}
                   </div>
                 </el-form-item>
               </el-col>
@@ -271,16 +272,18 @@ import { QuestionFilled } from '@element-plus/icons-vue'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import dayjs from 'dayjs'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { productionOrderList } from '@/api/production'
 import { productStockInBatchCreate, productStockInCreate, productStockInList } from '@/api/stock'
 import { inspectionList } from '@/api/inspection'
+import { getWorkReportList } from '@/api/dispatchOrder'
 import { getEmployeeList } from '@/api/employee'
 import { getProductList } from '@/api/product'
 import { useUserStore } from '@/stores/user'
 import QuickCreateSelect from '@/components/QuickCreateSelect.vue'
 import { normalizeAssignedEmployees } from '@/utils/employee'
 
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const stockInFormRef = ref<FormInstance>()
@@ -325,6 +328,7 @@ interface OrderOption {
   unit: string
   totalQty: number
   stockedQty: number
+  goodQty: number
   productType: string
   rawOrder?: any
   isManual?: boolean
@@ -359,6 +363,7 @@ const currentOrder = reactive({
   unit: '',
   totalQty: 0,
   stockedQty: 0,
+  goodQty: 0,
   productType: '',
   isManual: false
 })
@@ -367,11 +372,16 @@ const isManualOrder = computed(() => Boolean(currentOrder.isManual))
 
 const remainingQty = computed(() => {
   if (isManualOrder.value) return Number.MAX_SAFE_INTEGER
-  return currentOrder.totalQty - currentOrder.stockedQty
+  return Math.max(0, currentOrder.goodQty - currentOrder.stockedQty)
 })
 
 const totalStockedQty = computed(() => {
   return (currentOrder.stockedQty || 0) + (stockInForm.quantity || 0)
+})
+
+const inputMaxQty = computed(() => {
+  if (isManualOrder.value) return undefined
+  return Math.max(0, remainingQty.value)
 })
 
 const toSelectOptions = (values: Array<string | number | undefined | null>) => {
@@ -486,6 +496,7 @@ const resetCurrentOrder = (overrides: Partial<OrderOption> = {}) => {
     unit: '',
     totalQty: 0,
     stockedQty: 0,
+    goodQty: 0,
     productType: '',
     isManual: false,
     ...overrides
@@ -504,6 +515,7 @@ const buildManualOrder = (orderNo: string): OrderOption => ({
   unit: '',
   totalQty: 0,
   stockedQty: 0,
+  goodQty: 0,
   productType: '',
   isManual: true
 })
@@ -562,6 +574,7 @@ const fetchInitialData = async () => {
         unit: o.product?.unit || o.unit || 'PCS',
         totalQty: o.quantity || 0,
         stockedQty: o.completed_quantity || 0,
+        goodQty: o.completed_quantity || 0,
         rawOrder: o,
         isManual: false
       }))
@@ -593,7 +606,8 @@ const fetchInitialData = async () => {
 
     const recordsRes = await productStockInList(params)
     if (recordsRes.code === 200) {
-      recentRecords.value = (recordsRes.data || []).map((r: any) => ({
+      const rawRecords = recordsRes.data || []
+      recentRecords.value = rawRecords.map((r: any) => ({
         stockInNo: r.stock_in_no || `RK${dayjs(r.stock_in_date).format('YYYYMMDD')}${String(r.stock_in_id || r.id || 0).padStart(3, '0')}`,
         productionNo: r.production_no || '',
         customerName: r.customer_name || r.customer_code || '',
@@ -604,6 +618,37 @@ const fetchInitialData = async () => {
         operator: r.operator_name || r.operator?.employee_name || (r.operator_id ? String(r.operator_id) : ''),
         stockDate: dayjs(r.stock_in_date).format('YYYY-MM-DD')
       }))
+
+      const inboundMap = rawRecords.reduce((map: Record<string, number>, item: any) => {
+        const productionNo = String(item.production_no || '').trim()
+        if (!productionNo) return map
+        map[productionNo] = (map[productionNo] || 0) + Number(item.stock_in_quantity || 0)
+        return map
+      }, {})
+
+      let qualifiedQtyMap: Record<string, number> = {}
+      try {
+        const workReportRes = await getWorkReportList()
+        if (workReportRes.code === 200 && Array.isArray(workReportRes.data)) {
+          qualifiedQtyMap = workReportRes.data.reduce((map: Record<string, number>, item: any) => {
+            const productionNo = String(item.production_no || item.production_order_no || '').trim()
+            if (!productionNo) return map
+            map[productionNo] = (map[productionNo] || 0) + Number(item.qualified_qty || 0)
+            return map
+          }, {})
+        }
+      } catch (_) {}
+
+      orderList.value = orderList.value.map(item => {
+        if (item.isManual) return item
+        const stockedQty = Number(inboundMap[item.orderNo] || 0)
+        const reportedQty = qualifiedQtyMap[item.orderNo] || 0
+        return {
+          ...item,
+          stockedQty,
+          goodQty: Math.max(stockedQty, Number(item.rawOrder?.completed_quantity || item.goodQty || 0), reportedQty)
+        }
+      })
     }
   } catch (error) {
     console.error('Fetch data error', error)
@@ -755,12 +800,38 @@ const generateStockInNo = () => {
   stockInForm.stockInNo = `RK${date}${random}`
 }
 
-onMounted(() => {
+const syncFromRoute = () => {
+  const productionOrderNo = String(route.query.productionOrderNo || '').trim()
+  const inboundQty = Number(route.query.inboundQty || 0)
+  const dispatchNo = String(route.query.dispatchNo || '').trim()
+  const remark = String(route.query.remark || '').trim()
+
+  if (productionOrderNo) {
+    stockInForm.orderNo = productionOrderNo
+    handleOrderChange(productionOrderNo)
+  }
+  if (inboundQty > 0) {
+    stockInForm.quantity = inboundQty
+  }
+  if (dispatchNo) {
+    stockInForm.dispatchNo = dispatchNo
+  }
+  if (remark) {
+    stockInForm.remark = remark
+  }
+
+  if (productionOrderNo || inboundQty > 0 || dispatchNo) {
+    ElMessage.info('当前页面已带入生产登记结果，请确认后手工完成产品入库')
+  }
+}
+
+onMounted(async () => {
   generateStockInNo()
-  fetchInitialData()
+  await fetchInitialData()
+  syncFromRoute()
 })
 
-const handleOrderChange = (val: string | number) => {
+const handleOrderChange = async (val: string | number) => {
   const selectedOrderNo = String(val || '').trim()
   if (!selectedOrderNo) {
     resetCurrentOrder()
@@ -783,10 +854,13 @@ const handleOrderChange = (val: string | number) => {
     unit: order.unit,
     totalQty: order.totalQty,
     stockedQty: order.stockedQty,
+    goodQty: order.goodQty,
     productType: order.productType,
     isManual: Boolean(order.isManual)
   })
-  stockInForm.quantity = 0
+  if (!(String(route.query.productionOrderNo || '').trim() === selectedOrderNo && Number(route.query.inboundQty || 0) > 0)) {
+    stockInForm.quantity = 0
+  }
 }
 
 const handleSubmitOperator = () => {
@@ -824,6 +898,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         const payload = {
           stock_in_date: stockInForm.stockDate,
           production_no: stockInForm.orderNo,
+          dispatch_no: stockInForm.dispatchNo || '',
           purchase_order_no: currentOrder.purchaseOrderNo,
           remark: stockInForm.dispatchNo ? `关联派工质检单: ${stockInForm.dispatchNo} | ` + stockInForm.remark : stockInForm.remark,
           customer_code: currentOrder.customerCode || currentOrder.customerName,
@@ -842,10 +917,20 @@ const submitForm = async (formEl: FormInstance | undefined) => {
 
         const res = await productStockInCreate(payload)
         if (res.code === 200) {
-          ElMessage.success('入库成功')
+          ElMessage.success(res.message || '入库成功，任务闭环状态已同步更新')
           await fetchInitialData()
           stockInForm.quantity = 0
           generateStockInNo()
+          if (String(route.query.productionOrderNo || '').trim()) {
+            router.push({
+              name: 'TodayTask',
+              query: {
+                date: dayjs().format('YYYY-MM-DD'),
+                taskId: String(route.query.taskId || ''),
+                productionOrderNo: String(route.query.productionOrderNo || '').trim()
+              }
+            })
+          }
         } else {
           ElMessage.error(res.message || '入库失败')
         }
@@ -898,120 +983,49 @@ const handleCancel = () => {
   letter-spacing: 2px;
 }
 
-.modern-title {
-  margin-bottom: 8px;
-  border-left: 0;
-  padding-left: 0;
-  font-size: 26px;
-  letter-spacing: 0.8px;
+.page-title.modern-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #1f2d3d;
 }
 
 .hero-desc {
-  color: var(--text-muted);
-  font-size: 14px;
+  margin-top: 8px;
+  max-width: 640px;
+  line-height: 1.7;
+  color: #5b6b7b;
 }
 
 .hero-actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-.import-guide-panel {
-  color: var(--text-primary);
-}
-.import-guide-intro,
-.import-guide-section,
-.import-guide-tip {
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid #dbeafe;
-}
-.import-guide-intro {
-  background: #f2f6fa;
-  color: var(--text-muted);
-  line-height: 1.8;
-  font-weight: 700;
-}
-.import-guide-section {
-  margin-top: 14px;
-  background: #ffffff;
-}
-.import-guide-title {
-  margin-bottom: 10px;
-  font-size: 17px;
-  font-weight: 800;
-}
-.import-guide-item {
-  display: flex;
-  gap: 10px;
-  padding: 8px 0;
-  line-height: 1.7;
-  color: var(--text-muted);
-  border-bottom: 1px dashed #dbeafe;
-}
-.import-guide-item:last-child {
-  border-bottom: 0;
-}
-.import-guide-item span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 2px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: var(--el-color-primary);
-  color: #ffffff;
-  font-weight: 800;
-}
-.import-guide-text {
-  color: var(--text-muted);
-  line-height: 1.8;
-}
-.import-guide-tip {
-  margin-top: 14px;
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
-  line-height: 1.8;
-  font-weight: 700;
-}
-:deep(.import-guide-dialog .el-dialog) {
-  border-radius: 18px;
-  overflow: hidden;
+  gap: 12px;
 }
 
 .stock-in-layout {
-  padding: 28px 32px 8px;
+  padding: 28px 32px 0;
 }
 
 .stock-in-form {
-  width: 100%;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .form-section {
-  margin-bottom: 20px;
-  padding: 24px 28px 6px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(80, 121, 158, 0.1);
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(31, 45, 61, 0.04);
-}
-
-.form-section:hover {
-  border-color: rgba(80, 121, 158, 0.18);
+  padding: 24px 24px 8px;
+  border: 1px solid rgba(80, 121, 158, 0.12);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
 }
 
 .primary-section {
-  background: linear-gradient(135deg, rgba(80, 121, 158, 0.08), rgba(255, 255, 255, 0.96));
+  background: linear-gradient(180deg, rgba(245, 249, 255, 0.95), rgba(255, 255, 255, 0.98));
 }
 
-.section-head,
-.table-header {
+.section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1019,175 +1033,164 @@ const handleCancel = () => {
 }
 
 .section-title {
-  position: relative;
-  margin-bottom: 6px;
-  padding-left: 14px;
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--text-primary);
-  letter-spacing: 0.3px;
-}
-
-.section-title::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 5px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--el-color-primary);
-  transform: translateY(-50%);
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2d3d;
 }
 
 .section-subtitle {
-  padding-left: 14px;
-  color: var(--text-muted);
+  margin-top: 6px;
   font-size: 13px;
-  line-height: 1.5;
+  color: #7b8794;
 }
 
-.current-date-span {
-  margin-left: 12px;
-  font-size: 14px;
-  font-weight: normal;
-  color: var(--text-muted);
+.info-icon {
+  margin-left: 6px;
+  color: #94a3b8;
 }
 
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.search-date-picker {
-  width: 240px !important;
+.category-tabs :deep(.el-radio-button__inner) {
+  min-width: 100px;
 }
 
 .full-input {
   width: 100%;
 }
 
-.category-tabs {
-  width: 100%;
-}
-
-.category-tabs :deep(.el-radio-button) {
-  flex: 1;
-}
-
-.category-tabs :deep(.el-radio-button__inner) {
-  width: 100%;
-  border-color: rgba(80, 121, 158, 0.16);
-  background: rgba(255, 255, 255, 0.76);
-}
-
-.category-tabs :deep(.el-radio-button:first-child .el-radio-button__inner) {
-  border-radius: 10px 0 0 10px;
-}
-
-.category-tabs :deep(.el-radio-button:last-child .el-radio-button__inner) {
-  border-radius: 0 10px 10px 0;
-}
-
-.stock-in-form :deep(.quick-create-select__control) {
-  min-width: 0;
-}
-
-.stock-in-form :deep(.quick-create-select__control .el-select__wrapper) {
-  min-height: 34px;
-}
-
-.stock-in-form :deep(.el-select__placeholder),
-.stock-in-form :deep(.el-select__selected-item),
-.stock-in-form :deep(.el-input__inner) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stock-in-form :deep(.el-input-number) {
-  width: 100%;
-}
-
 .qty-hint {
-  margin-top: 6px;
-  color: #e6a23c;
+  margin-top: 8px;
   font-size: 12px;
-  line-height: 1.2;
-}
-
-.info-icon {
-  margin-left: 4px;
-  font-size: 14px;
-  color: var(--el-color-primary);
-  cursor: help;
-  vertical-align: middle;
+  color: #606266;
 }
 
 .records-preview {
-  margin: 18px 32px 32px;
-  padding: 22px;
-  border: 1px solid rgba(80, 121, 158, 0.1);
+  margin: 28px 32px 32px;
+  padding: 24px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 12px 32px rgba(31, 45, 61, 0.05);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.04);
+}
+
+.table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.header-left,
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-left {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.current-date-span {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #909399;
+}
+
+.search-date-picker {
+  width: 280px;
 }
 
 .modern-table {
-  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
 }
 
-:deep(.el-form-item) {
-  margin-bottom: 20px;
+.import-guide-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-:deep(.el-input__wrapper),
-:deep(.el-textarea__inner) {
-  background-color: rgba(255, 255, 255, 0.88);
+.import-guide-intro,
+.import-guide-text,
+.import-guide-tip {
+  line-height: 1.8;
+  color: #606266;
 }
 
-:deep(.el-input-number .el-input__wrapper) {
-  width: 100%;
+.import-guide-section {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #f8fafc;
 }
 
-@media screen and (max-width: 768px) {
+.import-guide-title {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2d3d;
+}
+
+.import-guide-item {
+  display: flex;
+  gap: 10px;
+  line-height: 1.8;
+  color: #606266;
+}
+
+.import-guide-item span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(64, 158, 255, 0.12);
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
   .stock-in-container {
-    padding: 12px;
+    padding: 16px;
+  }
+
+  .stock-in-hero,
+  .stock-in-layout,
+  .records-preview {
+    margin: 0;
+    padding-left: 18px;
+    padding-right: 18px;
   }
 
   .stock-in-hero {
     flex-direction: column;
-    padding: 22px;
   }
 
   .hero-actions {
-    width: 100%;
     justify-content: flex-start;
   }
 
-  .hero-actions .el-button {
-    flex: 1;
-    margin-left: 0;
-  }
-
-  .stock-in-layout {
-    padding: 18px 18px 0;
-  }
-
-  .form-section,
   .records-preview {
-    padding: 18px 16px 2px;
-    border-radius: 14px;
+    margin-top: 20px;
+    padding-bottom: 20px;
   }
 
-  .records-preview {
-    margin: 18px;
-    padding-bottom: 18px;
+  .table-header {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .modern-title {
-    font-size: 24px;
+  .header-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .search-date-picker {
+    width: 100%;
   }
 }
 </style>
