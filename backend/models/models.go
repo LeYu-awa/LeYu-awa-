@@ -163,6 +163,7 @@ type DispatchRecord struct {
 	DispatchQuantity int          `gorm:"not null;column:dispatch_quantity;comment:本次派发数量" json:"dispatch_quantity"`
 	ReportedQuantity int          `gorm:"not null;default:0;column:reported_quantity;comment:已报工数量" json:"reported_quantity"`
 	LineSideQty      int          `gorm:"not null;default:0;column:line_side_qty;comment:留线数量" json:"line_side_qty"`
+	WipQty           int          `gorm:"not null;default:0;column:wip_qty;comment:半成品留车间数量" json:"wip_qty"`
 	ScrappedQty      int          `gorm:"not null;default:0;column:scrapped_qty;comment:报废数量" json:"scrapped_qty"`
 	ReturnedQty      int          `gorm:"not null;default:0;column:returned_qty;comment:回仓数量" json:"returned_qty"`
 	GoodQuantity     int          `gorm:"not null;default:0;column:good_quantity;comment:合格数量" json:"good_quantity"`
@@ -178,15 +179,15 @@ type DispatchRecord struct {
 // DispatchRemainingAction 派工结余处理动作日志
 type DispatchRemainingAction struct {
 	BaseModel
-	ActionID      int       `gorm:"primaryKey;autoIncrement;column:action_id;comment:动作ID" json:"action_id"`
-	RecordID      int       `gorm:"not null;index;column:record_id;comment:小派工单ID" json:"record_id"`
-	TaskID        int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
-	DispatchNo    string    `gorm:"size:50;index;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
-	ActionType    string    `gorm:"size:30;not null;column:action_type;comment:动作类型" json:"action_type"`
-	Quantity      int       `gorm:"not null;default:0;column:quantity;comment:数量" json:"quantity"`
-	Remark        string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
-	OperatorName  string    `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
-	ActionAt      time.Time `gorm:"not null;column:action_at;comment:操作时间" json:"action_at"`
+	ActionID     int       `gorm:"primaryKey;autoIncrement;column:action_id;comment:动作ID" json:"action_id"`
+	RecordID     int       `gorm:"not null;index;column:record_id;comment:小派工单ID" json:"record_id"`
+	TaskID       int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
+	DispatchNo   string    `gorm:"size:50;index;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
+	ActionType   string    `gorm:"size:30;not null;column:action_type;comment:动作类型" json:"action_type"`
+	Quantity     int       `gorm:"not null;default:0;column:quantity;comment:数量" json:"quantity"`
+	Remark       string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	OperatorName string    `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
+	ActionAt     time.Time `gorm:"not null;column:action_at;comment:操作时间" json:"action_at"`
 }
 
 // TaskLog 任务日志表
@@ -951,4 +952,3 @@ type TaskMaterialProgress struct {
 	LastHandledAt     time.Time `gorm:"column:last_handled_at;comment:最近处理时间" json:"last_handled_at"`
 	OperatorName      string    `gorm:"size:50;column:operator_name;comment:处理人" json:"operator_name"`
 }
-

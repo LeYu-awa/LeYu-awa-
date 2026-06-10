@@ -109,6 +109,10 @@ func RemainingActionDispatchOrder(c *gin.Context) {
 	res, err := dispatchOrderService.SaveRemainingAction(id, req, operator)
 	if err != nil {
 		message := err.Error()
+		if message == "dispatch order already closed" || strings.Contains(message, "exceeds remaining quantity") || strings.Contains(message, "semi-finished") || strings.Contains(message, "raw material stock") {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": message})
+			return
+		}
 		if message == "quantity must be greater than 0" || message == "invalid action type" || strings.Contains(message, "报废数量超出剩余可处理数量") || strings.Contains(message, "回仓数量超出剩余可处理数量") {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": message})
 			return
