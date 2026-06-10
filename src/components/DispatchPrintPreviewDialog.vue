@@ -13,32 +13,6 @@
         :key="`${item.dispatch_id || item.dispatch_no || 'preview'}-${index}`"
         class="dispatch-delivery-note"
       >
-        <div class="dispatch-delivery-header">
-          <h1>铜陵智芯半导体有限公司</h1>
-          <h2>生产加工单</h2>
-        </div>
-
-        <table class="dispatch-basic-grid">
-          <tbody>
-            <tr>
-              <th>生产单号</th>
-              <td>{{ item.production_order_no || '-' }}</td>
-              <th>派工单号</th>
-              <td>{{ item.dispatch_no || '-' }}</td>
-              <th>工艺编号</th>
-              <td>{{ item.process_code || '-' }}</td>
-            </tr>
-            <tr>
-              <th>计划时间：</th>
-              <td>{{ formatDispatchDate(item.plan_start_at) }}</td>
-              <th>班次：</th>
-              <td>{{ item.shift || '-' }}</td>
-              <th>打印派工时间</th>
-              <td>{{ formatDispatchDateTime(getPrintedAt(item)) }}</td>
-            </tr>
-          </tbody>
-        </table>
-
         <table class="processing-order-table">
           <colgroup>
             <col style="width: 14%" />
@@ -52,6 +26,28 @@
             <col style="width: 8.6%" />
           </colgroup>
           <tbody>
+            <tr>
+              <td colspan="9" class="company-title">铜陵智芯半导体有限公司</td>
+            </tr>
+            <tr>
+              <td colspan="9" class="doc-title">生 产 加 工 单</td>
+            </tr>
+            <tr>
+              <td class="label-cell">生产单号</td>
+              <td colspan="2">{{ item.production_order_no || '-' }}</td>
+              <td class="label-cell">派工单号</td>
+              <td colspan="2">{{ item.dispatch_no || '-' }}</td>
+              <td class="label-cell">工艺编号</td>
+              <td colspan="2">{{ item.process_code || '-' }}</td>
+            </tr>
+            <tr>
+              <td class="label-cell">计划时间</td>
+              <td colspan="2">{{ formatDispatchDate(item.plan_start_at) }}</td>
+              <td class="label-cell">班次</td>
+              <td colspan="2">{{ item.shift || '-' }}</td>
+              <td class="label-cell">打印派工时间</td>
+              <td colspan="2">{{ formatDispatchDateTime(getPrintedAt(item)) }}</td>
+            </tr>
             <tr>
               <td class="label-cell" rowspan="2">生产计划</td>
               <td class="label-cell">产品名称</td>
@@ -232,54 +228,28 @@ defineExpose({
   overflow: hidden;
 }
 
-.dispatch-delivery-header {
-  text-align: center;
-  margin-bottom: 3.6mm;
-}
-
-.dispatch-delivery-header h1 {
-  margin: 0;
-  font-size: 32px;
-  line-height: 1.18;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
-
-.dispatch-delivery-header h2 {
-  margin: 1.6mm 0 0;
+.company-title {
+  height: 11mm;
+  font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
   font-size: 24px;
-  line-height: 1.15;
-  font-weight: 500;
-  letter-spacing: 10px;
-}
-
-.dispatch-basic-grid {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 16px;
-  margin-bottom: 3.2mm;
-}
-
-.dispatch-basic-grid th,
-.dispatch-basic-grid td {
-  height: 12mm;
-  padding: 1mm 2mm;
-  border: 0;
-  border-bottom: 1px solid #d9e1f2;
-  box-sizing: border-box;
-  vertical-align: middle;
-}
-
-.dispatch-basic-grid th {
-  width: 34mm;
-  text-align: right;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.dispatch-basic-grid td {
+  font-weight: 700;
+  letter-spacing: 2px;
   text-align: center;
+  vertical-align: middle;
+  border-bottom: none !important;
+}
+.doc-title {
+  border-top: none !important;
+}
+
+.doc-title {
+  height: 9mm;
+  font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 8px;
+  text-align: center;
+  vertical-align: middle;
 }
 
 .processing-order-table {
@@ -293,7 +263,7 @@ defineExpose({
 
 .processing-order-table th,
 .processing-order-table td {
-  height: 12.8mm;
+  height: 11mm;
   padding: 1mm 1.2mm;
   border: 1px solid #111;
   box-sizing: border-box;
@@ -303,9 +273,9 @@ defineExpose({
 }
 
 .processing-order-table .section-title {
-  height: 11.5mm;
+  height: 9mm;
   font-weight: 500;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .processing-order-table .label-cell {
@@ -318,8 +288,8 @@ defineExpose({
 }
 
 .processing-order-table .mini-header {
-  height: 9mm;
-  font-size: 15px;
+  height: 7mm;
+  font-size: 13px;
 }
 
 @media print {
