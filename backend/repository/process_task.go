@@ -262,7 +262,7 @@ func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task 
 	handledQty := 0
 	activeOpenQty := 0
 	for _, record := range records {
-		handledQty += record.ReportedQuantity + record.ScrappedQty + record.ReturnedQty + record.LineSideQty
+		handledQty += record.ReportedQuantity + record.ScrappedQty + record.ReturnedQty + record.LineSideQty + record.WipQty
 		activeOpenQty += dispatchRecordOpenQty(record)
 	}
 
@@ -281,12 +281,22 @@ func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task 
 	sourceQty := task.TargetQuantity
 	wipAvailableQty := 0
 	if previousSequence > 0 {
+		var previousGoodQty int
 		if err := db.Model(&models.ProcessTask{}).
 			Where("production_order_no = ? AND process_code = ? AND sequence = ?", task.ProductionOrderNo, task.ProcessCode, previousSequence).
 			Select("COALESCE(SUM(good_quantity), 0)").
-			Scan(&sourceQty).Error; err != nil {
+			Scan(&previousGoodQty).Error; err != nil {
 			return DispatchAvailability{}, err
 		}
+		var previousWipQty int
+		if err := db.Model(&models.DispatchRecord{}).
+			Joins("JOIN process_tasks pt ON pt.task_id = dispatch_records.task_id").
+			Where("pt.production_order_no = ? AND pt.process_code = ? AND pt.sequence = ?", task.ProductionOrderNo, task.ProcessCode, previousSequence).
+			Select("COALESCE(SUM(dispatch_records.wip_qty), 0)").
+			Scan(&previousWipQty).Error; err != nil {
+			return DispatchAvailability{}, err
+		}
+		sourceQty = previousGoodQty + previousWipQty
 	} else if pendingMaterialQty > 0 {
 		sourceQty = pendingMaterialQty
 	}

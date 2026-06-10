@@ -351,9 +351,9 @@ const remainingActions = computed(() => {
 
 const remainingActionTip = computed(() => {
   if (remainingActionForm.action_type === 'semi_finished_hold') {
-    return '半成品留车间只适用于后续工序：这批料已完成上道工序，但本次当前工序还没加工完。'
+    return '半成品留车间表示这批料已完成当前工序，但还没有完成全部工序；会进入下一道工序可派工口径。'
   }
-  return '原材料回库只适用于首道工序未加工的剩余材料，不能用于已经过上道工序的半成品。'
+  return '原材料回库用于未进入当前工序加工的剩余材料；已经完成当前工序的料请选半成品留车间。'
 })
 
 const maxReportQty = computed(() => Math.max(0, availableReportQty.value))
@@ -495,7 +495,7 @@ function openRemainingActionDialog() {
 }
 
 function isRemainingActionOptionDisabled(actionType: string) {
-  if (actionType === 'semi_finished_hold') return !hasPreviousProcess.value
+  if (actionType === 'semi_finished_hold') return !hasNextProcess.value
   if (actionType === 'return_stock') return hasPreviousProcess.value
   return false
 }
@@ -551,7 +551,7 @@ async function submitRemainingAction() {
     return
   }
   if (isRemainingActionOptionDisabled(remainingActionForm.action_type)) {
-    ElMessage.warning(hasPreviousProcess.value ? '后续工序剩余是半成品，不能回材料库存' : '首道工序剩余未加工的是原材料，不能登记为半成品')
+    ElMessage.warning(remainingActionForm.action_type === 'semi_finished_hold' ? '最后一道工序不能登记为半成品留车间' : '后续工序剩余是半成品，不能回材料库存')
     return
   }
 

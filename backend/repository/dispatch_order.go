@@ -190,6 +190,16 @@ func dispatchTaskHasPreviousProcess(tx *gorm.DB, task models.ProcessTask) (bool,
 	return count > 0, nil
 }
 
+func dispatchTaskHasNextProcess(tx *gorm.DB, task models.ProcessTask) (bool, error) {
+	var count int64
+	if err := tx.Model(&models.ProcessTask{}).
+		Where("production_order_no = ? AND process_code = ? AND sequence > ?", task.ProductionOrderNo, task.ProcessCode, task.Sequence).
+		Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
 func (r *DispatchOrderRepository) recalculateTaskTotals(tx *gorm.DB, taskID int) (DispatchTaskTotals, error) {
 	var taskTotals DispatchTaskTotals
 	if err := tx.Model(&models.WorkReport{}).
@@ -251,6 +261,10 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 		if err != nil {
 			return err
 		}
+		hasNextProcess, err := dispatchTaskHasNextProcess(tx, task)
+		if err != nil {
+			return err
+		}
 
 		updates := map[string]interface{}{}
 		switch input.ActionType {
@@ -260,8 +274,8 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 			}
 			updates["line_side_qty"] = record.LineSideQty + input.Quantity
 		case "semi_finished_hold":
-			if !hasPreviousProcess {
-				return errors.New("first process remaining quantity is raw material and cannot be held as semi-finished")
+			if !hasNextProcess {
+				return errors.New("final process cannot hold semi-finished output")
 			}
 			if input.Quantity > remainingQty {
 				return fmt.Errorf("semi-finished hold quantity exceeds remaining quantity %d", remainingQty)
