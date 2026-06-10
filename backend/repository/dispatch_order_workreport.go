@@ -26,10 +26,11 @@ func (r *DispatchOrderRepository) ListWorkReports(startDate, endDate, dispatchNo
 	var total int64
 
 	query := r.DB.Table("work_reports wr").
-		Select(`wr.report_id, wr.dispatch_no, wr.report_qty, wr.qualified_qty, wr.defective_qty, wr.qualified_rate, wr.created_at as report_time, wr.defective_reasons, wr.remark,
-			pt.production_order_no, pt.step_name as process_name, pt.operator_name,
-			po.product_name, po.specification as product_spec`).
-		Joins("LEFT JOIN process_tasks pt ON wr.dispatch_id = pt.task_id").
+		Select(`wr.report_id, wr.dispatch_no, wr.report_qty, wr.qualified_qty, wr.defective_qty, wr.qualified_rate, wr.created_at as report_time, wr.defective_reasons, wr.remark, wr.operator_name,
+			COALESCE(pt.production_order_no, '') as production_order_no, COALESCE(pt.step_name, '') as process_name,
+			COALESCE(po.product_name, '') as product_name, COALESCE(po.specification, '') as product_spec`).
+		Joins("LEFT JOIN dispatch_records dr ON wr.dispatch_no = dr.dispatch_no").
+		Joins("LEFT JOIN process_tasks pt ON dr.task_id = pt.task_id").
 		Joins("LEFT JOIN production_orders po ON pt.production_order_no = po.production_no")
 
 	if startDate != "" {

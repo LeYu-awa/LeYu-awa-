@@ -44,6 +44,7 @@
         <el-table-column type="selection" width="55" />
         <el-table-column prop="dispatch_no" label="派工单号" min-width="150" />
         <el-table-column prop="product_name" label="产品名称" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="product_spec" label="规格" min-width="120" show-overflow-tooltip />
         <el-table-column prop="process_name" label="工序" width="120" />
         <el-table-column prop="operator_name" label="人员/班组" width="120" />
         <el-table-column prop="plan_qty" label="计划数量" width="100" />

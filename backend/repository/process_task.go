@@ -210,12 +210,15 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 }
 
 func (r *ProcessTaskRepository) nextDispatchNo(tx *gorm.DB) (string, error) {
+	now := time.Now()
+	prefix := fmt.Sprintf("PG%s", now.Format("0601")) // PG + YYMM
+
 	var records []models.DispatchRecord
-	if err := tx.Unscoped().Select("dispatch_no").Where("dispatch_no LIKE ?", "PG%").Find(&records).Error; err != nil {
+	if err := tx.Unscoped().Select("dispatch_no").Where("dispatch_no LIKE ?", prefix+"%").Find(&records).Error; err != nil {
 		return "", err
 	}
 
-	pattern := regexp.MustCompile(`^PG(?:[0-9]{6}-)?([0-9]+)$`)
+	pattern := regexp.MustCompile(`^` + prefix + `([0-9]{4})$`)
 	maxSeq := 0
 	for _, record := range records {
 		matches := pattern.FindStringSubmatch(strings.TrimSpace(record.DispatchNo))
@@ -231,7 +234,7 @@ func (r *ProcessTaskRepository) nextDispatchNo(tx *gorm.DB) (string, error) {
 		}
 	}
 
-	return fmt.Sprintf("PG%03d", maxSeq+1), nil
+	return fmt.Sprintf("%s%04d", prefix, maxSeq+1), nil
 }
 
 func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, when time.Time, execOperator string) (string, error) {

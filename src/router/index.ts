@@ -90,6 +90,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '生产退库/异常登记', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
       },
       {
+        path: 'production/task-query',
+        name: 'ProductionTaskQuery',
+        component: () => import('../views/production/ProductionTaskQuery.vue'),
+        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '生产管理', parentIcon: 'List', roles: [ROLE_ADMIN, ROLE_QUALITY] }
+      },
+      {
         path: 'production/dashboard',
         name: 'WorkshopDashboard',
         redirect: '/production/today-task'
@@ -105,12 +111,6 @@ const routes: Array<RouteRecordRaw> = [
         name: 'InspectionEntry',
         component: () => import('../views/inspection/InspectionEntry.vue'),
         meta: { title: '检验报工', icon: 'EditPen', parentTitle: '质量检验', parentIcon: 'Checked', roles: ['admin', 'quality'] }
-      },
-      {
-        path: 'production/task-query',
-        name: 'ProductionTaskQuery',
-        component: () => import('../views/production/ProductionTaskQuery.vue'),
-        meta: { title: '报工记录查询', icon: 'Search', parentTitle: '质量检验', parentIcon: 'Checked', roles: [ROLE_ADMIN, ROLE_QUALITY] }
       },
       {
         path: 'production/sales-query',

@@ -97,13 +97,13 @@
         />
       </div>
       <el-table :data="detailData" border style="width: 100%" v-loading="detailLoading">
-        <el-table-column prop="order_date" label="订单日期" width="100">
+        <el-table-column prop="order_date" label="订单日期" width="110">
           <template #default="{ row }">
             {{ formatDate(row.entry_time || row.CreatedAt) }}
           </template>
         </el-table-column>
-        <el-table-column prop="customer_order_no" label="订单号" width="120" />
-        <el-table-column prop="production_no" label="生产单号" width="120" />
+        <el-table-column prop="customer_order_no" label="订单号" width="130" />
+        <el-table-column prop="production_no" label="生产单号" width="130" />
         <el-table-column prop="delivery_date" label="销售承诺日期" width="120">
           <template #default="{ row }">
             <el-tag type="warning">{{ formatDate(row.delivery_date) }}</el-tag>
@@ -114,11 +114,11 @@
             <el-tag type="success">{{ formatDate(row.production_plan_date || row.delivery_date) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="product_name" label="产品名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="quantity" label="订单数量" width="90" />
+        <el-table-column prop="product_name" label="产品名称" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="quantity" label="订单数量" width="95" />
         <el-table-column prop="scheduledQty" label="已排产数量" width="100" />
         <el-table-column prop="completed_quantity" label="已交付数量" width="100" />
-        <el-table-column prop="progress" label="生产进度" width="150">
+        <el-table-column prop="progress" label="生产进度" width="140">
           <template #default="{ row }">
             <el-progress :percentage="calculateProgress(row)" />
           </template>

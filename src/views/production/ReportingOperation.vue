@@ -95,17 +95,17 @@
         <el-form :model="reportForm" :rules="rules" ref="reportFormRef" label-width="120px" class="report-form">
           <el-row :gutter="20">
             <el-col :span="8">
-              <el-form-item label="实际生产数量" prop="reportQty">
+              <el-form-item label="退库数量" prop="reportQty">
                 <el-input-number v-model="reportForm.reportQty" :min="0" :max="maxReportQty" :disabled="!dispatchInfo" style="width: 100%" @change="handleReportQtyChange" />
               </el-form-item>
             </el-col>
             <el-col :span="8">
-              <el-form-item label="默认合格数量">
+              <el-form-item label="少数数量">
                 <el-input :model-value="reportForm.qualifiedQty" readonly disabled style="width: 100%" />
               </el-form-item>
             </el-col>
             <el-col :span="8">
-              <el-form-item label="异常合计">
+              <el-form-item label="本次领用">
                 <el-input v-model="reportForm.defectiveQty" readonly disabled style="width: 100%" />
               </el-form-item>
             </el-col>

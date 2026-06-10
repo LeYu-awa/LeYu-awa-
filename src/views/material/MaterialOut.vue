@@ -1,4 +1,4 @@
-﻿<template>
+﻿﻿﻿﻿﻿﻿<template>
   <div class="material-out-container">
     <el-card class="styled-card">
       <div class="page-title-container">
