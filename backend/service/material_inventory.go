@@ -84,11 +84,12 @@ type MaterialUseInput struct {
 type MaterialReturnInput struct {
 	RecordID       int     `json:"recordId"`
 	OutboundID     uint    `json:"outboundId"`
-	ReturnQty      float64 `json:"returnQty" binding:"required"`
+	ReturnQty      float64 `json:"returnQty"`
 	LineSideQty    float64 `json:"lineSideQty"`
 	ReturnBy       string  `json:"returnBy"`
 	ReturnOperator string  `json:"returnOperator"`
 	ReturnDate     string  `json:"returnDate"`
+	Remark         string  `json:"remark"`
 }
 
 type MaterialInboundVO struct {
@@ -163,10 +164,25 @@ type MaterialOutboundVO struct {
 	Operator              string  `json:"operator"`
 	OutboundPerson        string  `json:"outboundPerson"`
 	ReturnQty             float64 `json:"returnQty"`
+	LineSideQty           float64 `json:"lineSideQty"`
 	ReturnBy              string  `json:"returnBy"`
 	ReturnOperator        string  `json:"returnOperator"`
 	ReturnDate            string  `json:"returnDate"`
 	Remark                string  `json:"remark"`
+}
+
+type MaterialReturnRecordVO struct {
+	ID                   uint    `json:"id"`
+	OutboundID           uint    `json:"outboundId"`
+	TaskID               *uint   `json:"taskId"`
+	ReturnQty            float64 `json:"returnQty"`
+	LineSideQty          float64 `json:"lineSideQty"`
+	ReturnedTotalAfter   float64 `json:"returnedTotalAfter"`
+	LineSideBalanceAfter float64 `json:"lineSideBalanceAfter"`
+	ReturnableQtyAfter   float64 `json:"returnableQtyAfter"`
+	ReturnBy             string  `json:"returnBy"`
+	ReturnDate           string  `json:"returnDate"`
+	Remark               string  `json:"remark"`
 }
 
 type MaterialStockVO struct {
@@ -395,6 +411,18 @@ func (s *MaterialInventoryService) ListOutbound(filters map[string]string) ([]Ma
 	return out, nil
 }
 
+func (s *MaterialInventoryService) ListOutboundReturnRecords(outboundID uint) ([]MaterialReturnRecordVO, error) {
+	records, err := s.repo.ListOutboundReturnRecords(outboundID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]MaterialReturnRecordVO, 0, len(records))
+	for _, record := range records {
+		out = append(out, toMaterialReturnRecordVO(record))
+	}
+	return out, nil
+}
+
 func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*MaterialOutboundVO, error) {
 	if input.OutboundQty <= 0 {
 		return nil, errors.New("outboundQty must be greater than 0")
@@ -512,8 +540,14 @@ func (s *MaterialInventoryService) UseMaterial(input MaterialUseInput) (*Materia
 }
 
 func (s *MaterialInventoryService) ReturnMaterial(input MaterialReturnInput) (*MaterialOutboundVO, error) {
-	if input.ReturnQty <= 0 {
-		return nil, errors.New("returnQty must be greater than 0")
+	if input.ReturnQty < 0 {
+		return nil, errors.New("returnQty cannot be negative")
+	}
+	if input.LineSideQty < 0 {
+		return nil, errors.New("lineSideQty cannot be negative")
+	}
+	if input.ReturnQty <= 0 && input.LineSideQty <= 0 {
+		return nil, errors.New("returnQty and lineSideQty cannot both be zero")
 	}
 	recordID := input.OutboundID
 	if recordID == 0 && input.RecordID > 0 {
@@ -529,9 +563,6 @@ func (s *MaterialInventoryService) ReturnMaterial(input MaterialReturnInput) (*M
 		if err != nil {
 			return err
 		}
-		if outbound.ReturnQty+input.ReturnQty > outbound.OutboundQty {
-			return errors.New("returnQty exceeds outbound quantity")
-		}
 		material, err := txRepo.FindMaterialByIDForUpdate(outbound.MaterialID)
 		if err != nil {
 			return err
@@ -544,19 +575,49 @@ func (s *MaterialInventoryService) ReturnMaterial(input MaterialReturnInput) (*M
 			now := time.Now()
 			returnDate = &now
 		}
-		outbound.ReturnQty += input.ReturnQty
-		if input.LineSideQty > 0 {
-			outbound.LineSideQty += input.LineSideQty
+		newReturnedTotal := outbound.ReturnQty + input.ReturnQty
+		if newReturnedTotal > outbound.OutboundQty {
+			return errors.New("returnQty exceeds outbound quantity")
 		}
-		outbound.ReturnBy = firstNonEmpty(strings.TrimSpace(input.ReturnBy), strings.TrimSpace(input.ReturnOperator))
+		newLineSideBalance := outbound.LineSideQty
+		if input.ReturnQty > 0 {
+			newLineSideBalance = maxFloat(newLineSideBalance-input.ReturnQty, 0) + input.LineSideQty
+		} else {
+			newLineSideBalance += input.LineSideQty
+		}
+		if newReturnedTotal+newLineSideBalance > outbound.OutboundQty {
+			return errors.New("returnQty and lineSideQty exceed outbound quantity")
+		}
+		newReturnableQty := maxFloat(outbound.OutboundQty-newReturnedTotal, 0)
+		returnBy := firstNonEmpty(strings.TrimSpace(input.ReturnBy), strings.TrimSpace(input.ReturnOperator))
+		record := &models.MaterialReturnRecord{
+			OutboundID:           outbound.ID,
+			TaskID:               outbound.TaskID,
+			ReturnQty:            input.ReturnQty,
+			LineSideQty:          input.LineSideQty,
+			ReturnedTotalAfter:   newReturnedTotal,
+			LineSideBalanceAfter: newLineSideBalance,
+			ReturnableQtyAfter:   newReturnableQty,
+			ReturnBy:             returnBy,
+			ReturnDate:           returnDate,
+			Remark:               strings.TrimSpace(input.Remark),
+		}
+		if err := txRepo.CreateOutboundReturnRecord(record); err != nil {
+			return err
+		}
+		outbound.ReturnQty = newReturnedTotal
+		outbound.LineSideQty = newLineSideBalance
+		outbound.ReturnBy = returnBy
 		outbound.ReturnDate = returnDate
 		if err := txRepo.SaveOutbound(outbound); err != nil {
 			return err
 		}
-		material.CurrentStock += input.ReturnQty
-		material.WarningStatus = calculateWarningStatus(material.CurrentStock, material.MinStock)
-		if err := txRepo.SaveMaterial(material); err != nil {
-			return err
+		if input.ReturnQty > 0 {
+			material.CurrentStock += input.ReturnQty
+			material.WarningStatus = calculateWarningStatus(material.CurrentStock, material.MinStock)
+			if err := txRepo.SaveMaterial(material); err != nil {
+				return err
+			}
 		}
 		updated = *outbound
 		return nil
@@ -1143,10 +1204,27 @@ func toMaterialOutboundVO(outbound models.MaterialOutbound) MaterialOutboundVO {
 		Operator:              outbound.OutboundBy,
 		OutboundPerson:        outbound.OutboundBy,
 		ReturnQty:             outbound.ReturnQty,
+		LineSideQty:           outbound.LineSideQty,
 		ReturnBy:              outbound.ReturnBy,
 		ReturnOperator:        outbound.ReturnBy,
 		ReturnDate:            formatMaterialDate(outbound.ReturnDate),
 		Remark:                outbound.Remark,
+	}
+}
+
+func toMaterialReturnRecordVO(record models.MaterialReturnRecord) MaterialReturnRecordVO {
+	return MaterialReturnRecordVO{
+		ID:                   record.ID,
+		OutboundID:           record.OutboundID,
+		TaskID:               record.TaskID,
+		ReturnQty:            record.ReturnQty,
+		LineSideQty:          record.LineSideQty,
+		ReturnedTotalAfter:   record.ReturnedTotalAfter,
+		LineSideBalanceAfter: record.LineSideBalanceAfter,
+		ReturnableQtyAfter:   record.ReturnableQtyAfter,
+		ReturnBy:             record.ReturnBy,
+		ReturnDate:           formatMaterialDate(record.ReturnDate),
+		Remark:               record.Remark,
 	}
 }
 
@@ -1487,4 +1565,11 @@ func nonZeroFloat(values ...float64) float64 {
 		}
 	}
 	return 0
+}
+
+func maxFloat(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
 }

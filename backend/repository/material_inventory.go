@@ -235,6 +235,27 @@ func (r *MaterialInventoryRepository) FindOutboundByIDForUpdate(id uint) (*model
 	return &outbound, nil
 }
 
+func (r *MaterialInventoryRepository) CreateOutboundReturnRecord(record *models.MaterialReturnRecord) error {
+	return r.DB.Create(record).Error
+}
+
+func (r *MaterialInventoryRepository) ListOutboundReturnRecords(outboundID uint) ([]models.MaterialReturnRecord, error) {
+	var records []models.MaterialReturnRecord
+	err := r.DB.
+		Where("outbound_id = ?", outboundID).
+		Order("return_date desc, id desc").
+		Find(&records).Error
+	return records, err
+}
+
+func (r *MaterialInventoryRepository) CountOutboundReturnRecords(outboundID uint) (int64, error) {
+	var count int64
+	err := r.DB.Model(&models.MaterialReturnRecord{}).
+		Where("outbound_id = ?", outboundID).
+		Count(&count).Error
+	return count, err
+}
+
 func (r *MaterialInventoryRepository) CountOutboundLines(outboundNo string) (int64, error) {
 	var count int64
 	err := r.DB.Model(&models.MaterialOutbound{}).Where("outbound_no = ?", outboundNo).Count(&count).Error
@@ -247,11 +268,17 @@ func (r *MaterialInventoryRepository) ListOutbounds(filters map[string]string) (
 	if v := strings.TrimSpace(filters["materialCode"]); v != "" {
 		tx = tx.Where("material_code LIKE ?", "%"+v+"%")
 	}
+	if v := strings.TrimSpace(filters["outboundNo"]); v != "" {
+		tx = tx.Where("outbound_no = ?", v)
+	}
 	if v := strings.TrimSpace(filters["outboundType"]); v != "" {
 		tx = tx.Where("outbound_type = ?", v)
 	}
 	if v := strings.TrimSpace(filters["productionOrderNo"]); v != "" {
 		tx = tx.Where("production_order_no LIKE ?", "%"+v+"%")
+	}
+	if v := strings.TrimSpace(filters["taskId"]); v != "" {
+		tx = tx.Where("task_id = ?", v)
 	}
 	tx = applyMaterialKeywordSearch(tx, filters["materialName"], "material_name", "material_code", "specification", "product_type")
 	if v := strings.TrimSpace(filters["materialCategory"]); v != "" {

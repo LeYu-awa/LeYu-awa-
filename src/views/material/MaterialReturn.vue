@@ -79,7 +79,10 @@
       <div class="table-section">
         <div class="material-toolbar">
           <div class="material-toolbar-info">
-            当前可退库记录 {{ tableData.length }} 条
+            当前退库记录 {{ tableData.length }} 条
+          </div>
+          <div v-if="hasRouteScopedRecords" class="material-toolbar-tip">
+            已按当前任务上下文过滤，已退完记录也会保留，便于查看多次退库过程。
           </div>
         </div>
 
@@ -91,7 +94,36 @@
           style="width: 100%"
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center', fontWeight: 'bold' }"
           :cell-style="{ textAlign: 'center' }"
+          @expand-change="handleExpandChange"
         >
+          <el-table-column type="expand" width="58">
+            <template #default="{ row }">
+              <div class="history-panel">
+                <div class="history-title">退库历史</div>
+                <div v-if="row.historyLoading" class="history-empty">历史加载中...</div>
+                <template v-else-if="row.historyRecords && row.historyRecords.length > 0">
+                  <el-table
+                    :data="row.historyRecords"
+                    size="small"
+                    border
+                    style="width: 100%"
+                    :header-cell-style="{ background: '#fafafa', color: '#606266', textAlign: 'center', fontWeight: 'bold' }"
+                    :cell-style="{ textAlign: 'center' }"
+                  >
+                    <el-table-column prop="returnDate" label="操作日期" width="120" />
+                    <el-table-column prop="returnQty" label="本次退库" width="110" />
+                    <el-table-column prop="lineSideQty" label="本次留线" width="110" />
+                    <el-table-column prop="returnedTotalAfter" label="累计已退" width="110" />
+                    <el-table-column prop="lineSideBalanceAfter" label="留线余额" width="110" />
+                    <el-table-column prop="returnableQtyAfter" label="剩余可退" width="110" />
+                    <el-table-column prop="returnBy" label="退库人" width="110" />
+                    <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
+                  </el-table>
+                </template>
+                <div v-else class="history-empty">暂无退库历史</div>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column prop="outboundNo" label="领料单号" width="150" fixed="left" />
           <el-table-column prop="productionOrderNo" label="生产单号" width="140" />
           <el-table-column prop="materialCode" label="物料编码" width="150" />
@@ -103,9 +135,10 @@
           <el-table-column prop="outboundTypeLabel" label="领料类型" width="110" />
           <el-table-column prop="outboundQty" label="领料数量" width="110" />
           <el-table-column prop="returnQty" label="已退数量" width="110" />
+          <el-table-column prop="lineSideQty" label="留线数量" width="110" />
           <el-table-column prop="returnableQty" label="可退数量" width="110">
             <template #default="{ row }">
-              <b :style="{ color: Number(row.returnableQty || 0) > 0 ? '#e6a23c' : 'inherit' }">{{ row.returnableQty }}</b>
+              <b :style="{ color: Number(row.returnableQty || 0) > 0 ? '#e6a23c' : '#606266' }">{{ row.returnableQty }}</b>
             </template>
           </el-table-column>
           <el-table-column prop="receiverName" label="领料人" width="100" />
@@ -114,10 +147,15 @@
           <el-table-column prop="outboundDate" label="出库日期" width="120" />
           <el-table-column prop="returnBy" label="最近退库人" width="110" />
           <el-table-column prop="returnDate" label="最近退库日期" width="120" />
-          <el-table-column prop="remark" label="备注" min-width="180" />
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
+          <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
-              <el-button type="danger" size="small" :disabled="Number(row.returnableQty || 0) <= 0" @click="openReturnDialog(row)">
+              <el-button
+                type="danger"
+                size="small"
+                :disabled="Number(row.returnableQty || 0) <= 0"
+                @click="openReturnDialog(row)"
+              >
                 退库
               </el-button>
             </template>
@@ -169,14 +207,18 @@
         </el-form-item>
         <el-form-item>
           <div class="return-tip">
-            未回仓但继续留在线边待下次生产的数量，请填“本次留线数量”；回仓数量填“本次退库数量”。两者合计不能超过可退数量。
+            完好材料回仓请填写“本次退库数量”；仍留在线边待下次继续使用的数量请填写“本次留线数量”。
           </div>
         </el-form-item>
         <el-form-item label="退库人">
           <el-input v-model="returnForm.returnBy" placeholder="请输入退库人" />
         </el-form-item>
         <el-form-item label="备注说明">
-          <el-input v-model="returnForm.remark" type="textarea" placeholder="例如：完好未使用材料退回仓库" />
+          <el-input
+            v-model="returnForm.remark"
+            type="textarea"
+            placeholder="例如：二次退库，现场剩余完好材料回仓"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -193,16 +235,31 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
-import { materialOutList, materialReturn } from '@/api/material'
+import { materialOutList, materialOutReturnList, materialReturn } from '@/api/material'
 
 interface SelectOption {
   label: string
   value: string
 }
 
+interface MaterialReturnHistoryRow {
+  id: number
+  outboundId: number
+  taskId?: number
+  returnQty: number
+  lineSideQty: number
+  returnedTotalAfter: number
+  lineSideBalanceAfter: number
+  returnableQtyAfter: number
+  returnBy: string
+  returnDate: string
+  remark: string
+}
+
 interface MaterialReturnRow {
   id: number
   outboundId: number
+  taskId?: number
   materialCode: string
   materialCategoryLabel: string
   productType: string
@@ -215,6 +272,7 @@ interface MaterialReturnRow {
   productionOrderNo: string
   outboundQty: number
   returnQty: number
+  lineSideQty: number
   returnableQty: number
   receiverName: string
   receiverDepartment: string
@@ -223,6 +281,9 @@ interface MaterialReturnRow {
   returnBy: string
   returnDate: string
   remark: string
+  historyRecords?: MaterialReturnHistoryRow[]
+  historyLoading?: boolean
+  historyLoaded?: boolean
 }
 
 const route = useRoute()
@@ -239,6 +300,8 @@ const submitting = ref(false)
 const tableData = ref<MaterialReturnRow[]>([])
 const returnDialogVisible = ref(false)
 const currentRow = ref<MaterialReturnRow | null>(null)
+const routeTaskId = ref('')
+const routeOutboundNo = ref('')
 
 const returnForm = reactive({
   returnQty: 0,
@@ -249,6 +312,7 @@ const returnForm = reactive({
 
 const materialNameOptions = computed(() => buildOptions(tableData.value.map(item => item.materialName)))
 const specOptions = computed(() => buildOptions(tableData.value.map(item => item.spec)))
+const hasRouteScopedRecords = computed(() => Boolean(routeTaskId.value || routeOutboundNo.value))
 
 const buildOptions = (values: unknown[]): SelectOption[] => {
   const options = new Set<string>()
@@ -267,6 +331,8 @@ const normalizeDate = (value: unknown) => {
   return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10)
 }
 
+const normalizeNumber = (value: unknown) => Number(value || 0)
+
 const getOutboundTypeLabel = (value: string) => {
   if (value === 'production') return '生产领料'
   if (value === 'receive_use') return '普通领用'
@@ -274,16 +340,18 @@ const getOutboundTypeLabel = (value: string) => {
 }
 
 const parseProductionOrderNo = (remark: string) => {
-  const match = String(remark || '').match(/生产单号[:：]\s*([^\s,，]+)/)
+  const match = String(remark || '').match(/生产单号[:：]?\s*([^\s,，]+)/)
   return match?.[1] || ''
 }
 
 const mapOutboundRow = (row: any): MaterialReturnRow => {
-  const outboundQty = Number(row.outboundQty || 0)
-  const returnQty = Number(row.returnQty || 0)
+  const outboundQty = normalizeNumber(row.outboundQty)
+  const returnQty = normalizeNumber(row.returnQty)
+  const lineSideQty = normalizeNumber(row.lineSideQty || row.line_side_qty)
   return {
     id: Number(row.id || 0),
     outboundId: Number(row.id || row.outboundId || 0),
+    taskId: Number(row.taskId || row.task_id || 0) || undefined,
     materialCode: row.materialCode || '',
     materialCategoryLabel: row.materialCategoryLabel || row.materialType || '',
     productType: row.productType || '',
@@ -296,6 +364,7 @@ const mapOutboundRow = (row: any): MaterialReturnRow => {
     productionOrderNo: row.productionOrderNo || parseProductionOrderNo(row.remark),
     outboundQty,
     returnQty,
+    lineSideQty,
     returnableQty: Math.max(outboundQty - returnQty, 0),
     receiverName: row.receiverName || row.receiver || '',
     receiverDepartment: row.receiverDepartment || '',
@@ -303,9 +372,26 @@ const mapOutboundRow = (row: any): MaterialReturnRow => {
     outboundDate: normalizeDate(row.outboundDate),
     returnBy: row.returnBy || row.returnOperator || '',
     returnDate: normalizeDate(row.returnDate),
-    remark: row.remark || ''
+    remark: row.remark || '',
+    historyRecords: [],
+    historyLoading: false,
+    historyLoaded: false
   }
 }
+
+const mapReturnHistoryRow = (row: any): MaterialReturnHistoryRow => ({
+  id: Number(row.id || 0),
+  outboundId: Number(row.outboundId || row.outbound_id || 0),
+  taskId: Number(row.taskId || row.task_id || 0) || undefined,
+  returnQty: normalizeNumber(row.returnQty || row.return_qty),
+  lineSideQty: normalizeNumber(row.lineSideQty || row.line_side_qty),
+  returnedTotalAfter: normalizeNumber(row.returnedTotalAfter || row.returned_total_after),
+  lineSideBalanceAfter: normalizeNumber(row.lineSideBalanceAfter || row.line_side_balance_after),
+  returnableQtyAfter: normalizeNumber(row.returnableQtyAfter || row.returnable_qty_after),
+  returnBy: row.returnBy || row.return_by || '',
+  returnDate: normalizeDate(row.returnDate || row.return_date),
+  remark: row.remark || ''
+})
 
 const resetReturnForm = () => {
   returnForm.returnQty = 0
@@ -315,22 +401,32 @@ const resetReturnForm = () => {
 }
 
 const syncSearchFromRoute = () => {
+  routeTaskId.value = ''
+  routeOutboundNo.value = ''
   const routeProductionOrderNo = String(route.query.productionOrderNo || '').trim()
   const routeOutboundType = String(route.query.outboundType || '').trim()
+  const currentTaskId = String(route.query.taskId || '').trim()
+  const currentOutboundNo = String(route.query.outboundNo || '').trim()
   if (routeProductionOrderNo) {
     searchForm.productionOrderNo = routeProductionOrderNo
   }
   if (routeOutboundType) {
     searchForm.outboundType = routeOutboundType
   }
+  if (currentTaskId) {
+    routeTaskId.value = currentTaskId
+  }
+  if (currentOutboundNo) {
+    routeOutboundNo.value = currentOutboundNo
+  }
 }
 
 const autoOpenReturnFromRoute = () => {
-  const routeOutboundNo = String(route.query.outboundNo || '').trim()
-  if (!routeOutboundNo) {
+  const currentOutboundNo = String(route.query.outboundNo || '').trim()
+  if (!currentOutboundNo) {
     return
   }
-  const matchedRow = tableData.value.find(item => item.outboundNo === routeOutboundNo)
+  const matchedRow = tableData.value.find(item => item.outboundNo === currentOutboundNo)
   if (matchedRow) {
     openReturnDialog(matchedRow)
   }
@@ -344,6 +440,31 @@ const openReturnDialog = (row: MaterialReturnRow) => {
   returnDialogVisible.value = true
 }
 
+const loadReturnHistory = async (row: MaterialReturnRow, force = false) => {
+  if (!force && row.historyLoaded) {
+    return
+  }
+  row.historyLoading = true
+  try {
+    const res = await materialOutReturnList(row.outboundId)
+    if (res.code !== 200) {
+      throw new Error(res.message || '获取退库历史失败')
+    }
+    row.historyRecords = Array.isArray(res.data) ? res.data.map(mapReturnHistoryRow) : []
+    row.historyLoaded = true
+  } catch (error: any) {
+    ElMessage.error(error.message || '获取退库历史失败')
+  } finally {
+    row.historyLoading = false
+  }
+}
+
+const handleExpandChange = (row: MaterialReturnRow, expandedRows: MaterialReturnRow[]) => {
+  if (expandedRows.some(item => item.outboundId === row.outboundId)) {
+    loadReturnHistory(row)
+  }
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -351,7 +472,9 @@ const fetchList = async () => {
       materialName: searchForm.materialName,
       spec: searchForm.spec,
       productionOrderNo: searchForm.productionOrderNo,
-      outboundType: searchForm.outboundType
+      outboundType: searchForm.outboundType,
+      taskId: routeTaskId.value,
+      outboundNo: routeOutboundNo.value
     })
 
     if (res.code !== 200) {
@@ -362,7 +485,13 @@ const fetchList = async () => {
 
     tableData.value = (res.data || [])
       .map(mapOutboundRow)
-      .filter((row: MaterialReturnRow) => Number(row.returnableQty || 0) > 0)
+      .filter((row: MaterialReturnRow) => {
+        if (hasRouteScopedRecords.value) {
+          return Number(row.returnableQty || 0) > 0 || Number(row.returnQty || 0) > 0 || Number(row.lineSideQty || 0) > 0
+        }
+        return Number(row.returnableQty || 0) > 0
+      })
+
     autoOpenReturnFromRoute()
   } catch (error: any) {
     ElMessage.error(error.message || '获取材料退库数据报错')
@@ -376,8 +505,8 @@ const submitReturn = async () => {
     ElMessage.warning('当前记录缺少领料单，无法退库')
     return
   }
-  if (!returnForm.returnQty) {
-    ElMessage.warning('请填写退库数量')
+  if (!returnForm.returnQty && !returnForm.lineSideQty) {
+    ElMessage.warning('请填写退库数量或留线数量')
     return
   }
 
@@ -394,7 +523,7 @@ const submitReturn = async () => {
     if (res.code === 200) {
       ElMessage.success('材料退库成功')
       returnDialogVisible.value = false
-      fetchList()
+      await fetchList()
     } else {
       ElMessage.error(res.message || '材料退库失败')
     }
@@ -478,6 +607,34 @@ onMounted(() => {
 .material-toolbar-info {
   color: #606266;
   font-size: 14px;
+}
+
+.material-toolbar-tip {
+  color: #909399;
+  font-size: 12px;
+}
+
+.history-panel {
+  padding: 12px;
+  background: #fcfcfd;
+}
+
+.history-title {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.history-empty {
+  padding: 12px 0;
+  color: #909399;
+  font-size: 13px;
+}
+
+.return-tip {
+  color: #909399;
+  line-height: 1.6;
 }
 
 .mt-20 {

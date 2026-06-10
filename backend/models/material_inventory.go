@@ -110,3 +110,22 @@ type MaterialOutbound struct {
 func (MaterialOutbound) TableName() string {
 	return "material_outbounds"
 }
+
+type MaterialReturnRecord struct {
+	BaseModel
+	ID                   uint       `gorm:"primaryKey;autoIncrement;column:id" json:"id"`
+	OutboundID           uint       `gorm:"not null;index;column:outbound_id;comment:material outbound id" json:"outbound_id"`
+	TaskID               *uint      `gorm:"index;column:task_id;comment:process task id" json:"task_id"`
+	ReturnQty            float64    `gorm:"type:decimal(18,4);column:return_qty;comment:return quantity" json:"return_qty"`
+	LineSideQty          float64    `gorm:"type:decimal(18,4);column:line_side_qty;comment:line-side quantity" json:"line_side_qty"`
+	ReturnedTotalAfter   float64    `gorm:"type:decimal(18,4);column:returned_total_after;comment:returned total after action" json:"returned_total_after"`
+	LineSideBalanceAfter float64    `gorm:"type:decimal(18,4);column:line_side_balance_after;comment:line-side balance after action" json:"line_side_balance_after"`
+	ReturnableQtyAfter   float64    `gorm:"type:decimal(18,4);column:returnable_qty_after;comment:returnable quantity after action" json:"returnable_qty_after"`
+	ReturnBy             string     `gorm:"size:80;column:return_by;comment:return operator" json:"return_by"`
+	ReturnDate           *time.Time `gorm:"index;column:return_date;comment:return date" json:"return_date"`
+	Remark               string     `gorm:"size:500;column:remark;comment:remark" json:"remark"`
+}
+
+func (MaterialReturnRecord) TableName() string {
+	return "material_return_records"
+}

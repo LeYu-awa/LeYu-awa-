@@ -105,6 +105,13 @@ export function materialOutList(params?: any) {
   })
 }
 
+export function materialOutReturnList(outboundId: number) {
+  return request({
+    url: `/api/material/out/${outboundId}/returns`,
+    method: 'get'
+  })
+}
+
 export function materialUse(data: MaterialUsePayload) {
   return request({
     url: '/api/material/out/use',

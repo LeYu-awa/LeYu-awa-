@@ -375,6 +375,7 @@ func InitRoutes(r *gin.Engine) {
 	materialOutGroup.Use(middleware.JWTAuth())
 	{
 		materialOutGroup.GET("", controller.ListMaterialOut)
+		materialOutGroup.GET("/:id/returns", controller.GetMaterialOutReturns)
 		materialOutGroup.POST("/use", middleware.RoleNameOnly("admin", "warehouse", "production", "workshop"), controller.MaterialUse)
 		materialOutGroup.POST("/return", middleware.RoleNameOnly("admin", "warehouse", "production", "workshop"), controller.MaterialReturn)
 	}

@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"strconv"
 
 	"erp-new/backend/service"
 
@@ -75,6 +76,8 @@ func ListMaterialOut(c *gin.Context) {
 		"spec":              c.Query("spec"),
 		"outboundType":      c.Query("outboundType"),
 		"productionOrderNo": c.Query("productionOrderNo"),
+		"taskId":            c.Query("taskId"),
+		"outboundNo":        c.Query("outboundNo"),
 	}
 	list, err := materialInventoryService.ListOutbound(filters)
 	if err != nil {
@@ -110,6 +113,20 @@ func MaterialReturn(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Material returned", "data": item})
+}
+
+func GetMaterialOutReturns(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid outbound id"})
+		return
+	}
+	list, err := materialInventoryService.ListOutboundReturnRecords(uint(id))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
 }
 
 func ListMaterialStock(c *gin.Context) {

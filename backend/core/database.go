@@ -170,6 +170,7 @@ func AutoMigrate() {
 		&models.Material{},
 		&models.MaterialInbound{},
 		&models.MaterialOutbound{},
+		&models.MaterialReturnRecord{},
 		&models.SalesStatementItem{},
 		&models.CustomerPriceSheet{},
 		&models.CustomerPrice{},
@@ -197,6 +198,9 @@ func AutoMigrate() {
 	}
 	if err := fixTaskDateColumnType(); err != nil {
 		panic(fmt.Sprintf("failed to fix task_date column type: %v", err))
+	}
+	if err := backfillMaterialReturnRecords(); err != nil {
+		panic(fmt.Sprintf("failed to backfill material return records: %v", err))
 	}
 
 	InitDefaultData()
@@ -399,6 +403,66 @@ UPDATE process_tasks
 SET task_date = CONCAT(DATE_FORMAT(task_date, '%Y-%m-%d'), ' ', TIME(updated_at))
 WHERE TIME(task_date) = '00:00:00'
 `).Error
+}
+
+func backfillMaterialReturnRecords() error {
+	if !global.DB.Migrator().HasTable(&models.MaterialOutbound{}) {
+		return nil
+	}
+	if !global.DB.Migrator().HasTable(&models.MaterialReturnRecord{}) {
+		return nil
+	}
+
+	var outbounds []models.MaterialOutbound
+	if err := global.DB.
+		Where("return_qty > 0 OR line_side_qty > 0").
+		Find(&outbounds).Error; err != nil {
+		return err
+	}
+
+	for _, outbound := range outbounds {
+		var count int64
+		if err := global.DB.Model(&models.MaterialReturnRecord{}).
+			Where("outbound_id = ?", outbound.ID).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			continue
+		}
+
+		returnDate := outbound.ReturnDate
+		if returnDate == nil {
+			fallback := outbound.UpdatedAt
+			returnDate = &fallback
+		}
+		record := models.MaterialReturnRecord{
+			OutboundID:           outbound.ID,
+			TaskID:               outbound.TaskID,
+			ReturnQty:            outbound.ReturnQty,
+			LineSideQty:          outbound.LineSideQty,
+			ReturnedTotalAfter:   outbound.ReturnQty,
+			LineSideBalanceAfter: outbound.LineSideQty,
+			ReturnableQtyAfter:   maxFloatValue(outbound.OutboundQty-outbound.ReturnQty, 0),
+			ReturnBy:             outbound.ReturnBy,
+			ReturnDate:           returnDate,
+			Remark:               "history backfill",
+		}
+		record.CreatedAt = outbound.UpdatedAt
+		record.UpdatedAt = outbound.UpdatedAt
+		if err := global.DB.Create(&record).Error; err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func maxFloatValue(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func quoteIdentifier(name string) string {
