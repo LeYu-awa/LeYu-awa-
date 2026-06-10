@@ -1156,7 +1156,7 @@ const fetchList = async () => {
       availableRows.value = (stockRes.data || [])
         .map(mapStockRow)
         .filter((row: MaterialRow) => Number(row.stockQty || 0) > 0)
-        .map(row => {
+        .map((row: MaterialRow) => {
           const matched = routeTaskContext.value && Number(routeTaskContext.value.taskId || 0) > 0 && Number(route.query.materialId || 0) === Number(row.materialId)
             ? requirementOptions.value.find(item => Number(item.taskId) === Number(routeTaskContext.value?.taskId || 0) && Number(item.materialId) === Number(row.materialId))
             : null

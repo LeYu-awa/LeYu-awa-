@@ -90,6 +90,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '生产退库/异常登记', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
       },
       {
+        path: 'production/workshop-wip',
+        name: 'WorkshopWip',
+        component: () => import('../views/production/WorkshopWip.vue'),
+        meta: { title: '车间在制品', icon: 'Grid', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'production', 'quality'] }
+      },
+      {
         path: 'production/task-query',
         name: 'ProductionTaskQuery',
         component: () => import('../views/production/ProductionTaskQuery.vue'),

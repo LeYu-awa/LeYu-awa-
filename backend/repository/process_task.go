@@ -17,6 +17,14 @@ type ProcessTaskRepository struct {
 	DB *gorm.DB
 }
 
+type DispatchAvailability struct {
+	AvailableDispatchQuantity int
+	OpenDispatchQuantity      int
+	WipQty                    int
+	WipAvailableQty           int
+	PendingMaterialQty        int
+}
+
 type ProcessTaskListQuery struct {
 	Date              *time.Time
 	StartDate         *time.Time
@@ -27,6 +35,21 @@ type ProcessTaskListQuery struct {
 
 func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
 	return &ProcessTaskRepository{DB: db}
+}
+
+func maxInt(value int, fallback int) int {
+	if value < fallback {
+		return fallback
+	}
+	return value
+}
+
+func dispatchRecordOpenQty(record models.DispatchRecord) int {
+	return maxInt(record.DispatchQuantity-record.ReportedQuantity-record.ScrappedQty-record.ReturnedQty-record.LineSideQty-record.WipQty, 0)
+}
+
+func dispatchRecordWipBalance(record models.DispatchRecord) int {
+	return maxInt(record.WipQty-record.WipConsumedQty, 0)
 }
 
 func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, planQty int, taskDate time.Time, routes []models.ProcessRoute, params map[string]string) error {
@@ -209,6 +232,105 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	return tasks, nil
 }
 
+func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task models.ProcessTask) (DispatchAvailability, error) {
+	db := tx
+	if db == nil {
+		db = r.DB
+	}
+
+	var previousSequence int
+	if err := db.Model(&models.ProcessTask{}).
+		Where("production_order_no = ? AND process_code = ? AND sequence < ?", task.ProductionOrderNo, task.ProcessCode, task.Sequence).
+		Select("COALESCE(MAX(sequence), 0)").
+		Scan(&previousSequence).Error; err != nil {
+		return DispatchAvailability{}, err
+	}
+	var records []models.DispatchRecord
+	if err := db.Where("task_id = ?", task.TaskID).Find(&records).Error; err != nil {
+		return DispatchAvailability{}, err
+	}
+
+	completedOrClosedQty := 0
+	activeOpenQty := 0
+	lineSideQty := 0
+	for _, record := range records {
+		completedOrClosedQty += record.ReportedQuantity + record.ScrappedQty + record.ReturnedQty + record.WipQty
+		activeOpenQty += dispatchRecordOpenQty(record)
+		lineSideQty += record.LineSideQty
+	}
+
+	var progressRows []models.TaskMaterialProgress
+	if err := db.Where("task_id = ?", task.TaskID).Find(&progressRows).Error; err != nil {
+		return DispatchAvailability{}, err
+	}
+	pendingMaterialQty := 0
+	for _, progress := range progressRows {
+		pending := progress.PickedQty - progress.ReturnedQty - progress.ConsumedQty - progress.LineSideQty
+		if pending > 0 {
+			pendingMaterialQty += int(math.Ceil(pending))
+		}
+	}
+
+	wipAvailableQty := 0
+	availableQty := 0
+	if previousSequence > 0 {
+		wipQty, err := NewWorkshopWipRepository(db).SumAvailableForTask(db, task)
+		if err != nil {
+			return DispatchAvailability{}, err
+		}
+		wipAvailableQty = wipQty
+		availableQty = wipQty
+	} else if pendingMaterialQty > 0 {
+		availableQty = pendingMaterialQty - activeOpenQty - lineSideQty
+	} else {
+		availableQty = task.TargetQuantity - completedOrClosedQty - activeOpenQty - lineSideQty
+	}
+	if availableQty < 0 {
+		availableQty = 0
+	}
+
+	return DispatchAvailability{
+		AvailableDispatchQuantity: availableQty,
+		OpenDispatchQuantity:      activeOpenQty,
+		WipQty:                    wipAvailableQty,
+		WipAvailableQty:           wipAvailableQty,
+		PendingMaterialQty:        pendingMaterialQty,
+	}, nil
+}
+
+func (r *ProcessTaskRepository) consumeTaskWipForDispatch(tx *gorm.DB, taskID int, qty int) error {
+	if qty <= 0 {
+		return nil
+	}
+	var records []models.DispatchRecord
+	if err := tx.Where("task_id = ? AND wip_qty > wip_consumed_qty", taskID).
+		Order("dispatch_time asc, record_id asc").
+		Find(&records).Error; err != nil {
+		return err
+	}
+	remaining := qty
+	for _, record := range records {
+		if remaining <= 0 {
+			break
+		}
+		balance := dispatchRecordWipBalance(record)
+		if balance <= 0 {
+			continue
+		}
+		consumeQty := balance
+		if consumeQty > remaining {
+			consumeQty = remaining
+		}
+		if err := tx.Model(&models.DispatchRecord{}).
+			Where("record_id = ?", record.RecordID).
+			Update("wip_consumed_qty", record.WipConsumedQty+consumeQty).Error; err != nil {
+			return err
+		}
+		remaining -= consumeQty
+	}
+	return nil
+}
+
 func (r *ProcessTaskRepository) nextDispatchNo(tx *gorm.DB) (string, error) {
 	now := time.Now()
 	prefix := fmt.Sprintf("PG%s", now.Format("0601")) // PG + YYMM
@@ -245,19 +367,12 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 			return err
 		}
 
-		var dispatchedQty int
-		if err := tx.Model(&models.DispatchRecord{}).
-			Where("task_id = ?", taskID).
-			Select("COALESCE(SUM(dispatch_quantity), 0)").
-			Scan(&dispatchedQty).Error; err != nil {
+		availability, err := r.CalculateDispatchAvailability(tx, task)
+		if err != nil {
 			return err
 		}
-		remainingQty := task.TargetQuantity - dispatchedQty
-		if remainingQty < 0 {
-			remainingQty = 0
-		}
-		if qty > remainingQty {
-			return fmt.Errorf("派工数量超出剩余可派数量，当前剩余可派数量为%d", remainingQty)
+		if qty > availability.AvailableDispatchQuantity {
+			return fmt.Errorf("派工数量超出剩余可派数量，当前剩余可派数量为%d", availability.AvailableDispatchQuantity)
 		}
 
 		normalizedDispatchNo = strings.TrimSpace(dispatchNo)
@@ -302,6 +417,9 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 			Status:           "pending",
 		}
 		if err := tx.Create(&record).Error; err != nil {
+			return err
+		}
+		if err := NewWorkshopWipRepository(tx).AllocateForDispatch(tx, task, qty, normalizedDispatchNo, operator); err != nil {
 			return err
 		}
 
@@ -548,7 +666,7 @@ func (r *ProcessTaskRepository) RecalculateTaskClosure(taskID int) error {
 		}
 		if err := tx.Model(&models.DispatchRecord{}).
 			Where("task_id = ?", taskID).
-			Select("COALESCE(SUM(reported_quantity + scrapped_qty + returned_qty), 0) AS value").
+			Select("COALESCE(SUM(reported_quantity + scrapped_qty + returned_qty + line_side_qty + wip_qty), 0) AS value").
 			Scan(&closedQty).Error; err != nil {
 			return err
 		}

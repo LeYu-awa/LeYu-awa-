@@ -375,10 +375,6 @@ const remainingQty = computed(() => {
   return Math.max(0, currentOrder.goodQty - currentOrder.stockedQty)
 })
 
-const totalStockedQty = computed(() => {
-  return (currentOrder.stockedQty || 0) + (stockInForm.quantity || 0)
-})
-
 const inputMaxQty = computed(() => {
   if (isManualOrder.value) return undefined
   return Math.max(0, remainingQty.value)

@@ -150,6 +150,8 @@
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
               <el-table-column prop="dispatchedQuantity" label="已派工" width="90" />
               <el-table-column prop="remainingDispatchQuantity" label="待派工" width="90" />
+              <el-table-column prop="wipAvailableQty" label="前道半成品" width="110" />
+              <el-table-column prop="pendingMaterialQty" label="待派工材料" width="110" />
               <el-table-column prop="reportedQty" label="已生产登记" width="100" />
               <el-table-column prop="goodQuantity" label="合格" width="80" />
               <el-table-column prop="inboundQty" label="已入库" width="90" />
@@ -454,6 +456,10 @@ type TodayRow = {
   hasDispatch: boolean
   dispatchedQuantity: number
   remainingDispatchQuantity: number
+  openDispatchQuantity: number
+  wipQty: number
+  wipAvailableQty: number
+  pendingMaterialQty: number
   dispatchNo: string
   operatorName: string
   stageText: string
@@ -771,7 +777,11 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
   const targetQty = Number(task?.target_quantity || 0)
   const goodQty = Number(task?.good_quantity || 0)
   const dispatchedQuantity = Number(task?.dispatched_quantity || 0)
-  const remainingDispatchQuantity = Number(task?.remaining_dispatch_quantity ?? Math.max(targetQty - dispatchedQuantity, 0))
+  const remainingDispatchQuantity = Number(task?.available_dispatch_quantity ?? task?.remaining_dispatch_quantity ?? Math.max(targetQty - dispatchedQuantity, 0))
+  const openDispatchQuantity = Number(task?.open_dispatch_quantity || 0)
+  const wipQty = Number(task?.wip_qty || 0)
+  const wipAvailableQty = Number(task?.wip_available_qty ?? task?.wip_qty ?? 0)
+  const pendingMaterialQty = Number(task?.pending_material_qty || 0)
   const materialProgressList = Array.isArray(task?.material_progress)
     ? task.material_progress.map((item: any) => ({
       materialId: Number(item?.material_id || item?.materialId || 0) || undefined,
@@ -824,6 +834,10 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
     hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
     dispatchedQuantity,
     remainingDispatchQuantity: Math.max(remainingDispatchQuantity, 0),
+    openDispatchQuantity: Math.max(openDispatchQuantity, 0),
+    wipQty: Math.max(wipQty, 0),
+    wipAvailableQty: Math.max(wipAvailableQty, 0),
+    pendingMaterialQty: Math.max(pendingMaterialQty, 0),
     dispatchNo: String(task?.dispatch_no || ''),
     operatorName: String(task?.operator_name || ''),
     stageText: '',
@@ -840,6 +854,9 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
       planQuantity: Number(task?.plan_quantity || 0),
       reportedQty: Number(task?.reported_quantity || task?.reported_qty || 0),
       dispatchedQuantity,
+      openDispatchQuantity: Math.max(openDispatchQuantity, 0),
+      wipQty: Math.max(wipQty, 0),
+      pendingMaterialQty: Math.max(pendingMaterialQty, 0),
       goodQuantity: goodQty,
       inboundQty: Number(task?.inbound_qty || 0),
       hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
@@ -1254,8 +1271,8 @@ function isPendingDispatchRow(row: Pick<TodayRow, 'dispatchStatus' | 'inboundSta
   return row.dispatchStatus !== 'material_missing' && !isRowCompleted(row) && hasRemainingDispatch(row)
 }
 
-function hasPendingReport(row: Pick<TodayRow, 'hasDispatch' | 'reportedQty' | 'dispatchedQuantity'>) {
-  return row.hasDispatch && row.reportedQty < row.dispatchedQuantity
+function hasPendingReport(row: Pick<TodayRow, 'hasDispatch' | 'openDispatchQuantity'>) {
+  return row.hasDispatch && row.openDispatchQuantity > 0
 }
 
 function hasPendingInbound(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
@@ -1270,7 +1287,7 @@ function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus'
   return isPendingDispatchRow(row) && row.dispatchedQuantity <= 0
 }
 
-function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
+function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'openDispatchQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
   return !isRowCompleted(row) && row.hasDispatch && (hasPendingReport(row) || hasPendingInbound(row))
 }
 
@@ -1285,7 +1302,7 @@ function canGoMaterialReturn(row: Pick<TodayRow, 'hasDispatch' | 'dispatchStatus
   const progressList = Array.isArray(row.materialProgress) ? row.materialProgress : []
   return progressList.some(item => Number(item.pickedQty || 0) > 0)
 }
-function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'materialProgress' | 'dispatchNo'>) {
+function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'openDispatchQuantity' | 'wipQty' | 'pendingMaterialQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'materialProgress' | 'dispatchNo'>) {
   if (row.dispatchStatus === 'material_missing') {
     return '当前卡在备料/领料，请先补齐缺料，恢复后再继续派工、生产登记或结余处理'
   }
@@ -1303,6 +1320,9 @@ function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus
   }
   if (hasPendingReport(row)) {
     return hasRemainingActionEntry(row) ? '还有已派数量未登记，请继续生产登记；如本次结余需处理，可走结余处理' : '还有已派数量未登记，请继续生产登记，再进入产品入库'
+  }
+  if (row.wipQty > 0 && row.remainingDispatchQuantity > 0) {
+    return '车间有半成品待续作，可继续派工处理'
   }
   if (canGoMaterialReturn(row)) {
     return hasRemainingActionEntry(row) ? '产品已处理完成，可视现场情况先做结余处理或完好剩料退仓，完成材料闭环' : '产品已处理完成，下一步做完好剩料退仓，完成材料闭环'
@@ -1504,7 +1524,7 @@ async function ensureCurrentConfirmRow() {
   return latestRow
 }
 
-async function submitDispatch(printAfter = false) {
+async function submitDispatch(_printAfter = false) {
   if (!validateConfirmForm()) {
     return null
   }
@@ -1620,7 +1640,7 @@ async function loadData() {
       throw new Error(taskRes.message || '获取今日任务失败')
     }
 
-    const rows = taskRes.data.map((task: any) => mapTaskToTodayRow(task, orderMetaMap.get(String(task?.production_order_no || ''))))
+    const rows: TodayRow[] = taskRes.data.map((task: any) => mapTaskToTodayRow(task, orderMetaMap.get(String(task?.production_order_no || ''))))
     rows.forEach(row => {
       const stage = getTaskStage(row)
       row.stageText = stage.stageText

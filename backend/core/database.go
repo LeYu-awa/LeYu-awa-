@@ -142,6 +142,8 @@ func AutoMigrate() {
 		&models.ProcessTask{},
 		&models.DispatchRecord{},
 		&models.DispatchRemainingAction{},
+		&models.WorkshopWipBalance{},
+		&models.WorkshopWipTransaction{},
 		&models.WorkReport{},
 		&models.ProcessScheduleMachine{},
 		&models.WorkOrder{},
