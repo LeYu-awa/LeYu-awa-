@@ -627,8 +627,8 @@ const handleScan = async () => {
         productName: data.product_name,
         specification: data.specification,
         dispatchQuantity: data.dispatch_quantity || 0,
-        thickness: extractProcessingThickness(data.process_params),
-        tolerance: extractProcessingTolerance(data.process_params)
+        thickness: extractProcessingThickness(data.process_params, data.process_name),
+        tolerance: extractProcessingTolerance(data.process_params, data.process_name)
       })
       
       entryForm.totalQty = dispatchInfo.dispatchQuantity
@@ -655,9 +655,18 @@ const handleScan = async () => {
   }
 }
 
-const extractParam = (paramsJson: any, keys: string | string[]) => {
+// 按工序名构建前缀搜索key，确保匹配当前工序的参数
+const buildStepKeys = (processName: string | undefined, baseKeys: string[]) => {
+  const step = (processName || '').trim()
+  if (!step) return baseKeys
+  // 先搜带工序前缀的key（如 "研磨_center_thickness"），再搜原始key
+  return [...baseKeys.map(k => `${step}_${k}`), ...baseKeys]
+}
+
+const extractParam = (paramsJson: any, keys: string | string[], processName?: string) => {
   if (!paramsJson) return ''
-  const targetKeys = Array.isArray(keys) ? keys : [keys]
+  const baseKeys = Array.isArray(keys) ? keys : [keys]
+  const targetKeys = processName ? buildStepKeys(processName, baseKeys) : baseKeys
   try {
     const params = typeof paramsJson === 'string' ? JSON.parse(paramsJson) : paramsJson
     for (const targetKey of targetKeys) {
@@ -670,8 +679,8 @@ const extractParam = (paramsJson: any, keys: string | string[]) => {
   return ''
 }
 
-const extractProcessingThickness = (paramsJson: any) => extractParam(paramsJson, ['厚度', 'center_thickness', 'thickness'])
-const extractProcessingTolerance = (paramsJson: any) => extractParam(paramsJson, ['公差', 'tolerance'])
+const extractProcessingThickness = (paramsJson: any, processName?: string) => extractParam(paramsJson, ['厚度', 'center_thickness', 'thickness'], processName)
+const extractProcessingTolerance = (paramsJson: any, processName?: string) => extractParam(paramsJson, ['公差', 'tolerance'], processName)
 
 const splitDefectReasons = (remark: string) => {
   return String(remark || '')

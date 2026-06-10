@@ -288,7 +288,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		dto.Roughness = pickDispatchParam(processParams, withStepParamKeys(t.StepName, roughnessKeys)...)
 		dto.Thickness = dto.CenterThickness
 		dto.Tolerance = dto.MachiningTolerance
-		dto.ProcessParams = mergeDispatchProcessParams(t.ProcessParams, processParams)
+		dto.ProcessParams = t.ProcessParams
 
 		if r.DispatchTime != nil {
 			dto.DispatchTime = r.DispatchTime.Format("2006-01-02 15:04:05")
