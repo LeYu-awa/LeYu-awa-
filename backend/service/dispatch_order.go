@@ -34,15 +34,9 @@ type DispatchOrderDTO struct {
 	ReportedQty          int    `json:"reported_qty"`
 	QualifiedQty         int    `json:"qualified_qty"`
 	LineSideQty          int    `json:"line_side_qty"`
-	WipQty               int    `json:"wip_qty"`
-	WipHoldQty           int    `json:"wip_hold_qty"`
-	WipConsumedQty       int    `json:"wip_consumed_qty"`
 	ScrappedQty          int    `json:"scrapped_qty"`
 	ReturnedQty          int    `json:"returned_qty"`
 	RemainingQty         int    `json:"remaining_qty"`
-	RemainingUnclosedQty int    `json:"remaining_unclosed_qty"`
-	AvailableReportQty   int    `json:"available_report_qty"`
-	IsClosed             bool   `json:"is_closed"`
 	PlanStartAt          string `json:"plan_start_at"`
 	PrintStatus          string `json:"print_status"`
 	InboundStatus        string `json:"inbound_status"`
@@ -51,8 +45,6 @@ type DispatchOrderDTO struct {
 	ProductionOrderNo    string `json:"production_order_no"`
 	ProductSpec          string `json:"product_spec"`
 	ProcessCode          string `json:"process_code"`
-	HasPreviousProcess   bool   `json:"has_previous_process"`
-	HasNextProcess       bool   `json:"has_next_process"`
 	Shift                string `json:"shift"`
 	ProductionPlanDate   string `json:"production_plan_date"`
 	ProcessParams        string `json:"process_params"`
@@ -82,17 +74,6 @@ type DispatchRemainingActionInput struct {
 	Quantity     int    `json:"quantity"`
 	Remark       string `json:"remark"`
 	OperatorName string `json:"operator_name"`
-}
-
-type DispatchSettlementInput struct {
-	QualifiedQty     int            `json:"qualified_qty"`
-	ScrapQty         int            `json:"scrap_qty"`
-	RawReturnQty     int            `json:"raw_return_qty"`
-	WipHoldQty       int            `json:"wip_hold_qty"`
-	DefectDetails    map[string]int `json:"defect_details"`
-	DefectiveReasons string         `json:"defective_reasons"`
-	OperatorName     string         `json:"operator_name"`
-	Remark           string         `json:"remark"`
 }
 
 func mergeDispatchProcessParams(base string, extras map[string]string) string {
@@ -241,19 +222,11 @@ func (s *DispatchOrderService) resolveDispatchCustomerCode(order *models.Product
 }
 
 func calculateDispatchRemainingQty(record models.DispatchRecord) int {
-	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ScrappedQty - record.ReturnedQty - record.LineSideQty - record.WipQty
+	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ScrappedQty - record.ReturnedQty
 	if remainingQty < 0 {
 		return 0
 	}
 	return remainingQty
-}
-
-func calculateDispatchWipBalance(record models.DispatchRecord) int {
-	balance := record.WipQty - record.WipConsumedQty
-	if balance < 0 {
-		return 0
-	}
-	return balance
 }
 
 type WorkReportByDispatchResponse struct {
@@ -274,60 +247,32 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		}
 		reportedQty := r.ReportedQuantity
 		remainingQty := calculateDispatchRemainingQty(r)
-		outputWipQty := 0
-		if qty, err := repository.NewWorkshopWipRepository(s.repo.DB).SumOutputByDispatchNo(nil, r.DispatchNo); err == nil {
-			outputWipQty = qty
-		}
-		hasPreviousProcess := false
-		hasNextProcess := false
-		if t.TaskID > 0 {
-			var count int64
-			if err := s.repo.DB.Model(&models.ProcessTask{}).
-				Where("production_order_no = ? AND process_code = ? AND sequence < ?", t.ProductionOrderNo, t.ProcessCode, t.Sequence).
-				Count(&count).Error; err == nil {
-				hasPreviousProcess = count > 0
-			}
-			count = 0
-			if err := s.repo.DB.Model(&models.ProcessTask{}).
-				Where("production_order_no = ? AND process_code = ? AND sequence > ?", t.ProductionOrderNo, t.ProcessCode, t.Sequence).
-				Count(&count).Error; err == nil {
-				hasNextProcess = count > 0
-			}
-		}
 		processParams := s.loadProcessParamMap(t.ProcessCode)
 		dto := DispatchOrderDTO{
-			DispatchID:           r.RecordID,
-			TaskID:               r.TaskID,
-			DispatchNo:           r.DispatchNo,
-			ProcessName:          t.StepName,
-			OperatorName:         r.OperatorName,
-			PlanQty:              r.DispatchQuantity,
-			ReportedQty:          reportedQty,
-			QualifiedQty:         r.GoodQuantity,
-			LineSideQty:          r.LineSideQty,
-			WipQty:               outputWipQty,
-			WipHoldQty:           calculateDispatchWipBalance(r),
-			WipConsumedQty:       r.WipConsumedQty,
-			ScrappedQty:          r.ScrappedQty,
-			ReturnedQty:          r.ReturnedQty,
-			RemainingQty:         remainingQty,
-			RemainingUnclosedQty: remainingQty,
-			AvailableReportQty:   remainingQty,
-			IsClosed:             remainingQty <= 0,
-			PrintStatus:          t.PrintStatus,
-			InboundStatus:        t.InboundStatus,
-			ReportStatus:         r.Status,
-			DispatchStatus:       t.DispatchStatus,
-			ProductionOrderNo:    t.ProductionOrderNo,
-			ProcessCode:          t.ProcessCode,
-			HasPreviousProcess:   hasPreviousProcess,
-			HasNextProcess:       hasNextProcess,
-			Shift:                r.Shift,
-			ProcessParams:        t.ProcessParams,
-			InputQty:             r.DispatchQuantity,
-			InboundQty:           t.InboundQty,
-			GoodQty:              r.GoodQuantity,
-			TargetQty:            t.TargetQuantity,
+			DispatchID:        r.RecordID,
+			TaskID:            r.TaskID,
+			DispatchNo:        r.DispatchNo,
+			ProcessName:       t.StepName,
+			OperatorName:      r.OperatorName,
+			PlanQty:           r.DispatchQuantity,
+			ReportedQty:       reportedQty,
+			QualifiedQty:      r.GoodQuantity,
+			LineSideQty:       r.LineSideQty,
+			ScrappedQty:       r.ScrappedQty,
+			ReturnedQty:       r.ReturnedQty,
+			RemainingQty:      remainingQty,
+			PrintStatus:       t.PrintStatus,
+			InboundStatus:     t.InboundStatus,
+			ReportStatus:      r.Status,
+			DispatchStatus:    t.DispatchStatus,
+			ProductionOrderNo: t.ProductionOrderNo,
+			ProcessCode:       t.ProcessCode,
+			Shift:             r.Shift,
+			ProcessParams:     t.ProcessParams,
+			InputQty:          r.DispatchQuantity,
+			InboundQty:        t.InboundQty,
+			GoodQty:           r.GoodQuantity,
+			TargetQty:         t.TargetQuantity,
 		}
 
 		if t.TaskDate.IsZero() {
@@ -556,39 +501,6 @@ func (s *DispatchOrderService) SaveRemainingAction(id int, input DispatchRemaini
 	}, nil
 }
 
-func (s *DispatchOrderService) SaveDispatchSettlement(id int, input DispatchSettlementInput, fallbackOperator string) (map[string]interface{}, error) {
-	if input.OperatorName == "" {
-		input.OperatorName = fallbackOperator
-	}
-	if input.OperatorName == "" {
-		input.OperatorName = "system"
-	}
-
-	record, actions, err := s.repo.SaveDispatchSettlement(id, repository.DispatchSettlementInput{
-		QualifiedQty:     input.QualifiedQty,
-		ScrapQty:         input.ScrapQty,
-		RawReturnQty:     input.RawReturnQty,
-		WipHoldQty:       input.WipHoldQty,
-		DefectDetails:    input.DefectDetails,
-		DefectiveReasons: input.DefectiveReasons,
-		OperatorName:     input.OperatorName,
-		Remark:           input.Remark,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	dtos, err := s.buildDTO([]models.DispatchRecord{*record})
-	if err != nil || len(dtos) == 0 {
-		return nil, errors.New("failed to build dispatch info")
-	}
-
-	return map[string]interface{}{
-		"dispatch_order":    dtos[0],
-		"remaining_actions": actions,
-	}, nil
-}
-
 func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if input.ReportQty <= 0 {
 		return errors.New("report quantity must be greater than 0")
@@ -597,12 +509,27 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if err != nil {
 		return err
 	}
-	availableReportQty := calculateDispatchRemainingQty(*record)
+	remainingQty := calculateDispatchRemainingQty(*record)
+	availableReportQty := remainingQty + record.LineSideQty
+	if availableReportQty < 0 {
+		availableReportQty = 0
+	}
 	if input.ReportQty > availableReportQty {
 		return fmt.Errorf("报工数量超出当前可报数量，当前可报数量为%d", availableReportQty)
 	}
 	if input.QualifiedQty < 0 || input.QualifiedQty > input.ReportQty {
 		return errors.New("invalid qualified quantity")
+	}
+
+	consumeLineSideQty := input.ReportQty
+	if consumeLineSideQty > record.LineSideQty {
+		consumeLineSideQty = record.LineSideQty
+	}
+	if consumeLineSideQty > 0 {
+		record.LineSideQty -= consumeLineSideQty
+		if err := s.repo.DB.Model(&models.DispatchRecord{}).Where("record_id = ?", record.RecordID).Update("line_side_qty", record.LineSideQty).Error; err != nil {
+			return err
+		}
 	}
 
 	input.DefectiveQty = input.CrackQty + input.ScratchQty + input.MissingCornerQty + input.DirtyQty + input.OtherDefectQty

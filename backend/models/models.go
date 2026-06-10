@@ -163,8 +163,6 @@ type DispatchRecord struct {
 	DispatchQuantity int          `gorm:"not null;column:dispatch_quantity;comment:本次派发数量" json:"dispatch_quantity"`
 	ReportedQuantity int          `gorm:"not null;default:0;column:reported_quantity;comment:已报工数量" json:"reported_quantity"`
 	LineSideQty      int          `gorm:"not null;default:0;column:line_side_qty;comment:留线数量" json:"line_side_qty"`
-	WipQty           int          `gorm:"not null;default:0;column:wip_qty;comment:半成品留车间数量" json:"wip_qty"`
-	WipConsumedQty   int          `gorm:"not null;default:0;column:wip_consumed_qty;comment:半成品已续作数量" json:"wip_consumed_qty"`
 	ScrappedQty      int          `gorm:"not null;default:0;column:scrapped_qty;comment:报废数量" json:"scrapped_qty"`
 	ReturnedQty      int          `gorm:"not null;default:0;column:returned_qty;comment:回仓数量" json:"returned_qty"`
 	GoodQuantity     int          `gorm:"not null;default:0;column:good_quantity;comment:合格数量" json:"good_quantity"`
@@ -180,63 +178,18 @@ type DispatchRecord struct {
 // DispatchRemainingAction 派工结余处理动作日志
 type DispatchRemainingAction struct {
 	BaseModel
-	ActionID     int       `gorm:"primaryKey;autoIncrement;column:action_id;comment:动作ID" json:"action_id"`
-	RecordID     int       `gorm:"not null;index;column:record_id;comment:小派工单ID" json:"record_id"`
-	TaskID       int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
-	DispatchNo   string    `gorm:"size:50;index;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
-	ActionType   string    `gorm:"size:30;not null;column:action_type;comment:动作类型" json:"action_type"`
-	Quantity     int       `gorm:"not null;default:0;column:quantity;comment:数量" json:"quantity"`
-	Remark       string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
-	OperatorName string    `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
-	ActionAt     time.Time `gorm:"not null;column:action_at;comment:操作时间" json:"action_at"`
+	ActionID      int       `gorm:"primaryKey;autoIncrement;column:action_id;comment:动作ID" json:"action_id"`
+	RecordID      int       `gorm:"not null;index;column:record_id;comment:小派工单ID" json:"record_id"`
+	TaskID        int       `gorm:"not null;index;column:task_id;comment:任务ID" json:"task_id"`
+	DispatchNo    string    `gorm:"size:50;index;column:dispatch_no;comment:小派工单号" json:"dispatch_no"`
+	ActionType    string    `gorm:"size:30;not null;column:action_type;comment:动作类型" json:"action_type"`
+	Quantity      int       `gorm:"not null;default:0;column:quantity;comment:数量" json:"quantity"`
+	Remark        string    `gorm:"size:500;column:remark;comment:备注" json:"remark"`
+	OperatorName  string    `gorm:"size:50;column:operator_name;comment:操作人" json:"operator_name"`
+	ActionAt      time.Time `gorm:"not null;column:action_at;comment:操作时间" json:"action_at"`
 }
 
 // TaskLog 任务日志表
-
-// WorkshopWipBalance stores the current workshop semi-finished balance.
-type WorkshopWipBalance struct {
-	BaseModel
-	BalanceID            int       `gorm:"primaryKey;autoIncrement;column:balance_id" json:"balance_id"`
-	ProductionOrderNo    string    `gorm:"size:50;index;column:production_order_no" json:"production_order_no"`
-	ProductName          string    `gorm:"size:120;column:product_name" json:"product_name"`
-	ProductSpec          string    `gorm:"size:120;column:product_spec" json:"product_spec"`
-	ProcessCode          string    `gorm:"size:50;index;column:process_code" json:"process_code"`
-	CompletedTaskID      int       `gorm:"index;column:completed_task_id" json:"completed_task_id"`
-	CompletedSequence    int       `gorm:"index;column:completed_sequence" json:"completed_sequence"`
-	CompletedProcess     string    `gorm:"size:100;column:completed_process" json:"completed_process"`
-	NextTaskID           int       `gorm:"index;column:next_task_id" json:"next_task_id"`
-	NextSequence         int       `gorm:"index;column:next_sequence" json:"next_sequence"`
-	NextProcess          string    `gorm:"size:100;column:next_process" json:"next_process"`
-	Quantity             int       `gorm:"not null;default:0;column:quantity" json:"quantity"`
-	DispatchedQty        int       `gorm:"not null;default:0;column:dispatched_qty" json:"dispatched_qty"`
-	LastSourceDispatchNo string    `gorm:"size:50;column:last_source_dispatch_no" json:"last_source_dispatch_no"`
-	OperatorName         string    `gorm:"size:50;column:operator_name" json:"operator_name"`
-	Status               string    `gorm:"size:20;not null;default:available;column:status" json:"status"`
-	LastTransactionAt    time.Time `gorm:"column:last_transaction_at" json:"last_transaction_at"`
-}
-
-// WorkshopWipTransaction stores every in/out movement for workshop WIP.
-type WorkshopWipTransaction struct {
-	BaseModel
-	TransactionID     int       `gorm:"primaryKey;autoIncrement;column:transaction_id" json:"transaction_id"`
-	BalanceID         int       `gorm:"index;column:balance_id" json:"balance_id"`
-	ProductionOrderNo string    `gorm:"size:50;index;column:production_order_no" json:"production_order_no"`
-	ProcessCode       string    `gorm:"size:50;index;column:process_code" json:"process_code"`
-	TaskID            int       `gorm:"index;column:task_id" json:"task_id"`
-	DispatchNo        string    `gorm:"size:50;index;column:dispatch_no" json:"dispatch_no"`
-	CompletedSequence int       `gorm:"index;column:completed_sequence" json:"completed_sequence"`
-	CompletedProcess  string    `gorm:"size:100;column:completed_process" json:"completed_process"`
-	NextTaskID        int       `gorm:"index;column:next_task_id" json:"next_task_id"`
-	NextSequence      int       `gorm:"index;column:next_sequence" json:"next_sequence"`
-	NextProcess       string    `gorm:"size:100;column:next_process" json:"next_process"`
-	TransactionType   string    `gorm:"size:30;not null;column:transaction_type" json:"transaction_type"`
-	Quantity          int       `gorm:"not null;default:0;column:quantity" json:"quantity"`
-	BalanceAfter      int       `gorm:"not null;default:0;column:balance_after" json:"balance_after"`
-	OperatorName      string    `gorm:"size:50;column:operator_name" json:"operator_name"`
-	Remark            string    `gorm:"size:500;column:remark" json:"remark"`
-	TransactionAt     time.Time `gorm:"not null;column:transaction_at" json:"transaction_at"`
-}
-
 type TaskLog struct {
 	BaseModel
 	LogID     int       `gorm:"primaryKey;autoIncrement;column:log_id;comment:日志ID" json:"log_id"`
@@ -998,3 +951,4 @@ type TaskMaterialProgress struct {
 	LastHandledAt     time.Time `gorm:"column:last_handled_at;comment:最近处理时间" json:"last_handled_at"`
 	OperatorName      string    `gorm:"size:50;column:operator_name;comment:处理人" json:"operator_name"`
 }
+

@@ -366,6 +366,9 @@ const productTypeDict = useDict('product_type')
 
 const isReturnMode = computed(() => route.name === 'ProductStockReturn')
 const pageTitle = computed(() => isReturnMode.value ? '产品退库' : '产品出库')
+const pageSubtitle = computed(() => isReturnMode.value
+  ? '客户退货请走产品退库，退库后产品库存增加。'
+  : '产品出库用于成品发货；客户退货请走产品退库，不要和生产退库、材料退库混用。')
 
 const searchForm = reactive({
   workOrderNo: '',
@@ -879,7 +882,7 @@ const handleReturnSubmit = async () => {
     const payload = {
       stock_out_id: stockOutId,
       return_quantity: quantity,
-      return_person_id: Number((userStore.userInfo as any)?.employee_id || userStore.userInfo?.id || 0),
+      return_person_id: Number(userStore.userInfo?.employee_id || userStore.userInfo?.id || 0),
       return_date: dayjs().format('YYYY-MM-DD'),
       remark: `产品退库，原出库单号：${currentRow.value.latestStockOutNo || currentRow.value.outboundOrderNo || ''}`
     }

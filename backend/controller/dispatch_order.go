@@ -109,40 +109,7 @@ func RemainingActionDispatchOrder(c *gin.Context) {
 	res, err := dispatchOrderService.SaveRemainingAction(id, req, operator)
 	if err != nil {
 		message := err.Error()
-		if message == "quantity must be greater than 0" || message == "invalid action type" || strings.Contains(message, "报废数量超出剩余可处理数量") || strings.Contains(message, "回仓数量超出剩余可处理数量") || strings.Contains(message, "半成品留车间数量超出剩余可处理数量") || strings.Contains(message, "留线数量超出剩余可处理数量") {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": message})
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": message})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": res})
-}
-
-func SettlementDispatchOrder(c *gin.Context) {
-	idStr := c.Param("id")
-	id, err := strconv.Atoi(idStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "invalid id"})
-		return
-	}
-
-	var req service.DispatchSettlementInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
-		return
-	}
-
-	operator := c.GetString("username")
-	res, err := dispatchOrderService.SaveDispatchSettlement(id, req, operator)
-	if err != nil {
-		message := err.Error()
-		if strings.Contains(message, "settlement") ||
-			strings.Contains(message, "semi-finished") ||
-			strings.Contains(message, "raw material") ||
-			strings.Contains(message, "dispatch quantity") ||
-			strings.Contains(message, "already has settlement") {
+		if message == "quantity must be greater than 0" || message == "invalid action type" || strings.Contains(message, "报废数量超出剩余可处理数量") || strings.Contains(message, "回仓数量超出剩余可处理数量") {
 			c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": message})
 			return
 		}

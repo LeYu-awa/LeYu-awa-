@@ -24,22 +24,6 @@ export function submitDispatchRemainingAction(id: number | string, data: any) {
   })
 }
 
-export function submitDispatchSettlement(id: number | string, data: any) {
-  return request({
-    url: `/api/dispatch_orders/${id}/settlement`,
-    method: 'post',
-    data
-  })
-}
-
-export function getWorkshopWip(params?: any) {
-  return request({
-    url: '/api/workshop_wip',
-    method: 'get',
-    params
-  })
-}
-
 export function getDispatchInbounds(params?: any) {
   return request({
     url: '/api/dispatch_inbounds',

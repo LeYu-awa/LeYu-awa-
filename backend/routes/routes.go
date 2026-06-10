@@ -252,7 +252,6 @@ func InitRoutes(r *gin.Engine) {
 		dispatchOrderGroup.GET("", controller.ListDispatchOrders)
 		dispatchOrderGroup.POST("/:id/print", controller.PrintDispatchOrder)
 		dispatchOrderGroup.POST("/:id/remaining_action", controller.RemainingActionDispatchOrder)
-		dispatchOrderGroup.POST("/:id/settlement", controller.SettlementDispatchOrder)
 	}
 
 	dispatchInboundGroup := r.Group("/api/dispatch_inbounds")
@@ -260,12 +259,6 @@ func InitRoutes(r *gin.Engine) {
 	{
 		dispatchInboundGroup.GET("", controller.ListDispatchInbounds)
 		dispatchInboundGroup.POST("/:id/confirm", controller.ConfirmDispatchInbound)
-	}
-
-	workshopWipGroup := r.Group("/api/workshop_wip")
-	workshopWipGroup.Use(middleware.JWTAuth())
-	{
-		workshopWipGroup.GET("", controller.ListWorkshopWip)
 	}
 
 	workReportGroup := r.Group("/api/work_reports")
