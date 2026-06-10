@@ -36,22 +36,22 @@
           :header-cell-style="{ background: '#f5f7fa', color: '#606266', textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }"
         >
-          <el-table-column prop="supplierName" label="厂家" width="140" />
-          <el-table-column prop="materialCode" label="物料编码" min-width="180" />
-          <el-table-column prop="materialCategoryLabel" label="材料类型" width="110" />
-          <el-table-column prop="materialName" label="材料名称" width="140" />
-          <el-table-column prop="spec" label="规格" min-width="150" />
+          <el-table-column prop="supplierName" label="厂家" min-width="130" />
+          <el-table-column prop="materialCode" label="物料编码" min-width="140" />
+          <el-table-column prop="materialCategoryLabel" label="材料类型" width="100" />
+          <el-table-column prop="materialName" label="材料名称" min-width="150" />
+          <el-table-column prop="spec" label="规格" min-width="140" />
           <el-table-column prop="unit" label="单位" width="80" />
           <el-table-column prop="currentStock" label="当前库存" width="110" />
           <el-table-column prop="minStock" label="最低库存量" width="120" />
-          <el-table-column prop="alarm" label="库存状态" width="120">
+          <el-table-column prop="alarm" label="库存状态" width="110">
             <template #default="{ row }">
               <el-tag v-if="row.warningStatus === 'out_of_stock'" type="danger">{{ row.alarm }}</el-tag>
               <el-tag v-else-if="row.warningStatus === 'low_stock'" type="warning">{{ row.alarm }}</el-tag>
               <el-tag v-else type="success">{{ row.alarm }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column label="操作" width="80" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="openStockDialog(row)">编辑</el-button>
             </template>
@@ -71,12 +71,12 @@
           :cell-style="{ textAlign: 'center' }"
         >
           <el-table-column prop="date" label="日期" width="120" />
-          <el-table-column prop="materialCode" label="物料编码" min-width="180" />
-          <el-table-column prop="materialName" label="材料名称" width="150" />
-          <el-table-column prop="spec" label="规格" min-width="150" />
-          <el-table-column prop="currentStock" label="当前库存" width="120" />
+          <el-table-column prop="materialCode" label="物料编码" min-width="140" />
+          <el-table-column prop="materialName" label="材料名称" min-width="150" />
+          <el-table-column prop="spec" label="规格" min-width="140" />
+          <el-table-column prop="currentStock" label="当前库存" width="110" />
           <el-table-column prop="minStock" label="最低库存" width="120" />
-          <el-table-column prop="alarm" label="报警状态" width="130">
+          <el-table-column prop="alarm" label="报警状态" width="110">
             <template #default="{ row }">
               <el-tag v-if="row.warningStatus === 'out_of_stock'" type="danger">{{ row.alarm }}</el-tag>
               <el-tag v-else type="warning">{{ row.alarm }}</el-tag>
