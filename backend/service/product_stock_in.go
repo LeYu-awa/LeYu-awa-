@@ -83,28 +83,24 @@ func (s *ProductStockInService) GetStockInByID(id uint) (*models.ProductStockIn,
 }
 
 func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (*models.ProductStockIn, error) {
-	if err := s.validateStockInQuantity(input.ProductionNo, input.StockInQuantity); err != nil {
+	dispatchRecord, task, maxSeq, err := s.resolveDispatchTaskScope(input.ProductionNo, input.DispatchNo)
+	if err != nil {
 		return nil, err
 	}
 
-	// 中间工序产出自动路由到材料入库
-	if s.materialRepo != nil && input.ProductionNo != "" && input.DispatchNo != "" {
-		var dispatchRecord models.DispatchRecord
-		if err := s.materialRepo.DB.Where("dispatch_no = ?", input.DispatchNo).First(&dispatchRecord).Error; err == nil {
-			var task models.ProcessTask
-			if err := s.materialRepo.DB.Where("task_id = ?", dispatchRecord.TaskID).First(&task).Error; err == nil {
-				// 检查是否为该生产单的最后一个工序
-				var maxSeq int
-				s.materialRepo.DB.Model(&models.ProcessTask{}).
-					Where("production_order_no = ?", input.ProductionNo).
-					Select("COALESCE(MAX(sequence), 0)").
-					Scan(&maxSeq)
-				if maxSeq > 0 && task.Sequence < maxSeq {
-					// 中间工序 → 创建材料入库记录
-					return nil, s.createMaterialInboundForProcess(input, task, dispatchRecord)
-				}
-			}
+	if err := s.validateStockInQuantity(input.ProductionNo, input.DispatchNo, input.StockInQuantity); err != nil {
+		return nil, err
+	}
+
+	// 中间工序产出自动路由到材料入库，不生成产品入库记录。
+	if dispatchRecord != nil && task != nil && s.materialRepo != nil && maxSeq > 0 && task.Sequence < maxSeq {
+		if err := s.createMaterialInboundForProcess(input, *task, *dispatchRecord); err != nil {
+			return nil, err
 		}
+		if err := s.syncTaskInboundStatusByDelta(*task, input.StockInQuantity); err != nil {
+			return nil, err
+		}
+		return nil, nil
 	}
 
 	stockInNo := s.generateStockInNo()
@@ -127,6 +123,7 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 		StockInNo:         stockInNo,
 		StockInDate:       stockInDate,
 		ProductionNo:      input.ProductionNo,
+		DispatchNo:        input.DispatchNo,
 		PurchaseOrderNo:   input.PurchaseOrderNo,
 		CustomerCode:      input.CustomerCode,
 		ProductID:         productID,
@@ -149,7 +146,7 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 	if err != nil {
 		return nil, err
 	}
-	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo); err != nil {
+	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo, stockIn.DispatchNo); err != nil {
 		return nil, err
 	}
 
@@ -272,7 +269,7 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 	if err != nil {
 		return nil, err
 	}
-	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo); err != nil {
+	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo, stockIn.DispatchNo); err != nil {
 		return nil, err
 	}
 
@@ -280,7 +277,14 @@ func (s *ProductStockInService) UpdateStockIn(id uint, input UpdateProductStockI
 }
 
 func (s *ProductStockInService) DeleteStockIn(id uint) error {
-	return s.repo.Delete(id)
+	stockIn, err := s.repo.FindByID(id)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.Delete(id); err != nil {
+		return err
+	}
+	return s.syncProcessTaskInboundStatus(stockIn.ProductionNo, stockIn.DispatchNo)
 }
 
 func (s *ProductStockInService) QueryStockIns(query StockInQuery) ([]models.ProductStockIn, error) {
@@ -334,18 +338,40 @@ func (s *ProductStockInService) GetStockInSummary() ([]map[string]interface{}, e
 	return s.repo.GetStockInSummary()
 }
 
-func (s *ProductStockInService) validateStockInQuantity(productionNo string, stockInQty int) error {
+func (s *ProductStockInService) resolveDispatchTaskScope(productionNo string, dispatchNo string) (*models.DispatchRecord, *models.ProcessTask, int, error) {
 	productionNo = strings.TrimSpace(productionNo)
-	if s.processTasks == nil || productionNo == "" || stockInQty <= 0 {
-		return nil
+	dispatchNo = strings.TrimSpace(dispatchNo)
+	if s.processTasks == nil || dispatchNo == "" {
+		return nil, nil, 0, nil
 	}
 
-	var finalTask models.ProcessTask
-	if err := s.processTasks.DB.Where("production_order_no = ?", productionNo).Order("sequence desc, task_id desc").First(&finalTask).Error; err != nil {
-		return nil
+	var dispatchRecord models.DispatchRecord
+	if err := s.processTasks.DB.Where("dispatch_no = ?", dispatchNo).First(&dispatchRecord).Error; err != nil {
+		return nil, nil, 0, fmt.Errorf("未找到派工单 %s", dispatchNo)
 	}
 
-	remainingInbound := finalTask.GoodQuantity - finalTask.InboundQty
+	var task models.ProcessTask
+	if err := s.processTasks.DB.Where("task_id = ?", dispatchRecord.TaskID).First(&task).Error; err != nil {
+		return &dispatchRecord, nil, 0, fmt.Errorf("未找到派工单 %s 对应工序任务", dispatchNo)
+	}
+
+	if productionNo != "" && task.ProductionOrderNo != "" && productionNo != task.ProductionOrderNo {
+		return nil, nil, 0, fmt.Errorf("派工单 %s 与生产单 %s 不匹配", dispatchNo, productionNo)
+	}
+
+	var maxSeq int
+	if err := s.processTasks.DB.Model(&models.ProcessTask{}).
+		Where("production_order_no = ?", task.ProductionOrderNo).
+		Select("COALESCE(MAX(sequence), 0)").
+		Scan(&maxSeq).Error; err != nil {
+		return &dispatchRecord, &task, 0, err
+	}
+
+	return &dispatchRecord, &task, maxSeq, nil
+}
+
+func validateTaskScopedStockInQuantity(task models.ProcessTask, stockInQty int) error {
+	remainingInbound := task.GoodQuantity - task.InboundQty
 	if remainingInbound < 0 {
 		remainingInbound = 0
 	}
@@ -355,7 +381,94 @@ func (s *ProductStockInService) validateStockInQuantity(productionNo string, sto
 	return nil
 }
 
-func (s *ProductStockInService) syncProcessTaskInboundStatus(productionNo string) error {
+func (s *ProductStockInService) validateStockInQuantity(productionNo string, dispatchNo string, stockInQty int) error {
+	productionNo = strings.TrimSpace(productionNo)
+	dispatchNo = strings.TrimSpace(dispatchNo)
+	if s.processTasks == nil || stockInQty <= 0 {
+		return nil
+	}
+
+	if _, task, _, err := s.resolveDispatchTaskScope(productionNo, dispatchNo); err != nil {
+		return err
+	} else if task != nil {
+		return validateTaskScopedStockInQuantity(*task, stockInQty)
+	}
+
+	if productionNo == "" {
+		return nil
+	}
+
+	var finalTask models.ProcessTask
+	if err := s.processTasks.DB.Where("production_order_no = ?", productionNo).Order("sequence desc, task_id desc").First(&finalTask).Error; err != nil {
+		return nil
+	}
+
+	return validateTaskScopedStockInQuantity(finalTask, stockInQty)
+}
+
+func (s *ProductStockInService) syncTaskInboundStatusByDelta(task models.ProcessTask, delta int) error {
+	if s.processTasks == nil {
+		return nil
+	}
+
+	nextInbound := task.InboundQty + delta
+	if nextInbound < 0 {
+		nextInbound = 0
+	}
+	if task.GoodQuantity > 0 && nextInbound > task.GoodQuantity {
+		nextInbound = task.GoodQuantity
+	}
+
+	if err := s.processTasks.DB.Model(&models.ProcessTask{}).Where("task_id = ?", task.TaskID).Update("inbound_qty", nextInbound).Error; err != nil {
+		return err
+	}
+	return s.processTasks.RecalculateTaskClosure(task.TaskID)
+}
+
+func (s *ProductStockInService) syncDispatchTaskInboundStatus(dispatchNo string) error {
+	if s.processTasks == nil || strings.TrimSpace(dispatchNo) == "" {
+		return nil
+	}
+
+	_, task, _, err := s.resolveDispatchTaskScope("", dispatchNo)
+	if err != nil || task == nil {
+		return err
+	}
+
+	var dispatchNos []string
+	if err := s.processTasks.DB.Model(&models.DispatchRecord{}).
+		Where("task_id = ?", task.TaskID).
+		Pluck("dispatch_no", &dispatchNos).Error; err != nil {
+		return err
+	}
+
+	var totalInbound int64
+	if len(dispatchNos) > 0 {
+		if err := s.repo.DB.Model(&models.ProductStockIn{}).
+			Where("dispatch_no IN ?", dispatchNos).
+			Select("COALESCE(SUM(stock_in_quantity), 0)").
+			Scan(&totalInbound).Error; err != nil {
+			return err
+		}
+	}
+
+	nextInbound := int(totalInbound)
+	if task.GoodQuantity > 0 && nextInbound > task.GoodQuantity {
+		nextInbound = task.GoodQuantity
+	}
+
+	if err := s.processTasks.DB.Model(&models.ProcessTask{}).Where("task_id = ?", task.TaskID).Update("inbound_qty", nextInbound).Error; err != nil {
+		return err
+	}
+	return s.processTasks.RecalculateTaskClosure(task.TaskID)
+}
+
+func (s *ProductStockInService) syncProcessTaskInboundStatus(productionNo string, dispatchNo string) error {
+	dispatchNo = strings.TrimSpace(dispatchNo)
+	if dispatchNo != "" {
+		return s.syncDispatchTaskInboundStatus(dispatchNo)
+	}
+
 	if s.processTasks == nil || productionNo == "" {
 		return nil
 	}

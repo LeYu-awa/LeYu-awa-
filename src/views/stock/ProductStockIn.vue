@@ -149,7 +149,7 @@
                     :disabled="!stockInForm.orderNo || (!isManualOrder && remainingQty <= 0)"
                   />
                   <div v-if="!isManualOrder && stockInForm.quantity >= 0" class="qty-hint">
-                    合格数：{{ currentOrder.goodQty }}，已入库：{{ currentOrder.stockedQty }}，剩余可入库：{{ remainingQty }}
+                    合格数：{{ displayGoodQty }}，已入库：{{ displayStockedQty }}，剩余可入库：{{ remainingQty }}
                   </div>
                 </el-form-item>
               </el-col>
@@ -368,11 +368,27 @@ const currentOrder = reactive({
   isManual: false
 })
 
+const routeScopedMode = ref(false)
+const routeScopedGoodQty = ref(0)
+const routeScopedStockedQty = ref(0)
+
 const isManualOrder = computed(() => Boolean(currentOrder.isManual))
+
+const displayGoodQty = computed(() => {
+  if (routeScopedMode.value && routeScopedGoodQty.value > 0) return routeScopedGoodQty.value
+  return currentOrder.goodQty
+})
+
+const displayStockedQty = computed(() => {
+  if (routeScopedMode.value && routeScopedStockedQty.value >= 0) return routeScopedStockedQty.value
+  return currentOrder.stockedQty
+})
 
 const remainingQty = computed(() => {
   if (isManualOrder.value) return Number.MAX_SAFE_INTEGER
-  return Math.max(0, currentOrder.goodQty - currentOrder.stockedQty)
+  const goodQty = routeScopedMode.value && routeScopedGoodQty.value > 0 ? routeScopedGoodQty.value : currentOrder.goodQty
+  const stockedQty = routeScopedMode.value ? routeScopedStockedQty.value : currentOrder.stockedQty
+  return Math.max(0, goodQty - stockedQty)
 })
 
 const totalStockedQty = computed(() => {
@@ -803,16 +819,21 @@ const generateStockInNo = () => {
 const syncFromRoute = () => {
   const productionOrderNo = String(route.query.productionOrderNo || '').trim()
   const inboundQty = Number(route.query.inboundQty || 0)
+  const goodQty = Number(route.query.goodQty || 0)
+  const currentInboundQty = Number(route.query.currentInboundQty || 0)
   const dispatchNo = String(route.query.dispatchNo || '').trim()
   const remark = String(route.query.remark || '').trim()
 
   if (productionOrderNo) {
     stockInForm.orderNo = productionOrderNo
-    handleOrderChange(productionOrderNo)
+    void handleOrderChange(productionOrderNo)
   }
   if (inboundQty > 0) {
     stockInForm.quantity = inboundQty
   }
+  routeScopedMode.value = Boolean(dispatchNo)
+  routeScopedGoodQty.value = goodQty > 0 ? goodQty : 0
+  routeScopedStockedQty.value = currentInboundQty > 0 ? currentInboundQty : 0
   if (dispatchNo) {
     stockInForm.dispatchNo = dispatchNo
   }
@@ -835,6 +856,9 @@ const handleOrderChange = async (val: string | number) => {
   const selectedOrderNo = String(val || '').trim()
   if (!selectedOrderNo) {
     resetCurrentOrder()
+    routeScopedMode.value = false
+    routeScopedGoodQty.value = 0
+    routeScopedStockedQty.value = 0
     stockInForm.quantity = 0
     return
   }
@@ -858,6 +882,15 @@ const handleOrderChange = async (val: string | number) => {
     productType: order.productType,
     isManual: Boolean(order.isManual)
   })
+  const routeProductionNo = String(route.query.productionOrderNo || '').trim()
+  if (routeScopedMode.value && routeProductionNo && selectedOrderNo === routeProductionNo) {
+    if (routeScopedGoodQty.value > 0) {
+      currentOrder.goodQty = routeScopedGoodQty.value
+    }
+    currentOrder.stockedQty = routeScopedStockedQty.value
+  } else if (selectedOrderNo !== routeProductionNo) {
+    routeScopedMode.value = false
+  }
   if (!(String(route.query.productionOrderNo || '').trim() === selectedOrderNo && Number(route.query.inboundQty || 0) > 0)) {
     stockInForm.quantity = 0
   }
@@ -920,6 +953,16 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           ElMessage.success(res.message || '入库成功，任务闭环状态已同步更新')
           await fetchInitialData()
           stockInForm.quantity = 0
+          if (routeScopedMode.value) {
+            routeScopedStockedQty.value = Math.max(0, routeScopedStockedQty.value + Number(payload.stock_in_quantity || 0))
+          }
+          router.replace({
+            query: {
+              ...route.query,
+              goodQty: String(routeScopedGoodQty.value),
+              currentInboundQty: String(routeScopedStockedQty.value)
+            }
+          })
           generateStockInNo()
           if (String(route.query.productionOrderNo || '').trim()) {
             router.push({
@@ -935,7 +978,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
           ElMessage.error(res.message || '入库失败')
         }
       } catch (error: any) {
-        ElMessage.error(error.message || '入库报错')
+        console.error('product stock in submit error', error)
       }
     } else {
       console.log('error submit!', fields)

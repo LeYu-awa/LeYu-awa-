@@ -651,6 +651,7 @@ type ProductStockIn struct {
 	StockInDate       time.Time `gorm:"not null;column:stock_in_date;comment:入库日期" json:"stock_in_date"`
 	StockInNo         string    `gorm:"size:50;uniqueIndex;column:stock_in_no;comment:入库单号" json:"stock_in_no"`
 	ProductionNo      string    `gorm:"size:50;index;column:production_no;comment:生产单号" json:"production_no"`
+	DispatchNo        string    `gorm:"size:50;index;column:dispatch_no;comment:派工单号" json:"dispatch_no"`
 	PurchaseOrderNo   string    `gorm:"size:50;index;column:purchase_order_no;comment:采购单号" json:"purchase_order_no"`
 	CustomerCode      string    `gorm:"size:50;index;column:customer_code;comment:客户编码" json:"customer_code"`
 	ProductID         int       `gorm:"index;column:product_id;comment:产品ID" json:"product_id"`

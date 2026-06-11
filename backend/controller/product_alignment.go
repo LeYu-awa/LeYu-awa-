@@ -117,6 +117,7 @@ func normalizeProductStockInCreateInput(input *service.CreateProductStockInInput
 		return nil
 	}
 
+	input.DispatchNo = strings.TrimSpace(input.DispatchNo)
 	normalizeProductStockInCore(
 		&input.ProductionNo,
 		&input.PurchaseOrderNo,

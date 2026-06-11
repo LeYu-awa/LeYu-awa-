@@ -1411,6 +1411,8 @@ function goProductInbound(row: TodayRow) {
     query: {
       productionOrderNo: row.productionOrderNo,
       inboundQty: String(pendingInboundQty),
+      goodQty: String(Number(row.goodQuantity || 0)),
+      currentInboundQty: String(Number(row.inboundQty || 0)),
       dispatchNo: dispatchNoList[0] || '',
       taskId: String(row.taskId),
       remark: '工序完成后待手工确认入库'

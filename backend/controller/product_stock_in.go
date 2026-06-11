@@ -17,6 +17,7 @@ func InitProductStockInService(svc *service.ProductStockInService) {
 type CreateProductStockInInput struct {
 	StockInDate       string  `json:"stock_in_date"`
 	ProductionNo      string  `json:"production_no"`
+	DispatchNo        string  `json:"dispatch_no"`
 	PurchaseOrderNo   string  `json:"purchase_order_no"`
 	CustomerCode      string  `json:"customer_code"`
 	ProductID         int     `json:"product_id"`
@@ -119,6 +120,7 @@ func CreateProductStockIn(c *gin.Context) {
 	serviceInput := service.CreateProductStockInInput{
 		StockInDate:       input.StockInDate,
 		ProductionNo:      input.ProductionNo,
+		DispatchNo:        input.DispatchNo,
 		PurchaseOrderNo:   input.PurchaseOrderNo,
 		CustomerCode:      input.CustomerCode,
 		ProductID:         input.ProductID,
@@ -165,6 +167,7 @@ func BatchCreateProductStockIn(c *gin.Context) {
 		serviceInput := service.CreateProductStockInInput{
 			StockInDate:       item.StockInDate,
 			ProductionNo:      item.ProductionNo,
+			DispatchNo:        item.DispatchNo,
 			PurchaseOrderNo:   item.PurchaseOrderNo,
 			CustomerCode:      item.CustomerCode,
 			ProductID:         item.ProductID,

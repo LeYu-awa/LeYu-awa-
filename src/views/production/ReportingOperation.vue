@@ -680,6 +680,8 @@ const handlePostReportFlow = async (params: {
       query: {
         productionOrderNo,
         inboundQty: String(qualifiedQty),
+        goodQty: String(qualifiedQty),
+        currentInboundQty: '0',
         dispatchNo: String(dispatchInfo.value?.dispatch_order?.dispatch_no || ''),
         remark: '生产登记后待手工确认入库'
       }
