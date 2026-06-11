@@ -246,6 +246,14 @@ func calculateDispatchRemainingQty(record models.DispatchRecord) int {
 	return remainingQty
 }
 
+func calculateDispatchUnclosedQty(record models.DispatchRecord) int {
+	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ReturnedQty
+	if remainingQty < 0 {
+		return 0
+	}
+	return remainingQty
+}
+
 type WorkReportByDispatchResponse struct {
 	DispatchOrder    DispatchOrderDTO                 `json:"dispatch_order"`
 	RemainingActions []models.DispatchRemainingAction `json:"remaining_actions"`
@@ -264,6 +272,7 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		}
 		reportedQty := r.ReportedQuantity
 		remainingQty := calculateDispatchRemainingQty(r)
+		unclosedQty := calculateDispatchUnclosedQty(r)
 		processParams := s.loadProcessParamMap(t.ProcessCode)
 		hasPreviousProcess := false
 		hasNextProcess := false
@@ -296,9 +305,9 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 			ScrappedQty:          r.ScrappedQty,
 			ReturnedQty:          r.ReturnedQty,
 			RemainingQty:         remainingQty,
-			RemainingUnclosedQty: remainingQty,
+			RemainingUnclosedQty: unclosedQty,
 			AvailableReportQty:   remainingQty,
-			IsClosed:             remainingQty <= 0 || r.Status == "reported",
+			IsClosed:             unclosedQty <= 0,
 			PrintStatus:          t.PrintStatus,
 			InboundStatus:        t.InboundStatus,
 			ReportStatus:         r.Status,

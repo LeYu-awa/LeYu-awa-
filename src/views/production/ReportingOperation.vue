@@ -57,23 +57,28 @@
               {{ remainQty }}
             </span>
           </el-descriptions-item>
+          <el-descriptions-item label="剩余未闭环">
+            <span style="color: #e6a23c; font-weight: bold;">
+              {{ unclosedQty }}
+            </span>
+          </el-descriptions-item>
           <el-descriptions-item label="当前可登记数量">
             <span style="color: #67c23a; font-weight: bold;">
               {{ availableReportQty }}
             </span>
           </el-descriptions-item>
-          <el-descriptions-item label="半成品留车间">{{ wipQty }}</el-descriptions-item>
+          <el-descriptions-item label="前道半成品结余">{{ wipQty }}</el-descriptions-item>
           <el-descriptions-item label="操作员">{{ dispatchInfo?.dispatch_order?.operator_name || '-' }}</el-descriptions-item>
           <el-descriptions-item label="废品数量">{{ dispatchInfo?.dispatch_order?.defective_qty || 0 }}</el-descriptions-item>
           <el-descriptions-item label="回仓库数量">{{ dispatchInfo?.dispatch_order?.returned_qty || 0 }}</el-descriptions-item>
           <el-descriptions-item label="结余状态提示">
-            <span v-if="remainingActionDisabled" style="color: #909399;">当前无可处理结余（剩余待处理为 0 或派工单已闭环）</span>
-            <span v-else style="color: #e6a23c;">首道剩余只能原材料回库；后续工序剩余可半成品留车间继续加工。</span>
+            <span v-if="remainingActionDisabled" style="color: #909399;">当前无可处理结余；闭环只看累计生产登记 + 原材料回库是否等于派工数量。</span>
+            <span v-else style="color: #e6a23c;">首道剩余只能原材料回库；后续工序剩余的前道半成品会累计到同工序下一张派工单。</span>
           </el-descriptions-item>
         </el-descriptions>
 
         <div class="remaining-history">
-          <div class="remaining-history-title">最近结余处理</div>
+          <div class="remaining-history-title">结余历史</div>
           <div v-if="remainingActions.length" class="remaining-history-list">
             <div v-for="(item, index) in remainingActions" :key="item.action_id || item.id || item.action_at || item.action_time || item.created_at || index" class="remaining-history-item">
               <div class="remaining-history-main">
@@ -112,7 +117,7 @@
           </el-row>
 
           <div class="next-step-tip mb-20">
-            合格数量进入下一道工序可派工；废品在下方异常明细登记；未加工完的原材料或半成品使用上方“结余处理”闭环。
+            合格数量进入下一道工序可派工；废品在下方异常明细登记；前道半成品结余会累计到同工序下一张派工单。
           </div>
 
           <el-row :gutter="20">
@@ -176,7 +181,7 @@
           </el-row>
           <el-row>
             <el-col :span="24" class="submit-wrap">
-              <el-button type="primary" size="large" @click="submitReport" :loading="submitting" :disabled="!dispatchInfo || isDispatchClosed">
+              <el-button type="primary" size="large" @click="submitReport" :loading="submitting" :disabled="!dispatchInfo || isDispatchClosed || availableReportQty <= 0">
                 保存生产登记
               </el-button>
               <el-button size="large" @click="resetForm" :disabled="submitting || !dispatchInfo">
@@ -200,7 +205,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="数量">
-          <el-input-number v-model="remainingActionForm.quantity" :min="1" :precision="0" style="width: 100%" />
+          <el-input-number v-model="remainingActionForm.quantity" :min="1" :max="remainQty" :precision="0" style="width: 100%" />
         </el-form-item>
         <el-form-item label="操作人">
           <el-select v-model="remainingActionForm.operator_name" placeholder="请选择或输入操作人" filterable allow-create clearable style="width: 100%">
@@ -269,7 +274,7 @@ const remainingActionVisible = ref(false)
 const remainingActionSubmitting = ref(false)
 const remainingActionOptions = [
   { label: '原材料回库', value: 'return_stock' },
-  { label: '半成品留车间', value: 'semi_finished_hold' }
+  { label: '前道半成品结余', value: 'semi_finished_hold' }
 ]
 
 const defectItems = [
@@ -313,6 +318,10 @@ function getRemainQty(order: any) {
   return Math.max(0, Number(order?.remaining_qty ?? 0))
 }
 
+function getUnclosedQty(order: any) {
+  return Math.max(0, Number(order?.remaining_unclosed_qty ?? getRemainQty(order)))
+}
+
 function getWipQty(order: any) {
   return Math.max(0, Number(order?.wip_qty ?? 0))
 }
@@ -324,6 +333,11 @@ function getAvailableReportQty(order: any) {
 const remainQty = computed(() => {
   if (!dispatchInfo.value?.dispatch_order) return 0
   return getRemainQty(dispatchInfo.value.dispatch_order)
+})
+
+const unclosedQty = computed(() => {
+  if (!dispatchInfo.value?.dispatch_order) return 0
+  return getUnclosedQty(dispatchInfo.value.dispatch_order)
 })
 
 const wipQty = computed(() => {
@@ -351,9 +365,9 @@ const remainingActions = computed(() => {
 
 const remainingActionTip = computed(() => {
   if (remainingActionForm.action_type === 'semi_finished_hold') {
-    return '半成品留车间表示这批料已完成当前工序，但还没有完成全部工序；会进入下一道工序可派工口径。'
+    return '前道半成品结余表示这批料还没有完成当前工序，会累计回同一道工序的下一张派工单，不进入下一道工序。'
   }
-  return '原材料回库用于未进入当前工序加工的剩余材料；已经完成当前工序的料请选半成品留车间。'
+  return '原材料回库用于首道工序未进入加工的剩余材料；后续工序的剩余前道半成品请选前道半成品结余。'
 })
 
 const maxReportQty = computed(() => Math.max(0, availableReportQty.value))
@@ -495,7 +509,7 @@ function openRemainingActionDialog() {
 }
 
 function isRemainingActionOptionDisabled(actionType: string) {
-  if (actionType === 'semi_finished_hold') return !hasNextProcess.value
+  if (actionType === 'semi_finished_hold') return !hasPreviousProcess.value
   if (actionType === 'return_stock') return hasPreviousProcess.value
   return false
 }
@@ -551,12 +565,12 @@ async function submitRemainingAction() {
     return
   }
   if (isRemainingActionOptionDisabled(remainingActionForm.action_type)) {
-    ElMessage.warning(remainingActionForm.action_type === 'semi_finished_hold' ? '最后一道工序不能登记为半成品留车间' : '后续工序剩余是半成品，不能回材料库存')
+    ElMessage.warning(remainingActionForm.action_type === 'semi_finished_hold' ? '首道工序剩余是原材料，不能登记为前道半成品结余' : '后续工序剩余是前道半成品，不能回材料库存')
     return
   }
 
   const actionLabel = getRemainingActionLabel(remainingActionForm.action_type)
-  const confirmText = `确认将 ${quantity} 登记为${actionLabel}？这会占用剩余待处理数量并闭环本派工单对应数量。`
+  const confirmText = `确认将 ${quantity} 登记为${actionLabel}？系统会记录结余历史；派工单闭环仍按累计生产登记 + 原材料回库判断。`
 
   try {
     await ElMessageBox.confirm(confirmText, '结余处理确认', {
@@ -578,7 +592,7 @@ async function submitRemainingAction() {
     })
     remainingActionVisible.value = false
     const successText = remainingActionForm.action_type === 'semi_finished_hold'
-      ? '已登记半成品留车间'
+      ? '已登记前道半成品结余'
       : '已登记原材料回库'
     ElMessage.success(successText)
     await refreshCurrentDispatchInfo()

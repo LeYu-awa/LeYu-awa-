@@ -206,6 +206,23 @@ func (s *ProcessTaskService) buildAvailabilityMap(tasks []models.ProcessTask) ma
 	return result
 }
 
+func (s *ProcessTaskService) refreshTaskClosureForQuery(query repository.ProcessTaskListQuery) error {
+	query.Status = ""
+	tasks, err := s.repo.List(query)
+	if err != nil {
+		return err
+	}
+	for _, task := range tasks {
+		if task.DispatchRecordCount <= 0 && task.DispatchedQuantity <= 0 && task.ReportedQuantity <= 0 && task.InboundQty <= 0 {
+			continue
+		}
+		if err := s.repo.RecalculateTaskClosure(task.TaskID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, error) {
 	repoQuery := repository.ProcessTaskListQuery{
 		Status:            query.Status,
@@ -215,6 +232,9 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, err
 	if query.Date != "" {
 		if t, err := parseDateOnly(query.Date); err == nil {
 			repoQuery.Date = &t
+		}
+		if err := s.refreshTaskClosureForQuery(repoQuery); err != nil {
+			return nil, err
 		}
 		tasks, err := s.repo.List(repoQuery)
 		if err != nil {
@@ -231,6 +251,12 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, err
 	if query.EndDate != "" {
 		if t, err := parseDateOnly(query.EndDate); err == nil {
 			repoQuery.EndDate = &t
+		}
+	}
+
+	if repoQuery.Date != nil || repoQuery.StartDate != nil || repoQuery.EndDate != nil || repoQuery.ProductionOrderNo != "" {
+		if err := s.refreshTaskClosureForQuery(repoQuery); err != nil {
+			return nil, err
 		}
 	}
 

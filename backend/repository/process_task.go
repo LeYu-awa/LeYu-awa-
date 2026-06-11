@@ -288,15 +288,15 @@ func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task 
 			Scan(&previousGoodQty).Error; err != nil {
 			return DispatchAvailability{}, err
 		}
-		var previousWipQty int
+		var sameProcessWipQty int
 		if err := db.Model(&models.DispatchRecord{}).
 			Joins("JOIN process_tasks pt ON pt.task_id = dispatch_records.task_id").
-			Where("pt.production_order_no = ? AND pt.process_code = ? AND pt.sequence = ?", task.ProductionOrderNo, task.ProcessCode, previousSequence).
+			Where("pt.production_order_no = ? AND pt.process_code = ? AND pt.sequence = ?", task.ProductionOrderNo, task.ProcessCode, task.Sequence).
 			Select("COALESCE(SUM(dispatch_records.wip_qty), 0)").
-			Scan(&previousWipQty).Error; err != nil {
+			Scan(&sameProcessWipQty).Error; err != nil {
 			return DispatchAvailability{}, err
 		}
-		sourceQty = previousGoodQty + previousWipQty
+		sourceQty = previousGoodQty + sameProcessWipQty
 	} else if pendingMaterialQty > 0 {
 		sourceQty = pendingMaterialQty
 	}
@@ -650,19 +650,28 @@ func (r *ProcessTaskRepository) RecalculateTaskClosure(taskID int) error {
 		}
 		if err := tx.Model(&models.DispatchRecord{}).
 			Where("task_id = ?", taskID).
-			Select("COALESCE(SUM(reported_quantity + scrapped_qty + returned_qty + line_side_qty + wip_qty), 0) AS value").
+			Select("COALESCE(SUM(reported_quantity + returned_qty), 0) AS value").
 			Scan(&closedQty).Error; err != nil {
 			return err
 		}
 
+		var activityQty struct {
+			Value int
+		}
+		if err := tx.Model(&models.DispatchRecord{}).
+			Where("task_id = ?", taskID).
+			Select("COALESCE(SUM(reported_quantity + scrapped_qty + returned_qty + line_side_qty + wip_qty), 0) AS value").
+			Scan(&activityQty).Error; err != nil {
+			return err
+		}
+
 		reportClosed := closedQty.Value >= task.TargetQuantity && task.TargetQuantity > 0
-		inboundClosed := task.GoodQuantity == 0 || task.InboundQty >= task.GoodQuantity
 
 		dispatchStatus := task.DispatchStatus
 		switch {
-		case reportClosed && inboundClosed && materialClosed:
+		case reportClosed && materialClosed:
 			dispatchStatus = "done"
-		case closedQty.Value > 0 || task.InboundQty > 0:
+		case activityQty.Value > 0 || task.InboundQty > 0:
 			dispatchStatus = "partial"
 		default:
 			dispatchStatus = "in_progress"

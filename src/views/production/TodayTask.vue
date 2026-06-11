@@ -415,6 +415,7 @@ type RowActionKey =
   | 'start_dispatch'
   | 'continue_dispatch'
   | 'reporting'
+  | 'product_inbound'
   | 'material_return'
   | 'material_check'
   | 'to_pending_material'
@@ -684,6 +685,9 @@ function buildPrimaryAction(row: TodayRow): RowAction | null {
   if (row.dispatchStatus === 'material_missing') {
     return { key: 'material_issue', label: '去备料/领料', type: 'primary' }
   }
+  if (isRowCompleted(row) && hasPendingInbound(row)) {
+    return { key: 'product_inbound', label: '去产品入库', type: 'success' }
+  }
   if (canStartDispatch(row)) {
     return { key: 'start_dispatch', label: '开始派工', type: 'primary' }
   }
@@ -702,6 +706,9 @@ function buildPrimaryAction(row: TodayRow): RowAction | null {
 function buildMoreActions(row: TodayRow): RowAction[] {
   const primaryActionKey = buildPrimaryAction(row)?.key
   const actions: RowAction[] = []
+  if (isRowCompleted(row)) {
+    return actions
+  }
   if (row.dispatchStatus === 'material_missing') {
     actions.push({ key: 'material_check', label: '查看缺料', type: 'info' })
     actions.push({ key: 'material_arrived', label: '物料已齐', type: 'success' })
@@ -753,6 +760,9 @@ function handleRowAction(actionKey: RowActionKey | undefined, row: TodayRow) {
       return
     case 'reporting':
       goReporting(row)
+      return
+    case 'product_inbound':
+      goProductInbound(row)
       return
     case 'material_return':
       goMaterialReturn(row)
@@ -1282,11 +1292,11 @@ function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus'
 }
 
 function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
-  return !isRowCompleted(row) && row.hasDispatch && (hasPendingReport(row) || hasPendingInbound(row))
+  return !isRowCompleted(row) && row.hasDispatch && hasPendingReport(row)
 }
 
-function getReportingActionLabel(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
-  return hasPendingInbound(row) ? '去生产登记/确认入库' : '去生产登记'
+function getReportingActionLabel(_row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
+  return '去生产登记'
 }
 
 function canGoMaterialReturn(row: Pick<TodayRow, 'hasDispatch' | 'dispatchStatus' | 'materialProgress'>) {
@@ -1301,6 +1311,9 @@ function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus
     return '当前卡在备料/领料，请先补齐缺料，恢复后再继续派工、生产登记或结余处理'
   }
   if (row.dispatchStatus === 'done') {
+    if (hasPendingInbound(row)) {
+      return '本工序已完成，合格品还未全部入库，请去产品入库确认'
+    }
     return '本工序已完成：生产登记、产品入库、材料闭环均已结束'
   }
   if (!row.hasDispatch && isPendingDispatchRow(row)) {
@@ -1326,6 +1339,9 @@ function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | '
     return { stageText: '待料中', stageType: 'danger' as const }
   }
   if (row.dispatchStatus === 'done') {
+    if (hasPendingInbound(row)) {
+      return { stageText: '工序完成待入库', stageType: 'warning' as const }
+    }
     return { stageText: '已完成', stageType: 'success' as const }
   }
   if (!row.hasDispatch) {
@@ -1385,6 +1401,21 @@ function goReporting(row: TodayRow) {
     ? { dispatchNo: dispatchNoList[0], dispatchNos: dispatchNoList.join(','), taskId: String(row.taskId), productionOrderNo: row.productionOrderNo }
     : { orderNo: row.productionOrderNo, taskId: String(row.taskId), productionOrderNo: row.productionOrderNo }
   router.push({ name: 'ReportingOperation', query })
+}
+
+function goProductInbound(row: TodayRow) {
+  const dispatchNoList = row.dispatchNo.split(',').map(item => item.trim()).filter(Boolean)
+  const pendingInboundQty = Math.max(Number(row.goodQuantity || 0) - Number(row.inboundQty || 0), 0)
+  router.push({
+    name: 'ProductStockIn',
+    query: {
+      productionOrderNo: row.productionOrderNo,
+      inboundQty: String(pendingInboundQty),
+      dispatchNo: dispatchNoList[0] || '',
+      taskId: String(row.taskId),
+      remark: '工序完成后待手工确认入库'
+    }
+  })
 }
 
 function goRemainingAction(row: TodayRow) {

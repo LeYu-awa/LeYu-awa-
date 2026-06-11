@@ -180,6 +180,14 @@ func calculateDispatchRecordRemainingQty(record models.DispatchRecord) int {
 	return remainingQty
 }
 
+func calculateDispatchRecordUnclosedQty(record models.DispatchRecord) int {
+	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ReturnedQty
+	if remainingQty < 0 {
+		return 0
+	}
+	return remainingQty
+}
+
 func dispatchTaskHasPreviousProcess(tx *gorm.DB, task models.ProcessTask) (bool, error) {
 	var count int64
 	if err := tx.Model(&models.ProcessTask{}).
@@ -213,9 +221,8 @@ func (r *DispatchOrderRepository) recalculateTaskTotals(tx *gorm.DB, taskID int)
 }
 
 func (r *DispatchOrderRepository) recalculateDispatchRecordStatus(record *models.DispatchRecord) string {
-	closedQty := record.ReportedQuantity + record.ScrappedQty + record.ReturnedQty + record.LineSideQty + record.WipQty
 	switch {
-	case closedQty >= record.DispatchQuantity:
+	case calculateDispatchRecordUnclosedQty(*record) <= 0:
 		return "reported"
 	case record.ReportedQuantity > 0 || record.LineSideQty > 0 || record.WipQty > 0 || record.ScrappedQty > 0 || record.ReturnedQty > 0:
 		return "partial_reported"
@@ -261,11 +268,6 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 		if err != nil {
 			return err
 		}
-		hasNextProcess, err := dispatchTaskHasNextProcess(tx, task)
-		if err != nil {
-			return err
-		}
-
 		updates := map[string]interface{}{}
 		switch input.ActionType {
 		case "continue_use":
@@ -274,8 +276,8 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 			}
 			updates["line_side_qty"] = record.LineSideQty + input.Quantity
 		case "semi_finished_hold":
-			if !hasNextProcess {
-				return errors.New("final process cannot hold semi-finished output")
+			if !hasPreviousProcess {
+				return errors.New("first process remaining quantity is raw material and cannot be held as previous-process WIP")
 			}
 			if input.Quantity > remainingQty {
 				return fmt.Errorf("semi-finished hold quantity exceeds remaining quantity %d", remainingQty)
