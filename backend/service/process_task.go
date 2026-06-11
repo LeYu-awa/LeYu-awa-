@@ -5,6 +5,7 @@ import (
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -48,8 +49,17 @@ func (s *ProcessTaskService) Generate(input GenerateTaskInput) error {
 	}
 
 	paramsMap := map[string]string{}
-	values, _ := s.paramRepo.ListValues(input.ProcessCode)
 	byStep := map[string]map[string]string{}
+	templates, _ := s.paramRepo.ListTemplates(input.ProcessCode, "")
+	for _, tpl := range templates {
+		if _, ok := byStep[tpl.StepName]; !ok {
+			byStep[tpl.StepName] = map[string]string{}
+		}
+		if strings.TrimSpace(tpl.DefaultValue) != "" {
+			byStep[tpl.StepName][tpl.ParamField] = tpl.DefaultValue
+		}
+	}
+	values, _ := s.paramRepo.ListValues(input.ProcessCode)
 	for _, v := range values {
 		if _, ok := byStep[v.StepName]; !ok {
 			byStep[v.StepName] = map[string]string{}

@@ -119,7 +119,7 @@ func shouldReplaceDispatchParamValue(oldValue string, newValue string) bool {
 	if strings.Contains(newValue, ".") && strings.Contains(oldValue, ".") {
 		return len(newValue) > len(oldValue)
 	}
-	return false
+	return true
 }
 
 func setDispatchParamValue(result map[string]string, key string, value string) {
@@ -137,6 +137,16 @@ func (s *DispatchOrderService) loadProcessParamMap(processCode string) map[strin
 	result := map[string]string{}
 	if strings.TrimSpace(processCode) == "" || s.repo == nil || s.repo.DB == nil {
 		return result
+	}
+
+	var templates []models.ProcessParamTemplate
+	if err := s.repo.DB.Where("process_code = ?", processCode).Order("step_name asc, sort_order asc").Find(&templates).Error; err == nil {
+		for _, item := range templates {
+			setDispatchParamValue(result, item.ParamField, item.DefaultValue)
+			if strings.TrimSpace(item.StepName) != "" {
+				setDispatchParamValue(result, item.StepName+"_"+item.ParamField, item.DefaultValue)
+			}
+		}
 	}
 
 	var process models.Process
@@ -316,6 +326,24 @@ func (s *DispatchOrderService) buildDTO(records []models.DispatchRecord) ([]Disp
 		dto.CenterThickness = pickDispatchParam(processParams, withStepParamKeys(t.StepName, thicknessKeys)...)
 		dto.MachiningTolerance = pickDispatchParam(processParams, withStepParamKeys(t.StepName, toleranceKeys)...)
 		dto.Roughness = pickDispatchParam(processParams, withStepParamKeys(t.StepName, roughnessKeys)...)
+		// 兜底: process_params是当前工序的内层JSON(如{"roughness":"粗糙"}), 直接解析
+		if t.ProcessParams != "" {
+			var inner map[string]string
+			if json.Unmarshal([]byte(t.ProcessParams), &inner) == nil {
+				if dto.MaterialSpec == "" {
+					dto.MaterialSpec = pickDispatchParam(inner, specKeys...)
+				}
+				if dto.CenterThickness == "" {
+					dto.CenterThickness = pickDispatchParam(inner, thicknessKeys...)
+				}
+				if dto.MachiningTolerance == "" {
+					dto.MachiningTolerance = pickDispatchParam(inner, toleranceKeys...)
+				}
+				if dto.Roughness == "" {
+					dto.Roughness = pickDispatchParam(inner, roughnessKeys...)
+				}
+			}
+		}
 		dto.Thickness = dto.CenterThickness
 		dto.Tolerance = dto.MachiningTolerance
 		dto.ProcessParams = t.ProcessParams

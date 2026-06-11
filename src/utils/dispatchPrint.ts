@@ -217,6 +217,21 @@ function pickParam(params: Record<string, unknown>, keys: string[]) {
     if (value !== undefined && value !== null && String(value).trim() !== '') {
       return String(value)
     }
+    // 处理嵌套JSON: 键格式为 "StepName_ParamField"，尝试解析StepName对应的JSON字符串
+    const idx = key.indexOf('_')
+    if (idx > 0) {
+      const stepKey = key.substring(0, idx)
+      const innerKey = key.substring(idx + 1)
+      const stepVal = params[stepKey]
+      if (typeof stepVal === 'string' && stepVal.trim() !== '') {
+        try {
+          const inner = JSON.parse(stepVal)
+          if (inner && typeof inner === 'object' && inner[innerKey] !== undefined && inner[innerKey] !== null && String(inner[innerKey]).trim() !== '') {
+            return String(inner[innerKey])
+          }
+        } catch { /* ignore */ }
+      }
+    }
   }
   return ''
 }
