@@ -53,19 +53,19 @@ export interface DispatchPrintPreviewItem {
 }
 
 export const dispatchPrintStyle = `
-  @page { size: A4 landscape; margin: 0; }
+  @page { size: A5 portrait; margin: 0; }
   body { margin: 0; color: #111; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
   .dispatch-print-area { background: #fff; }
-  .dispatch-delivery-note { width: 297mm; height: 210mm; margin: 0 auto; padding: 5mm 12mm 5mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
-  .company-title { height: 11mm; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: 2px; text-align: center; vertical-align: middle; border-bottom: none !important; }
-  .doc-title { height: 9mm; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; font-size: 18px; font-weight: 500; letter-spacing: 8px; text-align: center; vertical-align: middle; border-top: none !important; }
-  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 16px; text-align: center; }
-  .processing-order-table th, .processing-order-table td { height: 11mm; padding: 1mm 1.2mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
-  .processing-order-table .section-title { height: 9mm; font-weight: 500; font-size: 16px; }
+  .dispatch-delivery-note { width: 148mm; min-height: 210mm; margin: 0 auto; padding: 4mm 5mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
+  .company-title { height: 8mm; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 1px; text-align: center; vertical-align: middle; border-bottom: none !important; }
+  .doc-title { height: 7mm; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; font-size: 14px; font-weight: 500; letter-spacing: 4px; text-align: center; vertical-align: middle; border-top: none !important; }
+  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 11px; text-align: center; }
+  .processing-order-table th, .processing-order-table td { height: 8mm; padding: 0.8mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
+  .processing-order-table .section-title { height: 7mm; font-weight: 500; font-size: 12px; }
   .processing-order-table .label-cell { font-weight: 500; }
   .processing-order-table .empty-cell { color: transparent; }
-  .processing-order-table .remark-cell { text-align: left; padding-left: 3mm; }
-  .processing-order-table .mini-header { height: 7mm; font-size: 13px; }
+  .processing-order-table .remark-cell { text-align: left; padding-left: 2mm; }
+  .processing-order-table .mini-header { height: 6mm; font-size: 10px; }
   .processing-order-table .filled-cell { color: #111; }
 `
 

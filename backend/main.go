@@ -125,6 +125,10 @@ func main() {
 	materialInventoryService := service.NewMaterialInventoryService(materialInventoryRepo)
 	controller.InitMaterialInventoryService(materialInventoryService)
 
+	wipInventoryRepo := repository.NewWipInventoryRepository(global.DB)
+	wipInventoryService := service.NewWipInventoryService(wipInventoryRepo)
+	controller.InitWipInventoryService(wipInventoryService)
+
 	salesStatementRepo := repository.NewSalesStatementRepository(global.DB)
 	controller.InitSalesStatementService(salesStatementRepo)
 

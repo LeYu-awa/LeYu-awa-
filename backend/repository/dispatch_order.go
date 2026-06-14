@@ -35,10 +35,15 @@ type DispatchTaskTotals struct {
 }
 
 type DispatchRemainingActionInput struct {
-	ActionType   string
-	Quantity     int
-	Remark       string
-	OperatorName string
+	ActionType       string
+	Quantity         int
+	Remark           string
+	OperatorName     string
+	WorkshopLocation string
+	LocationDetail   string
+	Specification    string
+	WidthSpec        string
+	ThicknessSpec    string
 }
 
 func (r *DispatchOrderRepository) ListDispatchOrders(q DispatchOrderQuery) ([]models.DispatchRecord, int64, error) {
@@ -173,7 +178,7 @@ func (r *DispatchOrderRepository) ListRemainingActionsByDispatchNo(dispatchNo st
 }
 
 func calculateDispatchRecordRemainingQty(record models.DispatchRecord) int {
-	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ScrappedQty - record.ReturnedQty - record.LineSideQty - record.WipQty
+	remainingQty := record.DispatchQuantity - record.ReportedQuantity - record.ScrappedQty - record.ReturnedQty - record.WipQty
 	if remainingQty < 0 {
 		return 0
 	}
@@ -186,26 +191,6 @@ func calculateDispatchRecordUnclosedQty(record models.DispatchRecord) int {
 		return 0
 	}
 	return remainingQty
-}
-
-func dispatchTaskHasPreviousProcess(tx *gorm.DB, task models.ProcessTask) (bool, error) {
-	var count int64
-	if err := tx.Model(&models.ProcessTask{}).
-		Where("production_order_no = ? AND process_code = ? AND sequence < ?", task.ProductionOrderNo, task.ProcessCode, task.Sequence).
-		Count(&count).Error; err != nil {
-		return false, err
-	}
-	return count > 0, nil
-}
-
-func dispatchTaskHasNextProcess(tx *gorm.DB, task models.ProcessTask) (bool, error) {
-	var count int64
-	if err := tx.Model(&models.ProcessTask{}).
-		Where("production_order_no = ? AND process_code = ? AND sequence > ?", task.ProductionOrderNo, task.ProcessCode, task.Sequence).
-		Count(&count).Error; err != nil {
-		return false, err
-	}
-	return count > 0, nil
 }
 
 func (r *DispatchOrderRepository) recalculateTaskTotals(tx *gorm.DB, taskID int) (DispatchTaskTotals, error) {
@@ -224,7 +209,7 @@ func (r *DispatchOrderRepository) recalculateDispatchRecordStatus(record *models
 	switch {
 	case calculateDispatchRecordUnclosedQty(*record) <= 0:
 		return "reported"
-	case record.ReportedQuantity > 0 || record.LineSideQty > 0 || record.WipQty > 0 || record.ScrappedQty > 0 || record.ReturnedQty > 0:
+	case record.ReportedQuantity > 0 || record.WipQty > 0 || record.ScrappedQty > 0 || record.ReturnedQty > 0:
 		return "partial_reported"
 	default:
 		return "pending"
@@ -237,10 +222,6 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 	if err := r.DB.Transaction(func(tx *gorm.DB) error {
 		var record models.DispatchRecord
 		if err := tx.Where("record_id = ?", recordID).First(&record).Error; err != nil {
-			return err
-		}
-		var task models.ProcessTask
-		if err := tx.Where("task_id = ?", record.TaskID).First(&task).Error; err != nil {
 			return err
 		}
 
@@ -264,46 +245,23 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 		if remainingQty <= 0 {
 			return errors.New("dispatch order already closed")
 		}
-		hasPreviousProcess, err := dispatchTaskHasPreviousProcess(tx, task)
-		if err != nil {
-			return err
+		if input.Quantity > remainingQty {
+			return fmt.Errorf("结余数量超出剩余可处理数量，当前剩余数量为%d", remainingQty)
 		}
+
 		updates := map[string]interface{}{}
 		switch input.ActionType {
-		case "continue_use":
-			if input.Quantity > remainingQty {
-				return fmt.Errorf("continue use quantity exceeds remaining quantity %d", remainingQty)
-			}
-			updates["line_side_qty"] = record.LineSideQty + input.Quantity
-		case "semi_finished_hold":
-			if !hasPreviousProcess {
-				return errors.New("first process remaining quantity is raw material and cannot be held as previous-process WIP")
-			}
-			if input.Quantity > remainingQty {
-				return fmt.Errorf("semi-finished hold quantity exceeds remaining quantity %d", remainingQty)
-			}
+		case "wip_hold":
 			updates["wip_qty"] = record.WipQty + input.Quantity
 		case "scrap":
-			if input.Quantity > remainingQty {
-				return fmt.Errorf("报废数量超出剩余可处理数量，当前剩余数量为%d", remainingQty)
-			}
 			updates["scrapped_qty"] = record.ScrappedQty + input.Quantity
 		case "return_stock":
-			if hasPreviousProcess {
-				return errors.New("non-first process remaining quantity is semi-finished and cannot return to raw material stock")
-			}
-			if input.Quantity > remainingQty {
-				return fmt.Errorf("回仓数量超出剩余可处理数量，当前剩余数量为%d", remainingQty)
-			}
 			updates["returned_qty"] = record.ReturnedQty + input.Quantity
 		default:
 			return errors.New("invalid action type")
 		}
 
 		nextRecord := record
-		if value, ok := updates["line_side_qty"]; ok {
-			nextRecord.LineSideQty = value.(int)
-		}
 		if value, ok := updates["wip_qty"]; ok {
 			nextRecord.WipQty = value.(int)
 		}
@@ -322,7 +280,6 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 			return err
 		}
 
-		// Only raw material return changes material stock. Scrap is recorded in work reports and does not touch stock here.
 		if input.ActionType == "return_stock" {
 			materialRepo := NewMaterialInventoryRepository(tx)
 			var taskReq models.TaskMaterialRequirement
@@ -330,32 +287,29 @@ func (r *DispatchOrderRepository) SaveRemainingAction(recordID int, input Dispat
 				material, err := materialRepo.FindMaterialByID(taskReq.MaterialID)
 				if err == nil {
 					now := time.Now()
-					switch input.ActionType {
-					case "return_stock":
-						inboundNo, genErr := materialRepo.GenerateInboundNo(now)
-						if genErr != nil {
-							inboundNo = fmt.Sprintf("MI%s-RT", now.Format("20060102150405"))
-						}
-						inbound := &models.MaterialInbound{
-							InboundNo:        inboundNo,
-							InboundType:      "production_return",
-							InboundDate:      &now,
-							InboundBy:        input.OperatorName,
-							MaterialID:       material.ID,
-							MaterialCode:     material.MaterialCode,
-							MaterialName:     material.MaterialName,
-							MaterialCategory: material.MaterialCategory,
-							ProductType:      material.ProductType,
-							Specification:    material.Specification,
-							Unit:             material.Unit,
-							InboundQty:       float64(input.Quantity),
-							Remark:           fmt.Sprintf("生产退料-任务%d-派工单%s", record.TaskID, record.DispatchNo),
-						}
-						if err := tx.Create(inbound).Error; err != nil {
-							return err
-						}
-						material.CurrentStock += float64(input.Quantity)
+					inboundNo, genErr := materialRepo.GenerateInboundNo(now)
+					if genErr != nil {
+						inboundNo = fmt.Sprintf("MI%s-RT", now.Format("20060102150405"))
 					}
+					inbound := &models.MaterialInbound{
+						InboundNo:        inboundNo,
+						InboundType:      "production_return",
+						InboundDate:      &now,
+						InboundBy:        input.OperatorName,
+						MaterialID:       material.ID,
+						MaterialCode:     material.MaterialCode,
+						MaterialName:     material.MaterialName,
+						MaterialCategory: material.MaterialCategory,
+						ProductType:      material.ProductType,
+						Specification:    material.Specification,
+						Unit:             material.Unit,
+						InboundQty:       float64(input.Quantity),
+						Remark:           fmt.Sprintf("生产退料-任务%d-派工单%s", record.TaskID, record.DispatchNo),
+					}
+					if err := tx.Create(inbound).Error; err != nil {
+						return err
+					}
+					material.CurrentStock += float64(input.Quantity)
 					if err := tx.Save(material).Error; err != nil {
 						return err
 					}

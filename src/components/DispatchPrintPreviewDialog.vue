@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="dialogVisible" :title="title" width="1100px" top="4vh" class="dispatch-print-dialog">
+  <el-dialog v-model="dialogVisible" :title="title" width="760px" top="4vh" class="dispatch-print-dialog">
     <div class="dialog-actions no-print">
       <el-button @click="dialogVisible = false">取消</el-button>
       <el-button type="primary" :loading="confirmLoading" @click="emit('confirm')">
@@ -216,10 +216,10 @@ defineExpose({
 }
 
 .dispatch-delivery-note {
-  width: 297mm;
-  height: 210mm;
+  width: 148mm;
+  min-height: 210mm;
   margin: 0 auto 16px;
-  padding: 5mm 12mm 5mm;
+  padding: 4mm 5mm;
   color: #111;
   box-sizing: border-box;
   font-family: SimSun, 'Microsoft YaHei', sans-serif;
@@ -229,11 +229,11 @@ defineExpose({
 }
 
 .company-title {
-  height: 11mm;
+  height: 8mm;
   font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: 2px;
+  letter-spacing: 1px;
   text-align: center;
   vertical-align: middle;
   border-bottom: none !important;
@@ -243,11 +243,11 @@ defineExpose({
 }
 
 .doc-title {
-  height: 9mm;
+  height: 7mm;
   font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: 8px;
+  letter-spacing: 4px;
   text-align: center;
   vertical-align: middle;
 }
@@ -257,14 +257,14 @@ defineExpose({
   border-collapse: collapse;
   table-layout: fixed;
   color: #111;
-  font-size: 16px;
+  font-size: 11px;
   text-align: center;
 }
 
 .processing-order-table th,
 .processing-order-table td {
-  height: 11mm;
-  padding: 1mm 1.2mm;
+  height: 8mm;
+  padding: 0.8mm;
   border: 1px solid #111;
   box-sizing: border-box;
   word-break: break-all;
@@ -273,9 +273,9 @@ defineExpose({
 }
 
 .processing-order-table .section-title {
-  height: 9mm;
+  height: 7mm;
   font-weight: 500;
-  font-size: 16px;
+  font-size: 12px;
 }
 
 .processing-order-table .label-cell {
@@ -284,17 +284,17 @@ defineExpose({
 
 .processing-order-table .remark-cell {
   text-align: left;
-  padding-left: 3mm;
+  padding-left: 2mm;
 }
 
 .processing-order-table .mini-header {
-  height: 7mm;
-  font-size: 13px;
+  height: 6mm;
+  font-size: 10px;
 }
 
 @media print {
   :global(@page) {
-    size: A4 landscape;
+    size: A5 portrait;
     margin: 0;
   }
 
@@ -310,10 +310,10 @@ defineExpose({
   }
 
   .dispatch-delivery-note {
-    width: 297mm;
-    height: 210mm;
+    width: 148mm;
+    min-height: 210mm;
     margin: 0;
-    padding: 5mm 12mm 5mm;
+    padding: 4mm 5mm;
     overflow: hidden;
   }
 }

@@ -400,6 +400,22 @@ func InitRoutes(r *gin.Engine) {
 		materialAlarmGroup.GET("", controller.ListMaterialAlarm)
 	}
 
+	wipGroup := r.Group("/api/wip")
+	wipGroup.Use(middleware.JWTAuth())
+	{
+		wipGroup.GET("/overview", controller.ListWipOverview)
+		wipGroup.GET("/dashboard", controller.GetWipDashboard)
+		wipGroup.GET("/order-board", controller.GetWipOrderBoard)
+		wipGroup.GET("/in", controller.ListWipInbounds)
+		wipGroup.POST("/in", middleware.RoleNameOnly("admin", "warehouse", "production", "workshop"), controller.CreateWipInbound)
+		wipGroup.GET("/out", controller.ListWipOutbounds)
+		wipGroup.POST("/out", middleware.RoleNameOnly("admin", "warehouse", "production", "workshop"), controller.CreateWipOutbound)
+		wipGroup.GET("/board", controller.ListWipBoard)
+		wipGroup.GET("/stocktake", controller.ListWipStocktakes)
+		wipGroup.POST("/stocktake", middleware.RoleNameOnly("admin", "warehouse"), controller.CreateWipStocktake)
+		wipGroup.GET("/trace", controller.ListWipTrace)
+	}
+
 	salesStatementGroup := r.Group("/api/sales/statement")
 	salesStatementGroup.Use(middleware.JWTAuth())
 	{

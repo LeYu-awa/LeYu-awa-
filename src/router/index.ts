@@ -90,6 +90,18 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: '生产退库/异常登记', icon: 'EditPen', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality'] }
       },
       {
+        path: 'production/wip-order-board',
+        name: 'WipOrderBoard',
+        component: () => import('../views/production/WipOrderBoard.vue'),
+        meta: { title: '半成品去向看板', icon: 'DataBoard', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality', 'production', 'workshop'] }
+      },
+      {
+        path: 'production/wip-detail',
+        name: 'WipDetailByOrder',
+        component: () => import('../views/stock/WipManagement.vue'),
+        meta: { title: '半成品明细', icon: 'Files', parentTitle: '生产管理', parentIcon: 'List', roles: ['admin', 'quality', 'production', 'workshop'] }
+      },
+      {
         path: 'production/task-query',
         name: 'ProductionTaskQuery',
         component: () => import('../views/production/ProductionTaskQuery.vue'),
@@ -171,6 +183,12 @@ const routes: Array<RouteRecordRaw> = [
         name: 'ProductQuery',
         component: () => import('../views/stock/ProductQuery.vue'),
         meta: { title: '产品查询', icon: 'Search', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin'] }
+      },
+      {
+        path: 'stock/wip',
+        name: 'WipManagement',
+        component: () => import('../views/stock/WipManagement.vue'),
+        meta: { title: '半成品库存', icon: 'Files', parentTitle: '库存管理', parentIcon: 'Box', roles: ['admin', 'warehouse', 'production', 'workshop'] }
       },
       {
         path: 'material/stock',

@@ -149,6 +149,9 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo, stockIn.DispatchNo); err != nil {
 		return nil, err
 	}
+	if err := s.syncStockInToWip(input, task); err != nil {
+		return nil, err
+	}
 
 	return stockIn, nil
 }

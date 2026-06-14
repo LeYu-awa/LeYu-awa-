@@ -77,10 +77,15 @@ type DispatchOrderDTO struct {
 }
 
 type DispatchRemainingActionInput struct {
-	ActionType   string `json:"action_type"`
-	Quantity     int    `json:"quantity"`
-	Remark       string `json:"remark"`
-	OperatorName string `json:"operator_name"`
+	ActionType       string `json:"action_type"`
+	Quantity         int    `json:"quantity"`
+	Remark           string `json:"remark"`
+	OperatorName     string `json:"operator_name"`
+	WorkshopLocation string `json:"workshop_location"`
+	LocationDetail   string `json:"location_detail"`
+	Specification    string `json:"specification"`
+	WidthSpec        string `json:"width_spec"`
+	ThicknessSpec    string `json:"thickness_spec"`
 }
 
 func mergeDispatchProcessParams(base string, extras map[string]string) string {
@@ -548,12 +553,20 @@ func (s *DispatchOrderService) SaveRemainingAction(id int, input DispatchRemaini
 	}
 
 	record, actions, err := s.repo.SaveRemainingAction(id, repository.DispatchRemainingActionInput{
-		ActionType:   input.ActionType,
-		Quantity:     input.Quantity,
-		Remark:       input.Remark,
-		OperatorName: input.OperatorName,
+		ActionType:       input.ActionType,
+		Quantity:         input.Quantity,
+		Remark:           input.Remark,
+		OperatorName:     input.OperatorName,
+		WorkshopLocation: input.WorkshopLocation,
+		LocationDetail:   input.LocationDetail,
+		Specification:    input.Specification,
+		WidthSpec:        input.WidthSpec,
+		ThicknessSpec:    input.ThicknessSpec,
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := s.syncRemainingActionToWip(*record, input); err != nil {
 		return nil, err
 	}
 
@@ -598,5 +611,8 @@ func (s *DispatchOrderService) SubmitWorkReport(input models.WorkReport) error {
 	if input.StockInQty < 0 || input.StockInQty > input.QualifiedQty {
 		return errors.New("invalid stock in quantity")
 	}
-	return s.repo.SaveWorkReport(&input)
+	if err := s.repo.SaveWorkReport(&input); err != nil {
+		return err
+	}
+	return s.syncWorkReportToWip(input, record)
 }
