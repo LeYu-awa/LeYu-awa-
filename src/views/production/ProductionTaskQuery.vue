@@ -155,6 +155,31 @@ const columns = computed(() => {
   }))
 })
 
+const defectDetailNames: Record<string, string> = {
+  crack_qty: '裂纹',
+  scratch_qty: '划伤',
+  missing_corner_qty: '缺角',
+  dirty_qty: '脏污',
+  other_defect_qty: '其它'
+}
+
+const formatDefectiveReasons = (value: any) => {
+  const text = String(value || '').trim()
+  if (!text) return ''
+  if (!text.startsWith('{')) return text
+
+  try {
+    const details = JSON.parse(text)
+    if (!details || typeof details !== 'object') return text
+    const reasons = Object.entries(defectDetailNames)
+      .filter(([key]) => Number(details[key] || 0) > 0)
+      .map(([, name]) => name)
+    return reasons.join('、') || ''
+  } catch (_) {
+    return text
+  }
+}
+
 const handleProdSearch = async () => {
   try {
     const res = await getWorkReportList({
@@ -169,7 +194,8 @@ const handleProdSearch = async () => {
       prodData.value = records.map((item: any) => ({
         ...item,
         report_time: item.report_time ? dayjs(item.report_time).format('YYYY-MM-DD HH:mm:ss') : '',
-        qualified_rate: item.qualified_rate ? item.qualified_rate + '%' : '0%'
+        qualified_rate: item.qualified_rate ? item.qualified_rate + '%' : '0%',
+        defective_reasons: formatDefectiveReasons(item.defective_reasons || item.defect_details)
       }))
       prodPage.total = res.data?.total || 0
     } else {

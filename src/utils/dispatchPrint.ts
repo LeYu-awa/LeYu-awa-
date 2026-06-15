@@ -97,8 +97,30 @@ export function getDispatchRemark(item: DispatchPrintPreviewItem) {
   return item.remark || ''
 }
 
+const defectReasonNames: Record<string, string> = {
+  crack_qty: '裂纹',
+  scratch_qty: '划伤',
+  missing_corner_qty: '缺角',
+  dirty_qty: '脏污',
+  other_defect_qty: '其它'
+}
+
 function parseInspectionReasons(value?: string) {
-  return String(value || '')
+  const text = String(value || '').trim()
+  if (!text) return []
+
+  if (text.startsWith('{')) {
+    try {
+      const details = JSON.parse(text)
+      if (details && typeof details === 'object') {
+        return Object.entries(defectReasonNames)
+          .filter(([key]) => Number(details[key] || 0) > 0)
+          .map(([, name]) => name)
+      }
+    } catch { /* ignore */ }
+  }
+
+  return text
     .split(/[、,，;；\s]+/)
     .map(item => item.trim())
     .filter(Boolean)
@@ -131,6 +153,7 @@ export function getInspectionPassRate(item: DispatchPrintPreviewItem) {
 
 export function getInspectionDefectMark(item: DispatchPrintPreviewItem, defectName: string) {
   const reasons = parseInspectionReasons(item.inspection_defect_reasons)
+  if (defectName === '破损' && reasons.includes('脏污')) return '√'
   return reasons.includes(defectName) ? '√' : ''
 }
 
@@ -138,7 +161,7 @@ export function getInspectionOtherDefect(item: DispatchPrintPreviewItem) {
   const fromRemark = extractOtherDefectFromRemark(item.inspection_remark)
   if (fromRemark) return fromRemark
   const reasons = parseInspectionReasons(item.inspection_defect_reasons)
-  const known = new Set(['裂纹', '划伤', '缺角', '破损'])
+  const known = new Set(['裂纹', '划伤', '缺角', '破损', '脏污'])
   return reasons.filter(item => !known.has(item)).join('、')
 }
 
