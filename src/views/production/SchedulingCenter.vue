@@ -310,6 +310,39 @@ const calculateProgress = (row: any) => {
   return rate > 100 ? 100 : rate
 }
 
+const defectDetailNames: Record<string, string> = {
+  crack_qty: '裂纹',
+  scratch_qty: '划伤',
+  missing_corner_qty: '缺角',
+  dirty_qty: '脏污',
+  other_defect_qty: '其它'
+}
+
+const formatDefectDetailObject = (details: any) => {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return ''
+  return Object.entries(defectDetailNames)
+    .map(([key, name]) => ({ name, qty: Number(details[key] || 0) }))
+    .filter(item => item.qty > 0)
+    .map(item => `${item.name} ${item.qty}`)
+    .join('、')
+}
+
+const formatDefectDetailText = (value: any) => {
+  if (!value) return ''
+  if (typeof value === 'object') return formatDefectDetailObject(value)
+
+  const text = String(value).trim()
+  if (!text) return ''
+  if (!text.startsWith('{')) return text
+
+  try {
+    const details = JSON.parse(text)
+    return formatDefectDetailObject(details)
+  } catch (_) {
+    return text
+  }
+}
+
 const traceRows = computed(() => {
   const data = traceData.value
   if (!data) return []
@@ -352,7 +385,9 @@ const traceRows = computed(() => {
       const qualifiedQty = reports.reduce((sum: number, item: any) => sum + Number(item.qualified_qty || 0), 0)
       const defectiveQty = reports.reduce((sum: number, item: any) => sum + Number(item.defective_qty || 0), 0)
       const stockInQty = reports.reduce((sum: number, item: any) => sum + Number(item.stock_in_qty || 0), 0)
-      const defects = reports.map((item: any) => item.defect_details || item.defective_reasons).filter(Boolean)
+      const defects = reports
+        .map((item: any) => formatDefectDetailText(item.defect_details || item.defective_reasons))
+        .filter(Boolean)
       return {
         sequence: task.sequence,
         process_name: task.step_name,
