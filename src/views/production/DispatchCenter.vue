@@ -106,6 +106,9 @@
                   <span>{{ order.processCount }} 道工序</span>
                   <span>待派工 {{ order.totalQuantity }}</span>
                 </div>
+                <div class="order-card-actions" @click.stop>
+                  <el-button type="success" size="small" link @click="handleForceComplete(order.productionNo)">已全完结</el-button>
+                </div>
               </div>
               <el-empty v-if="visibleOrderCards.length === 0 && !loading" description="暂无订单" :image-size="80" />
             </div>
@@ -132,7 +135,10 @@
                 <div class="panel-title">当前订单：{{ selectedOrder?.productionNo || '请选择订单' }}</div>
                 <div class="panel-subtitle" v-if="selectedOrder">产品：{{ selectedOrder.productName || '未维护产品名称' }}</div>
               </div>
-              <el-button v-if="selectedOrder" type="primary" plain @click="goOrderDispatch(selectedOrder.productionNo)">处理该订单</el-button>
+              <div v-if="selectedOrder" class="panel-actions">
+                <el-button type="success" plain :loading="forceCompleteLoading" @click="handleForceComplete(selectedOrder.productionNo)">已全完结</el-button>
+                <el-button type="primary" plain @click="goOrderDispatch(selectedOrder.productionNo)">处理该订单</el-button>
+              </div>
             </div>
 
             <el-table
@@ -224,9 +230,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
-import { getDispatchPlan } from '@/api/production'
+import { forceCompleteProductionOrder, productionOrderList, getDispatchPlan } from '@/api/production'
 
 type DispatchPlanTaskInfo = {
   task_id: number
@@ -255,6 +261,7 @@ type OrderCard = {
 
 const router = useRouter()
 const loading = ref(false)
+const forceCompleteLoading = ref(false)
 const tableData = ref<DispatchPlanRow[]>([])
 const selectedOrderNo = ref('')
 const orderKeyword = ref('')
@@ -442,6 +449,40 @@ const fetchData = async () => {
   }
 }
 
+const findProductionOrderId = async (productionNo: string) => {
+  const res = await productionOrderList({ production_no: productionNo, page: 1, page_size: 1 })
+  if (res.code !== 200 || !Array.isArray(res.data) || !res.data[0]?.order_id) {
+    throw new Error('未找到该生产订单')
+  }
+  return Number(res.data[0].order_id)
+}
+
+const handleForceComplete = async (productionNo: string) => {
+  if (!productionNo || forceCompleteLoading.value) return
+  try {
+    await ElMessageBox.confirm(
+      `确认将生产订单 ${productionNo} 强制标记为已全完结？该订单未完成/待派工/待料/进行中的工序任务也会同步标记完成。`,
+      '已全完结确认',
+      { type: 'warning', confirmButtonText: '确认完结', cancelButtonText: '取消' }
+    )
+    forceCompleteLoading.value = true
+    const orderId = await findProductionOrderId(productionNo)
+    const res = await forceCompleteProductionOrder(orderId)
+    if (res.code === 200) {
+      ElMessage.success('订单已全完结')
+      await fetchData()
+    } else {
+      ElMessage.error(res.message || '订单完结失败')
+    }
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(error.message || '订单完结失败')
+    }
+  } finally {
+    forceCompleteLoading.value = false
+  }
+}
+
 const handleDispatch = (row: DispatchPlanRow, targetDate: string) => {
   const task = firstDateTask(row, targetDate)
   router.push({
@@ -575,7 +616,8 @@ onMounted(() => {
   background: #eff6ff;
 }
 .order-main-line,
-.order-meta {
+.order-meta,
+.panel-actions {
   display: flex;
   justify-content: space-between;
   gap: 10px;
@@ -597,6 +639,10 @@ onMounted(() => {
 .order-meta {
   color: #7a8699;
   font-size: 12px;
+}
+.order-card-actions {
+  margin-top: 6px;
+  text-align: right;
 }
 .date-chip-wrap {
   display: flex;

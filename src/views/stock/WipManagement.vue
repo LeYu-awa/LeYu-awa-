@@ -57,10 +57,6 @@
         </div>
       </div>
 
-      <div class="flow-tip">
-        <span>自动流转：</span>
-        <span>切割片 → 研磨片 → 抛光片 → 成品待入库 → 成品入库</span>
-      </div>
     </el-card>
 
     <el-card class="panel-card">
@@ -85,6 +81,9 @@
         <el-form-item label="派工单号">
           <el-input v-model="overviewFilters.dispatchNo" clearable placeholder="按派工单筛选" />
         </el-form-item>
+        <el-form-item label="批次号">
+          <el-input v-model="overviewFilters.batchNo" clearable placeholder="按批次号筛选" />
+        </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="overviewFilters.storageState" clearable placeholder="全部状态" style="width: 180px">
             <el-option label="待加工" value="待加工" />
@@ -96,7 +95,7 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="refreshAll">查询</el-button>
+          <el-button type="primary" @click="searchAll">查询</el-button>
           <el-button @click="resetFilters">重置</el-button>
         </el-form-item>
       </el-form>
@@ -106,7 +105,7 @@
       <el-tab-pane label="工序看板" name="board">
         <div class="board-grid">
           <el-card
-            v-for="item in dashboard.board"
+            v-for="item in pagedBoard"
             :key="`${item.productName}-${item.specification}-${item.currentProcess}-${item.workshopLocation}-${item.storageState}`"
             shadow="hover"
             class="board-card"
@@ -130,6 +129,15 @@
             </div>
           </el-card>
         </div>
+        <el-pagination
+          class="pagination"
+          v-model:current-page="boardPagination.page"
+          v-model:page-size="boardPagination.pageSize"
+          :page-sizes="[15, 30, 50, 100]"
+          :total="dashboard.board.length"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+        />
       </el-tab-pane>
 
       <el-tab-pane label="库存明细" name="overview">
@@ -150,7 +158,24 @@
           <el-table-column prop="quantity" label="数量" width="100" />
           <el-table-column prop="dispatch_no" label="派工单" min-width="140" />
           <el-table-column prop="operator_name" label="操作人" min-width="100" />
+          <el-table-column label="操作" width="150" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="success" @click="openInboundDialog(row)">入库</el-button>
+              <el-button link type="warning" @click="openOutboundDialog(row)">出库</el-button>
+            </template>
+          </el-table-column>
         </el-table>
+        <el-pagination
+          class="pagination"
+          v-model:current-page="overviewPagination.page"
+          v-model:page-size="overviewPagination.pageSize"
+          :page-sizes="[15, 30, 50, 100]"
+          :total="overviewPagination.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleOverviewPageSizeChange"
+          @current-change="fetchOverview"
+        />
       </el-tab-pane>
 
       <el-tab-pane label="入库记录" name="inbound">
@@ -164,6 +189,17 @@
           <el-table-column prop="quantity" label="数量" width="100" />
           <el-table-column prop="operator_name" label="操作人" min-width="100" />
         </el-table>
+        <el-pagination
+          class="pagination"
+          v-model:current-page="inboundPagination.page"
+          v-model:page-size="inboundPagination.pageSize"
+          :page-sizes="[15, 30, 50, 100]"
+          :total="inboundPagination.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleInboundPageSizeChange"
+          @current-change="fetchInboundList"
+        />
       </el-tab-pane>
 
       <el-tab-pane label="出库记录" name="outbound">
@@ -177,6 +213,17 @@
           <el-table-column prop="quantity" label="数量" width="100" />
           <el-table-column prop="operator_name" label="操作人" min-width="100" />
         </el-table>
+        <el-pagination
+          class="pagination"
+          v-model:current-page="outboundPagination.page"
+          v-model:page-size="outboundPagination.pageSize"
+          :page-sizes="[15, 30, 50, 100]"
+          :total="outboundPagination.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleOutboundPageSizeChange"
+          @current-change="fetchOutboundList"
+        />
       </el-tab-pane>
 
       <el-tab-pane label="盘点记录" name="stocktake">
@@ -189,6 +236,17 @@
           <el-table-column prop="actual_quantity" label="实际数量" width="100" />
           <el-table-column prop="diff_quantity" label="差异" width="100" />
         </el-table>
+        <el-pagination
+          class="pagination"
+          v-model:current-page="stocktakePagination.page"
+          v-model:page-size="stocktakePagination.pageSize"
+          :page-sizes="[15, 30, 50, 100]"
+          :total="stocktakePagination.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleStocktakePageSizeChange"
+          @current-change="fetchStocktakeList"
+        />
       </el-tab-pane>
 
       <el-tab-pane label="流转轨迹" name="trace">
@@ -212,10 +270,11 @@
     <el-dialog v-model="inboundDialogVisible" title="半成品入库" width="720px">
       <el-form :model="inboundForm" label-width="110px">
         <el-row :gutter="16">
+          <el-col :span="12"><el-form-item label="选择库存"><el-select v-model="inboundSelectedBatchNo" filterable clearable placeholder="选库存后自动带出工序" style="width:100%" @change="handleInboundBatchChange"><el-option v-for="item in inboundSourceRows()" :key="item.batch_no" :label="`${item.batch_no} / ${item.current_process} / ${item.quantity}`" :value="item.batch_no" /></el-select></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="产品名称"><el-input v-model="inboundForm.productName" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="规格"><el-input v-model="inboundForm.specification" placeholder="如 85*0.25" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="当前工序"><el-select v-model="inboundForm.currentProcess" style="width:100%"><el-option label="切割片" value="切割片" /><el-option label="研磨片" value="研磨片" /><el-option label="抛光片" value="抛光片" /><el-option label="成品待入库" value="成品待入库" /></el-select></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="下一工序"><el-input v-model="inboundForm.nextProcess" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="当前工序"><el-select v-model="inboundForm.currentProcess" style="width:100%" @change="handleInboundProcessChange"><el-option label="切割片" value="切割片" /><el-option label="研磨片" value="研磨片" /><el-option label="抛光片" value="抛光片" /><el-option label="成品待入库" value="成品待入库" /></el-select></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="下一工序"><el-input v-model="inboundForm.nextProcess" readonly /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="工序库位"><el-input v-model="inboundForm.workshopLocation" placeholder="如 研磨片前暂存区" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="存放状态"><el-select v-model="inboundForm.storageState" style="width:100%"><el-option label="待加工" value="待加工" /><el-option label="加工中" value="加工中" /><el-option label="已完工待转运" value="已完工待转运" /><el-option label="线上暂存" value="线上暂存" /><el-option label="不良品" value="不良品" /><el-option label="待成品入库" value="待成品入库" /></el-select></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="数量"><el-input-number v-model="inboundForm.quantity" :min="0" style="width:100%" /></el-form-item></el-col>
@@ -233,9 +292,9 @@
     <el-dialog v-model="outboundDialogVisible" title="半成品出库" width="720px">
       <el-form :model="outboundForm" label-width="110px">
         <el-row :gutter="16">
-          <el-col :span="12"><el-form-item label="批次号"><el-input v-model="outboundForm.batchNo" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="出库类型"><el-input v-model="outboundForm.outboundType" placeholder="转下道工序/生产退库/报废" /></el-form-item></el-col>
-          <el-col :span="12"><el-form-item label="目标工序"><el-input v-model="outboundForm.targetProcess" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="批次号"><el-select v-model="outboundForm.batchNo" filterable clearable placeholder="选批次后自动带出工序" style="width:100%" @change="handleOutboundBatchChange"><el-option v-for="item in inboundSourceRows()" :key="item.batch_no" :label="`${item.batch_no} / ${item.current_process} / ${item.quantity}`" :value="item.batch_no" /></el-select></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="出库类型"><el-select v-model="outboundForm.outboundType" style="width:100%" @change="handleOutboundTypeChange"><el-option label="转下道工序" value="transfer_next" /><el-option label="生产退库" value="production_return" /><el-option label="报废" value="scrap" /></el-select></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="目标工序"><el-input v-model="outboundForm.targetProcess" readonly /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="目标库位"><el-input v-model="outboundForm.targetLocation" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="状态"><el-select v-model="outboundForm.status" style="width:100%"><el-option label="待加工" value="pending" /><el-option label="加工中" value="processing" /><el-option label="已完成" value="completed" /></el-select></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="数量"><el-input-number v-model="outboundForm.quantity" :min="0" style="width:100%" /></el-form-item></el-col>
@@ -265,7 +324,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
@@ -279,6 +338,7 @@ import {
   wipStocktakeCreate,
   wipStocktakeList,
   wipTraceList,
+  extractPaginated,
 } from '@/api/wip'
 
 const route = useRoute()
@@ -304,11 +364,29 @@ const overviewFilters = reactive({
   workshopLocation: '',
   storageState: '',
   dispatchNo: '',
+  batchNo: '',
 })
+
+const createPagination = () => reactive({
+  page: 1,
+  pageSize: 15,
+  total: 0,
+})
+
+const boardPagination = reactive({ page: 1, pageSize: 15 })
+const overviewPagination = createPagination()
+const inboundPagination = createPagination()
+const outboundPagination = createPagination()
+const stocktakePagination = createPagination()
 
 const dashboard = reactive<any>({
   summary: {},
   board: [],
+})
+
+const pagedBoard = computed(() => {
+  const start = (boardPagination.page - 1) * boardPagination.pageSize
+  return dashboard.board.slice(start, start + boardPagination.pageSize)
 })
 
 const overviewList = ref<any[]>([])
@@ -316,8 +394,88 @@ const inboundList = ref<any[]>([])
 const outboundList = ref<any[]>([])
 const stocktakeList = ref<any[]>([])
 const traceList = ref<any[]>([])
+const inboundSelectedBatchNo = ref('')
+
+const processOptions = ['切割片', '研磨片', '抛光片', '成品待入库']
+
+const inboundSourceRows = () => overviewList.value.filter((item) => Number(item.quantity) > 0)
+
+const findInventoryByBatchNo = (batchNo: string) => overviewList.value.find((item) => item.batch_no === batchNo)
+
+const inferNextProcess = (process?: string) => {
+  const index = processOptions.indexOf(process || '')
+  return index >= 0 && index < processOptions.length - 1 ? processOptions[index + 1] ?? '' : ''
+}
+
+const defaultLocation = (process?: string, status = 'pending') => {
+  if (!process) return '车间待处理区'
+  if (status === 'completed') return `${process}后暂存区`
+  if (process.includes('成品')) return '成品待入库区'
+  if (process.includes('不良')) return '不良品区'
+  return `${process}前暂存区`
+}
+
+const defaultStorageState = (process?: string, status = 'pending') => {
+  if (process?.includes('成品')) return '待成品入库'
+  if (status === 'completed') return '已完工待转运'
+  if (status === 'processing') return '加工中'
+  return '待加工'
+}
+
+const fillInboundFromInventory = (item: any) => {
+  if (!item) return
+  const currentProcess = item.current_process || ''
+  const nextProcess = item.next_process || inferNextProcess(currentProcess)
+  Object.assign(inboundForm, {
+    batchNo: '',
+    productionOrderNo: item.production_order_no || '',
+    dispatchNo: item.dispatch_no || '',
+    productCode: item.product_code || '',
+    productName: item.product_name || '',
+    specification: item.specification || '',
+    widthSpec: item.width_spec || '',
+    thicknessSpec: item.thickness_spec || '',
+    currentProcess: nextProcess || currentProcess,
+    nextProcess: inferNextProcess(nextProcess),
+    storageState: defaultStorageState(nextProcess || currentProcess),
+    quantity: Number(item.quantity) || 0,
+    workshopLocation: defaultLocation(nextProcess || currentProcess),
+    locationDetail: item.location_detail || '',
+    unit: item.unit || 'PCS',
+  })
+}
+
+const fillOutboundFromInventory = (item: any) => {
+  if (!item) return
+  outboundForm.batchNo = item.batch_no || ''
+  outboundForm.productionOrderNo = item.production_order_no || ''
+  outboundForm.dispatchNo = item.dispatch_no || ''
+  outboundForm.quantity = Number(item.quantity) || 0
+  applyOutboundTarget(item)
+}
+
+const applyOutboundTarget = (item = findInventoryByBatchNo(outboundForm.batchNo)) => {
+  if (!item) return
+  if (outboundForm.outboundType === 'production_return') {
+    outboundForm.targetProcess = item.current_process || ''
+    outboundForm.targetLocation = '半成品仓库'
+    outboundForm.status = 'completed'
+    return
+  }
+  if (outboundForm.outboundType === 'scrap') {
+    outboundForm.targetProcess = '报废'
+    outboundForm.targetLocation = '不良品区'
+    outboundForm.status = 'completed'
+    return
+  }
+  const targetProcess = inferNextProcess(item.current_process) || item.next_process || '成品待入库'
+  outboundForm.targetProcess = targetProcess
+  outboundForm.targetLocation = defaultLocation(targetProcess, 'pending')
+  outboundForm.status = 'processing'
+}
 
 const inboundForm = reactive({
+  batchNo: '',
   productionOrderNo: '',
   dispatchNo: '',
   inboundType: '上道工序产出',
@@ -326,6 +484,8 @@ const inboundForm = reactive({
   productCode: '',
   productName: '',
   specification: '',
+  widthSpec: '',
+  thicknessSpec: '',
   currentProcess: '切割片',
   nextProcess: '研磨片',
   storageState: '待加工',
@@ -374,8 +534,14 @@ const fetchDashboard = async () => {
 const fetchOverview = async () => {
   loading.overview = true
   try {
-    const res = await wipOverview(buildFilters())
-    overviewList.value = res.data || []
+    const res = await wipOverview({
+      ...buildFilters(),
+      page: overviewPagination.page,
+      pageSize: overviewPagination.pageSize,
+    })
+    const result = extractPaginated(res)
+    overviewList.value = result.data
+    overviewPagination.total = result.total
   } finally {
     loading.overview = false
   }
@@ -384,8 +550,17 @@ const fetchOverview = async () => {
 const fetchInboundList = async () => {
   loading.inbound = true
   try {
-    const res = await wipInboundList()
-    inboundList.value = res.data || []
+    const res = await wipInboundList({
+      productName: overviewFilters.productName,
+      specification: overviewFilters.specification,
+      currentProcess: overviewFilters.currentProcess,
+      batchNo: overviewFilters.batchNo,
+      page: inboundPagination.page,
+      pageSize: inboundPagination.pageSize,
+    })
+    const result = extractPaginated(res)
+    inboundList.value = result.data
+    inboundPagination.total = result.total
   } finally {
     loading.inbound = false
   }
@@ -394,8 +569,17 @@ const fetchInboundList = async () => {
 const fetchOutboundList = async () => {
   loading.outbound = true
   try {
-    const res = await wipOutboundList()
-    outboundList.value = res.data || []
+    const res = await wipOutboundList({
+      productName: overviewFilters.productName,
+      specification: overviewFilters.specification,
+      currentProcess: overviewFilters.currentProcess,
+      batchNo: overviewFilters.batchNo,
+      page: outboundPagination.page,
+      pageSize: outboundPagination.pageSize,
+    })
+    const result = extractPaginated(res)
+    outboundList.value = result.data
+    outboundPagination.total = result.total
   } finally {
     loading.outbound = false
   }
@@ -404,8 +588,15 @@ const fetchOutboundList = async () => {
 const fetchStocktakeList = async () => {
   loading.stocktake = true
   try {
-    const res = await wipStocktakeList()
-    stocktakeList.value = res.data || []
+    const res = await wipStocktakeList({
+      specification: overviewFilters.specification,
+      batchNo: overviewFilters.batchNo,
+      page: stocktakePagination.page,
+      pageSize: stocktakePagination.pageSize,
+    })
+    const result = extractPaginated(res)
+    stocktakeList.value = result.data
+    stocktakePagination.total = result.total
   } finally {
     loading.stocktake = false
   }
@@ -429,6 +620,40 @@ const refreshAll = async () => {
   await Promise.all([fetchDashboard(), fetchOverview(), fetchInboundList(), fetchOutboundList(), fetchStocktakeList()])
 }
 
+const resetPage = (pagination: { page: number }) => {
+  pagination.page = 1
+}
+
+const resetAllPages = () => {
+  boardPagination.page = 1
+  ;[overviewPagination, inboundPagination, outboundPagination, stocktakePagination].forEach(resetPage)
+}
+
+const searchAll = async () => {
+  resetAllPages()
+  await refreshAll()
+}
+
+const handleOverviewPageSizeChange = async () => {
+  resetPage(overviewPagination)
+  await fetchOverview()
+}
+
+const handleInboundPageSizeChange = async () => {
+  resetPage(inboundPagination)
+  await fetchInboundList()
+}
+
+const handleOutboundPageSizeChange = async () => {
+  resetPage(outboundPagination)
+  await fetchOutboundList()
+}
+
+const handleStocktakePageSizeChange = async () => {
+  resetPage(stocktakePagination)
+  await fetchStocktakeList()
+}
+
 const resetFilters = async () => {
   Object.assign(overviewFilters, {
     productName: '',
@@ -437,12 +662,14 @@ const resetFilters = async () => {
     workshopLocation: '',
     storageState: '',
     dispatchNo: '',
+    batchNo: '',
   })
-  await refreshAll()
+  await searchAll()
 }
 
 const resetInboundForm = () => {
   Object.assign(inboundForm, {
+    batchNo: '',
     productionOrderNo: '',
     dispatchNo: '',
     inboundType: '上道工序产出',
@@ -451,6 +678,8 @@ const resetInboundForm = () => {
     productCode: '',
     productName: '',
     specification: '',
+    widthSpec: '',
+    thicknessSpec: '',
     currentProcess: '切割片',
     nextProcess: '研磨片',
     storageState: '待加工',
@@ -489,13 +718,23 @@ const resetStocktakeForm = () => {
   })
 }
 
-const openInboundDialog = () => {
+const openInboundDialog = (item?: any) => {
   resetInboundForm()
+  const source = item || inboundSourceRows()[0]
+  inboundSelectedBatchNo.value = ''
+  if (source) {
+    inboundSelectedBatchNo.value = source.batch_no || ''
+    fillInboundFromInventory(source)
+  }
   inboundDialogVisible.value = true
 }
 
-const openOutboundDialog = () => {
+const openOutboundDialog = (item?: any) => {
   resetOutboundForm()
+  const source = item || inboundSourceRows()[0]
+  if (source) {
+    fillOutboundFromInventory(source)
+  }
   outboundDialogVisible.value = true
 }
 
@@ -504,10 +743,35 @@ const openStocktakeDialog = () => {
   stocktakeDialogVisible.value = true
 }
 
+const handleInboundBatchChange = (batchNo: string) => {
+  const item = findInventoryByBatchNo(batchNo)
+  if (item) {
+    fillInboundFromInventory(item)
+  }
+}
+
+const handleInboundProcessChange = (process: string) => {
+  inboundForm.nextProcess = inferNextProcess(process)
+  inboundForm.workshopLocation = defaultLocation(process)
+  inboundForm.storageState = defaultStorageState(process)
+}
+
+const handleOutboundBatchChange = (batchNo: string) => {
+  const item = findInventoryByBatchNo(batchNo)
+  if (item) {
+    fillOutboundFromInventory(item)
+  }
+}
+
+const handleOutboundTypeChange = () => {
+  applyOutboundTarget()
+}
+
 const submitInbound = async () => {
   await wipInboundCreate({ ...inboundForm, inboundDate: dayjs().format('YYYY-MM-DD') })
   ElMessage.success('半成品入库成功')
   inboundDialogVisible.value = false
+  activeTab.value = 'inbound'
   await refreshAll()
 }
 
@@ -515,6 +779,7 @@ const submitOutbound = async () => {
   await wipOutboundCreate({ ...outboundForm, outboundDate: dayjs().format('YYYY-MM-DD') })
   ElMessage.success('半成品出库成功')
   outboundDialogVisible.value = false
+  activeTab.value = 'outbound'
   await refreshAll()
 }
 
@@ -532,6 +797,7 @@ const handleBoardClick = (item: any) => {
   overviewFilters.currentProcess = item.currentProcess || ''
   overviewFilters.workshopLocation = item.workshopLocation || ''
   overviewFilters.storageState = item.storageState || ''
+  overviewPagination.page = 1
   fetchOverview()
 }
 
@@ -616,25 +882,31 @@ onMounted(() => {
 .summary-card {
   padding: 18px;
   border-radius: 14px;
-  color: #fff;
+  color: #1f2937;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
-.summary-card.blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
-.summary-card.orange { background: linear-gradient(135deg, #fb923c, #f97316); }
-.summary-card.gold { background: linear-gradient(135deg, #f59e0b, #d97706); }
-.summary-card.green { background: linear-gradient(135deg, #22c55e, #16a34a); }
-.summary-card.purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
-.summary-card.red { background: linear-gradient(135deg, #ef4444, #dc2626); }
+.summary-card.blue,
+.summary-card.orange,
+.summary-card.gold,
+.summary-card.green,
+.summary-card.purple,
+.summary-card.red {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+}
 
 .summary-label {
   font-size: 13px;
-  opacity: 0.92;
+  color: #64748b;
 }
 
 .summary-value {
   font-size: 30px;
   font-weight: 700;
   margin-top: 10px;
+  color: #0f172a;
 }
 
 .process-strip {
@@ -658,24 +930,17 @@ onMounted(() => {
   color: #111827;
 }
 
-.flow-tip {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(37, 99, 235, 0.08);
-  color: #1d4ed8;
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-weight: 600;
-}
-
 .search-form {
   margin-bottom: 0;
 }
 
 .tabs-panel {
   margin-top: 6px;
+}
+
+.pagination {
+  margin-top: 16px;
+  justify-content: flex-end;
 }
 
 .board-grid {

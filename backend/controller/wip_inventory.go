@@ -25,13 +25,15 @@ func ListWipOverview(c *gin.Context) {
 		"workshopLocation": c.Query("workshopLocation"),
 		"storageState":     c.Query("storageState"),
 		"dispatchNo":       c.Query("dispatchNo"),
+		"page":             c.Query("page"),
+		"pageSize":         c.Query("pageSize"),
 	}
-	list, err := wipInventoryService.ListOverview(filters)
+	list, total, err := wipInventoryService.ListOverview(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
 func GetWipDashboard(c *gin.Context) {
@@ -55,12 +57,19 @@ func GetWipDashboard(c *gin.Context) {
 }
 
 func GetWipOrderBoard(c *gin.Context) {
-	list, err := wipInventoryService.ListOrderBoard(c.Query("dispatchNo"))
+	list, total, err := wipInventoryService.ListOrderBoard(
+		c.Query("dispatchNo"),
+		c.Query("productionOrderNo"),
+		c.Query("productName"),
+		c.Query("processName"),
+		c.Query("page"),
+		c.Query("pageSize"),
+	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
 func ListWipInbounds(c *gin.Context) {
@@ -70,13 +79,16 @@ func ListWipInbounds(c *gin.Context) {
 		"specification":  c.Query("specification"),
 		"currentProcess": c.Query("currentProcess"),
 		"inboundType":    c.Query("inboundType"),
+		"productName":    c.Query("productName"),
+		"page":           c.Query("page"),
+		"pageSize":       c.Query("pageSize"),
 	}
-	list, err := wipInventoryService.ListInbounds(filters)
+	list, total, err := wipInventoryService.ListInbounds(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
 func CreateWipInbound(c *gin.Context) {
@@ -100,13 +112,16 @@ func ListWipOutbounds(c *gin.Context) {
 		"specification":  c.Query("specification"),
 		"currentProcess": c.Query("currentProcess"),
 		"outboundType":   c.Query("outboundType"),
+		"productName":    c.Query("productName"),
+		"page":           c.Query("page"),
+		"pageSize":       c.Query("pageSize"),
 	}
-	list, err := wipInventoryService.ListOutbounds(filters)
+	list, total, err := wipInventoryService.ListOutbounds(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
 func CreateWipOutbound(c *gin.Context) {
@@ -139,13 +154,15 @@ func ListWipStocktakes(c *gin.Context) {
 	filters := map[string]string{
 		"batchNo":       c.Query("batchNo"),
 		"specification": c.Query("specification"),
+		"page":          c.Query("page"),
+		"pageSize":      c.Query("pageSize"),
 	}
-	list, err := wipInventoryService.ListStocktakes(filters)
+	list, total, err := wipInventoryService.ListStocktakes(filters)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list})
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
 func CreateWipStocktake(c *gin.Context) {

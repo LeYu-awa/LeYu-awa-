@@ -101,12 +101,15 @@ type ProcessTaskDTO struct {
 	WipQty                    int                              `json:"wip_qty"`
 	WipAvailableQty           int                              `json:"wip_available_qty"`
 	PendingMaterialQty        int                              `json:"pending_material_qty"`
+	ReworkDispatchQuantity    int                              `json:"rework_dispatch_quantity"`
+	HasNextProcess            bool                             `json:"has_next_process"`
+	HasPendingProductInbound  bool                             `json:"has_pending_product_inbound"`
 	MaterialRequirements      []models.TaskMaterialRequirement `json:"material_requirements,omitempty"`
 	MaterialProgress          []models.TaskMaterialProgress    `json:"material_progress,omitempty"`
 	MaterialWaitRecords       []models.MaterialWaitRecord      `json:"material_wait_records,omitempty"`
 }
 
-func mapProcessTasks(tasks []models.ProcessTask, requirementMap map[int][]models.TaskMaterialRequirement, progressMap map[int][]models.TaskMaterialProgress, materialWaitMap map[int][]models.MaterialWaitRecord, availabilityMap map[int]repository.DispatchAvailability) []ProcessTaskDTO {
+func mapProcessTasks(tasks []models.ProcessTask, requirementMap map[int][]models.TaskMaterialRequirement, progressMap map[int][]models.TaskMaterialProgress, materialWaitMap map[int][]models.MaterialWaitRecord, availabilityMap map[int]repository.DispatchAvailability, hasNextProcessMap map[int]bool) []ProcessTaskDTO {
 	result := make([]ProcessTaskDTO, 0, len(tasks))
 	for _, task := range tasks {
 		availability := availabilityMap[task.TaskID]
@@ -119,6 +122,9 @@ func mapProcessTasks(tasks []models.ProcessTask, requirementMap map[int][]models
 			WipQty:                    availability.WipQty,
 			WipAvailableQty:           availability.WipAvailableQty,
 			PendingMaterialQty:        availability.PendingMaterialQty,
+			ReworkDispatchQuantity:    availability.ReworkDispatchQuantity,
+			HasNextProcess:            hasNextProcessMap[task.TaskID],
+			HasPendingProductInbound:  !hasNextProcessMap[task.TaskID] && task.GoodQuantity > 0 && task.InboundQty < task.GoodQuantity,
 			MaterialRequirements:      requirementMap[task.TaskID],
 			MaterialProgress:          progressMap[task.TaskID],
 			MaterialWaitRecords:       materialWaitMap[task.TaskID],
@@ -206,6 +212,20 @@ func (s *ProcessTaskService) buildAvailabilityMap(tasks []models.ProcessTask) ma
 	return result
 }
 
+func (s *ProcessTaskService) buildHasNextProcessMap(tasks []models.ProcessTask) map[int]bool {
+	result := make(map[int]bool)
+	for _, task := range tasks {
+		var count int64
+		if err := s.repo.DB.Model(&models.ProcessTask{}).
+			Where("production_order_no = ? AND process_code = ? AND sequence > ?", task.ProductionOrderNo, task.ProcessCode, task.Sequence).
+			Count(&count).Error; err != nil {
+			continue
+		}
+		result[task.TaskID] = count > 0
+	}
+	return result
+}
+
 func (s *ProcessTaskService) refreshTaskClosureForQuery(query repository.ProcessTaskListQuery) error {
 	query.Status = ""
 	tasks, err := s.repo.List(query)
@@ -240,7 +260,7 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, err
 		if err != nil {
 			return nil, err
 		}
-		return mapProcessTasks(tasks, s.buildRequirementMap(tasks), s.buildProgressMap(tasks), s.buildMaterialWaitMap(tasks), s.buildAvailabilityMap(tasks)), nil
+		return mapProcessTasks(tasks, s.buildRequirementMap(tasks), s.buildProgressMap(tasks), s.buildMaterialWaitMap(tasks), s.buildAvailabilityMap(tasks), s.buildHasNextProcessMap(tasks)), nil
 	}
 
 	if query.StartDate != "" {
@@ -264,7 +284,7 @@ func (s *ProcessTaskService) List(query ProcessTaskQuery) ([]ProcessTaskDTO, err
 	if err != nil {
 		return nil, err
 	}
-	return mapProcessTasks(tasks, s.buildRequirementMap(tasks), s.buildProgressMap(tasks), s.buildMaterialWaitMap(tasks), s.buildAvailabilityMap(tasks)), nil
+	return mapProcessTasks(tasks, s.buildRequirementMap(tasks), s.buildProgressMap(tasks), s.buildMaterialWaitMap(tasks), s.buildAvailabilityMap(tasks), s.buildHasNextProcessMap(tasks)), nil
 }
 
 func (s *ProcessTaskService) Dispatch(taskID int, dispatchNo string, qty int, shift, machine, operator string, execOperator string) (string, error) {

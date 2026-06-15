@@ -97,16 +97,17 @@ type UpdateProductionOrderInput struct {
 }
 
 type OrderListQuery struct {
-	Page             int    `form:"page"`
-	PageSize         int    `form:"page_size"`
-	OrderNo          string `form:"order_no"`
-	ProductionNo     string `form:"production_no"`
-	CustomerName     string `form:"customer_name"`
-	ProductName      string `form:"product_name"`
-	Status           string `form:"status"`
-	ExcludeScheduled bool   `form:"exclude_scheduled"`
-	StartDate        string `form:"start_date"`
-	EndDate          string `form:"end_date"`
+	Page             int      `form:"page"`
+	PageSize         int      `form:"page_size"`
+	OrderNo          string   `form:"order_no"`
+	ProductionNo     string   `form:"production_no"`
+	CustomerName     string   `form:"customer_name"`
+	ProductName      string   `form:"product_name"`
+	Status           string   `form:"status"`
+	Statuses         []string `form:"statuses"`
+	ExcludeScheduled bool     `form:"exclude_scheduled"`
+	StartDate        string   `form:"start_date"`
+	EndDate          string   `form:"end_date"`
 }
 
 type OrderQuery struct {
@@ -208,6 +209,18 @@ type DispatchPlanResult struct {
 	DateTasks    map[string][]DispatchPlanTaskInfo `json:"date_tasks"`
 }
 
+type ProductionOrderTraceResult struct {
+	Order            *models.ProductionOrder          `json:"order"`
+	Tasks            []models.ProcessTask             `json:"tasks"`
+	DispatchRecords  []models.DispatchRecord          `json:"dispatch_records"`
+	WorkReports      []models.WorkReport              `json:"work_reports"`
+	WipInventories   []models.WipInventory            `json:"wip_inventories"`
+	WipOutbounds     []models.WipOutbound             `json:"wip_outbounds"`
+	WipInbounds      []models.WipInbound              `json:"wip_inbounds"`
+	WipTraces        []models.WipTrace                `json:"wip_traces"`
+	RemainingActions []models.DispatchRemainingAction `json:"remaining_actions"`
+}
+
 func (s *ProductionOrderService) GetAllOrders() ([]models.ProductionOrder, error) {
 	return s.repo.FindAll()
 }
@@ -236,6 +249,7 @@ func (s *ProductionOrderService) ListOrders(query OrderListQuery) ([]models.Prod
 		CustomerName:     query.CustomerName,
 		ProductName:      query.ProductName,
 		Status:           query.Status,
+		Statuses:         query.Statuses,
 		ExcludeScheduled: query.ExcludeScheduled,
 		StartDate:        startDate,
 		EndDate:          endDate,
@@ -569,6 +583,113 @@ func (s *ProductionOrderService) CompleteOrder(id uint) error {
 	}
 
 	return s.repo.UpdateStatus(id, "completed")
+}
+
+func (s *ProductionOrderService) ForceCompleteOrder(id uint) (*models.ProductionOrder, error) {
+	order, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	err = global.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.ProductionOrder{}).
+			Where("order_id = ?", id).
+			Updates(map[string]interface{}{
+				"completed_quantity": order.Quantity,
+				"order_status":       "completed",
+			}).Error; err != nil {
+			return err
+		}
+
+		return tx.Model(&models.ProcessTask{}).
+			Where("production_order_no = ?", order.ProductionNo).
+			Where("dispatch_status IN ?", []string{"unplanned", "pending", "material_missing", "in_progress", "partial"}).
+			Updates(map[string]interface{}{
+				"dispatch_status": "done",
+				"report_status":   "done",
+			}).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(id)
+}
+
+func (s *ProductionOrderService) GetOrderTrace(id uint) (*ProductionOrderTraceResult, error) {
+	order, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	var tasks []models.ProcessTask
+	if err := global.DB.Where("production_order_no = ?", order.ProductionNo).Order("sequence ASC, task_id ASC").Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+
+	taskIDs := make([]int, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.TaskID)
+	}
+
+	var dispatchRecords []models.DispatchRecord
+	if len(taskIDs) > 0 {
+		if err := global.DB.Where("task_id IN ?", taskIDs).Order("dispatch_time ASC, record_id ASC").Find(&dispatchRecords).Error; err != nil {
+			return nil, err
+		}
+	}
+
+	dispatchNos := make([]string, 0, len(dispatchRecords))
+	for _, record := range dispatchRecords {
+		if strings.TrimSpace(record.DispatchNo) != "" {
+			dispatchNos = append(dispatchNos, record.DispatchNo)
+		}
+	}
+
+	var workReports []models.WorkReport
+	if len(dispatchNos) > 0 {
+		if err := global.DB.Where("dispatch_no IN ?", dispatchNos).Order("created_at ASC, report_id ASC").Find(&workReports).Error; err != nil {
+			return nil, err
+		}
+	}
+
+	var wipInventories []models.WipInventory
+	if err := global.DB.Where("production_order_no = ?", order.ProductionNo).Order("last_operate_at DESC, id DESC").Find(&wipInventories).Error; err != nil {
+		return nil, err
+	}
+
+	var wipOutbounds []models.WipOutbound
+	if err := global.DB.Where("production_order_no = ?", order.ProductionNo).Order("outbound_date DESC, id DESC").Find(&wipOutbounds).Error; err != nil {
+		return nil, err
+	}
+
+	var wipInbounds []models.WipInbound
+	if err := global.DB.Where("production_order_no = ?", order.ProductionNo).Order("inbound_date DESC, id DESC").Find(&wipInbounds).Error; err != nil {
+		return nil, err
+	}
+
+	var wipTraces []models.WipTrace
+	if err := global.DB.Where("production_order_no = ?", order.ProductionNo).Order("operate_at DESC, id DESC").Find(&wipTraces).Error; err != nil {
+		return nil, err
+	}
+
+	var remainingActions []models.DispatchRemainingAction
+	if len(taskIDs) > 0 {
+		if err := global.DB.Where("task_id IN ?", taskIDs).Order("action_at DESC, action_id DESC").Find(&remainingActions).Error; err != nil {
+			return nil, err
+		}
+	}
+
+	return &ProductionOrderTraceResult{
+		Order:            order,
+		Tasks:            tasks,
+		DispatchRecords:  dispatchRecords,
+		WorkReports:      workReports,
+		WipInventories:   wipInventories,
+		WipOutbounds:     wipOutbounds,
+		WipInbounds:      wipInbounds,
+		WipTraces:        wipTraces,
+		RemainingActions: remainingActions,
+	}, nil
 }
 
 func (s *ProductionOrderService) UpdateCompletedQuantity(id uint, quantity int) error {
@@ -1193,9 +1314,10 @@ func (s *ProductionOrderService) GetProgressBoard(page, pageSize int, orderNo, p
 
 func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionNo, processName string, page, pageSize int) ([]DispatchPlanResult, int64, error) {
 	var tasks []models.ProcessTask
+	dispatchPlanStatuses := []string{"pending", "material_missing", "in_progress"}
 	query := global.DB.Model(&models.ProcessTask{}).
 		Joins("JOIN production_orders ON production_orders.production_no = process_tasks.production_order_no").
-		Where("process_tasks.dispatch_status IN ?", []string{"pending", "material_missing"}).
+		Where("process_tasks.dispatch_status IN ?", dispatchPlanStatuses).
 		Where("production_orders.order_status IN ?", []string{"pending", "in_production"}).
 		Where("process_tasks.task_date IS NOT NULL")
 	productionNo = strings.TrimSpace(productionNo)
@@ -1211,7 +1333,7 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 	var orderNos []string
 	orderQuery := global.DB.Model(&models.ProcessTask{}).
 		Joins("JOIN production_orders ON production_orders.production_no = process_tasks.production_order_no").
-		Where("process_tasks.dispatch_status IN ?", []string{"pending", "material_missing"}).
+		Where("process_tasks.dispatch_status IN ?", dispatchPlanStatuses).
 		Where("production_orders.order_status IN ?", []string{"pending", "in_production"}).
 		Where("process_tasks.task_date IS NOT NULL")
 	if productionNo != "" {
@@ -1292,15 +1414,11 @@ func (s *ProductionOrderService) GetDispatchPlan(startDate, endDate, productionN
 			inRange = false
 		}
 
-		quantity := t.TargetQuantity
-		if quantity <= 0 {
-			var order models.ProductionOrder
-			global.DB.Select("plan_quantity, quantity").Where("production_no = ?", orderNo).First(&order)
-			quantity = order.PlanQuantity
-			if quantity <= 0 {
-				quantity = order.Quantity
-			}
+		availability, err := s.taskRepo.CalculateDispatchAvailability(nil, t)
+		if err != nil {
+			return nil, 0, err
 		}
+		quantity := availability.AvailableDispatchQuantity
 		if quantity <= 0 {
 			continue
 		}

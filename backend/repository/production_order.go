@@ -20,6 +20,7 @@ type ProductionOrderListOptions struct {
 	CustomerName     string
 	ProductName      string
 	Status           string
+	Statuses         []string
 	ExcludeScheduled bool
 	StartDate        *time.Time
 	EndDate          *time.Time
@@ -222,6 +223,8 @@ func (r *ProductionOrderRepository) applyListFilters(query *gorm.DB, options Pro
 	}
 	if keyword := strings.TrimSpace(options.Status); keyword != "" {
 		query = query.Where("order_status = ?", keyword)
+	} else if len(options.Statuses) > 0 {
+		query = query.Where("order_status IN ?", options.Statuses)
 	}
 	if options.ExcludeScheduled {
 		query = query.Where(`

@@ -12,17 +12,34 @@
       </template>
 
       <el-form :model="filters" inline class="search-form">
+        <el-form-item label="生产单号">
+          <el-input v-model="filters.productionOrderNo" clearable placeholder="按生产单号查询" style="width: 220px" />
+        </el-form-item>
         <el-form-item label="派工单号">
-          <el-input v-model="filters.dispatchNo" clearable placeholder="输入派工单号查询" style="width: 240px" />
+          <el-input v-model="filters.dispatchNo" clearable placeholder="输入派工单号查询" style="width: 220px" />
+        </el-form-item>
+        <el-form-item label="产品名称">
+          <el-input v-model="filters.productName" clearable placeholder="按产品名称筛选" style="width: 180px" />
+        </el-form-item>
+        <el-form-item label="工序">
+          <el-select v-model="filters.processName" clearable placeholder="全部工序" style="width: 160px">
+            <el-option label="切割片" value="切割片" />
+            <el-option label="研磨片" value="研磨片" />
+            <el-option label="抛光片" value="抛光片" />
+            <el-option label="成品待入库" value="成品待入库" />
+          </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="fetchBoard">查询</el-button>
+          <el-button type="primary" @click="searchBoard">查询</el-button>
           <el-button @click="resetFilters">重置</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <el-card class="panel-card">
+      <div class="table-toolbar">
+        <span>共 {{ pagination.total }} 条，每页只显示 {{ pagination.pageSize }} 条，建议先按生产单号/派工单号筛选后查看。</span>
+      </div>
       <el-table v-loading="loading" :data="list" border stripe row-key="dispatchNo">
         <el-table-column type="expand">
           <template #default="{ row }">
@@ -74,10 +91,13 @@
                 <div class="expand-card danger">
                   <div class="expand-title">不良明细</div>
                   <div v-if="row.defectiveItems?.length" class="detail-list">
-                    <div v-for="item in row.defectiveItems" :key="item.batchNo" class="detail-item">
+                    <div v-for="item in row.defectiveItems" :key="item.batchNo" class="detail-item defect-item">
                       <div>{{ item.productName }} / {{ item.specification }}</div>
                       <div>{{ item.currentProcess }} / {{ item.workshopLocation }}</div>
                       <div>数量：{{ item.quantity }} / 批次：{{ item.batchNo }}</div>
+                      <div class="defect-actions">
+                        <el-button link type="danger" @click="goInspectionReport(row, item)">查看检验报告</el-button>
+                      </div>
                     </div>
                   </div>
                   <el-empty v-else description="无不良记录" :image-size="40" />
@@ -126,6 +146,17 @@
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination
+        class="pagination"
+        v-model:current-page="pagination.page"
+        v-model:page-size="pagination.pageSize"
+        :page-sizes="[15, 30, 50, 100]"
+        :total="pagination.total"
+        layout="total, sizes, prev, pager, next, jumper"
+        background
+        @size-change="handlePageSizeChange"
+        @current-change="fetchBoard"
+      />
     </el-card>
   </div>
 </template>
@@ -133,32 +164,67 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { wipOrderBoard } from '@/api/wip'
+import { extractPaginated, wipOrderBoard } from '@/api/wip'
 
 const router = useRouter()
 const loading = ref(false)
 const list = ref<any[]>([])
 const filters = reactive({
-  dispatchNo: ''
+  productionOrderNo: '',
+  dispatchNo: '',
+  productName: '',
+  processName: '',
+})
+const pagination = reactive({
+  page: 1,
+  pageSize: 15,
+  total: 0,
 })
 
 const fetchBoard = async () => {
   loading.value = true
   try {
-    const res = await wipOrderBoard(filters)
-    list.value = res.data || []
+    const res = await wipOrderBoard({
+      ...filters,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    })
+    const result = extractPaginated(res)
+    list.value = result.data
+    pagination.total = result.total
   } finally {
     loading.value = false
   }
 }
 
-const resetFilters = async () => {
-  filters.dispatchNo = ''
+const searchBoard = async () => {
+  pagination.page = 1
   await fetchBoard()
+}
+
+const handlePageSizeChange = async () => {
+  pagination.page = 1
+  await fetchBoard()
+}
+
+const resetFilters = async () => {
+  Object.assign(filters, {
+    productionOrderNo: '',
+    dispatchNo: '',
+    productName: '',
+    processName: '',
+  })
+  await searchBoard()
 }
 
 const goDetail = (dispatchNo?: string) => {
   router.push({ name: 'WipDetailByOrder', query: dispatchNo ? { dispatchNo } : {} })
+}
+
+const goInspectionReport = (row: any, item: any) => {
+  const dispatchNo = item.dispatchNo || item.dispatch_no || row.dispatchNo || row.dispatch_no
+  if (!dispatchNo) return
+  router.push({ name: 'InspectionEntry', query: { dispatch_no: dispatchNo, source: 'wip_defective', batchNo: item.batchNo || '' } })
 }
 
 const tagType = (state?: string) => {
@@ -217,6 +283,17 @@ onMounted(() => {
 
 .search-form {
   margin-bottom: 0;
+}
+
+.table-toolbar {
+  margin-bottom: 12px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.pagination {
+  margin-top: 16px;
+  justify-content: flex-end;
 }
 
 .danger-text {
@@ -305,5 +382,15 @@ onMounted(() => {
   padding: 10px 12px;
   line-height: 1.8;
   color: #334155;
+}
+
+.defect-item {
+  border: 1px solid #fee2e2;
+  background: #fff7f7;
+}
+
+.defect-actions {
+  margin-top: 4px;
+  text-align: right;
 }
 </style>

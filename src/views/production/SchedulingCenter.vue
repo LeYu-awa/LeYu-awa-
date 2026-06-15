@@ -123,9 +123,17 @@
             <el-progress :percentage="calculateProgress(row)" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" fixed="right" align="center">
+        <el-table-column prop="order_status" label="状态" width="95" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.order_status === 'completed' ? 'success' : 'primary'">
+              {{ row.order_status === 'completed' ? '已完结' : '生产中' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleSchedule(row)">继续排产</el-button>
+            <el-button type="success" link @click="handleTrace(row)">追溯</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -143,17 +151,89 @@
         />
       </div>
     </el-card>
+
+    <el-dialog v-model="traceVisible" title="生产订单追溯" width="90%" top="5vh">
+      <div v-loading="traceLoading">
+        <el-descriptions v-if="traceData?.order" :column="3" border class="mb-20">
+          <el-descriptions-item label="生产单号">{{ traceData.order.production_no }}</el-descriptions-item>
+          <el-descriptions-item label="产品名称">{{ traceData.order.product_name }}</el-descriptions-item>
+          <el-descriptions-item label="订单数量">{{ traceData.order.quantity }}</el-descriptions-item>
+          <el-descriptions-item label="完成数量">{{ traceData.order.completed_quantity }}</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ traceData.order.order_status === 'completed' ? '已完结' : traceData.order.order_status }}</el-descriptions-item>
+          <el-descriptions-item label="完成率">{{ calculateProgress(traceData.order) }}%</el-descriptions-item>
+        </el-descriptions>
+
+        <el-table :data="traceRows" border stripe max-height="360" empty-text="暂无工序追溯数据">
+          <el-table-column prop="sequence" label="序号" width="70" />
+          <el-table-column prop="process_name" label="工序" min-width="100" />
+          <el-table-column prop="operator_name" label="派给谁" min-width="110" show-overflow-tooltip />
+          <el-table-column prop="dispatch_no" label="派工单号" min-width="130" show-overflow-tooltip />
+          <el-table-column prop="machine_shift" label="机台/班次" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="plan_qty" label="计划" width="75" />
+          <el-table-column prop="dispatch_qty" label="派工" width="75" />
+          <el-table-column prop="report_qty" label="报工" width="75" />
+          <el-table-column prop="qualified_qty" label="合格" width="75" />
+          <el-table-column prop="defective_qty" label="不良" width="75" />
+          <el-table-column prop="stock_in_qty" label="入库" width="75" />
+          <el-table-column prop="returned_qty" label="退库/回仓" width="100" />
+          <el-table-column prop="scrapped_qty" label="报废" width="75" />
+          <el-table-column prop="line_side_qty" label="留线" width="75" />
+          <el-table-column prop="exception_text" label="异常原因/不良明细" min-width="180" show-overflow-tooltip />
+        </el-table>
+
+        <el-tabs class="trace-tabs">
+          <el-tab-pane label="生产退库/异常登记">
+            <el-table :data="traceData?.wip_inventories || []" border max-height="220" empty-text="暂无生产退库/异常库存数据">
+              <el-table-column prop="batch_no" label="批次号" min-width="120" />
+              <el-table-column prop="current_process" label="当前工序" min-width="100" />
+              <el-table-column prop="quantity" label="数量" width="90" />
+              <el-table-column prop="scrapped_qty" label="报废" width="90" />
+              <el-table-column prop="material_returned" label="已退库" width="90">
+                <template #default="{ row }">{{ row.material_returned ? '是' : '否' }}</template>
+              </el-table-column>
+              <el-table-column prop="storage_state" label="存放状态" width="110" />
+              <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane label="WIP出库/退库">
+            <el-table :data="traceData?.wip_outbounds || []" border max-height="220" empty-text="暂无WIP出库数据">
+              <el-table-column prop="outbound_no" label="出库单号" min-width="130" />
+              <el-table-column prop="outbound_type" label="类型" width="130" />
+              <el-table-column prop="dispatch_no" label="派工单号" min-width="130" />
+              <el-table-column prop="current_process" label="当前工序" min-width="100" />
+              <el-table-column prop="quantity" label="数量" width="90" />
+              <el-table-column prop="operator_name" label="操作人" width="110" />
+              <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+            </el-table>
+          </el-tab-pane>
+          <el-tab-pane label="WIP入库">
+            <el-table :data="traceData?.wip_inbounds || []" border max-height="220" empty-text="暂无WIP入库数据">
+              <el-table-column prop="inbound_no" label="入库单号" min-width="130" />
+              <el-table-column prop="inbound_type" label="类型" width="120" />
+              <el-table-column prop="dispatch_no" label="派工单号" min-width="130" />
+              <el-table-column prop="current_process" label="当前工序" min-width="100" />
+              <el-table-column prop="quantity" label="数量" width="90" />
+              <el-table-column prop="operator_name" label="操作人" width="110" />
+              <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+            </el-table>
+          </el-tab-pane>
+        </el-tabs>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
-import { productionOrderList, scheduleDetailList } from '@/api/production'
+import { productionOrderList, productionOrderTrace, scheduleDetailList } from '@/api/production'
 
 const router = useRouter()
+const traceVisible = ref(false)
+const traceLoading = ref(false)
+const traceData = ref<any>(null)
 
 // 待排产计划
 const pendingLoading = ref(false)
@@ -223,10 +303,94 @@ const dateRange = ref<[string, string]>([
 ])
 
 const calculateProgress = (row: any) => {
+  if (row.order_status === 'completed') return 100
   if (!row.quantity || row.quantity <= 0) return 0
   const completed = row.completed_quantity || 0
   const rate = Math.floor((completed / row.quantity) * 100)
   return rate > 100 ? 100 : rate
+}
+
+const traceRows = computed(() => {
+  const data = traceData.value
+  if (!data) return []
+  const dispatchByTask = new Map<number, any[]>()
+  ;(data.dispatch_records || []).forEach((record: any) => {
+    const list = dispatchByTask.get(record.task_id) || []
+    list.push(record)
+    dispatchByTask.set(record.task_id, list)
+  })
+  const reportsByDispatch = new Map<string, any[]>()
+  ;(data.work_reports || []).forEach((report: any) => {
+    const list = reportsByDispatch.get(report.dispatch_no) || []
+    list.push(report)
+    reportsByDispatch.set(report.dispatch_no, list)
+  })
+  return (data.tasks || []).flatMap((task: any) => {
+    const records = dispatchByTask.get(task.task_id) || []
+    if (records.length === 0) {
+      return [{
+        sequence: task.sequence,
+        process_name: task.step_name,
+        operator_name: task.operator_name || '-',
+        dispatch_no: '-',
+        machine_shift: [task.machine_name, task.shift].filter(Boolean).join('/') || '-',
+        plan_qty: task.target_quantity || 0,
+        dispatch_qty: 0,
+        report_qty: task.reported_quantity || 0,
+        qualified_qty: task.good_quantity || 0,
+        defective_qty: task.defect_quantity || 0,
+        stock_in_qty: task.inbound_qty || 0,
+        returned_qty: 0,
+        scrapped_qty: 0,
+        line_side_qty: 0,
+        exception_text: '-'
+      }]
+    }
+    return records.map((record: any) => {
+      const reports = reportsByDispatch.get(record.dispatch_no) || []
+      const reportQty = reports.reduce((sum: number, item: any) => sum + Number(item.report_qty || 0), 0)
+      const qualifiedQty = reports.reduce((sum: number, item: any) => sum + Number(item.qualified_qty || 0), 0)
+      const defectiveQty = reports.reduce((sum: number, item: any) => sum + Number(item.defective_qty || 0), 0)
+      const stockInQty = reports.reduce((sum: number, item: any) => sum + Number(item.stock_in_qty || 0), 0)
+      const defects = reports.map((item: any) => item.defect_details || item.defective_reasons).filter(Boolean)
+      return {
+        sequence: task.sequence,
+        process_name: task.step_name,
+        operator_name: record.operator_name || '-',
+        dispatch_no: record.dispatch_no || '-',
+        machine_shift: [record.machine_name || task.machine_name, record.shift || task.shift].filter(Boolean).join('/') || '-',
+        plan_qty: task.target_quantity || 0,
+        dispatch_qty: record.dispatch_quantity || 0,
+        report_qty: reportQty || record.reported_quantity || 0,
+        qualified_qty: qualifiedQty || record.good_quantity || 0,
+        defective_qty: defectiveQty || record.defect_quantity || 0,
+        stock_in_qty: stockInQty,
+        returned_qty: record.returned_qty || 0,
+        scrapped_qty: record.scrapped_qty || 0,
+        line_side_qty: record.line_side_qty || 0,
+        exception_text: [record.defect_reason, ...defects].filter(Boolean).join('；') || '-'
+      }
+    })
+  })
+})
+
+const handleTrace = async (row: any) => {
+  if (!row?.order_id) return
+  traceVisible.value = true
+  traceLoading.value = true
+  traceData.value = null
+  try {
+    const res = await productionOrderTrace(row.order_id)
+    if (res.code === 200) {
+      traceData.value = res.data
+    } else {
+      ElMessage.error(res.message || '加载追溯数据失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '加载追溯数据失败')
+  } finally {
+    traceLoading.value = false
+  }
 }
 
 const fetchScheduleDetail = async () => {
@@ -317,6 +481,9 @@ onMounted(() => {
 }
 .mb-20 { margin-bottom: 20px; }
 .mb-10 { margin-bottom: 10px; }
+.trace-tabs {
+  margin-top: 16px;
+}
 .cell-val {
   font-size: 13px;
 }

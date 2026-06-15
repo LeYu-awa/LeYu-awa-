@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -116,9 +116,12 @@
           <span class="product-info ml-20" v-if="groupedData[orderNo]?.[0]">
             产品：{{ groupedData[orderNo][0].productName }} ({{ groupedData[orderNo][0].productSpec }})
           </span>
-          <el-tag v-if="(groupedData[orderNo] || []).length > 0" size="small" type="success" style="margin-left: auto">
-            {{ (groupedData[orderNo] || []).length }} 条任务
-          </el-tag>
+          <div class="group-header-actions" @click.stop>
+            <el-button size="small" type="primary" plain @click="openReDispatchDialog(orderNo)">再派工</el-button>
+            <el-tag v-if="(groupedData[orderNo] || []).length > 0" size="small" type="success">
+              {{ (groupedData[orderNo] || []).length }} 条任务
+            </el-tag>
+          </div>
         </div>
 
         <el-collapse-transition>
@@ -148,8 +151,9 @@
                 </template>
               </el-table-column>
               <el-table-column prop="planQuantity" label="计划数量" width="100" />
-              <el-table-column prop="dispatchedQuantity" label="已派工" width="90" />
-              <el-table-column prop="remainingDispatchQuantity" label="待派工" width="90" />
+              <el-table-column prop="dispatchedQuantity" label="累计已派工" width="100" />
+              <el-table-column prop="reworkDispatchQuantity" label="结余待续做" width="100" />
+              <el-table-column prop="remainingDispatchQuantity" label="本次可派工" width="100" />
               <el-table-column prop="wipAvailableQty" label="前道半成品" width="110" />
               <el-table-column prop="pendingMaterialQty" label="原料待派" width="100" />
               <el-table-column prop="reportedQty" label="已生产登记" width="100" />
@@ -231,6 +235,45 @@
         <el-empty description="暂无符合条件的任务" />
       </div>
     </el-card>
+
+    <el-dialog v-model="reDispatchVisible" title="再派工" width="780px" destroy-on-close>
+      <div v-if="reDispatchRows.length === 0" class="redispatch-empty">
+        <el-empty description="当前订单没有可再派工的流线或结余" />
+      </div>
+      <template v-else>
+        <div class="redispatch-tip mb-10">
+          选择要承接结余/半成品的工序，再进入派工确认。
+        </div>
+        <el-table
+          :data="reDispatchRows"
+          border
+          stripe
+          style="width: 100%"
+          :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', textAlign: 'center' }"
+          :cell-style="{ textAlign: 'center' }"
+        >
+          <el-table-column prop="processName" label="工序" min-width="120" />
+          <el-table-column prop="plannedShift" label="班次" width="90" />
+          <el-table-column prop="machineName" label="机台" min-width="120">
+            <template #default="scope">
+              <span>{{ resolveMachineName(scope.row.machineName) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="reworkDispatchQuantity" label="结余待续做" width="110" />
+          <el-table-column prop="wipAvailableQty" label="前道半成品" width="110" />
+          <el-table-column prop="remainingDispatchQuantity" label="本次可派工" width="110" />
+          <el-table-column prop="dispatchNo" label="已派工单" min-width="150" show-overflow-tooltip />
+          <el-table-column label="操作" width="100" fixed="right">
+            <template #default="scope">
+              <el-button type="primary" size="small" @click="startReDispatch(scope.row)">加到此工序</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
+      <template #footer>
+        <el-button @click="reDispatchVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="confirmVisible" title="派工确认" width="600px" destroy-on-close>
       <el-form :model="confirmForm" label-width="110px">
@@ -454,8 +497,10 @@ type TodayRow = {
   inboundStatus: string
   reportedQty: number
   inboundQty: number
+  hasNextProcess: boolean
   hasDispatch: boolean
   dispatchedQuantity: number
+  reworkDispatchQuantity: number
   remainingDispatchQuantity: number
   availableDispatchQuantity: number
   wipAvailableQty: number
@@ -527,6 +572,8 @@ const currentUser = computed(() => userStore.userInfo?.username || '管理员')
 const orderPreviewCache = new Map<string, ProductionOrderMeta>()
 
 const confirmVisible = ref(false)
+const reDispatchVisible = ref(false)
+const reDispatchRows = ref<TodayRow[]>([])
 const submitLoading = ref(false)
 const previewPreparingLoading = ref(false)
 const printPreviewVisible = ref(false)
@@ -685,9 +732,6 @@ function buildPrimaryAction(row: TodayRow): RowAction | null {
   if (row.dispatchStatus === 'material_missing') {
     return { key: 'material_issue', label: '去备料/领料', type: 'primary' }
   }
-  if (isRowCompleted(row) && hasPendingInbound(row)) {
-    return { key: 'product_inbound', label: '去产品入库', type: 'success' }
-  }
   if (canStartDispatch(row)) {
     return { key: 'start_dispatch', label: '开始派工', type: 'primary' }
   }
@@ -786,6 +830,7 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
   const targetQty = Number(task?.target_quantity || 0)
   const goodQty = Number(task?.good_quantity || 0)
   const dispatchedQuantity = Number(task?.dispatched_quantity || 0)
+  const reworkDispatchQuantity = Number(task?.rework_dispatch_quantity ?? task?.wip_qty ?? 0)
   const availableDispatchQuantity = Number(task?.available_dispatch_quantity ?? task?.remaining_dispatch_quantity ?? Math.max(targetQty - dispatchedQuantity, 0))
   const remainingDispatchQuantity = Number(task?.remaining_dispatch_quantity ?? availableDispatchQuantity)
   const wipAvailableQty = Number(task?.wip_available_qty ?? task?.wip_qty ?? 0)
@@ -839,8 +884,10 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
     inboundStatus: String(task?.inbound_status || 'none'),
     reportedQty: Number(task?.reported_quantity || task?.reported_qty || 0),
     inboundQty: Number(task?.inbound_qty || 0),
+    hasNextProcess: Boolean(task?.has_next_process || task?.hasNextProcess),
     hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
     dispatchedQuantity,
+    reworkDispatchQuantity: Math.max(reworkDispatchQuantity, 0),
     remainingDispatchQuantity: Math.max(remainingDispatchQuantity, 0),
     availableDispatchQuantity: Math.max(availableDispatchQuantity, 0),
     wipAvailableQty: Math.max(wipAvailableQty, 0),
@@ -863,6 +910,7 @@ function mapTaskToTodayRow(task: any, meta?: ProductionOrderMeta | null): TodayR
       dispatchedQuantity,
       goodQuantity: goodQty,
       inboundQty: Number(task?.inbound_qty || 0),
+      hasNextProcess: Boolean(task?.has_next_process || task?.hasNextProcess),
       hasDispatch: Boolean(task?.dispatch_no || dispatchedQuantity || Number(task?.reported_quantity || task?.reported_qty || 0) > 0),
       materialProgress: materialProgressList,
       dispatchNo: String(task?.dispatch_no || '')
@@ -1271,7 +1319,7 @@ function hasRemainingDispatch(row: Pick<TodayRow, 'remainingDispatchQuantity'>) 
   return row.remainingDispatchQuantity > 0
 }
 
-function isPendingDispatchRow(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty'>) {
+function isPendingDispatchRow(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasNextProcess'>) {
   return row.dispatchStatus !== 'material_missing' && !isRowCompleted(row) && hasRemainingDispatch(row)
 }
 
@@ -1279,19 +1327,19 @@ function hasPendingReport(row: Pick<TodayRow, 'hasDispatch' | 'reportedQty' | 'd
   return row.hasDispatch && row.reportedQty < row.dispatchedQuantity
 }
 
-function hasPendingInbound(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty'>) {
-  return row.goodQuantity > 0 && row.inboundQty < row.goodQuantity
+function hasPendingInbound(row: Pick<TodayRow, 'goodQuantity' | 'inboundQty' | 'hasNextProcess'>) {
+  return !row.hasNextProcess && row.goodQuantity > 0 && row.inboundQty < row.goodQuantity
 }
 
-function canContinueDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
+function canContinueDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasNextProcess'>) {
   return isPendingDispatchRow(row) && row.dispatchedQuantity > 0
 }
 
-function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty'>) {
+function canStartDispatch(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasNextProcess'>) {
   return isPendingDispatchRow(row) && row.dispatchedQuantity <= 0
 }
 
-function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch'>) {
+function needsReportingAction(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'hasNextProcess'>) {
   return !isRowCompleted(row) && row.hasDispatch && hasPendingReport(row)
 }
 
@@ -1306,27 +1354,30 @@ function canGoMaterialReturn(row: Pick<TodayRow, 'hasDispatch' | 'dispatchStatus
   const progressList = Array.isArray(row.materialProgress) ? row.materialProgress : []
   return progressList.some(item => Number(item.pickedQty || 0) > 0)
 }
-function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'materialProgress' | 'dispatchNo'>) {
+function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'remainingDispatchQuantity' | 'planQuantity' | 'reportedQty' | 'dispatchedQuantity' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'hasNextProcess' | 'materialProgress' | 'dispatchNo'>) {
   if (row.dispatchStatus === 'material_missing') {
     return '当前卡在备料/领料，请先补齐缺料，恢复后再继续派工、生产登记或结余处理'
   }
   if (row.dispatchStatus === 'done') {
-    if (hasPendingInbound(row)) {
-      return '本工序已完成，合格品还未全部入库，请去产品入库确认'
+    if (row.hasNextProcess) {
+      return '本工序已完成，合格品已作为半成品流转到下一工序，不需要产品入库'
     }
-    return '本工序已完成：生产登记、产品入库、材料闭环均已结束'
+    if (hasPendingInbound(row)) {
+      return '末道工序生产已完成，待产品部门入库；生产排程可继续处理结余或剩料退仓'
+    }
+    return '本工序已完成：生产登记、入库/流转、材料闭环均已结束'
   }
   if (!row.hasDispatch && isPendingDispatchRow(row)) {
     return row.dispatchedQuantity > 0 ? '还有待派数量，继续派工后再安排备料/领料' : '先开始派工，再进入备料/领料'
   }
   if (row.hasDispatch && row.reportedQty <= 0) {
-    return hasRemainingActionEntry(row) ? '已派工，下一步去生产登记；若现场需留线/转废料/回仓，也可做结余处理' : '已派工，下一步去生产登记；有完工品后再做产品入库'
+    return hasRemainingActionEntry(row) ? '已派工，下一步去生产登记；若现场需留线/转废料/回仓，也可做结余处理' : '已派工，下一步去生产登记；中间工序完工后流转为半成品'
   }
   if (hasPendingInbound(row)) {
-    return '已有合格品待入库，请先完成产品入库，再确认是否需要做结余处理或剩料退仓'
+    return hasRemainingActionEntry(row) ? '末道合格品待产品部门入库；生产排程可继续做结余处理或剩料退仓' : '末道合格品待产品部门入库；生产排程可继续推进后续处理'
   }
   if (hasPendingReport(row)) {
-    return hasRemainingActionEntry(row) ? '还有已派数量未登记，请继续生产登记；如本次结余需处理，可走结余处理' : '还有已派数量未登记，请继续生产登记，再进入产品入库'
+    return hasRemainingActionEntry(row) ? '还有已派数量未登记，请继续生产登记；如本次结余需处理，可走结余处理' : '还有已派数量未登记，请继续生产登记；中间工序完成后流转为半成品'
   }
   if (canGoMaterialReturn(row)) {
     return hasRemainingActionEntry(row) ? '产品已处理完成，可视现场情况先做结余处理或完好剩料退仓，完成材料闭环' : '产品已处理完成，下一步做完好剩料退仓，完成材料闭环'
@@ -1334,13 +1385,16 @@ function getNextActionText(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus
   return '等待进入下一生产环节'
 }
 
-function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'materialProgress'>) {
+function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | 'reportedQty' | 'goodQuantity' | 'inboundQty' | 'hasDispatch' | 'hasNextProcess' | 'materialProgress'>) {
   if (row.dispatchStatus === 'material_missing') {
     return { stageText: '待料中', stageType: 'danger' as const }
   }
   if (row.dispatchStatus === 'done') {
+    if (row.hasNextProcess) {
+      return { stageText: '半成品已流转', stageType: 'success' as const }
+    }
     if (hasPendingInbound(row)) {
-      return { stageText: '工序完成待入库', stageType: 'warning' as const }
+      return { stageText: '生产完成待产品入库', stageType: 'warning' as const }
     }
     return { stageText: '已完成', stageType: 'success' as const }
   }
@@ -1351,7 +1405,7 @@ function getTaskStage(row: Pick<TodayRow, 'dispatchStatus' | 'inboundStatus' | '
     return { stageText: '已派工待生产登记', stageType: 'warning' as const }
   }
   if (hasPendingInbound(row)) {
-    return { stageText: '待产品入库', stageType: 'warning' as const }
+    return { stageText: '待产品部门入库', stageType: 'warning' as const }
   }
   if (canGoMaterialReturn(row)) {
     return { stageText: '待剩料退仓', stageType: 'warning' as const }
@@ -1487,6 +1541,20 @@ function handleDateChange(val?: string) {
   if (val) {
     loadData()
   }
+}
+
+function getReDispatchRows(orderNo: string) {
+  return (groupedData[orderNo] || []).filter(row => row.dispatchStatus !== 'material_missing' && !isRowCompleted(row) && row.remainingDispatchQuantity > 0 && (row.reworkDispatchQuantity > 0 || row.wipAvailableQty > 0))
+}
+
+function openReDispatchDialog(orderNo: string) {
+  reDispatchRows.value = getReDispatchRows(orderNo)
+  reDispatchVisible.value = true
+}
+
+async function startReDispatch(row: TodayRow) {
+  reDispatchVisible.value = false
+  await openConfirm(row)
 }
 
 function loadMachineOptions(row: TodayRow) {
@@ -1875,6 +1943,13 @@ onMounted(async () => {
   cursor: pointer;
 }
 
+.group-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 .group-name {
   font-weight: 700;
   color: #303133;
@@ -1983,6 +2058,18 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.redispatch-tip {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f8fb;
+  border: 1px solid #d9ecff;
+  color: #606266;
+}
+
+.redispatch-empty {
+  padding: 20px 0;
 }
 
 .dialog-actions {

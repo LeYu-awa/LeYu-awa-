@@ -8,6 +8,7 @@
           <div class="page-title">检测录入</div>
           <div v-if="currentDispatchNo" class="current-order">
             当前派工单：<el-tag type="primary">{{ currentDispatchNo }}</el-tag>
+            <el-tag v-if="isWipDefectiveSource" type="danger" effect="plain" class="source-tag">半成品不良闭环</el-tag>
           </div>
         </div>
         <div class="header-right">
@@ -124,7 +125,7 @@
       <div class="history-section">
         <div class="section-title">
           <el-icon><Clock /></el-icon>
-          <span>最近检验记录</span>
+          <span>{{ isWipDefectiveSource ? '半成品不良对应检验报告' : '最近检验记录' }}</span>
         </div>
         <el-table 
           :data="historyList" 
@@ -363,6 +364,7 @@ const orderPageSize = 30
 const orderTotal = ref(0)
 const currentOrderNo = ref('')
 const currentDispatchNo = ref('')
+const isWipDefectiveSource = computed(() => route.query.source === 'wip_defective')
 const orderPageCount = computed(() => Math.max(1, Math.ceil(orderTotal.value / orderPageSize)))
 const orderJumpPageInput = ref('1')
 const inspectorOptions = ref<Array<{ label: string; value: string }>>([])
@@ -1054,6 +1056,16 @@ watch(orderPage, () => {
   padding-left: 14px;
   border-left: 4px solid var(--el-color-primary);
   line-height: 1.3;
+}
+
+.current-order {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.source-tag {
+  margin-left: 4px;
 }
 
 /* 工序选择器 */

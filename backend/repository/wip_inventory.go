@@ -2,6 +2,7 @@ package repository
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,8 +46,9 @@ func (r *WipInventoryRepository) SaveInventory(item *models.WipInventory) error 
 	return r.DB.Save(item).Error
 }
 
-func (r *WipInventoryRepository) ListInventories(filters map[string]string) ([]models.WipInventory, error) {
+func (r *WipInventoryRepository) ListInventories(filters map[string]string) ([]models.WipInventory, int64, error) {
 	var list []models.WipInventory
+	var total int64
 	tx := r.DB.Model(&models.WipInventory{}).Order("last_operate_at desc, id desc")
 	if v := strings.TrimSpace(filters["specification"]); v != "" {
 		tx = tx.Where("specification LIKE ?", "%"+v+"%")
@@ -75,12 +77,32 @@ func (r *WipInventoryRepository) ListInventories(filters map[string]string) ([]m
 	if v := strings.TrimSpace(filters["dispatchNo"]); v != "" {
 		tx = tx.Where("dispatch_no LIKE ?", "%"+v+"%")
 	}
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := parsePagination(filters)
+	if pageSize > 0 {
+		tx = tx.Offset((page - 1) * pageSize).Limit(pageSize)
+	}
 	err := tx.Find(&list).Error
-	return list, err
+	return list, total, err
 }
 
-func (r *WipInventoryRepository) ListInbounds(filters map[string]string) ([]models.WipInbound, error) {
+func parsePagination(filters map[string]string) (int, int) {
+	page := 1
+	pageSize := 0
+	if v, err := strconv.Atoi(filters["page"]); err == nil && v > 0 {
+		page = v
+	}
+	if v, err := strconv.Atoi(filters["pageSize"]); err == nil && v > 0 {
+		pageSize = v
+	}
+	return page, pageSize
+}
+
+func (r *WipInventoryRepository) ListInbounds(filters map[string]string) ([]models.WipInbound, int64, error) {
 	var list []models.WipInbound
+	var total int64
 	tx := r.DB.Model(&models.WipInbound{}).Order("inbound_date desc, inbound_no desc, line_no asc")
 	if v := strings.TrimSpace(filters["inboundNo"]); v != "" {
 		tx = tx.Where("inbound_no LIKE ?", "%"+v+"%")
@@ -97,12 +119,23 @@ func (r *WipInventoryRepository) ListInbounds(filters map[string]string) ([]mode
 	if v := strings.TrimSpace(filters["inboundType"]); v != "" {
 		tx = tx.Where("inbound_type = ?", v)
 	}
+	if v := strings.TrimSpace(filters["productName"]); v != "" {
+		tx = tx.Where("product_name LIKE ?", "%"+v+"%")
+	}
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := parsePagination(filters)
+	if pageSize > 0 {
+		tx = tx.Offset((page - 1) * pageSize).Limit(pageSize)
+	}
 	err := tx.Find(&list).Error
-	return list, err
+	return list, total, err
 }
 
-func (r *WipInventoryRepository) ListOutbounds(filters map[string]string) ([]models.WipOutbound, error) {
+func (r *WipInventoryRepository) ListOutbounds(filters map[string]string) ([]models.WipOutbound, int64, error) {
 	var list []models.WipOutbound
+	var total int64
 	tx := r.DB.Model(&models.WipOutbound{}).Order("outbound_date desc, outbound_no desc, line_no asc")
 	if v := strings.TrimSpace(filters["outboundNo"]); v != "" {
 		tx = tx.Where("outbound_no LIKE ?", "%"+v+"%")
@@ -119,12 +152,23 @@ func (r *WipInventoryRepository) ListOutbounds(filters map[string]string) ([]mod
 	if v := strings.TrimSpace(filters["outboundType"]); v != "" {
 		tx = tx.Where("outbound_type = ?", v)
 	}
+	if v := strings.TrimSpace(filters["productName"]); v != "" {
+		tx = tx.Where("product_name LIKE ?", "%"+v+"%")
+	}
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := parsePagination(filters)
+	if pageSize > 0 {
+		tx = tx.Offset((page - 1) * pageSize).Limit(pageSize)
+	}
 	err := tx.Find(&list).Error
-	return list, err
+	return list, total, err
 }
 
-func (r *WipInventoryRepository) ListStocktakes(filters map[string]string) ([]models.WipStocktake, error) {
+func (r *WipInventoryRepository) ListStocktakes(filters map[string]string) ([]models.WipStocktake, int64, error) {
 	var list []models.WipStocktake
+	var total int64
 	tx := r.DB.Model(&models.WipStocktake{}).Order("stocktake_date desc, stocktake_no desc")
 	if v := strings.TrimSpace(filters["batchNo"]); v != "" {
 		tx = tx.Where("batch_no LIKE ?", "%"+v+"%")
@@ -132,8 +176,15 @@ func (r *WipInventoryRepository) ListStocktakes(filters map[string]string) ([]mo
 	if v := strings.TrimSpace(filters["specification"]); v != "" {
 		tx = tx.Where("specification LIKE ?", "%"+v+"%")
 	}
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	page, pageSize := parsePagination(filters)
+	if pageSize > 0 {
+		tx = tx.Offset((page - 1) * pageSize).Limit(pageSize)
+	}
 	err := tx.Find(&list).Error
-	return list, err
+	return list, total, err
 }
 
 func (r *WipInventoryRepository) ListTraces(batchNo string) ([]models.WipTrace, error) {

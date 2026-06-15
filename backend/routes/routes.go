@@ -288,15 +288,17 @@ func InitRoutes(r *gin.Engine) {
 	{
 		productionOrderGroup.GET("", controller.ListProductionOrders)
 		productionOrderGroup.GET("/schedule_detail", controller.GetScheduleDetail)
-		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
-		productionOrderGroup.POST("", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.CreateProductionOrder)
-		productionOrderGroup.PUT("/:id", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.UpdateProductionOrder)
-		productionOrderGroup.PUT("/:id/production_plan_date", middleware.RoleNameOnly("admin", "production"), controller.UpdateProductionPlanDate)
-		productionOrderGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.DeleteProductionOrder)
 		productionOrderGroup.GET("/uncompleted", controller.GetUncompletedOrders)
 		productionOrderGroup.GET("/query", controller.QueryProductionOrders)
+		productionOrderGroup.POST("", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.CreateProductionOrder)
+		productionOrderGroup.POST("/:id/force_complete", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.ForceCompleteProductionOrder)
+		productionOrderGroup.GET("/:id/trace", controller.TraceProductionOrder)
 		productionOrderGroup.POST("/:id/complete", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.CompleteProductionOrder)
 		productionOrderGroup.PUT("/:id/completed_quantity", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.UpdateCompletedQuantity)
+		productionOrderGroup.PUT("/:id/production_plan_date", middleware.RoleNameOnly("admin", "production"), controller.UpdateProductionPlanDate)
+		productionOrderGroup.GET("/:id", controller.GetProductionOrderByID)
+		productionOrderGroup.PUT("/:id", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.UpdateProductionOrder)
+		productionOrderGroup.DELETE("/:id", middleware.RoleNameOnly("admin", "planner", "workshop", "quality", "warehouse", "production"), controller.DeleteProductionOrder)
 	}
 
 	productionGroup := r.Group("/api/production")

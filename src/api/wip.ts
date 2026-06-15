@@ -87,3 +87,17 @@ export function wipTraceList(batchNo: string) {
     params: { batchNo }
   })
 }
+
+/** 分页查询结果类型 */
+export interface PaginatedResult<T = any> {
+  data: T[]
+  total: number
+}
+
+/** 统一解析分页响应 { data, total } */
+export function extractPaginated<T = any>(res: any): PaginatedResult<T> {
+  return {
+    data: (res?.data ?? []) as T[],
+    total: (res?.total ?? 0) as number,
+  }
+}

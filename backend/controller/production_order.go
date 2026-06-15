@@ -153,11 +153,11 @@ func GetScheduleDetail(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "10"))
 
-	// 查询状态为 in_production 的订单，作为排产明细的基础
+	// 查询已排产及已完结订单，作为排产明细的基础
 	orders, total, err := productionOrderService.ListOrders(service.OrderListQuery{
 		Page:     page,
 		PageSize: pageSize,
-		Status:   "in_production",
+		Statuses: []string{"in_production", "completed"},
 	})
 
 	if err != nil {
@@ -537,6 +537,36 @@ func CompleteProductionOrder(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order completed"})
+}
+
+func ForceCompleteProductionOrder(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+
+	order, err := productionOrderService.ForceCompleteOrder(uint(id))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "message": "Production order force completed", "data": order})
+}
+
+func TraceProductionOrder(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "Invalid id"})
+		return
+	}
+
+	trace, err := productionOrderService.GetOrderTrace(uint(id))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": trace})
 }
 
 // UpdateCompletedQuantity �������������

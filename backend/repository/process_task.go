@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"erp-new/backend/models"
 	"errors"
 	"fmt"
 	"math"
@@ -10,19 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"erp-new/backend/models"
+
 	"gorm.io/gorm"
 )
 
 type ProcessTaskRepository struct {
 	DB *gorm.DB
-}
-
-type DispatchAvailability struct {
-	AvailableDispatchQuantity int
-	OpenDispatchQuantity      int
-	WipQty                    int
-	WipAvailableQty           int
-	PendingMaterialQty        int
 }
 
 type ProcessTaskListQuery struct {
@@ -33,103 +26,177 @@ type ProcessTaskListQuery struct {
 	ProductionOrderNo string
 }
 
+type MaterialCheckShortage struct {
+	MaterialID         uint    `json:"material_id"`
+	MaterialCode       string  `json:"material_code"`
+	MaterialName       string  `json:"material_name"`
+	Specification      string  `json:"specification"`
+	Unit               string  `json:"unit"`
+	RequiredQty        float64 `json:"required_qty"`
+	CurrentStock       float64 `json:"current_stock"`
+	MinStock           float64 `json:"min_stock"`
+	AvailableForPlan   float64 `json:"available_for_plan"`
+	ShortageQty        float64 `json:"shortage_qty"`
+	IsEnough           bool    `json:"is_enough"`
+	LastOutboundNo     string  `json:"last_outbound_no,omitempty"`
+	PendingMaterialQty float64 `json:"pending_material_qty,omitempty"`
+}
+
+type MaterialCheckResult struct {
+	Task               models.ProcessTask               `json:"task"`
+	ProductionOrder    *models.ProductionOrder          `json:"production_order,omitempty"`
+	Items              []MaterialCheckShortage          `json:"items"`
+	PendingMaterialQty int                              `json:"pending_material_qty"`
+	RequiredTotal      float64                          `json:"required_total"`
+	CurrentStockTotal  float64                          `json:"current_stock_total"`
+	MaterialLines      int                              `json:"material_lines"`
+	ShortageLines      int                              `json:"shortage_lines"`
+	CheckedAt          string                           `json:"checked_at"`
+	CheckedBy          string                           `json:"checked_by"`
+	Message            string                           `json:"message"`
+	IsEnough           bool                             `json:"is_enough"`
+	Availability       DispatchAvailability             `json:"availability"`
+	Requirements       []models.TaskMaterialRequirement `json:"requirements,omitempty"`
+}
+
+type DispatchAvailability struct {
+	AvailableDispatchQuantity int
+	OpenDispatchQuantity      int
+	WipQty                    int
+	WipAvailableQty           int
+	PendingMaterialQty        int
+	ReworkDispatchQuantity    int
+}
+
 func NewProcessTaskRepository(db *gorm.DB) *ProcessTaskRepository {
 	return &ProcessTaskRepository{DB: db}
 }
 
-func maxInt(value int, fallback int) int {
-	if value < fallback {
-		return fallback
-	}
-	return value
-}
-
 func dispatchRecordOpenQty(record models.DispatchRecord) int {
-	return maxInt(record.DispatchQuantity-record.ReportedQuantity-record.ScrappedQty-record.ReturnedQty-record.LineSideQty-record.WipQty, 0)
+	openQty := record.DispatchQuantity - record.ReportedQuantity - record.ScrappedQty - record.ReturnedQty - record.LineSideQty - record.WipQty
+	if openQty < 0 {
+		return 0
+	}
+	return openQty
 }
 
-func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, planQty int, taskDate time.Time, routes []models.ProcessRoute, params map[string]string) error {
-	return r.DB.Transaction(func(tx *gorm.DB) error {
-		var existing []models.ProcessTask
-		if err := tx.Where("production_order_no = ? AND process_code = ?", orderNo, processCode).Order("task_id asc").Find(&existing).Error; err != nil {
+func wipProcessNameForTask(stepName string) string {
+	value := strings.TrimSpace(stepName)
+	switch {
+	case strings.Contains(value, "切"):
+		return "切割片"
+	case strings.Contains(value, "研磨"):
+		return "研磨片"
+	case strings.Contains(value, "抛光") || strings.Contains(value, "粗抛") || strings.Contains(value, "精抛"):
+		return "抛光片"
+	default:
+		return value
+	}
+}
+
+func (r *ProcessTaskRepository) UpsertByOrderAndProcess(orderNo, processCode string, targetQty int) (*models.ProcessTask, error) {
+	var task models.ProcessTask
+	err := r.DB.Where("production_order_no = ? AND process_code = ?", orderNo, processCode).First(&task).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		task = models.ProcessTask{
+			ProductionOrderNo: orderNo,
+			ProcessCode:       processCode,
+			StepName:          processCode,
+			TargetQuantity:    targetQty,
+			DispatchStatus:    "pending",
+		}
+		if err := r.DB.Create(&task).Error; err != nil {
+			return nil, err
+		}
+		return &task, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if targetQty > 0 {
+		task.TargetQuantity = targetQty
+		if err := r.DB.Save(&task).Error; err != nil {
+			return nil, err
+		}
+	}
+	return &task, nil
+}
+
+func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, targetQty int, taskDate time.Time, routes []models.ProcessRoute, paramsMap map[string]string) error {
+	orderNo = strings.TrimSpace(orderNo)
+	processCode = strings.TrimSpace(processCode)
+	if orderNo == "" {
+		return errors.New("生产单号不能为空")
+	}
+	if processCode == "" {
+		return errors.New("工艺编码不能为空")
+	}
+	if len(routes) == 0 {
+		return errors.New("工艺路线不能为空")
+	}
+	if targetQty <= 0 {
+		var order models.ProductionOrder
+		if err := r.DB.Where("production_no = ?", orderNo).First(&order).Error; err != nil {
 			return err
 		}
-
-		routeBySequence := make(map[int]models.ProcessRoute, len(routes))
-		for _, rt := range routes {
-			routeBySequence[rt.Sequence] = rt
+		targetQty = order.PlanQuantity
+		if targetQty <= 0 {
+			targetQty = order.Quantity
 		}
+	}
+	if targetQty < 0 {
+		targetQty = 0
+	}
+	if taskDate.IsZero() {
+		taskDate = time.Now()
+	}
 
-		existingBySequence := make(map[int][]models.ProcessTask, len(existing))
-		for _, task := range existing {
-			if _, ok := routeBySequence[task.Sequence]; !ok {
-				if task.DispatchStatus == "unplanned" || task.DispatchStatus == "pending" {
-					if err := tx.Where("task_id = ?", task.TaskID).Delete(&models.ProcessTask{}).Error; err != nil {
-						return err
-					}
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		for _, route := range routes {
+			var task models.ProcessTask
+			err := tx.Where("production_order_no = ? AND process_code = ? AND sequence = ?", orderNo, processCode, route.Sequence).First(&task).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				task = models.ProcessTask{
+					ProductionOrderNo: orderNo,
+					ProcessCode:       processCode,
+					Sequence:          route.Sequence,
+					StepName:          route.StepName,
+					StepGroup:         route.StepGroup,
+					TargetQuantity:    targetQty,
+					TaskDate:          taskDate,
+					ProcessParams:     paramsMap[route.StepName],
+					DispatchStatus:    "pending",
+					PrintStatus:       "unprinted",
+					InboundStatus:     "none",
+					ReportStatus:      "none",
 				}
-				continue
-			}
-			existingBySequence[task.Sequence] = append(existingBySequence[task.Sequence], task)
-		}
-
-		for _, rt := range routes {
-			if currentList, ok := existingBySequence[rt.Sequence]; ok && len(currentList) > 0 {
-				for _, current := range currentList {
-					updates := map[string]interface{}{
-						"step_name":      rt.StepName,
-						"step_group":     rt.StepGroup,
-						"process_params": params[rt.StepName],
-					}
-					if current.DispatchStatus == "unplanned" || current.DispatchStatus == "pending" {
-						updates["target_quantity"] = planQty
-					}
-					if current.TaskDate.IsZero() && !taskDate.IsZero() {
-						updates["task_date"] = taskDate
-						updates["dispatch_status"] = "pending"
-					}
-					if err := tx.Model(&models.ProcessTask{}).
-						Where("task_id = ?", current.TaskID).
-						Updates(updates).Error; err != nil {
-						return err
-					}
-					current.StepName = rt.StepName
-					current.StepGroup = rt.StepGroup
-					if quantity, ok := updates["target_quantity"].(int); ok {
-						current.TargetQuantity = quantity
-					}
-					if err := r.EnsureTaskMaterialRequirements(tx, current); err != nil {
-						return err
-					}
+				if err := tx.Create(&task).Error; err != nil {
+					return err
 				}
-				continue
-			}
-
-			storedTaskDate := taskDate
-			if storedTaskDate.IsZero() {
-				storedTaskDate = time.Now()
-			}
-
-			task := models.ProcessTask{
-				ProductionOrderNo: orderNo,
-				ProcessCode:       processCode,
-				Sequence:          rt.Sequence,
-				StepName:          rt.StepName,
-				StepGroup:         rt.StepGroup,
-				TargetQuantity:    planQty,
-				TaskDate:          storedTaskDate,
-				ProcessParams:     params[rt.StepName],
-				DispatchStatus: func() string {
-					if taskDate.IsZero() {
-						return "unplanned"
-					}
-					return "pending"
-				}(),
-			}
-			if err := tx.Create(&task).Error; err != nil {
+			} else if err != nil {
 				return err
+			} else {
+				updates := map[string]interface{}{
+					"step_name":       route.StepName,
+					"step_group":      route.StepGroup,
+					"target_quantity": targetQty,
+					"task_date":       taskDate,
+					"process_params":  paramsMap[route.StepName],
+				}
+				if strings.TrimSpace(task.DispatchStatus) == "" {
+					updates["dispatch_status"] = "pending"
+				}
+				if err := tx.Model(&models.ProcessTask{}).Where("task_id = ?", task.TaskID).Updates(updates).Error; err != nil {
+					return err
+				}
+				task.StepName = route.StepName
+				task.StepGroup = route.StepGroup
+				task.TargetQuantity = targetQty
+				task.TaskDate = taskDate
+				task.ProcessParams = paramsMap[route.StepName]
 			}
-			if err := r.EnsureTaskMaterialRequirements(tx, task); err != nil {
+
+			if err := r.replaceTaskMaterialRequirements(tx, task, targetQty); err != nil {
 				return err
 			}
 		}
@@ -137,15 +204,114 @@ func (r *ProcessTaskRepository) GenerateFromRoutes(orderNo, processCode string, 
 	})
 }
 
-func (r *ProcessTaskRepository) ScheduleOrderTasks(orderNo string, date time.Time) error {
-	return r.DB.Model(&models.ProcessTask{}).
-		Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").
-		Updates(map[string]interface{}{
-			"task_date":       date,
-			"dispatch_status": "pending",
-			"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
-			"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
-		}).Error
+func (r *ProcessTaskRepository) replaceTaskMaterialRequirements(tx *gorm.DB, task models.ProcessTask, targetQty int) error {
+	if err := tx.Where("task_id = ?", task.TaskID).Delete(&models.TaskMaterialRequirement{}).Error; err != nil {
+		return err
+	}
+
+	var rules []models.ProcessMaterialRule
+	if err := tx.Where("process_code = ? AND step_name = ? AND is_enabled = ?", task.ProcessCode, task.StepName, true).Order("material_code asc").Find(&rules).Error; err != nil {
+		return err
+	}
+	for _, rule := range rules {
+		requirement := models.TaskMaterialRequirement{
+			TaskID:            task.TaskID,
+			ProductionOrderNo: task.ProductionOrderNo,
+			ProcessName:       task.StepName,
+			MaterialID:        rule.MaterialID,
+			MaterialCode:      rule.MaterialCode,
+			MaterialName:      rule.MaterialName,
+			Specification:     rule.Specification,
+			Unit:              rule.Unit,
+			RequiredQty:       float64(targetQty) * rule.UnitUsage,
+			Remark:            rule.Remark,
+		}
+		if err := tx.Create(&requirement).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *ProcessTaskRepository) ScheduleOrderTasks(orderNo string, taskDate time.Time) error {
+	orderNo = strings.TrimSpace(orderNo)
+	if orderNo == "" {
+		return errors.New("生产单号不能为空")
+	}
+
+	var order models.ProductionOrder
+	if err := r.DB.Where("production_no = ?", orderNo).First(&order).Error; err != nil {
+		return err
+	}
+
+	var catalog models.ProcessCatalog
+	if err := r.DB.Where("catalog_id = ?", order.ProcessID).First(&catalog).Error; err != nil {
+		return err
+	}
+
+	var routes []models.ProcessRoute
+	if err := r.DB.Where("process_code = ?", catalog.ProcessCode).Order("sequence asc").Find(&routes).Error; err != nil {
+		return err
+	}
+	if len(routes) == 0 {
+		return errors.New("当前工艺未配置工序路线，无法生成生产任务")
+	}
+
+	targetQty := order.PlanQuantity
+	if targetQty <= 0 {
+		targetQty = order.Quantity
+	}
+	return r.GenerateFromRoutes(orderNo, catalog.ProcessCode, targetQty, taskDate, routes, map[string]string{})
+}
+
+func (r *ProcessTaskRepository) GenerateToday(orderNo string, taskDate time.Time) error {
+	return r.ScheduleOrderTasks(orderNo, taskDate)
+}
+
+func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	return r.UpdateTaskSchedule(id, planDate, planQty, shift, machine, dispatchStatus)
+}
+
+func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
+	updates := map[string]interface{}{}
+	if !planDate.IsZero() {
+		updates["task_date"] = planDate
+	}
+	if planQty > 0 {
+		updates["target_quantity"] = planQty
+	}
+	if strings.TrimSpace(shift) != "" {
+		updates["shift"] = strings.TrimSpace(shift)
+	}
+	if strings.TrimSpace(machine) != "" {
+		updates["machine_name"] = strings.TrimSpace(machine)
+	}
+	if strings.TrimSpace(dispatchStatus) != "" {
+		updates["dispatch_status"] = strings.TrimSpace(dispatchStatus)
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return r.DB.Model(&models.ProcessTask{}).Where("task_id = ?", id).Updates(updates).Error
+}
+
+func (r *ProcessTaskRepository) FindByID(id int) (*models.ProcessTask, error) {
+	var task models.ProcessTask
+	if err := r.DB.Where("task_id = ?", id).First(&task).Error; err != nil {
+		return nil, err
+	}
+	return &task, nil
+}
+
+func (r *ProcessTaskRepository) FindByIDs(ids []int) ([]models.ProcessTask, error) {
+	if len(ids) == 0 {
+		return []models.ProcessTask{}, nil
+	}
+	var tasks []models.ProcessTask
+	if err := r.DB.Where("task_id IN ?", ids).Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+	return tasks, nil
 }
 
 func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.ProcessTask, error) {
@@ -159,31 +325,26 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 			tx = tx.Where("production_order_no = ?", keyword)
 		}
 	}
-	if query.Date != nil {
-		startOfDay := time.Date(query.Date.Year(), query.Date.Month(), query.Date.Day(), 0, 0, 0, 0, query.Date.Location())
-		endOfDay := startOfDay.Add(24 * time.Hour)
-
-		if query.Status == "pending" || query.Status == "material_missing" || query.Status == "" {
-			tx = tx.Where("task_date < ?", endOfDay)
-		} else {
-			tx = tx.Where("task_date >= ? AND task_date < ?", startOfDay, endOfDay)
-		}
-	} else {
-		if query.StartDate != nil {
-			tx = tx.Where("task_date >= ?", *query.StartDate)
-		}
-		if query.EndDate != nil {
-			endOfDay := time.Date(query.EndDate.Year(), query.EndDate.Month(), query.EndDate.Day(), 0, 0, 0, 0, query.EndDate.Location()).Add(24 * time.Hour)
-			tx = tx.Where("task_date < ?", endOfDay)
-		}
-	}
 	if query.Status != "" {
 		tx = tx.Where("dispatch_status = ?", query.Status)
 	}
-	err := tx.Order("task_date asc").Order("sequence asc").Order("machine_name asc").Find(&tasks).Error
-	if err != nil {
-		return tasks, err
+	if query.Date != nil {
+		start := time.Date(query.Date.Year(), query.Date.Month(), query.Date.Day(), 0, 0, 0, 0, query.Date.Location())
+		end := start.Add(24 * time.Hour)
+		tx = tx.Where("task_date >= ? AND task_date < ?", start, end)
 	}
+	if query.StartDate != nil {
+		start := time.Date(query.StartDate.Year(), query.StartDate.Month(), query.StartDate.Day(), 0, 0, 0, 0, query.StartDate.Location())
+		tx = tx.Where("task_date >= ?", start)
+	}
+	if query.EndDate != nil {
+		end := time.Date(query.EndDate.Year(), query.EndDate.Month(), query.EndDate.Day(), 0, 0, 0, 0, query.EndDate.Location()).Add(24 * time.Hour)
+		tx = tx.Where("task_date < ?", end)
+	}
+	if err := tx.Order("task_date asc, production_order_no asc, sequence asc, task_id asc").Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+
 	if len(tasks) == 0 {
 		return tasks, nil
 	}
@@ -194,8 +355,8 @@ func (r *ProcessTaskRepository) List(query ProcessTaskListQuery) ([]models.Proce
 	}
 
 	var records []models.DispatchRecord
-	if err := r.DB.Where("task_id IN ?", taskIDs).Order("dispatch_time asc").Find(&records).Error; err != nil {
-		return tasks, err
+	if err := r.DB.Where("task_id IN ?", taskIDs).Order("record_id asc").Find(&records).Error; err != nil {
+		return nil, err
 	}
 
 	recordsByTaskID := make(map[int][]models.DispatchRecord)
@@ -261,9 +422,11 @@ func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task 
 
 	handledQty := 0
 	activeOpenQty := 0
+	reworkDispatchQty := 0
 	for _, record := range records {
-		handledQty += record.ReportedQuantity + record.ScrappedQty + record.ReturnedQty + record.LineSideQty + record.WipQty
+		handledQty += record.ReportedQuantity + record.ScrappedQty + record.ReturnedQty + record.LineSideQty
 		activeOpenQty += dispatchRecordOpenQty(record)
+		reworkDispatchQty += record.WipQty
 	}
 
 	var progressRows []models.TaskMaterialProgress
@@ -296,17 +459,26 @@ func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task 
 			Scan(&sameProcessWipQty).Error; err != nil {
 			return DispatchAvailability{}, err
 		}
-		sourceQty = previousGoodQty + sameProcessWipQty
+		wipProcessNames := []string{strings.TrimSpace(task.StepName)}
+		if normalized := wipProcessNameForTask(task.StepName); normalized != "" && normalized != wipProcessNames[0] {
+			wipProcessNames = append(wipProcessNames, normalized)
+		}
+		var pendingWipQty int
+		if err := db.Model(&models.WipInventory{}).
+			Where("production_order_no = ? AND next_process IN ? AND status = ? AND quantity > 0", task.ProductionOrderNo, wipProcessNames, "pending").
+			Select("COALESCE(CEIL(SUM(quantity)), 0)").
+			Scan(&pendingWipQty).Error; err != nil {
+			return DispatchAvailability{}, err
+		}
+		sourceQty = previousGoodQty + sameProcessWipQty + pendingWipQty
+		wipAvailableQty = sameProcessWipQty + pendingWipQty
 	} else if pendingMaterialQty > 0 {
 		sourceQty = pendingMaterialQty
 	}
 
-	availableQty := sourceQty - handledQty - activeOpenQty
+	availableQty := sourceQty - handledQty - activeOpenQty + reworkDispatchQty
 	if availableQty < 0 {
 		availableQty = 0
-	}
-	if previousSequence > 0 {
-		wipAvailableQty = availableQty
 	}
 
 	return DispatchAvailability{
@@ -315,6 +487,7 @@ func (r *ProcessTaskRepository) CalculateDispatchAvailability(tx *gorm.DB, task 
 		WipQty:                    wipAvailableQty,
 		WipAvailableQty:           wipAvailableQty,
 		PendingMaterialQty:        pendingMaterialQty,
+		ReworkDispatchQuantity:    reworkDispatchQty,
 	}, nil
 }
 
@@ -417,248 +590,390 @@ func (r *ProcessTaskRepository) Dispatch(taskID int, dispatchNo string, qty int,
 
 		log := models.TaskLog{
 			TaskID:    taskID,
-			Timestamp: time.Now(),
-			Content:   fmt.Sprintf("正式派工 (派工单号: %s, 数量: %d)", normalizedDispatchNo, qty),
-			Type:      "success",
+			Timestamp: when,
+			Content:   fmt.Sprintf("派工 %d，执行单%s", qty, normalizedDispatchNo),
+			Type:      "primary",
 			Operator:  execOperator,
 		}
-		return tx.Create(&log).Error
+		if execOperator == "" {
+			log.Operator = operator
+		}
+		if err := tx.Create(&log).Error; err != nil {
+			return err
+		}
+
+		if err := r.RecalculateTaskClosureWithTx(tx, taskID); err != nil {
+			return err
+		}
+		return nil
 	})
 	return normalizedDispatchNo, err
 }
 
-func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {
-	var record models.DispatchRecord
-	err := r.DB.Preload("ProcessTask").Where("dispatch_no = ?", dispatchNo).First(&record).Error
-	return &record, err
-}
-
-func (r *ProcessTaskRepository) UpdateStatusByDispatchNo(dispatchNo string, status string) error {
-	return r.DB.Model(&models.ProcessTask{}).
-		Where("task_id IN (?)", r.DB.Model(&models.DispatchRecord{}).Select("task_id").Where("dispatch_no = ?", dispatchNo)).
-		Update("dispatch_status", status).Error
-}
-
-type MaterialCheckItem struct {
-	MaterialID       uint    `json:"material_id"`
-	MaterialCode     string  `json:"material_code"`
-	MaterialName     string  `json:"material_name"`
-	Specification    string  `json:"specification"`
-	Unit             string  `json:"unit"`
-	RequiredQty      float64 `json:"required_qty"`
-	CurrentStock     float64 `json:"current_stock"`
-	MinStock         float64 `json:"min_stock"`
-	AvailableForPlan float64 `json:"available_for_plan"`
-	ShortageQty      float64 `json:"shortage_qty"`
-	IsEnough         bool    `json:"is_enough"`
-}
-
-type MaterialCheckResult struct {
-	TaskID            int                 `json:"task_id"`
-	ProductionOrderNo string              `json:"production_order_no"`
-	ProcessName       string              `json:"process_name"`
-	HasRequirement    bool                `json:"has_requirement"`
-	IsEnough          bool                `json:"is_enough"`
-	Message           string              `json:"message"`
-	Items             []MaterialCheckItem `json:"items"`
-}
-
-func (r *ProcessTaskRepository) EnsureTaskMaterialRequirements(tx *gorm.DB, task models.ProcessTask) error {
-	var rules []models.ProcessMaterialRule
-	if err := tx.Where("process_code = ? AND step_name = ? AND is_enabled = ?", task.ProcessCode, task.StepName, true).Find(&rules).Error; err != nil {
-		return err
-	}
-
-	if err := tx.Where("task_id = ?", task.TaskID).Delete(&models.TaskMaterialRequirement{}).Error; err != nil {
-		return err
-	}
-	if len(rules) == 0 {
+func (r *ProcessTaskRepository) UpdateStatusByTaskID(taskID int, status string, operator string) error {
+	status = strings.TrimSpace(status)
+	if status == "" {
 		return nil
 	}
-
-	for _, rule := range rules {
-		requiredQty := math.Ceil(float64(task.TargetQuantity)*rule.UnitUsage*10000) / 10000
-		requirement := models.TaskMaterialRequirement{
-			TaskID:            task.TaskID,
-			ProductionOrderNo: task.ProductionOrderNo,
-			ProcessName:       task.StepName,
-			MaterialID:        rule.MaterialID,
-			MaterialCode:      rule.MaterialCode,
-			MaterialName:      rule.MaterialName,
-			Specification:     rule.Specification,
-			Unit:              rule.Unit,
-			RequiredQty:       requiredQty,
-			Remark:            rule.Remark,
-		}
-		if err := tx.Create(&requirement).Error; err != nil {
-			return err
-		}
+	allowedStatus := map[string]bool{
+		"pending":          true,
+		"material_missing": true,
+		"unplanned":        true,
+		"in_progress":      true,
+		"done":             true,
 	}
-	return nil
-}
-
-func (r *ProcessTaskRepository) CheckMaterialByTaskID(id int, operator string, autoUpdate bool) (*MaterialCheckResult, error) {
-	var task models.ProcessTask
-	if err := r.DB.Where("task_id = ?", id).First(&task).Error; err != nil {
-		return nil, err
+	if !allowedStatus[status] {
+		return fmt.Errorf("invalid dispatch status: %s", status)
 	}
-	if err := r.EnsureTaskMaterialRequirements(r.DB, task); err != nil {
-		return nil, err
-	}
-
-	var requirements []models.TaskMaterialRequirement
-	if err := r.DB.Where("task_id = ?", id).Find(&requirements).Error; err != nil {
-		return nil, err
-	}
-
-	result := &MaterialCheckResult{
-		TaskID:            task.TaskID,
-		ProductionOrderNo: task.ProductionOrderNo,
-		ProcessName:       task.StepName,
-		HasRequirement:    len(requirements) > 0,
-		IsEnough:          true,
-		Items:             []MaterialCheckItem{},
-	}
-	if len(requirements) == 0 {
-		result.IsEnough = false
-		result.Message = "暂无物料需求，需先维护任务用料后才能自动齐套检查"
-		return result, nil
-	}
-
-	type materialRequirementSummary struct {
-		MaterialID    uint
-		MaterialCode  string
-		MaterialName  string
-		Specification string
-		Unit          string
-		RequiredQty   float64
-	}
-
-	summaryMap := make(map[string]*materialRequirementSummary)
-	orderedCodes := make([]string, 0)
-	for _, requirement := range requirements {
-		key := strings.TrimSpace(requirement.MaterialCode)
-		if key == "" {
-			key = fmt.Sprintf("ID:%d", requirement.MaterialID)
-		}
-		if _, ok := summaryMap[key]; !ok {
-			orderedCodes = append(orderedCodes, key)
-			summaryMap[key] = &materialRequirementSummary{
-				MaterialID:    requirement.MaterialID,
-				MaterialCode:  requirement.MaterialCode,
-				MaterialName:  requirement.MaterialName,
-				Specification: requirement.Specification,
-				Unit:          requirement.Unit,
-			}
-		}
-		summaryMap[key].RequiredQty += requirement.RequiredQty
-	}
-
-	missingParts := make([]string, 0)
-	for _, key := range orderedCodes {
-		summary := summaryMap[key]
-		var material models.Material
-		if summary.MaterialCode != "" {
-			if err := r.DB.Where("material_code = ?", summary.MaterialCode).First(&material).Error; err != nil {
-				return nil, err
-			}
-		} else if err := r.DB.Where("id = ?", summary.MaterialID).First(&material).Error; err != nil {
-			return nil, err
-		}
-		availableForPlan := material.CurrentStock - material.MinStock
-		if availableForPlan < 0 {
-			availableForPlan = 0
-		}
-		shortageQty := summary.RequiredQty - availableForPlan
-		if shortageQty < 0 {
-			shortageQty = 0
-		}
-		isEnough := shortageQty <= 0
-		if !isEnough {
-			result.IsEnough = false
-			missingParts = append(missingParts, fmt.Sprintf("%s缺%.2f%s", summary.MaterialName, shortageQty, summary.Unit))
-		}
-		result.Items = append(result.Items, MaterialCheckItem{
-			MaterialID:       summary.MaterialID,
-			MaterialCode:     summary.MaterialCode,
-			MaterialName:     summary.MaterialName,
-			Specification:    summary.Specification,
-			Unit:             summary.Unit,
-			RequiredQty:      summary.RequiredQty,
-			CurrentStock:     material.CurrentStock,
-			MinStock:         material.MinStock,
-			AvailableForPlan: availableForPlan,
-			ShortageQty:      shortageQty,
-			IsEnough:         isEnough,
-		})
-	}
-
-	if result.IsEnough {
-		result.Message = "物料齐套，可派工"
-	} else {
-		result.Message = "物料不足：" + strings.Join(missingParts, "；")
-	}
-
-	if autoUpdate {
-		if result.IsEnough {
-			if task.DispatchStatus == "material_missing" {
-				if err := r.UpdateStatusByTaskIDWithMaterialWait(id, "pending", operator, "", ""); err != nil {
-					return nil, err
-				}
-			}
-		} else {
-			if err := r.UpdateStatusByTaskIDWithMaterialWait(id, "material_missing", operator, result.Message, result.Message); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	return result, nil
-}
-
-func (r *ProcessTaskRepository) RecalculateTaskClosure(taskID int) error {
 	return r.DB.Transaction(func(tx *gorm.DB) error {
 		var task models.ProcessTask
 		if err := tx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
 			return err
 		}
-
-		var materialWaitCount int64
-		if err := tx.Model(&models.MaterialWaitRecord{}).Where("task_id = ? AND status = ?", taskID, "waiting").Count(&materialWaitCount).Error; err != nil {
+		if err := tx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Update("dispatch_status", status).Error; err != nil {
 			return err
 		}
-		if materialWaitCount > 0 {
-			return tx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Updates(map[string]interface{}{
-				"dispatch_status": "material_missing",
-			}).Error
+		if operator == "" {
+			operator = "system"
 		}
-
-		var requirementCount int64
-		if err := tx.Model(&models.TaskMaterialRequirement{}).Where("task_id = ?", taskID).Count(&requirementCount).Error; err != nil {
+		remark := fmt.Sprintf("状态更新为 %s", status)
+		log := models.TaskLog{
+			TaskID:    taskID,
+			Timestamp: time.Now(),
+			Content:   remark,
+			Type:      "info",
+			Operator:  operator,
+		}
+		if err := tx.Create(&log).Error; err != nil {
 			return err
 		}
-		var doneMaterialCount int64
-		if requirementCount > 0 {
-			if err := tx.Model(&models.TaskMaterialProgress{}).Where("task_id = ? AND status = ?", taskID, "done").Count(&doneMaterialCount).Error; err != nil {
+		return nil
+	})
+}
+
+func (r *ProcessTaskRepository) UpdateStatusByTaskIDWithMaterialWait(taskID int, status string, operator string, reason string, materialInfo string) error {
+	status = strings.TrimSpace(status)
+	if status == "" {
+		return nil
+	}
+	allowedStatus := map[string]bool{
+		"pending":          true,
+		"material_missing": true,
+		"unplanned":        true,
+		"in_progress":      true,
+		"done":             true,
+	}
+	if !allowedStatus[status] {
+		return fmt.Errorf("invalid dispatch status: %s", status)
+	}
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		var task models.ProcessTask
+		if err := tx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
+			return err
+		}
+		previousStatus := strings.TrimSpace(task.DispatchStatus)
+		if err := tx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Update("dispatch_status", status).Error; err != nil {
+			return err
+		}
+		if operator == "" {
+			operator = "system"
+		}
+		remark := fmt.Sprintf("状态更新为 %s", status)
+		if strings.TrimSpace(reason) != "" {
+			remark = fmt.Sprintf("%s，原因：%s", remark, strings.TrimSpace(reason))
+		}
+		log := models.TaskLog{
+			TaskID:    taskID,
+			Timestamp: time.Now(),
+			Content:   remark,
+			Type:      "info",
+			Operator:  operator,
+		}
+		if err := tx.Create(&log).Error; err != nil {
+			return err
+		}
+
+		now := time.Now()
+		switch status {
+		case "material_missing":
+			waitRecord := models.MaterialWaitRecord{
+				TaskID:          taskID,
+				Status:          "waiting",
+				Reason:          strings.TrimSpace(reason),
+				MaterialInfo:    strings.TrimSpace(materialInfo),
+				WaitOperator:    operator,
+				WaitAt:          now,
+				ResolveAt:       nil,
+				ResolveOperator: "",
+			}
+			if err := tx.Create(&waitRecord).Error; err != nil {
 				return err
 			}
+		case "pending":
+			if previousStatus == "material_missing" {
+				updates := map[string]interface{}{
+					"status":           "resolved",
+					"resolve_operator": operator,
+					"resolve_at":       now,
+				}
+				if err := tx.Model(&models.MaterialWaitRecord{}).
+					Where("task_id = ? AND status = ?", taskID, "waiting").
+					Updates(updates).Error; err != nil {
+					return err
+				}
+			}
 		}
-		materialClosed := requirementCount == 0 || doneMaterialCount >= requirementCount
+		return nil
+	})
+}
 
-		var closedQty struct {
+func (r *ProcessTaskRepository) CheckMaterialByTaskID(taskID int, operator string, autoUpdate bool) (*MaterialCheckResult, error) {
+	var task models.ProcessTask
+	if err := r.DB.Where("task_id = ?", taskID).First(&task).Error; err != nil {
+		return nil, err
+	}
+
+	orderRepo := NewProductionOrderRepository(r.DB)
+	order, err := orderRepo.FindByProductionNo(task.ProductionOrderNo)
+	if err != nil {
+		return nil, err
+	}
+
+	availability, err := r.CalculateDispatchAvailability(nil, task)
+	if err != nil {
+		return nil, err
+	}
+
+	requiredQty := availability.AvailableDispatchQuantity
+	if requiredQty <= 0 {
+		requiredQty = task.TargetQuantity - task.DispatchedQuantity
+		if requiredQty < 0 {
+			requiredQty = 0
+		}
+	}
+
+	var requirements []models.TaskMaterialRequirement
+	if err := r.DB.Where("task_id = ?", taskID).Find(&requirements).Error; err != nil {
+		return nil, err
+	}
+
+	inventoryRepo := NewMaterialInventoryRepository(r.DB)
+	items := make([]MaterialCheckShortage, 0, len(requirements))
+	requiredTotal := 0.0
+	currentStockTotal := 0.0
+	shortageLines := 0
+	pendingMaterialQty := 0
+	checkedBy := strings.TrimSpace(operator)
+	if checkedBy == "" {
+		checkedBy = "system"
+	}
+	checkedAt := time.Now()
+
+	progressMap := map[uint]models.TaskMaterialProgress{}
+	var progressRows []models.TaskMaterialProgress
+	if err := r.DB.Where("task_id = ?", taskID).Find(&progressRows).Error; err == nil {
+		for _, row := range progressRows {
+			progressMap[row.MaterialID] = row
+		}
+	}
+
+	for _, req := range requirements {
+		var material *models.Material
+		if req.MaterialID > 0 {
+			material, _ = inventoryRepo.FindMaterialByID(req.MaterialID)
+		}
+		unitUsage := 1.0
+		var rule models.ProcessMaterialRule
+		if req.MaterialID > 0 {
+			if err := r.DB.Where("process_code = ? AND material_id = ? AND is_enabled = ?", task.ProcessCode, req.MaterialID, true).First(&rule).Error; err == nil && rule.UnitUsage > 0 {
+				unitUsage = rule.UnitUsage
+			}
+		}
+		required := float64(requiredQty) * unitUsage
+		currentStock := 0.0
+		minStock := 0.0
+		availableForPlan := 0.0
+		materialCode := req.MaterialCode
+		materialName := req.MaterialName
+		specification := req.Specification
+		unit := req.Unit
+		if material != nil {
+			currentStock = material.CurrentStock
+			minStock = material.MinStock
+			availableForPlan = material.CurrentStock - material.MinStock
+			materialCode = material.MaterialCode
+			materialName = material.MaterialName
+			if specification == "" {
+				specification = material.Specification
+			}
+			if unit == "" {
+				unit = material.Unit
+			}
+		}
+		if availableForPlan < 0 {
+			availableForPlan = 0
+		}
+		shortage := required - availableForPlan
+		isEnough := shortage <= 0.000001
+		if shortage < 0 {
+			shortage = 0
+		}
+		if !isEnough {
+			shortageLines++
+		}
+		requiredTotal += required
+		currentStockTotal += currentStock
+		progress := progressMap[req.MaterialID]
+		pendingLineQty := progress.PickedQty - progress.ReturnedQty - progress.ConsumedQty - progress.LineSideQty
+		if pendingLineQty > 0 {
+			pendingMaterialQty += int(math.Ceil(pendingLineQty))
+		}
+		item := MaterialCheckShortage{
+			MaterialID:         req.MaterialID,
+			MaterialCode:       materialCode,
+			MaterialName:       materialName,
+			Specification:      specification,
+			Unit:               unit,
+			RequiredQty:        required,
+			CurrentStock:       currentStock,
+			MinStock:           minStock,
+			AvailableForPlan:   availableForPlan,
+			ShortageQty:        shortage,
+			IsEnough:           isEnough,
+			LastOutboundNo:     progress.LastOutboundNo,
+			PendingMaterialQty: pendingLineQty,
+		}
+		items = append(items, item)
+
+		if autoUpdate {
+			updates := map[string]interface{}{
+				"required_qty":       required,
+				"current_stock":      currentStock,
+				"min_stock":          minStock,
+				"available_for_plan": availableForPlan,
+				"shortage_qty":       shortage,
+				"is_enough":          isEnough,
+				"checked_at":         checkedAt,
+				"checked_by":         checkedBy,
+			}
+			if progress.MaterialID > 0 {
+				if err := r.DB.Model(&models.TaskMaterialProgress{}).
+					Where("task_id = ? AND material_id = ?", taskID, req.MaterialID).
+					Updates(updates).Error; err != nil {
+					return nil, err
+				}
+			} else {
+				progressRow := models.TaskMaterialProgress{
+					TaskID:            taskID,
+					ProductionOrderNo: task.ProductionOrderNo,
+					MaterialID:        req.MaterialID,
+					MaterialCode:      materialCode,
+					MaterialName:      materialName,
+					RequiredQty:       required,
+					ShortageQty:       shortage,
+					Status:            map[bool]string{true: "done", false: "pending"}[isEnough],
+					LastHandledAt:     checkedAt,
+					OperatorName:      checkedBy,
+				}
+				if err := r.DB.Create(&progressRow).Error; err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+
+	isEnough := shortageLines == 0
+	message := "物料不足，请先备料"
+	if isEnough {
+		message = "物料齐套，可派工"
+	}
+
+	if autoUpdate {
+		nextStatus := task.DispatchStatus
+		switch {
+		case !isEnough:
+			nextStatus = "material_missing"
+		case task.DispatchStatus == "material_missing":
+			nextStatus = "pending"
+		}
+		if nextStatus != task.DispatchStatus {
+			if err := r.UpdateStatusByTaskIDWithMaterialWait(taskID, nextStatus, checkedBy, message, message); err != nil {
+				return nil, err
+			}
+			if refreshedTask, err := r.FindByID(taskID); err == nil && refreshedTask != nil {
+				task = *refreshedTask
+			}
+		}
+	}
+
+	return &MaterialCheckResult{
+		Task:               task,
+		ProductionOrder:    order,
+		Items:              items,
+		PendingMaterialQty: pendingMaterialQty,
+		RequiredTotal:      requiredTotal,
+		CurrentStockTotal:  currentStockTotal,
+		MaterialLines:      len(items),
+		ShortageLines:      shortageLines,
+		CheckedAt:          checkedAt.Format("2006-01-02 15:04:05"),
+		CheckedBy:          checkedBy,
+		Message:            message,
+		IsEnough:           isEnough,
+		Availability:       availability,
+		Requirements:       requirements,
+	}, nil
+}
+
+func (r *ProcessTaskRepository) FindByDispatchNo(dispatchNo string) (*models.DispatchRecord, error) {
+	var record models.DispatchRecord
+	err := r.DB.Preload("ProcessTask").Where("dispatch_no = ?", strings.TrimSpace(dispatchNo)).First(&record).Error
+	if err != nil {
+		return nil, err
+	}
+	return &record, nil
+}
+
+func (r *ProcessTaskRepository) RecalculateTaskClosure(taskID int) error {
+	return r.RecalculateTaskClosureWithTx(nil, taskID)
+}
+
+func (r *ProcessTaskRepository) RecalculateTaskClosureWithTx(tx *gorm.DB, taskID int) error {
+	db := tx
+	if db == nil {
+		db = r.DB
+	}
+	return db.Transaction(func(innerTx *gorm.DB) error {
+		var task models.ProcessTask
+		if err := innerTx.Where("task_id = ?", taskID).First(&task).Error; err != nil {
+			return err
+		}
+
+		type qtyResult struct {
 			Value int
 		}
-		if err := tx.Model(&models.DispatchRecord{}).
+		var reportedQty qtyResult
+		if err := innerTx.Model(&models.DispatchRecord{}).
 			Where("task_id = ?", taskID).
-			Select("COALESCE(SUM(reported_quantity + returned_qty), 0) AS value").
+			Select("COALESCE(SUM(reported_quantity), 0) AS value").
+			Scan(&reportedQty).Error; err != nil {
+			return err
+		}
+		var goodQty qtyResult
+		if err := innerTx.Model(&models.DispatchRecord{}).
+			Where("task_id = ?", taskID).
+			Select("COALESCE(SUM(good_quantity), 0) AS value").
+			Scan(&goodQty).Error; err != nil {
+			return err
+		}
+		var closedQty qtyResult
+		if err := innerTx.Model(&models.DispatchRecord{}).
+			Where("task_id = ?", taskID).
+			Select("COALESCE(SUM(reported_quantity + returned_qty + line_side_qty + wip_qty), 0) AS value").
 			Scan(&closedQty).Error; err != nil {
 			return err
 		}
-
-		var activityQty struct {
-			Value int
-		}
-		if err := tx.Model(&models.DispatchRecord{}).
+		var activityQty qtyResult
+		if err := innerTx.Model(&models.DispatchRecord{}).
 			Where("task_id = ?", taskID).
 			Select("COALESCE(SUM(reported_quantity + scrapped_qty + returned_qty + line_side_qty + wip_qty), 0) AS value").
 			Scan(&activityQty).Error; err != nil {
@@ -667,268 +982,28 @@ func (r *ProcessTaskRepository) RecalculateTaskClosure(taskID int) error {
 
 		reportClosed := closedQty.Value >= task.TargetQuantity && task.TargetQuantity > 0
 
-		dispatchStatus := task.DispatchStatus
+		nextStatus := task.DispatchStatus
 		switch {
-		case reportClosed && materialClosed:
-			dispatchStatus = "done"
-		case activityQty.Value > 0 || task.InboundQty > 0:
-			dispatchStatus = "partial"
+		case reportClosed:
+			nextStatus = "done"
+		case activityQty.Value > 0 || task.DispatchedQuantity > 0 || task.DispatchRecordCount > 0:
+			if task.DispatchStatus != "material_missing" {
+				nextStatus = "in_progress"
+			}
 		default:
-			dispatchStatus = "in_progress"
+			if task.DispatchStatus != "material_missing" && task.DispatchStatus != "unplanned" {
+				nextStatus = "pending"
+			}
 		}
 
-		inboundStatus := "none"
-		switch {
-		case task.InboundQty <= 0:
-			inboundStatus = "none"
-		case task.GoodQuantity > 0 && task.InboundQty >= task.GoodQuantity:
-			inboundStatus = "completed"
-		default:
-			inboundStatus = "partial"
+		updates := map[string]interface{}{
+			"reported_quantity": reportedQty.Value,
+			"good_quantity":     goodQty.Value,
+			"dispatch_status":   nextStatus,
 		}
-
-		reportStatus := "none"
-		if task.ReportedQuantity > 0 {
-			reportStatus = "reported"
-		}
-
-		return tx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Updates(map[string]interface{}{
-			"dispatch_status": dispatchStatus,
-			"inbound_status":  inboundStatus,
-			"report_status":   reportStatus,
-		}).Error
-	})
-}
-
-func (r *ProcessTaskRepository) UpdateStatusByTaskID(id int, status string, operator string) error {
-	return r.UpdateStatusByTaskIDWithMaterialWait(id, status, operator, "", "")
-}
-
-func (r *ProcessTaskRepository) UpdateStatusByTaskIDWithMaterialWait(id int, status string, operator string, reason string, materialInfo string) error {
-	return r.DB.Transaction(func(tx *gorm.DB) error {
-		var task models.ProcessTask
-		if err := tx.Where("task_id = ?", id).First(&task).Error; err != nil {
+		if err := innerTx.Model(&models.ProcessTask{}).Where("task_id = ?", taskID).Updates(updates).Error; err != nil {
 			return err
 		}
-
-		if err := tx.Model(&models.ProcessTask{}).
-			Where("task_id = ?", id).
-			Update("dispatch_status", status).Error; err != nil {
-			return err
-		}
-
-		logContent := "更新状态为: " + status
-		if status == "material_missing" {
-			logContent = "标记为 待料(缺料)"
-			if reason != "" {
-				logContent += "，原因：" + reason
-			}
-		} else if status == "pending" {
-			logContent = "更新为 待派工"
-		} else if status == "in_progress" {
-			logContent = "开始生产"
-		} else if status == "done" {
-			logContent = "完成派工"
-		}
-
-		logType := "primary"
-		if status == "material_missing" {
-			logType = "danger"
-		} else if status == "done" {
-			logType = "success"
-		}
-
-		if status == "material_missing" {
-			waitRecord := models.MaterialWaitRecord{
-				TaskID:            task.TaskID,
-				ProductionOrderNo: task.ProductionOrderNo,
-				ProcessName:       task.StepName,
-				Reason:            reason,
-				MaterialInfo:      materialInfo,
-				Status:            "waiting",
-				WaitOperator:      operator,
-				WaitAt:            time.Now(),
-			}
-			if err := tx.Create(&waitRecord).Error; err != nil {
-				return err
-			}
-		}
-
-		if status == "pending" {
-			now := time.Now()
-			if err := tx.Model(&models.MaterialWaitRecord{}).
-				Where("task_id = ? AND status = ?", id, "waiting").
-				Updates(map[string]interface{}{
-					"status":           "resolved",
-					"resolve_operator": operator,
-					"resolve_at":       &now,
-				}).Error; err != nil {
-				return err
-			}
-		}
-
-		log := models.TaskLog{
-			TaskID:    id,
-			Timestamp: time.Now(),
-			Content:   logContent,
-			Type:      logType,
-			Operator:  operator,
-		}
-		return tx.Create(&log).Error
-	})
-}
-
-func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
-	updates := map[string]interface{}{}
-	if dispatchStatus == "unplanned" {
-		updates["dispatch_status"] = "unplanned"
-		if !planDate.IsZero() {
-			updates["task_date"] = planDate
-		}
-		if shift != "" {
-			updates["shift"] = shift
-		}
-		if machine != "" {
-			updates["machine_name"] = machine
-		}
-	} else {
-		if dispatchStatus == "pending" || dispatchStatus == "material_missing" {
-			updates["dispatch_status"] = dispatchStatus
-		}
-		if !planDate.IsZero() {
-			updates["task_date"] = planDate
-			if dispatchStatus == "material_missing" {
-				updates["dispatch_status"] = "material_missing"
-			} else {
-				updates["dispatch_status"] = "pending"
-			}
-		}
-		if shift != "" {
-			updates["shift"] = shift
-		}
-		if machine != "" {
-			updates["machine_name"] = machine
-		}
-	}
-	if planQty > 0 {
-		updates["target_quantity"] = planQty
-	}
-	if len(updates) == 0 {
 		return nil
-	}
-	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.ProcessTask{}).
-			Where("task_id = ?", id).
-			Updates(updates).Error; err != nil {
-			return err
-		}
-		var task models.ProcessTask
-		if err := tx.Where("task_id = ?", id).First(&task).Error; err != nil {
-			return err
-		}
-		return r.EnsureTaskMaterialRequirements(tx, task)
 	})
-}
-
-func (r *ProcessTaskRepository) CloneTaskWithSchedule(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
-	var src models.ProcessTask
-	if err := r.DB.Where("task_id = ?", id).First(&src).Error; err != nil {
-		return err
-	}
-
-	clone := src
-	clone.TaskID = 0
-	clone.DispatchStatus = "pending"
-	clone.GoodQuantity = 0
-	clone.DefectQuantity = 0
-	clone.ReportedQuantity = 0
-	clone.ReportStatus = "none"
-	clone.InboundStatus = "none"
-	clone.InboundQty = 0
-	clone.PrintStatus = "unprinted"
-	clone.PrintedAt = nil
-
-	if planQty > 0 {
-		clone.TargetQuantity = planQty
-	}
-	if !planDate.IsZero() {
-		clone.TaskDate = planDate
-	}
-	if shift != "" {
-		clone.Shift = shift
-	}
-	if machine != "" {
-		clone.MachineName = machine
-	}
-	if dispatchStatus == "material_missing" {
-		clone.DispatchStatus = "material_missing"
-	} else if dispatchStatus == "unplanned" {
-		clone.DispatchStatus = "unplanned"
-	}
-
-	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&clone).Error; err != nil {
-			return err
-		}
-		return r.EnsureTaskMaterialRequirements(tx, clone)
-	})
-}
-
-func (r *ProcessTaskRepository) SaveScheduleItem(id int, planDate time.Time, planQty int, shift, machine, dispatchStatus string) error {
-	var src models.ProcessTask
-	if err := r.DB.Where("task_id = ?", id).First(&src).Error; err != nil {
-		return err
-	}
-
-	if !planDate.IsZero() && shift != "" && machine != "" {
-		var matched models.ProcessTask
-		err := r.DB.
-			Where("production_order_no = ? AND sequence = ? AND task_date = ? AND shift = ? AND machine_name = ? AND dispatch_status <> ?",
-				src.ProductionOrderNo, src.Sequence, planDate, shift, machine, "done").
-			Order("task_id desc").
-			First(&matched).Error
-		if err == nil {
-			// If we matched an existing scheduled task, we update its quantity directly to the new requested quantity,
-			// instead of cloning or adding to it, to ensure idempotency.
-			return r.UpdateTaskSchedule(matched.TaskID, planDate, planQty, shift, machine, dispatchStatus)
-		}
-		if err != nil && err != gorm.ErrRecordNotFound {
-			return err
-		}
-	}
-
-	// 如果源任务尚未分配机台，或者状态为未计划（即它是原始占位任务），直接更新它，避免产生多余的克隆数据
-	if src.DispatchStatus == "unplanned" || (src.MachineName == "" && src.Shift == "") || (src.MachineName == "机台1" && src.Shift == "白班") {
-		return r.UpdateTaskSchedule(src.TaskID, planDate, planQty, shift, machine, dispatchStatus)
-	}
-
-	// Make sure we only clone if it's really necessary to split a task. But normally, saving schedule should be idempotent.
-	// Since we already matched existing by date+shift+machine above, if it reaches here it means it's a new date/shift/machine combination
-	// that we are splitting from an existing pending task.
-	return r.CloneTaskWithSchedule(id, planDate, planQty, shift, machine, dispatchStatus)
-}
-
-func (r *ProcessTaskRepository) GenerateToday(orderNo string, date time.Time) error {
-	if orderNo != "" {
-		r.DB.Model(&models.ProcessTask{}).
-			Where("production_order_no = ? AND dispatch_status = ?", orderNo, "unplanned").
-			Updates(map[string]interface{}{
-				"task_date":       date,
-				"dispatch_status": "pending",
-				"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
-				"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
-			})
-	}
-
-	tx := r.DB.Model(&models.ProcessTask{}).
-		Where("task_date = ?", date).
-		Where("dispatch_status = ?", "unplanned")
-	if orderNo != "" {
-		tx = tx.Where("production_order_no = ?", orderNo)
-	}
-	return tx.Updates(map[string]interface{}{
-		"dispatch_status": "pending",
-		"shift":           gorm.Expr("CASE WHEN `shift` IS NULL OR `shift` = '' THEN ? ELSE `shift` END", "白班"),
-		"machine_name":    gorm.Expr("CASE WHEN machine_name IS NULL OR machine_name = '' THEN ? ELSE machine_name END", "机台1"),
-	}).Error
 }

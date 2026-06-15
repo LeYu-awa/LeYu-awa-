@@ -74,17 +74,17 @@ type WipStocktakeInput struct {
 }
 
 type WipOverviewCard struct {
-	ProductName       string  `json:"productName"`
-	Specification     string  `json:"specification"`
-	WidthSpec         string  `json:"widthSpec"`
-	CurrentProcess    string  `json:"currentProcess"`
-	WorkshopLocation  string  `json:"workshopLocation"`
-	StorageState      string  `json:"storageState"`
-	TotalQuantity     float64 `json:"totalQuantity"`
-	PendingQty        float64 `json:"pendingQty"`
-	ProcessingQty     float64 `json:"processingQty"`
-	CompletedQty      float64 `json:"completedQty"`
-	BatchCount        int     `json:"batchCount"`
+	ProductName      string  `json:"productName"`
+	Specification    string  `json:"specification"`
+	WidthSpec        string  `json:"widthSpec"`
+	CurrentProcess   string  `json:"currentProcess"`
+	WorkshopLocation string  `json:"workshopLocation"`
+	StorageState     string  `json:"storageState"`
+	TotalQuantity    float64 `json:"totalQuantity"`
+	PendingQty       float64 `json:"pendingQty"`
+	ProcessingQty    float64 `json:"processingQty"`
+	CompletedQty     float64 `json:"completedQty"`
+	BatchCount       int     `json:"batchCount"`
 }
 
 type WipDashboard struct {
@@ -92,19 +92,19 @@ type WipDashboard struct {
 	Board   []WipOverviewCard  `json:"board"`
 }
 
-func (s *WipInventoryService) ListOverview(filters map[string]string) ([]models.WipInventory, error) {
+func (s *WipInventoryService) ListOverview(filters map[string]string) ([]models.WipInventory, int64, error) {
 	return s.repo.ListInventories(filters)
 }
 
-func (s *WipInventoryService) ListInbounds(filters map[string]string) ([]models.WipInbound, error) {
+func (s *WipInventoryService) ListInbounds(filters map[string]string) ([]models.WipInbound, int64, error) {
 	return s.repo.ListInbounds(filters)
 }
 
-func (s *WipInventoryService) ListOutbounds(filters map[string]string) ([]models.WipOutbound, error) {
+func (s *WipInventoryService) ListOutbounds(filters map[string]string) ([]models.WipOutbound, int64, error) {
 	return s.repo.ListOutbounds(filters)
 }
 
-func (s *WipInventoryService) ListStocktakes(filters map[string]string) ([]models.WipStocktake, error) {
+func (s *WipInventoryService) ListStocktakes(filters map[string]string) ([]models.WipStocktake, int64, error) {
 	return s.repo.ListStocktakes(filters)
 }
 
@@ -116,21 +116,23 @@ func (s *WipInventoryService) ListTrace(batchNo string) ([]models.WipTrace, erro
 }
 
 func (s *WipInventoryService) ListDashboard(filters map[string]string) (*WipDashboard, error) {
-	list, err := s.repo.ListInventories(filters)
+	// dashboard 汇总不需分页，去掉分页参数重新查询
+	dashFilters := copyFiltersWithoutPagination(filters)
+	list, _, err := s.repo.ListInventories(dashFilters)
 	if err != nil {
 		return nil, err
 	}
 	summary := map[string]float64{
-		"total":                  0,
-		"pending":                0,
-		"processing":             0,
-		"completed":              0,
-		"line_side":              0,
-		"defective":              0,
-		"pending_stock_in":       0,
-		"cutting":                0,
-		"grinding":               0,
-		"polishing":              0,
+		"total":            0,
+		"pending":          0,
+		"processing":       0,
+		"completed":        0,
+		"line_side":        0,
+		"defective":        0,
+		"pending_stock_in": 0,
+		"cutting":          0,
+		"grinding":         0,
+		"polishing":        0,
 	}
 	for _, item := range list {
 		summary["total"] += item.Quantity
@@ -508,7 +510,8 @@ func (s *WipInventoryService) CreateStocktake(input WipStocktakeInput) (*models.
 }
 
 func (s *WipInventoryService) ListBoard(filters map[string]string) ([]WipOverviewCard, error) {
-	list, err := s.repo.ListInventories(filters)
+	boardFilters := copyFiltersWithoutPagination(filters)
+	list, _, err := s.repo.ListInventories(boardFilters)
 	if err != nil {
 		return nil, err
 	}
@@ -688,4 +691,14 @@ func inferNextProcessByCurrent(current string) string {
 	default:
 		return ""
 	}
+}
+
+func copyFiltersWithoutPagination(filters map[string]string) map[string]string {
+	result := make(map[string]string, len(filters))
+	for k, v := range filters {
+		if k != "page" && k != "pageSize" {
+			result[k] = v
+		}
+	}
+	return result
 }

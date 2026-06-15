@@ -109,6 +109,20 @@ export function productionOrderDetail(id: number) {
   })
 }
 
+export function forceCompleteProductionOrder(id: number) {
+  return request({
+    url: `/api/production_order/${id}/force_complete`,
+    method: 'post'
+  })
+}
+
+export function productionOrderTrace(id: number) {
+  return request({
+    url: `/api/production_order/${id}/trace`,
+    method: 'get'
+  })
+}
+
 export function productionPlanDateUpdate(id: number, productionPlanDate: string) {
   return request({
     url: `/api/production_order/${id}/production_plan_date`,

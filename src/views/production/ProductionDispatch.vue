@@ -93,7 +93,9 @@
           <el-table-column :label="shiftHeader('白班')" min-width="180">
             <template #default="scope">
               <div class="shift-cell">
-                <el-tag :type="shiftTagType(scope.row, '白班')">{{ shiftText(scope.row, '白班') }}</el-tag>
+                <el-tag :type="shiftTagType(scope.row, '白班')" :effect="hasShiftDispatchQty(scope.row, '白班') ? 'dark' : 'plain'" :class="{ 'dispatch-qty-highlight': hasShiftDispatchQty(scope.row, '白班') }">
+                  {{ shiftText(scope.row, '白班') }}
+                </el-tag>
                 <el-button
                   v-if="canDispatch(scope.row, '白班')"
                   type="primary"
@@ -110,7 +112,9 @@
           <el-table-column :label="shiftHeader('中班')" min-width="180">
             <template #default="scope">
               <div class="shift-cell">
-                <el-tag :type="shiftTagType(scope.row, '中班')">{{ shiftText(scope.row, '中班') }}</el-tag>
+                <el-tag :type="shiftTagType(scope.row, '中班')" :effect="hasShiftDispatchQty(scope.row, '中班') ? 'dark' : 'plain'" :class="{ 'dispatch-qty-highlight': hasShiftDispatchQty(scope.row, '中班') }">
+                  {{ shiftText(scope.row, '中班') }}
+                </el-tag>
                 <el-button
                   v-if="canDispatch(scope.row, '中班')"
                   type="primary"
@@ -127,7 +131,9 @@
           <el-table-column :label="shiftHeader('夜班')" min-width="180">
             <template #default="scope">
               <div class="shift-cell">
-                <el-tag :type="shiftTagType(scope.row, '夜班')">{{ shiftText(scope.row, '夜班') }}</el-tag>
+                <el-tag :type="shiftTagType(scope.row, '夜班')" :effect="hasShiftDispatchQty(scope.row, '夜班') ? 'dark' : 'plain'" :class="{ 'dispatch-qty-highlight': hasShiftDispatchQty(scope.row, '夜班') }">
+                  {{ shiftText(scope.row, '夜班') }}
+                </el-tag>
                 <el-button
                   v-if="canDispatch(scope.row, '夜班')"
                   type="primary"
@@ -169,6 +175,8 @@ interface DispatchTask {
   productName: string
   productSpec: string
   planQuantity: number
+  dispatchQuantity: number
+  remainingDispatchQuantity: number
   shift: ShiftName
   machineName: string
   operatorName?: string
@@ -281,10 +289,21 @@ function statusTagType(status: string): 'success' | 'warning' | 'danger' {
   return 'warning'
 }
 
+function getShiftDispatchQty(row: ProcessRow, shift: ShiftName) {
+  const task = row.shiftMap[shift]
+  return Number(task?.dispatchQuantity || 0)
+}
+
+function hasShiftDispatchQty(row: ProcessRow, shift: ShiftName) {
+  return getShiftDispatchQty(row, shift) > 0
+}
+
 function shiftText(row: ProcessRow, shift: ShiftName) {
   const task = row.shiftMap[shift]
   if (!task) return '未排班'
-  return statusLabel(task.dispatchStatus)
+  const qty = getShiftDispatchQty(row, shift)
+  const baseLabel = statusLabel(task.dispatchStatus)
+  return qty > 0 ? `${baseLabel} ${qty}` : baseLabel
 }
 
 function shiftTagType(row: ProcessRow, shift: ShiftName): 'success' | 'warning' | 'danger' | 'info' {
@@ -295,7 +314,7 @@ function shiftTagType(row: ProcessRow, shift: ShiftName): 'success' | 'warning' 
 
 function canDispatch(row: ProcessRow, shift: ShiftName) {
   const task = row.shiftMap[shift]
-  return Boolean(task && task.dispatchStatus === 'pending')
+  return Boolean(task && task.remainingDispatchQuantity > 0)
 }
 
 function shiftHeader(shift: ShiftName) {
@@ -401,6 +420,8 @@ function normalizeTask(raw: any, metaMap: Map<string, OrderMeta>): DispatchTask 
     productName: String(meta?.productName || ''),
     productSpec: String(meta?.productSpec || ''),
     planQuantity: Number(raw?.plan_quantity || 0),
+    dispatchQuantity: Number(raw?.dispatch_quantity || raw?.dispatched_quantity || 0),
+    remainingDispatchQuantity: Number(raw?.remaining_dispatch_quantity || raw?.available_dispatch_quantity || 0),
     shift: normalizeShift(String(raw?.shift || '白班')),
     machineName: String(raw?.machine_name || '机台1'),
     dispatchStatus: String(raw?.dispatch_status || 'pending'),
@@ -466,7 +487,7 @@ function updateOrderOptions(orderMetaMap: Map<string, OrderMeta>, allTasks: Disp
 
 async function handleDispatch(row: ProcessRow, shift: ShiftName) {
   const task = row.shiftMap[shift]
-  if (!task || task.dispatchStatus !== 'pending') {
+  if (!task || task.remainingDispatchQuantity <= 0) {
     ElMessage.warning('当前班次没有可派工任务。')
     return
   }
@@ -475,6 +496,7 @@ async function handleDispatch(row: ProcessRow, shift: ShiftName) {
     const dispatchNo = await generateDispatchNo()
     const res = await processTaskDispatch(task.taskId, {
       dispatch_no: dispatchNo,
+      dispatch_quantity: task.remainingDispatchQuantity,
       shift,
       machine: task.machineName || selectedCtx.machine || '机台1',
       operator: task.operatorName || '系统派工'
@@ -508,7 +530,7 @@ async function loadData() {
         const pendingRes = await tasksAwaitingDispatch({ date: startDate })
         pendingRaw = pendingRes.code === 200 && Array.isArray(pendingRes.data) ? pendingRes.data : []
       } catch (_) {
-        pendingRaw = allRaw.filter((item: any) => String(item?.dispatch_status || '') === 'pending')
+        pendingRaw = allRaw.filter((item: any) => Number(item?.remaining_dispatch_quantity || item?.available_dispatch_quantity || 0) > 0)
       }
     } else {
       const pendingRes = await processTaskList({
@@ -523,6 +545,7 @@ async function loadData() {
     const pendingTasks = pendingRaw
       .map((item: any) => normalizeTask(item, orderMetaMap))
       .filter((item: DispatchTask) => (activeOrderNo ? item.productionOrderNo === activeOrderNo : true))
+      .filter((item: DispatchTask) => item.remainingDispatchQuantity > 0)
 
     updateOrderOptions(orderMetaMap, allTasks, pendingTasks)
     taskList.value = pendingTasks
@@ -570,5 +593,10 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+
+.dispatch-qty-highlight {
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(230, 162, 60, 0.35);
 }
 </style>
