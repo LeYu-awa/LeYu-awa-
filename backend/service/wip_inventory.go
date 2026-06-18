@@ -31,6 +31,7 @@ type WipInboundInput struct {
 	ProductID         *int    `json:"productId"`
 	ProductCode       string  `json:"productCode"`
 	ProductName       string  `json:"productName"`
+	ProductType       string  `json:"productType"`
 	Specification     string  `json:"specification"`
 	WidthSpec         string  `json:"widthSpec"`
 	ThicknessSpec     string  `json:"thicknessSpec"`
@@ -94,6 +95,10 @@ type WipDashboard struct {
 
 func (s *WipInventoryService) ListOverview(filters map[string]string) ([]models.WipInventory, int64, error) {
 	return s.repo.ListInventories(filters)
+}
+
+func (s *WipInventoryService) ListLocationStocks(filters map[string]string) ([]models.WipLocationStock, int64, error) {
+	return s.repo.ListLocationStocks(filters)
 }
 
 func (s *WipInventoryService) ListInbounds(filters map[string]string) ([]models.WipInbound, int64, error) {
@@ -256,6 +261,7 @@ func (s *WipInventoryService) CreateInbound(input WipInboundInput) (*models.WipI
 					ProductID:         input.ProductID,
 					ProductCode:       input.ProductCode,
 					ProductName:       input.ProductName,
+					ProductType:       input.ProductType,
 					Specification:     input.Specification,
 					WidthSpec:         input.WidthSpec,
 					ThicknessSpec:     input.ThicknessSpec,
@@ -287,6 +293,7 @@ func (s *WipInventoryService) CreateInbound(input WipInboundInput) (*models.WipI
 			inv.ProductID = preferProductID(input.ProductID, inv.ProductID)
 			inv.ProductCode = wipFirstNonEmpty(input.ProductCode, inv.ProductCode)
 			inv.ProductName = wipFirstNonEmpty(input.ProductName, inv.ProductName)
+			inv.ProductType = wipFirstNonEmpty(input.ProductType, inv.ProductType)
 			inv.Specification = wipFirstNonEmpty(input.Specification, inv.Specification)
 			inv.WidthSpec = wipFirstNonEmpty(input.WidthSpec, inv.WidthSpec)
 			inv.ThicknessSpec = wipFirstNonEmpty(input.ThicknessSpec, inv.ThicknessSpec)
@@ -304,6 +311,9 @@ func (s *WipInventoryService) CreateInbound(input WipInboundInput) (*models.WipI
 			if err := repoTx.SaveInventory(inv); err != nil {
 				return err
 			}
+		}
+		if err := s.syncLocationStock(repoTx, inv); err != nil {
+			return err
 		}
 		return repoTx.CreateTrace(&models.WipTrace{
 			BatchNo:           input.BatchNo,
@@ -377,6 +387,7 @@ func (s *WipInventoryService) CreateOutbound(input WipOutboundInput) (*models.Wi
 			TargetNo:          input.TargetNo,
 			ProductCode:       inv.ProductCode,
 			ProductName:       inv.ProductName,
+			ProductType:       inv.ProductType,
 			Specification:     inv.Specification,
 			WidthSpec:         inv.WidthSpec,
 			ThicknessSpec:     inv.ThicknessSpec,
@@ -392,17 +403,23 @@ func (s *WipInventoryService) CreateOutbound(input WipOutboundInput) (*models.Wi
 		if err := repoTx.CreateOutbound(item); err != nil {
 			return err
 		}
+		beforeMove := *inv
 		fromProcess := inv.CurrentProcess
 		fromLocation := inv.WorkshopLocation
+		isFullOutbound := inv.Quantity == input.Quantity
 		inv.Quantity -= input.Quantity
-		if input.TargetProcess != "" {
-			inv.CurrentProcess = input.TargetProcess
+		toProcess := input.TargetProcess
+		toLocation := input.TargetLocation
+		if isFullOutbound {
+			if input.TargetProcess != "" {
+				inv.CurrentProcess = input.TargetProcess
+			}
+			if input.TargetLocation != "" {
+				inv.WorkshopLocation = input.TargetLocation
+			}
+			inv.Status = input.Status
+			inv.StorageState = defaultStorageStateByScene(inv.CurrentProcess, input.OutboundType, input.Status, input.Remark)
 		}
-		if input.TargetLocation != "" {
-			inv.WorkshopLocation = input.TargetLocation
-		}
-		inv.Status = input.Status
-		inv.StorageState = defaultStorageStateByScene(inv.CurrentProcess, input.OutboundType, input.Status, input.Remark)
 		inv.OperatorName = wipFirstNonEmpty(input.OperatorName, inv.OperatorName)
 		inv.LastOperateAt = operateAt
 		if input.OutboundType == "scrap" {
@@ -417,6 +434,14 @@ func (s *WipInventoryService) CreateOutbound(input WipOutboundInput) (*models.Wi
 		if err := repoTx.SaveInventory(inv); err != nil {
 			return err
 		}
+		if err := s.syncLocationStock(repoTx, &beforeMove); err != nil {
+			return err
+		}
+		if isFullOutbound {
+			if err := s.syncLocationStock(repoTx, inv); err != nil {
+				return err
+			}
+		}
 		return repoTx.CreateTrace(&models.WipTrace{
 			BatchNo:           input.BatchNo,
 			ProductionOrderNo: inv.ProductionOrderNo,
@@ -424,9 +449,9 @@ func (s *WipInventoryService) CreateOutbound(input WipOutboundInput) (*models.Wi
 			TraceType:         "outbound",
 			BizNo:             outboundNo,
 			FromProcess:       fromProcess,
-			ToProcess:         inv.CurrentProcess,
+			ToProcess:         toProcess,
 			FromLocation:      fromLocation,
-			ToLocation:        inv.WorkshopLocation,
+			ToLocation:        toLocation,
 			Status:            input.Status,
 			ChangeQty:         -input.Quantity,
 			BalanceQty:        inv.Quantity,
@@ -447,6 +472,7 @@ func (s *WipInventoryService) CreateStocktake(input WipStocktakeInput) (*models.
 	}
 	operateAt := parseDateOrNow(input.StocktakeDate)
 	item := &models.WipStocktake{}
+	var traceItem *models.WipTrace
 	err := s.repo.DB.Transaction(func(tx *gorm.DB) error {
 		repoTx := repository.NewWipInventoryRepository(tx)
 		inv, err := repoTx.FindInventoryByBatchForUpdate(input.BatchNo)
@@ -485,7 +511,10 @@ func (s *WipInventoryService) CreateStocktake(input WipStocktakeInput) (*models.
 		if err := repoTx.SaveInventory(inv); err != nil {
 			return err
 		}
-		return repoTx.CreateTrace(&models.WipTrace{
+		if err := s.syncLocationStock(repoTx, inv); err != nil {
+			return err
+		}
+		traceItem = &models.WipTrace{
 			BatchNo:           input.BatchNo,
 			ProductionOrderNo: inv.ProductionOrderNo,
 			DispatchNo:        inv.DispatchNo,
@@ -499,12 +528,18 @@ func (s *WipInventoryService) CreateStocktake(input WipStocktakeInput) (*models.
 			ChangeQty:         diffQty,
 			BalanceQty:        inv.Quantity,
 			OperatorName:      input.OperatorName,
-			OperateAt:         &operateAt,
+			OperateAt:         item.StocktakeDate,
 			Remark:            input.Remark,
-		})
+		}
+		return repoTx.CreateTrace(traceItem)
 	})
 	if err != nil {
 		return nil, err
+	}
+	if traceItem != nil && item.StocktakeDate != nil {
+		_ = s.repo.DB.Model(&models.WipTrace{}).
+			Where("trace_type = ? AND biz_no = ?", "stocktake", item.StocktakeNo).
+			Update("operate_at", item.StocktakeDate).Error
 	}
 	return item, nil
 }
@@ -548,6 +583,74 @@ func (s *WipInventoryService) ListBoard(filters map[string]string) ([]WipOvervie
 	return result, nil
 }
 
+func (s *WipInventoryService) syncLocationStock(repoTx *repository.WipInventoryRepository, item *models.WipInventory) error {
+	if item == nil {
+		return nil
+	}
+	if strings.TrimSpace(item.ProductType) == "" {
+		item.ProductType = resolveWipProductType(repoTx.DB, item)
+	}
+	stockKey := repoTx.InventoryStockKey(item.ProductCode, item.ProductName, item.ProductType, item.Specification, item.WidthSpec, item.ThicknessSpec, item.CurrentProcess, item.WorkshopLocation, item.StorageState, item.ProductID)
+	totalQty, batchCount, err := repoTx.SumLocationStockByDimension(item)
+	if err != nil {
+		return err
+	}
+	stock, err := repoTx.FindLocationStockByKeyForUpdate(stockKey)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		stock = &models.WipLocationStock{
+			StockKey:         stockKey,
+			ProductID:        item.ProductID,
+			ProductCode:      item.ProductCode,
+			ProductName:      item.ProductName,
+			ProductType:      item.ProductType,
+			Specification:    item.Specification,
+			WidthSpec:        item.WidthSpec,
+			ThicknessSpec:    item.ThicknessSpec,
+			Unit:             item.Unit,
+			CurrentProcess:   item.CurrentProcess,
+			WorkshopLocation: item.WorkshopLocation,
+			StorageState:     item.StorageState,
+			TotalQuantity:    totalQty,
+			BatchCount:       int(batchCount),
+			LastOperateAt:    item.LastOperateAt,
+		}
+		return repoTx.CreateLocationStock(stock)
+	}
+	stock.ProductID = item.ProductID
+	stock.ProductCode = item.ProductCode
+	stock.ProductName = item.ProductName
+	stock.ProductType = item.ProductType
+	stock.Specification = item.Specification
+	stock.WidthSpec = item.WidthSpec
+	stock.ThicknessSpec = item.ThicknessSpec
+	stock.Unit = item.Unit
+	stock.CurrentProcess = item.CurrentProcess
+	stock.WorkshopLocation = item.WorkshopLocation
+	stock.StorageState = item.StorageState
+	stock.TotalQuantity = totalQty
+	stock.BatchCount = int(batchCount)
+	stock.LastOperateAt = item.LastOperateAt
+	return repoTx.SaveLocationStock(stock)
+}
+
+func resolveWipProductType(db *gorm.DB, item *models.WipInventory) string {
+	var product models.Product
+	if item.ProductID != nil && *item.ProductID > 0 {
+		if err := db.Select("product_type").Where("product_id = ?", *item.ProductID).First(&product).Error; err == nil {
+			return product.ProductType
+		}
+	}
+	if strings.TrimSpace(item.ProductCode) != "" {
+		if err := db.Select("product_type").Where("product_code = ?", item.ProductCode).First(&product).Error; err == nil {
+			return product.ProductType
+		}
+	}
+	return ""
+}
+
 func (s *WipInventoryService) BuildBatchNo(productionOrderNo, currentProcess, specification, widthSpec string) string {
 	parts := []string{strings.TrimSpace(productionOrderNo), strings.TrimSpace(currentProcess), strings.TrimSpace(specification), strings.TrimSpace(widthSpec)}
 	clean := make([]string, 0, len(parts))
@@ -561,11 +664,15 @@ func (s *WipInventoryService) BuildBatchNo(productionOrderNo, currentProcess, sp
 
 func parseDateOrNow(raw string) time.Time {
 	if raw != "" {
-		if t, err := time.Parse("2006-01-02", raw); err == nil {
+		if t, err := time.ParseInLocation("2006-01-02 15:04:05", raw, time.Local); err == nil {
 			return t
 		}
+		if t, err := time.ParseInLocation("2006-01-02", raw, time.Local); err == nil {
+			now := time.Now()
+			return time.Date(t.Year(), t.Month(), t.Day(), now.Hour(), now.Minute(), now.Second(), 0, time.Local)
+		}
 		if t, err := time.Parse(time.RFC3339, raw); err == nil {
-			return t
+			return t.In(time.Local)
 		}
 	}
 	return time.Now()

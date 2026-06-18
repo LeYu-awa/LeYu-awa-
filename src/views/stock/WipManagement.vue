@@ -1,68 +1,49 @@
 <template>
   <div class="wip-page">
-    <el-card class="panel-card hero-card">
-      <template #header>
-        <div class="hero-header">
-          <div>
-            <div class="page-title">半成品（WIP）流转看板</div>
-            <div class="page-desc">按规格、工序、库位、状态查看 BF33 / 石英等半成品在车间的真实位置与流转阶段</div>
-          </div>
-          <div class="hero-actions">
-            <el-button type="success" @click="openInboundDialog">半成品入库</el-button>
-            <el-button type="warning" @click="openOutboundDialog">半成品出库</el-button>
-            <el-button type="info" @click="openStocktakeDialog">盘点调整</el-button>
-          </div>
+    <el-card class="panel-card page-header-card">
+      <div class="page-header">
+        <div>
+          <div class="page-title">半成品库位库存</div>
+          <div class="page-desc">按库位、产品类型、产品、规格汇总当前库存，批次信息保留在明细中追溯。</div>
         </div>
-      </template>
+        <div class="header-actions">
+          <el-button type="primary" @click="activeTab = 'locationStock'">库位库存</el-button>
+          <el-button type="success" @click="openInboundDialog">半成品入库</el-button>
+          <el-button @click="openStocktakeDialog">盘点调整</el-button>
+        </div>
+      </div>
 
-      <div class="summary-grid">
-        <div class="summary-card blue">
-          <div class="summary-label">WIP总量</div>
+      <div class="summary-grid compact">
+        <div class="summary-card">
+          <div class="summary-label">半成品总量</div>
           <div class="summary-value">{{ dashboard.summary.total || 0 }}</div>
         </div>
-        <div class="summary-card orange">
+        <div class="summary-card">
           <div class="summary-label">待加工</div>
           <div class="summary-value">{{ dashboard.summary.pending || 0 }}</div>
         </div>
-        <div class="summary-card gold">
+        <div class="summary-card">
           <div class="summary-label">加工中</div>
           <div class="summary-value">{{ dashboard.summary.processing || 0 }}</div>
         </div>
-        <div class="summary-card green">
-          <div class="summary-label">待入库成品</div>
+        <div class="summary-card">
+          <div class="summary-label">待成品入库</div>
           <div class="summary-value">{{ dashboard.summary.pending_stock_in || 0 }}</div>
         </div>
-        <div class="summary-card purple">
-          <div class="summary-label">线上暂存</div>
-          <div class="summary-value">{{ dashboard.summary.line_side || 0 }}</div>
-        </div>
-        <div class="summary-card red">
+        <div class="summary-card danger">
           <div class="summary-label">不良品</div>
           <div class="summary-value">{{ dashboard.summary.defective || 0 }}</div>
         </div>
       </div>
-
-      <div class="process-strip">
-        <div class="process-item">
-          <span>切割片</span>
-          <strong>{{ dashboard.summary.cutting || 0 }}</strong>
-        </div>
-        <div class="process-item">
-          <span>研磨片</span>
-          <strong>{{ dashboard.summary.grinding || 0 }}</strong>
-        </div>
-        <div class="process-item">
-          <span>抛光片</span>
-          <strong>{{ dashboard.summary.polishing || 0 }}</strong>
-        </div>
-      </div>
-
     </el-card>
 
     <el-card class="panel-card">
       <el-form :model="overviewFilters" inline class="search-form">
         <el-form-item label="产品名称">
           <el-input v-model="overviewFilters.productName" clearable placeholder="如 BF33 / 石英" />
+        </el-form-item>
+        <el-form-item label="产品类型">
+          <el-input v-model="overviewFilters.productType" clearable placeholder="按类型筛选" />
         </el-form-item>
         <el-form-item label="规格">
           <el-input v-model="overviewFilters.specification" clearable placeholder="如 85*0.25" />
@@ -102,6 +83,44 @@
     </el-card>
 
     <el-tabs v-model="activeTab" class="tabs-panel">
+      <el-tab-pane label="库位库存" name="locationStock">
+        <el-table v-loading="loading.locationStock" :data="locationStockList" border stripe>
+          <el-table-column prop="workshop_location" label="库位" min-width="150" fixed="left" />
+          <el-table-column prop="product_type" label="产品类型" min-width="110" />
+          <el-table-column prop="product_name" label="产品名称" min-width="130" />
+          <el-table-column prop="specification" label="规格" min-width="140" />
+          <el-table-column prop="width_spec" label="宽度" width="90" />
+          <el-table-column prop="thickness_spec" label="厚度" width="90" />
+          <el-table-column prop="current_process" label="工序" min-width="110" />
+          <el-table-column prop="storage_state" label="状态" min-width="120">
+            <template #default="{ row }">
+              <el-tag :type="storageTagType(row.storage_state)">{{ row.storage_state || '-' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="total_quantity" label="库存数量" width="120" sortable />
+          <el-table-column prop="batch_count" label="批次数" width="90" />
+          <el-table-column prop="unit" label="单位" width="80" />
+          <el-table-column label="操作" width="240" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openTraceFromStock(row)">轨迹</el-button>
+              <el-button link type="primary" @click="openBatchesByStock(row)">批次明细</el-button>
+              <el-button link type="warning" @click="openOutboundFromStock(row)">出库</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-pagination
+          class="pagination"
+          v-model:current-page="locationStockPagination.page"
+          v-model:page-size="locationStockPagination.pageSize"
+          :page-sizes="[15, 30, 50, 100]"
+          :total="locationStockPagination.total"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @size-change="handleLocationStockPageSizeChange"
+          @current-change="fetchLocationStocks"
+        />
+      </el-tab-pane>
+
       <el-tab-pane label="工序看板" name="board">
         <div class="board-grid">
           <el-card
@@ -158,10 +177,12 @@
           <el-table-column prop="quantity" label="数量" width="100" />
           <el-table-column prop="dispatch_no" label="派工单" min-width="140" />
           <el-table-column prop="operator_name" label="操作人" min-width="100" />
-          <el-table-column label="操作" width="150" fixed="right">
+          <el-table-column label="操作" width="280" fixed="right">
             <template #default="{ row }">
+              <el-button link type="primary" @click="openTraceByBatch(row.batch_no)">轨迹</el-button>
               <el-button link type="success" @click="openInboundDialog(row)">入库</el-button>
               <el-button link type="warning" @click="openOutboundDialog(row)">出库</el-button>
+              <el-button link type="info" @click="openStocktakeDialog(row)">盘点</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -235,6 +256,9 @@
           <el-table-column prop="book_quantity" label="账面数量" width="100" />
           <el-table-column prop="actual_quantity" label="实际数量" width="100" />
           <el-table-column prop="diff_quantity" label="差异" width="100" />
+          <el-table-column prop="stocktake_date" label="盘点时间" min-width="170">
+            <template #default="{ row }">{{ formatTime(row.stocktake_date) }}</template>
+          </el-table-column>
         </el-table>
         <el-pagination
           class="pagination"
@@ -251,8 +275,9 @@
 
       <el-tab-pane label="流转轨迹" name="trace">
         <div class="trace-search">
-          <el-input v-model="traceBatchNo" placeholder="请输入批次号" clearable style="max-width: 280px" />
-          <el-button type="primary" @click="fetchTrace">查询轨迹</el-button>
+          <el-select v-model="traceBatchNo" filterable clearable placeholder="请选择批次号" style="width: 320px" @change="handleTraceBatchChange">
+            <el-option v-for="item in inboundSourceRows()" :key="item.batch_no" :label="`${item.batch_no} / ${item.current_process} / ${item.quantity}`" :value="item.batch_no" />
+          </el-select>
         </div>
         <el-timeline>
           <el-timeline-item v-for="item in traceList" :key="item.id" :timestamp="formatTime(item.operate_at)">
@@ -310,7 +335,7 @@
 
     <el-dialog v-model="stocktakeDialogVisible" title="半成品盘点" width="560px">
       <el-form :model="stocktakeForm" label-width="110px">
-        <el-form-item label="批次号"><el-input v-model="stocktakeForm.batchNo" /></el-form-item>
+        <el-form-item label="批次号"><el-select v-model="stocktakeForm.batchNo" filterable clearable placeholder="请选择批次号" style="width:100%"><el-option v-for="item in inboundSourceRows()" :key="item.batch_no" :label="`${item.batch_no} / ${item.current_process} / ${item.quantity}`" :value="item.batch_no" /></el-select></el-form-item>
         <el-form-item label="实际数量"><el-input-number v-model="stocktakeForm.actualQuantity" :min="0" style="width:100%" /></el-form-item>
         <el-form-item label="操作人"><el-input v-model="stocktakeForm.operatorName" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="stocktakeForm.remark" type="textarea" :rows="3" /></el-form-item>
@@ -332,6 +357,7 @@ import {
   wipDashboard,
   wipInboundCreate,
   wipInboundList,
+  wipLocationStocks,
   wipOutboundCreate,
   wipOutboundList,
   wipOverview,
@@ -342,13 +368,14 @@ import {
 } from '@/api/wip'
 
 const route = useRoute()
-const activeTab = ref('board')
+const activeTab = ref('locationStock')
 const inboundDialogVisible = ref(false)
 const outboundDialogVisible = ref(false)
 const stocktakeDialogVisible = ref(false)
 const traceBatchNo = ref('')
 
 const loading = reactive({
+  locationStock: false,
   overview: false,
   inbound: false,
   outbound: false,
@@ -359,6 +386,7 @@ const loading = reactive({
 
 const overviewFilters = reactive({
   productName: '',
+  productType: '',
   specification: '',
   currentProcess: '',
   workshopLocation: '',
@@ -374,6 +402,7 @@ const createPagination = () => reactive({
 })
 
 const boardPagination = reactive({ page: 1, pageSize: 15 })
+const locationStockPagination = createPagination()
 const overviewPagination = createPagination()
 const inboundPagination = createPagination()
 const outboundPagination = createPagination()
@@ -389,6 +418,9 @@ const pagedBoard = computed(() => {
   return dashboard.board.slice(start, start + boardPagination.pageSize)
 })
 
+
+
+const locationStockList = ref<any[]>([])
 const overviewList = ref<any[]>([])
 const inboundList = ref<any[]>([])
 const outboundList = ref<any[]>([])
@@ -432,6 +464,7 @@ const fillInboundFromInventory = (item: any) => {
     dispatchNo: item.dispatch_no || '',
     productCode: item.product_code || '',
     productName: item.product_name || '',
+    productType: item.product_type || '',
     specification: item.specification || '',
     widthSpec: item.width_spec || '',
     thicknessSpec: item.thickness_spec || '',
@@ -525,9 +558,27 @@ const fetchDashboard = async () => {
   loading.dashboard = true
   try {
     const res = await wipDashboard(buildFilters())
-    Object.assign(dashboard, res.data || { summary: {}, board: [] })
+    const data = res.data || {}
+    dashboard.summary = data.summary || {}
+    dashboard.board = Array.isArray(data.board) ? data.board : []
   } finally {
     loading.dashboard = false
+  }
+}
+
+const fetchLocationStocks = async () => {
+  loading.locationStock = true
+  try {
+    const res = await wipLocationStocks({
+      ...buildFilters(),
+      page: locationStockPagination.page,
+      pageSize: locationStockPagination.pageSize,
+    })
+    const result = extractPaginated(res)
+    locationStockList.value = result.data
+    locationStockPagination.total = result.total
+  } finally {
+    loading.locationStock = false
   }
 }
 
@@ -604,7 +655,7 @@ const fetchStocktakeList = async () => {
 
 const fetchTrace = async () => {
   if (!traceBatchNo.value) {
-    ElMessage.warning('请输入批次号')
+    traceList.value = []
     return
   }
   loading.trace = true
@@ -616,8 +667,12 @@ const fetchTrace = async () => {
   }
 }
 
+const handleTraceBatchChange = async () => {
+  await fetchTrace()
+}
+
 const refreshAll = async () => {
-  await Promise.all([fetchDashboard(), fetchOverview(), fetchInboundList(), fetchOutboundList(), fetchStocktakeList()])
+  await Promise.all([fetchDashboard(), fetchLocationStocks(), fetchOverview(), fetchInboundList(), fetchOutboundList(), fetchStocktakeList()])
 }
 
 const resetPage = (pagination: { page: number }) => {
@@ -626,12 +681,17 @@ const resetPage = (pagination: { page: number }) => {
 
 const resetAllPages = () => {
   boardPagination.page = 1
-  ;[overviewPagination, inboundPagination, outboundPagination, stocktakePagination].forEach(resetPage)
+  ;[locationStockPagination, overviewPagination, inboundPagination, outboundPagination, stocktakePagination].forEach(resetPage)
 }
 
 const searchAll = async () => {
   resetAllPages()
   await refreshAll()
+}
+
+const handleLocationStockPageSizeChange = async () => {
+  resetPage(locationStockPagination)
+  await fetchLocationStocks()
 }
 
 const handleOverviewPageSizeChange = async () => {
@@ -658,8 +718,8 @@ const resetFilters = async () => {
   Object.assign(overviewFilters, {
     productName: '',
     specification: '',
-    currentProcess: '',
-    workshopLocation: '',
+  currentProcess: '',
+  workshopLocation: '',
     storageState: '',
     dispatchNo: '',
     batchNo: '',
@@ -677,6 +737,7 @@ const resetInboundForm = () => {
     sourceNo: '',
     productCode: '',
     productName: '',
+    productType: '',
     specification: '',
     widthSpec: '',
     thicknessSpec: '',
@@ -718,6 +779,58 @@ const resetStocktakeForm = () => {
   })
 }
 
+const applyStockFilters = (item: any) => {
+  overviewFilters.productName = item.product_name || ''
+  overviewFilters.productType = item.product_type || ''
+  overviewFilters.specification = item.specification || ''
+  overviewFilters.currentProcess = item.current_process || ''
+  overviewFilters.workshopLocation = item.workshop_location || ''
+  overviewFilters.storageState = item.storage_state || ''
+  overviewFilters.batchNo = ''
+  overviewFilters.dispatchNo = ''
+}
+
+const openBatchesByStock = async (item: any) => {
+  applyStockFilters(item)
+  overviewPagination.page = 1
+  activeTab.value = 'overview'
+  await fetchOverview()
+}
+
+const openTraceByBatch = async (batchNo?: string) => {
+  if (!batchNo) {
+    ElMessage.warning('未找到批次号')
+    return
+  }
+  traceBatchNo.value = batchNo
+  activeTab.value = 'trace'
+  await fetchTrace()
+}
+
+const openTraceFromStock = async (item: any) => {
+  applyStockFilters(item)
+  overviewPagination.page = 1
+  await fetchOverview()
+  const batches = inboundSourceRows()
+  if (batches.length === 0) {
+    ElMessage.warning('当前库位下没有可追踪批次')
+    return
+  }
+  if (batches.length === 1) {
+    await openTraceByBatch(batches[0]?.batch_no)
+    return
+  }
+  activeTab.value = 'overview'
+  ElMessage.info('当前库位有多个批次，请在库存明细中点击对应批次的轨迹')
+}
+
+const openOutboundFromStock = async (item: any) => {
+  applyStockFilters(item)
+  overviewPagination.page = 1
+  await fetchOverview()
+  openOutboundDialog(overviewList.value[0])
+}
+
 const openInboundDialog = (item?: any) => {
   resetInboundForm()
   const source = item || inboundSourceRows()[0]
@@ -738,8 +851,12 @@ const openOutboundDialog = (item?: any) => {
   outboundDialogVisible.value = true
 }
 
-const openStocktakeDialog = () => {
+const openStocktakeDialog = (item?: any) => {
   resetStocktakeForm()
+  if (item?.batch_no) {
+    stocktakeForm.batchNo = item.batch_no
+    stocktakeForm.actualQuantity = Number(item.quantity) || 0
+  }
   stocktakeDialogVisible.value = true
 }
 
@@ -784,10 +901,16 @@ const submitOutbound = async () => {
 }
 
 const submitStocktake = async () => {
-  await wipStocktakeCreate({ ...stocktakeForm, stocktakeDate: dayjs().format('YYYY-MM-DD') })
+  const batchNo = stocktakeForm.batchNo || ''
+  await wipStocktakeCreate({ ...stocktakeForm, stocktakeDate: dayjs().format('YYYY-MM-DD HH:mm:ss') })
   ElMessage.success('盘点成功')
   stocktakeDialogVisible.value = false
-  await refreshAll()
+  overviewFilters.batchNo = batchNo
+  traceBatchNo.value = batchNo
+  stocktakePagination.page = 1
+  overviewPagination.page = 1
+  activeTab.value = 'stocktake'
+  await Promise.all([fetchStocktakeList(), fetchLocationStocks(), fetchOverview(), fetchTrace()])
 }
 
 const handleBoardClick = (item: any) => {
@@ -843,22 +966,30 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
-.hero-card {
-  background: linear-gradient(135deg, #ffffff 0%, #eef4ff 100%);
+.page-header-card {
+  background: #fff;
 }
 
-.hero-header {
+.page-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .page-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: #1f2d3d;
+  font-size: 26px;
+  font-weight: 800;
+  color: #122033;
+  letter-spacing: -0.02em;
 }
 
 .page-desc {
@@ -866,35 +997,23 @@ onMounted(() => {
   color: #5b6b7b;
 }
 
-.hero-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 14px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
 }
 
 .summary-card {
-  padding: 18px;
-  border-radius: 14px;
+  padding: 14px 16px;
+  border-radius: 8px;
   color: #1f2937;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  background: #f8fafc;
   border: 1px solid #e5e7eb;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
-.summary-card.blue,
-.summary-card.orange,
-.summary-card.gold,
-.summary-card.green,
-.summary-card.purple,
-.summary-card.red {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+.summary-card.danger {
+  background: #fff7f7;
+  border-color: #fecaca;
 }
 
 .summary-label {
@@ -904,30 +1023,15 @@ onMounted(() => {
 
 .summary-value {
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 800;
   margin-top: 10px;
   color: #0f172a;
 }
 
-.process-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.process-item {
-  background: #fff;
-  border-radius: 12px;
-  padding: 14px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #334155;
-}
-
-.process-item strong {
-  font-size: 22px;
-  color: #111827;
+.summary-hint {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 12px;
 }
 
 .search-form {
@@ -941,6 +1045,220 @@ onMounted(() => {
 .pagination {
   margin-top: 16px;
   justify-content: flex-end;
+}
+
+.workbench-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+}
+
+.workbench-main,
+.workbench-side {
+  min-width: 0;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #102033;
+}
+
+.section-desc {
+  margin-top: 4px;
+  color: #64748b;
+}
+
+.batch-list {
+  display: grid;
+  gap: 14px;
+  min-height: 160px;
+}
+
+.batch-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.06);
+  border-left: 6px solid #2563eb;
+}
+
+.batch-card--success {
+  border-left-color: #16a34a;
+  background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 36%);
+}
+
+.batch-card--danger {
+  border-left-color: #dc2626;
+  background: linear-gradient(90deg, #fef2f2 0%, #ffffff 36%);
+}
+
+.batch-card--processing {
+  border-left-color: #d97706;
+  background: linear-gradient(90deg, #fffbeb 0%, #ffffff 36%);
+}
+
+.batch-title-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.batch-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.batch-spec {
+  margin-top: 6px;
+  color: #64748b;
+  word-break: break-all;
+}
+
+.batch-qty {
+  text-align: right;
+  color: #64748b;
+}
+
+.batch-qty strong {
+  display: block;
+  font-size: 30px;
+  line-height: 1;
+  color: #0f172a;
+}
+
+.status-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.route-node {
+  padding: 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.route-node.is-current {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.route-node span,
+.route-node em {
+  display: block;
+  color: #64748b;
+  font-style: normal;
+  font-size: 12px;
+}
+
+.route-node strong {
+  display: block;
+  margin: 6px 0;
+  color: #102033;
+  font-size: 17px;
+}
+
+.route-line {
+  display: grid;
+  place-items: center;
+  color: #2563eb;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.batch-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-left: 18px;
+  border-left: 1px dashed #cbd5e1;
+}
+
+.action-tip {
+  color: #475569;
+  line-height: 1.6;
+}
+
+.batch-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.workbench-side {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.side-card,
+.side-help {
+  padding: 18px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.05);
+}
+
+.side-card.urgent {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.side-label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.side-title {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #102033;
+}
+
+.side-number {
+  margin-top: 10px;
+  font-size: 36px;
+  font-weight: 900;
+  color: #16a34a;
+}
+
+.side-number.danger {
+  color: #dc2626;
+}
+
+.side-desc {
+  color: #475569;
+  line-height: 1.6;
+}
+
+.side-help {
+  display: grid;
+  gap: 8px;
+  color: #334155;
+  background: #f8fafc;
 }
 
 .board-grid {
@@ -1008,5 +1326,40 @@ onMounted(() => {
 .trace-title {
   font-weight: 700;
   color: #1f2937;
+}
+
+@media (max-width: 1180px) {
+  .workbench-layout,
+  .batch-card {
+    grid-template-columns: 1fr;
+  }
+
+  .batch-side {
+    padding-left: 0;
+    padding-top: 14px;
+    border-left: none;
+    border-top: 1px dashed #cbd5e1;
+  }
+}
+
+@media (max-width: 760px) {
+  .wip-page {
+    padding: 12px;
+  }
+
+  .flow-guide,
+  .section-heading,
+  .batch-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .status-route {
+    grid-template-columns: 1fr;
+  }
+
+  .route-line {
+    transform: rotate(90deg);
+  }
 }
 </style>

@@ -16,6 +16,14 @@ export function wipDashboard(params?: any) {
   })
 }
 
+export function wipLocationStocks(params?: any) {
+  return request({
+    url: '/api/wip/location-stocks',
+    method: 'get',
+    params
+  })
+}
+
 export function wipOrderBoard(params?: any) {
   return request({
     url: '/api/wip/order-board',

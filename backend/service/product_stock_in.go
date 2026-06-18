@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ProductStockInService struct {
@@ -22,6 +24,25 @@ func NewProductStockInService(repo *repository.ProductStockInRepository, product
 		processTasks: processTasks,
 		materialRepo: materialRepo,
 	}
+}
+
+func (s *ProductStockInService) withTx(tx *gorm.DB) *ProductStockInService {
+	clone := *s
+	clone.repo = repository.NewProductStockInRepository(tx)
+	if s.processTasks != nil {
+		clone.processTasks = repository.NewProcessTaskRepository(tx)
+	}
+	if s.materialRepo != nil {
+		clone.materialRepo = repository.NewMaterialInventoryRepository(tx)
+	}
+	return &clone
+}
+
+func (s *ProductStockInService) withTransaction(fn func(tx *gorm.DB) error) error {
+	if s.repo == nil || s.repo.DB == nil {
+		return fn(nil)
+	}
+	return s.repo.DB.Transaction(fn)
 }
 
 type CreateProductStockInInput struct {
@@ -142,14 +163,12 @@ func (s *ProductStockInService) CreateStockIn(input CreateProductStockInInput) (
 		Price:             input.Price,
 	}
 
-	err = s.repo.Create(stockIn)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo, stockIn.DispatchNo); err != nil {
-		return nil, err
-	}
-	if err := s.syncStockInToWip(input, task); err != nil {
+	if err := s.withTransaction(func(tx *gorm.DB) error {
+		if err := tx.Create(stockIn).Error; err != nil {
+			return err
+		}
+		return s.withTx(tx).syncStockInClosure(input, stockIn, task)
+	}); err != nil {
 		return nil, err
 	}
 
@@ -205,6 +224,13 @@ func (s *ProductStockInService) createMaterialInboundForProcess(input CreateProd
 	}
 
 	return nil
+}
+
+func (s *ProductStockInService) syncStockInClosure(input CreateProductStockInInput, stockIn *models.ProductStockIn, task *models.ProcessTask) error {
+	if err := s.syncProcessTaskInboundStatus(stockIn.ProductionNo, stockIn.DispatchNo); err != nil {
+		return err
+	}
+	return s.syncStockInToWip(input, task)
 }
 
 func (s *ProductStockInService) BatchCreateStockIn(inputs []CreateProductStockInInput) ([]models.ProductStockIn, error) {

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div class="today-dispatch-container">
     <el-card shadow="never" v-loading="loading">
       <div class="page-header">
@@ -738,6 +738,9 @@ function buildPrimaryAction(row: TodayRow): RowAction | null {
   if (needsReportingAction(row)) {
     return { key: 'reporting', label: getReportingActionLabel(row), type: 'success' }
   }
+  if (hasPendingInbound(row)) {
+    return { key: 'product_inbound', label: '产品入库', type: 'success' }
+  }
   if (canGoMaterialReturn(row)) {
     return { key: 'material_return', label: '完好剩料退仓', type: 'warning' }
   }
@@ -772,6 +775,9 @@ function buildMoreActions(row: TodayRow): RowAction[] {
       actions.push({ key: 'remaining_action', label: '结余处理', type: 'warning' })
     }
     return actions.filter(action => action.key !== primaryActionKey)
+  }
+  if (hasPendingInbound(row) && primaryActionKey !== 'product_inbound') {
+    actions.push({ key: 'product_inbound', label: '产品入库', type: 'success' })
   }
   if (canGoMaterialReturn(row) && primaryActionKey !== 'material_return') {
     actions.push({ key: 'material_return', label: '完好剩料退仓', type: 'warning' })

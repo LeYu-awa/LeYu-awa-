@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"erp-new/backend/global"
 	"erp-new/backend/models"
 	"erp-new/backend/repository"
 )
@@ -13,7 +12,7 @@ func (s *ProductStockInService) syncStockInToWip(input CreateProductStockInInput
 	if task == nil {
 		return nil
 	}
-	wipSvc := NewWipInventoryService(repository.NewWipInventoryRepository(global.DB))
+	wipSvc := NewWipInventoryService(repository.NewWipInventoryRepository(s.repo.DB))
 	batchNo := wipSvc.BuildBatchNo(task.ProductionOrderNo, "成品待入库", input.Specification, "")
 	_, err := wipSvc.CreateOutbound(WipOutboundInput{
 		BatchNo:           batchNo,

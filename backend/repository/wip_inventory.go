@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -264,4 +266,136 @@ func (r *WipInventoryRepository) GenerateStocktakeNo(date time.Time) (string, er
 		return "", err
 	}
 	return fmt.Sprintf("%s-%03d", prefix, count+1), nil
+}
+
+func (r *WipInventoryRepository) InventoryStockKey(productCode, productName, productType, specification, widthSpec, thicknessSpec, currentProcess, workshopLocation, storageState string, productID *int) string {
+	productIDText := ""
+	if productID != nil && *productID > 0 {
+		productIDText = strconv.Itoa(*productID)
+	}
+	parts := []string{
+		strings.TrimSpace(productCode),
+		strings.TrimSpace(productName),
+		strings.TrimSpace(productType),
+		strings.TrimSpace(specification),
+		strings.TrimSpace(widthSpec),
+		strings.TrimSpace(thicknessSpec),
+		strings.TrimSpace(currentProcess),
+		strings.TrimSpace(workshopLocation),
+		strings.TrimSpace(storageState),
+		productIDText,
+	}
+	hash := sha1.Sum([]byte(strings.Join(parts, "|")))
+	return hex.EncodeToString(hash[:])[:32]
+}
+
+func (r *WipInventoryRepository) FindLocationStockByKey(stockKey string) (*models.WipLocationStock, error) {
+	var item models.WipLocationStock
+	if err := r.DB.Where("stock_key = ?", stockKey).First(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *WipInventoryRepository) FindLocationStockByKeyForUpdate(stockKey string) (*models.WipLocationStock, error) {
+	var item models.WipLocationStock
+	if err := r.DB.Clauses(clause.Locking{Strength: "UPDATE"}).Where("stock_key = ?", stockKey).First(&item).Error; err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+func (r *WipInventoryRepository) CreateLocationStock(item *models.WipLocationStock) error {
+	return r.DB.Create(item).Error
+}
+
+func (r *WipInventoryRepository) SaveLocationStock(item *models.WipLocationStock) error {
+	return r.DB.Save(item).Error
+}
+
+func (r *WipInventoryRepository) ListLocationStocks(filters map[string]string) ([]models.WipLocationStock, int64, error) {
+	var list []models.WipLocationStock
+	var total int64
+
+	buildQuery := func() *gorm.DB {
+		tx := r.DB.Model(&models.WipInventory{}).Where("quantity > 0")
+		if v := strings.TrimSpace(filters["productName"]); v != "" {
+			tx = tx.Where("product_name LIKE ?", "%"+v+"%")
+		}
+		if v := strings.TrimSpace(filters["productType"]); v != "" {
+			tx = tx.Where("product_type LIKE ?", "%"+v+"%")
+		}
+		if v := strings.TrimSpace(filters["specification"]); v != "" {
+			tx = tx.Where("specification LIKE ?", "%"+v+"%")
+		}
+		if v := strings.TrimSpace(filters["currentProcess"]); v != "" {
+			tx = tx.Where("current_process LIKE ?", "%"+v+"%")
+		}
+		if v := strings.TrimSpace(filters["workshopLocation"]); v != "" {
+			tx = tx.Where("workshop_location LIKE ?", "%"+v+"%")
+		}
+		if v := strings.TrimSpace(filters["storageState"]); v != "" {
+			tx = tx.Where("storage_state = ?", v)
+		}
+		return tx.Group("product_id, product_code, product_name, product_type, specification, width_spec, thickness_spec, unit, current_process, workshop_location, storage_state").Having("SUM(quantity) > 0")
+	}
+
+	countQuery := buildQuery().Select("1")
+	if err := r.DB.Table("(?) AS location_stocks", countQuery).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	tx := buildQuery().Select(`
+		MIN(id) AS id,
+		product_id,
+		product_code,
+		product_name,
+		product_type,
+		specification,
+		width_spec,
+		thickness_spec,
+		unit,
+		current_process,
+		workshop_location,
+		storage_state,
+		SUM(quantity) AS total_quantity,
+		COUNT(*) AS batch_count,
+		MAX(last_operate_at) AS last_operate_at
+	`).Order("last_operate_at desc, id desc")
+	page, pageSize := parsePagination(filters)
+	if pageSize > 0 {
+		tx = tx.Offset((page - 1) * pageSize).Limit(pageSize)
+	}
+	if err := tx.Scan(&list).Error; err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+func (r *WipInventoryRepository) SumLocationStockByDimension(item *models.WipInventory) (float64, int64, error) {
+	var totalQty float64
+	var batchCount int64
+	baseQuery := func() *gorm.DB {
+		tx := r.DB.Model(&models.WipInventory{}).
+			Where("product_code = ?", strings.TrimSpace(item.ProductCode)).
+			Where("product_name = ?", strings.TrimSpace(item.ProductName)).
+			Where("product_type = ?", strings.TrimSpace(item.ProductType)).
+			Where("specification = ?", strings.TrimSpace(item.Specification)).
+			Where("width_spec = ?", strings.TrimSpace(item.WidthSpec)).
+			Where("thickness_spec = ?", strings.TrimSpace(item.ThicknessSpec)).
+			Where("current_process = ?", strings.TrimSpace(item.CurrentProcess)).
+			Where("workshop_location = ?", strings.TrimSpace(item.WorkshopLocation)).
+			Where("storage_state = ?", strings.TrimSpace(item.StorageState))
+		if item.ProductID != nil && *item.ProductID > 0 {
+			return tx.Where("product_id = ?", *item.ProductID)
+		}
+		return tx.Where("product_id IS NULL OR product_id = 0")
+	}
+	if err := baseQuery().Select("COALESCE(SUM(quantity), 0)").Scan(&totalQty).Error; err != nil {
+		return 0, 0, err
+	}
+	if err := baseQuery().Count(&batchCount).Error; err != nil {
+		return 0, 0, err
+	}
+	return totalQty, batchCount, nil
 }

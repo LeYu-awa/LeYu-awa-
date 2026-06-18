@@ -36,6 +36,25 @@ func ListWipOverview(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
 }
 
+func ListWipLocationStocks(c *gin.Context) {
+	filters := map[string]string{
+		"productName":      c.Query("productName"),
+		"productType":      c.Query("productType"),
+		"specification":    c.Query("specification"),
+		"currentProcess":   c.Query("currentProcess"),
+		"workshopLocation": c.Query("workshopLocation"),
+		"storageState":     c.Query("storageState"),
+		"page":             c.Query("page"),
+		"pageSize":         c.Query("pageSize"),
+	}
+	list, total, err := wipInventoryService.ListLocationStocks(filters)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 200, "data": list, "total": total})
+}
+
 func GetWipDashboard(c *gin.Context) {
 	filters := map[string]string{
 		"specification":    c.Query("specification"),

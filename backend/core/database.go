@@ -172,6 +172,7 @@ func AutoMigrate() {
 		&models.MaterialOutbound{},
 		&models.MaterialReturnRecord{},
 		&models.WipInventory{},
+		&models.WipLocationStock{},
 		&models.WipInbound{},
 		&models.WipOutbound{},
 		&models.WipStocktake{},

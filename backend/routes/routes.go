@@ -406,6 +406,7 @@ func InitRoutes(r *gin.Engine) {
 	wipGroup.Use(middleware.JWTAuth())
 	{
 		wipGroup.GET("/overview", controller.ListWipOverview)
+		wipGroup.GET("/location-stocks", controller.ListWipLocationStocks)
 		wipGroup.GET("/dashboard", controller.GetWipDashboard)
 		wipGroup.GET("/order-board", controller.GetWipOrderBoard)
 		wipGroup.GET("/in", controller.ListWipInbounds)
