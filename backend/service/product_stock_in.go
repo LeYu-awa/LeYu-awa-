@@ -399,40 +399,11 @@ func (s *ProductStockInService) resolveDispatchTaskScope(productionNo string, di
 	return &dispatchRecord, &task, maxSeq, nil
 }
 
-func validateTaskScopedStockInQuantity(task models.ProcessTask, stockInQty int) error {
-	remainingInbound := task.GoodQuantity - task.InboundQty
-	if remainingInbound < 0 {
-		remainingInbound = 0
-	}
-	if stockInQty > remainingInbound {
-		return fmt.Errorf("入库数量超出剩余可入库量，当前最多可入库 %d", remainingInbound)
+func (s *ProductStockInService) validateStockInQuantity(productionNo string, dispatchNo string, stockInQty int) error {
+	if stockInQty <= 0 {
+		return fmt.Errorf("入库数量必须大于0")
 	}
 	return nil
-}
-
-func (s *ProductStockInService) validateStockInQuantity(productionNo string, dispatchNo string, stockInQty int) error {
-	productionNo = strings.TrimSpace(productionNo)
-	dispatchNo = strings.TrimSpace(dispatchNo)
-	if s.processTasks == nil || stockInQty <= 0 {
-		return nil
-	}
-
-	if _, task, _, err := s.resolveDispatchTaskScope(productionNo, dispatchNo); err != nil {
-		return err
-	} else if task != nil {
-		return validateTaskScopedStockInQuantity(*task, stockInQty)
-	}
-
-	if productionNo == "" {
-		return nil
-	}
-
-	var finalTask models.ProcessTask
-	if err := s.processTasks.DB.Where("production_order_no = ?", productionNo).Order("sequence desc, task_id desc").First(&finalTask).Error; err != nil {
-		return nil
-	}
-
-	return validateTaskScopedStockInQuantity(finalTask, stockInQty)
 }
 
 func (s *ProductStockInService) syncTaskInboundStatusByDelta(task models.ProcessTask, delta int) error {
@@ -443,9 +414,6 @@ func (s *ProductStockInService) syncTaskInboundStatusByDelta(task models.Process
 	nextInbound := task.InboundQty + delta
 	if nextInbound < 0 {
 		nextInbound = 0
-	}
-	if task.GoodQuantity > 0 && nextInbound > task.GoodQuantity {
-		nextInbound = task.GoodQuantity
 	}
 
 	if err := s.processTasks.DB.Model(&models.ProcessTask{}).Where("task_id = ?", task.TaskID).Update("inbound_qty", nextInbound).Error; err != nil {
@@ -482,9 +450,6 @@ func (s *ProductStockInService) syncDispatchTaskInboundStatus(dispatchNo string)
 	}
 
 	nextInbound := int(totalInbound)
-	if task.GoodQuantity > 0 && nextInbound > task.GoodQuantity {
-		nextInbound = task.GoodQuantity
-	}
 
 	if err := s.processTasks.DB.Model(&models.ProcessTask{}).Where("task_id = ?", task.TaskID).Update("inbound_qty", nextInbound).Error; err != nil {
 		return err
@@ -517,9 +482,6 @@ func (s *ProductStockInService) syncProcessTaskInboundStatus(productionNo string
 
 	finalTask := tasks[0]
 	finalInbound := int(totalInbound)
-	if finalTask.GoodQuantity > 0 && finalInbound > finalTask.GoodQuantity {
-		finalInbound = finalTask.GoodQuantity
-	}
 	if err := s.processTasks.DB.Model(&models.ProcessTask{}).Where("task_id = ?", finalTask.TaskID).Update("inbound_qty", finalInbound).Error; err != nil {
 		return err
 	}

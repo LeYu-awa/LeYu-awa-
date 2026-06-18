@@ -789,8 +789,6 @@ const rules = computed<FormRules>(() => {
         validator: (_rule: any, value: number, callback: any) => {
           if (value <= 0) {
             callback(new Error('入库数量必须大于 0'))
-          } else if (!isManualOrder.value && value > remainingQty.value) {
-            callback(new Error(`当前入库数量超出剩余可入库量 ${remainingQty.value} 件，请调整`))
           } else {
             callback()
           }
