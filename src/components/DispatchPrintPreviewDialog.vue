@@ -15,15 +15,15 @@
       >
         <table class="processing-order-table">
           <colgroup>
-            <col style="width: 14%" />
-            <col style="width: 14%" />
-            <col style="width: 16%" />
+            <col style="width: 11%" />
             <col style="width: 13%" />
-            <col style="width: 8.6%" />
-            <col style="width: 8.6%" />
-            <col style="width: 8.6%" />
-            <col style="width: 8.6%" />
-            <col style="width: 8.6%" />
+            <col style="width: 13%" />
+            <col style="width: 9%" />
+            <col style="width: 11%" />
+            <col style="width: 11%" />
+            <col style="width: 10%" />
+            <col style="width: 11%" />
+            <col style="width: 11%" />
           </colgroup>
           <tbody>
             <tr>
@@ -52,7 +52,7 @@
               <td class="label-cell" rowspan="2">生产计划</td>
               <td class="label-cell">产品名称</td>
               <td class="label-cell">成品规格</td>
-              <td class="label-cell">计划数量<br />（PCS）</td>
+              <td class="label-cell">计划数量</td>
               <td class="label-cell" colspan="2">交货日期</td>
               <td class="label-cell" colspan="3">客户代码</td>
             </tr>
@@ -69,9 +69,9 @@
             <tr>
               <td class="label-cell">操作人</td>
               <td class="label-cell">来料尺寸</td>
-              <td class="label-cell">投入数量<br />（PCS）</td>
-              <td class="label-cell">中心厚度<br />（mm）</td>
-              <td class="label-cell" colspan="2">加工公差<br />（mm）</td>
+              <td class="label-cell">投入数量</td>
+              <td class="label-cell">中心厚度</td>
+              <td class="label-cell" colspan="2">加工公差</td>
               <td class="label-cell">粗糙度</td>
               <td class="label-cell" colspan="2">备注</td>
             </tr>
@@ -116,9 +116,9 @@
               <td class="label-cell">检验员：</td>
               <td>{{ getInspectionInspector(item) }}</td>
               <td class="label-cell">检验日期：</td>
-              <td>{{ getInspectionDateOnly(item) }}</td>
+              <td colspan="2">{{ getInspectionDateOnly(item) }}</td>
               <td class="label-cell" colspan="2">录入日期：</td>
-              <td colspan="3">{{ getInspectionEntryDateTime(item) }}</td>
+              <td colspan="2">{{ getInspectionEntryDateTime(item) }}</td>
             </tr>
             <tr>
               <td class="label-cell">备注事项</td>
@@ -229,27 +229,34 @@ defineExpose({
 }
 
 .company-title {
-  height: 8mm;
+  height: 7.5mm;
   font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 16pt;
+  font-weight: 900;
   letter-spacing: 1px;
   text-align: center;
   vertical-align: middle;
-  border-bottom: none !important;
-}
-.doc-title {
   border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
 }
 
 .doc-title {
-  height: 7mm;
+  height: 8mm;
   font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-  font-size: 14px;
+  font-size: 13pt;
   font-weight: 500;
   letter-spacing: 4px;
   text-align: center;
   vertical-align: middle;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+}
+
+.processing-order-table .doc-title {
+  height: 8mm;
 }
 
 .processing-order-table {
@@ -257,14 +264,14 @@ defineExpose({
   border-collapse: collapse;
   table-layout: fixed;
   color: #111;
-  font-size: 11px;
+  font-size: 9pt;
   text-align: center;
 }
 
 .processing-order-table th,
 .processing-order-table td {
-  height: 8mm;
-  padding: 0.8mm;
+  height: 6.5mm;
+  padding: 0.6mm;
   border: 1px solid #111;
   box-sizing: border-box;
   word-break: break-all;
@@ -273,9 +280,9 @@ defineExpose({
 }
 
 .processing-order-table .section-title {
-  height: 7mm;
+  height: 6mm;
   font-weight: 500;
-  font-size: 12px;
+  font-size: 10pt;
 }
 
 .processing-order-table .label-cell {
@@ -288,25 +295,46 @@ defineExpose({
 }
 
 .processing-order-table .mini-header {
-  height: 6mm;
-  font-size: 10px;
+  height: 5.5mm;
+  font-size: 9pt;
 }
 
 @media print {
+  /* 1. 强制设定 A5 横向，并精准控制这四个边距 */
   :global(@page) {
-    size: A5 portrait;
+    size: A5 landscape;
+    margin-top: 10mm;
+    margin-left: 8mm;
+    margin-bottom: 10mm;
+    margin-right: 8mm;
+  }
+
+  /* 2. 隐藏界面其他元素 */
+  body * {
+    visibility: hidden;
+  }
+
+  /* 3. 仅显示你的单据内容 */
+  .dispatch-print-area, .dispatch-print-area * {
+    visibility: visible;
+  }
+
+  /* 4. 定位表格到纸张顶端 */
+  .dispatch-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
     margin: 0;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+    background: #fff;
   }
 
   .no-print {
     display: none !important;
-  }
-
-  .dispatch-print-area {
-    max-height: none;
-    overflow: visible;
-    padding: 0;
-    background: #fff;
   }
 
   .dispatch-delivery-note {

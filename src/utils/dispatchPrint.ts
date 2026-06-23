@@ -53,20 +53,116 @@ export interface DispatchPrintPreviewItem {
 }
 
 export const dispatchPrintStyle = `
-  @page { size: A5 portrait; margin: 0; }
-  body { margin: 0; color: #111; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
-  .dispatch-print-area { background: #fff; }
-  .dispatch-delivery-note { width: 148mm; min-height: 210mm; margin: 0 auto; padding: 4mm 5mm; color: #111; box-sizing: border-box; page-break-after: always; background: #fff; overflow: hidden; }
-  .company-title { height: 8mm; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 1px; text-align: center; vertical-align: middle; border-bottom: none !important; }
-  .doc-title { height: 7mm; font-family: 'Microsoft YaHei', 'SimHei', sans-serif; font-size: 14px; font-weight: 500; letter-spacing: 4px; text-align: center; vertical-align: middle; border-top: none !important; }
-  .processing-order-table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #111; font-size: 11px; text-align: center; }
-  .processing-order-table th, .processing-order-table td { height: 8mm; padding: 0.8mm; border: 1px solid #111; box-sizing: border-box; word-break: break-all; vertical-align: middle; font-weight: 400; }
-  .processing-order-table .section-title { height: 7mm; font-weight: 500; font-size: 12px; }
-  .processing-order-table .label-cell { font-weight: 500; }
-  .processing-order-table .empty-cell { color: transparent; }
-  .processing-order-table .remark-cell { text-align: left; padding-left: 2mm; }
-  .processing-order-table .mini-header { height: 6mm; font-size: 10px; }
-  .processing-order-table .filled-cell { color: #111; }
+  @page {
+    size: A5 landscape;
+    margin-top: 10mm;
+    margin-left: 8mm;
+    margin-bottom: 8mm;
+    margin-right: 8mm;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    color: #111;
+    font-family: SimSun, 'Microsoft YaHei', sans-serif;
+    background: #fff;
+  }
+
+  .dispatch-print-area {
+    width: 100%;
+    background: #fff;
+  }
+
+  /* 重点修改：去掉了 min-height: 210mm，让表格自动撑开 */
+  .dispatch-delivery-note {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    color: #111;
+    box-sizing: border-box;
+    page-break-after: always;
+    background: #fff;
+  }
+
+  .company-title {
+    height: 7.5mm;
+    font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+    font-size: 16pt;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-align: center;
+    vertical-align: middle;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+  }
+
+  .doc-title {
+    height: 8mm;
+    font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+    font-size: 13pt;
+    font-weight: 500;
+    letter-spacing: 4px;
+    text-align: center;
+    vertical-align: middle;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+  }
+
+  .processing-order-table .doc-title {
+    height: 8mm;
+  }
+
+  .processing-order-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    color: #111;
+    font-size: 9pt;
+    text-align: center;
+  }
+
+  .processing-order-table th,
+  .processing-order-table td {
+    height: 6.5mm;
+    padding: 0.6mm;
+    border: 1px solid #111;
+    box-sizing: border-box;
+    word-break: break-all;
+    vertical-align: middle;
+    font-weight: 400;
+  }
+
+  .processing-order-table .section-title {
+    height: 6mm;
+    font-weight: 500;
+    font-size: 10pt;
+  }
+
+  .processing-order-table .label-cell {
+    font-weight: 500;
+  }
+
+  .processing-order-table .empty-cell {
+    color: transparent;
+  }
+
+  .processing-order-table .remark-cell {
+    text-align: left;
+    padding-left: 2mm;
+  }
+
+  .processing-order-table .mini-header {
+    height: 5.5mm;
+    font-size: 9pt;
+  }
+
+  .processing-order-table .filled-cell {
+    color: #111;
+  }
 `
 
 export function formatDispatchDate(dateStr?: string) {

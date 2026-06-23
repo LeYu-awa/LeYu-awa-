@@ -274,7 +274,8 @@ async function handlePreviewConfirm() {
     ElMessage.success('打印任务已发送，并标记状态')
     await loadData()
   } catch (error: any) {
-    ElMessage.error(error.message || '打印失败')
+    console.error('打印发生错误:', error)
+    ElMessage.error('打印未弹出，请检查浏览器是否拦截了弹窗: ' + (error.message || '未知错误'))
   } finally {
     previewLoading.value = false
   }

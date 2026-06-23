@@ -124,7 +124,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="deliveryDialogVisible" title="送货单预览" width="1060px" class="delivery-dialog" top="4vh">
+    <el-dialog v-model="deliveryDialogVisible" title="送货单预览" width="780px" class="delivery-dialog" top="4vh">
       <div class="shipper-floating-panel no-print">
         <span class="shipper-label">发货人</span>
         <el-input v-model="shipperName" placeholder="请输入实际发货人" clearable class="shipper-input" @input="applyShipperName" />
@@ -552,10 +552,10 @@ const handleShip = async (row: ShipmentRow) => {
   overflow: auto;
 }
 .delivery-note {
-  width: 900px;
-  min-height: 610px;
+  width: 740px;
+  min-height: 520px;
   margin: 0 auto 20px;
-  padding: 28px 34px 24px;
+  padding: 20px 24px 18px;
   background: #fff;
   color: #111827;
   box-sizing: border-box;
@@ -564,27 +564,27 @@ const handleShip = async (row: ShipmentRow) => {
 }
 .delivery-header {
   text-align: center;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .delivery-header h1 {
-  margin: 0 0 8px;
-  font-size: 28px;
-  font-weight: 700;
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 900;
   letter-spacing: 1px;
 }
 .delivery-header h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 10px;
+  letter-spacing: 8px;
 }
 .delivery-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 22px;
-  margin-bottom: 12px;
-  font-size: 16px;
+  gap: 14px;
+  margin-bottom: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
@@ -599,12 +599,12 @@ const handleShip = async (row: ShipmentRow) => {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 14px;
+  font-size: 10px;
 }
 .delivery-table th,
 .delivery-table td {
   border: 1px solid #111827;
-  padding: 6px 4px;
+  padding: 4px 3px;
   text-align: center;
   word-break: break-all;
   vertical-align: middle;
@@ -641,17 +641,17 @@ const handleShip = async (row: ShipmentRow) => {
   width: 12%;
 }
 .delivery-table tbody tr {
-  height: 34px;
+  height: 24px;
 }
 .empty-row td {
   color: transparent;
 }
 .delivery-notes-box {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  margin-top: 10px;
+  grid-template-columns: 36px 1fr;
+  margin-top: 8px;
   border: 1px solid #111827;
-  font-size: 15px;
+  font-size: 10px;
 }
 .delivery-notes-label {
   display: flex;
@@ -661,11 +661,11 @@ const handleShip = async (row: ShipmentRow) => {
   font-weight: 700;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  letter-spacing: 3px;
+  letter-spacing: 2px;
 }
 .delivery-notes-content {
-  padding: 6px 8px;
-  line-height: 1.65;
+  padding: 4px 6px;
+  line-height: 1.55;
 }
 .delivery-notes-content p {
   margin: 0;
@@ -673,9 +673,9 @@ const handleShip = async (row: ShipmentRow) => {
 .signature-area {
   display: flex;
   justify-content: space-between;
-  margin-top: 16px;
-  padding: 0 28px;
-  font-size: 17px;
+  margin-top: 10px;
+  padding: 0 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 .signature-area div {
