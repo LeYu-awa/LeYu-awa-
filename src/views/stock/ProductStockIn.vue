@@ -564,6 +564,7 @@ const fetchInitialData = async () => {
     const productRes = await getProductList()
     if (productRes.code === 200) {
       globalProductList.value = (productRes.data || []).map((p: any) => ({
+        productId: Number(p.product_id || p.id || 0) || 0,
         productName: p.product_name || '',
         productCode: p.product_code || '',
         specification: p.specification || '',
@@ -573,23 +574,33 @@ const fetchInitialData = async () => {
 
     const orderRes = await productionOrderList()
     if (orderRes.code === 200) {
-      orderList.value = (orderRes.data || []).map((o: any) => ({
-        orderNo: o.production_no,
-        purchaseOrderNo: o.customer_order_no || o.order_no || '',
-        customerCode: o.customer?.customer_code || o.customer_code || o.customer_name || '',
-        customerName: o.customer_name || o.customer?.customer_name || '',
-        productId: o.product_id || o.product?.product_id || 0,
-        productCode: o.product?.product_code || o.product_code || '',
-        productName: o.product_name || o.product?.product_name || '',
-        specification: o.specification || o.product?.specification || '',
-        productType: o.product_type || o.product?.product_type || '',
-        unit: o.product?.unit || o.unit || 'PCS',
-        totalQty: o.quantity || 0,
-        stockedQty: o.completed_quantity || 0,
-        goodQty: o.completed_quantity || 0,
-        rawOrder: o,
-        isManual: false
-      }))
+      orderList.value = (orderRes.data || []).map((o: any) => {
+        const productId = Number(o.product_id || o.product?.product_id || o.product?.id || 0) || 0
+        const matchedProduct = globalProductList.value.find((p: any) =>
+          (productId && Number(p.productId || 0) === productId) ||
+          (String(p.productName || '').trim() === String(o.product_name || o.product?.product_name || '').trim() && String(p.specification || '').trim() === String(o.specification || o.product?.specification || '').trim())
+        )
+        const rawProductCode = String(o.product?.product_code || o.product_code || '').trim()
+        const customerOrderNo = String(o.customer_order_no || o.order_no || '').trim()
+        const productCode = rawProductCode && rawProductCode !== customerOrderNo ? rawProductCode : matchedProduct?.productCode || ''
+        return {
+          orderNo: o.production_no,
+          purchaseOrderNo: o.customer_order_no || o.order_no || '',
+          customerCode: o.customer?.customer_code || o.customer_code || o.customer_name || '',
+          customerName: o.customer_name || o.customer?.customer_name || '',
+          productId,
+          productCode,
+          productName: o.product_name || o.product?.product_name || matchedProduct?.productName || '',
+          specification: o.specification || o.product?.specification || matchedProduct?.specification || '',
+          productType: o.product_type || o.product?.product_type || '',
+          unit: o.product?.unit || o.unit || matchedProduct?.unit || 'PCS',
+          totalQty: o.quantity || 0,
+          stockedQty: o.completed_quantity || 0,
+          goodQty: o.completed_quantity || 0,
+          rawOrder: o,
+          isManual: false
+        }
+      })
     }
 
     try {
