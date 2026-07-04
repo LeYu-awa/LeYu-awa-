@@ -410,31 +410,181 @@ export function getPrintedAt(item: DispatchPrintPreviewItem) {
   return item.printed_at || dayjs().format('YYYY-MM-DD HH:mm:ss')
 }
 
-export async function openDispatchPrintWindow(innerHtml: string, title = '加工单打印') {
-  if (!innerHtml.trim()) {
-    throw new Error('未找到加工单内容，请重新打开预览后再打印')
+type LodopPrinter = {
+  PRINT_INIT(taskName: string): void
+  SET_PRINT_PAGESIZE(orient: number, width: number, height: number, pageName: string): void
+  ADD_PRINT_HTM(top: number | string, left: number | string, width: number | string, height: number | string, html: string): void
+  PRINT(): void
+}
+
+type DispatchPrintGlobal = typeof window & {
+  LODOP?: unknown
+  CLODOP?: unknown
+  getLodop?: () => unknown
+}
+
+const A5_LANDSCAPE_ORIENTATION = 2
+const A5_PAPER_NAME = 'A5'
+const C_LODOP_LOAD_TIMEOUT_MS = 800
+
+let cLodopLoadPromise: Promise<LodopPrinter | null> | null = null
+let cLodopUnavailableChecked = false
+
+function escapeHtml(value: string) {
+  const escapeMap: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }
+  return value.replace(/[&<>"']/g, char => escapeMap[char] || char)
+}
+
+function buildDispatchPrintHtml(innerHtml: string, title: string) {
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>${dispatchPrintStyle}</style>
+</head>
+<body>
+  <div class="dispatch-print-area">${innerHtml}</div>
+</body>
+</html>`
+}
+
+function isValidLodopPrinter(value: unknown): value is LodopPrinter {
+  const candidate = value as Partial<LodopPrinter> | null
+  return !!candidate &&
+    typeof candidate.PRINT_INIT === 'function' &&
+    typeof candidate.SET_PRINT_PAGESIZE === 'function' &&
+    typeof candidate.ADD_PRINT_HTM === 'function' &&
+    typeof candidate.PRINT === 'function'
+}
+
+function getLodopInstance() {
+  if (typeof window === 'undefined') return null
+
+  const printGlobal = window as DispatchPrintGlobal
+  if (typeof printGlobal.getLodop === 'function') {
+    try {
+      const lodop = printGlobal.getLodop()
+      if (isValidLodopPrinter(lodop)) return lodop
+    } catch { /* C-Lodop 未安装或未启动时回退浏览器打印 */ }
   }
 
+  if (isValidLodopPrinter(printGlobal.LODOP)) return printGlobal.LODOP
+  if (isValidLodopPrinter(printGlobal.CLODOP)) return printGlobal.CLODOP
+  return null
+}
+
+function getCLodopScriptUrls() {
+  if (typeof window === 'undefined') return []
+  if (window.location.protocol === 'https:') {
+    return ['https://localhost.lodop.net:8443/CLodopfuncs.js']
+  }
+  return [
+    'http://localhost:8000/CLodopfuncs.js',
+    'http://127.0.0.1:8000/CLodopfuncs.js',
+    'http://localhost:18000/CLodopfuncs.js',
+    'http://127.0.0.1:18000/CLodopfuncs.js'
+  ]
+}
+
+function loadCLodopScript(url: string) {
+  return new Promise<boolean>(resolve => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      resolve(false)
+      return
+    }
+
+    const script = document.createElement('script')
+    let settled = false
+    const finish = (loaded: boolean) => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      script.onload = null
+      script.onerror = null
+      if (!loaded && script.parentNode) {
+        script.parentNode.removeChild(script)
+      }
+      resolve(loaded)
+    }
+    const timer = window.setTimeout(() => finish(false), C_LODOP_LOAD_TIMEOUT_MS)
+
+    script.async = true
+    script.src = url
+    script.onload = () => finish(true)
+    script.onerror = () => finish(false)
+    document.head.appendChild(script)
+  })
+}
+
+async function ensureLodopInstance() {
+  const existed = getLodopInstance()
+  if (existed) return existed
+  if (cLodopUnavailableChecked) return null
+  if (cLodopLoadPromise) return cLodopLoadPromise
+
+  cLodopLoadPromise = (async () => {
+    for (const url of getCLodopScriptUrls()) {
+      const loaded = await loadCLodopScript(url)
+      if (!loaded) continue
+      const lodop = getLodopInstance()
+      if (lodop) return lodop
+    }
+    cLodopUnavailableChecked = true
+    return null
+  })()
+
+  return cLodopLoadPromise
+}
+
+async function tryPrintWithCLodop(innerHtml: string, title: string) {
+  const lodop = await ensureLodopInstance()
+  if (!lodop) return false
+
+  try {
+    lodop.PRINT_INIT(title)
+    lodop.SET_PRINT_PAGESIZE(A5_LANDSCAPE_ORIENTATION, 0, 0, A5_PAPER_NAME)
+    lodop.ADD_PRINT_HTM(0, 0, '100%', '100%', buildDispatchPrintHtml(innerHtml, title))
+    lodop.PRINT()
+    return true
+  } catch (error) {
+    console.warn('C-Lodop 打印失败，已回退浏览器打印', error)
+    return false
+  }
+}
+
+function openBrowserDispatchPrintWindow(innerHtml: string, title: string) {
   const printWindow = window.open('', '_blank', 'width=1100,height=800')
   if (!printWindow) {
     throw new Error('浏览器拦截了打印窗口，请允许弹出窗口后重试')
   }
 
   printWindow.document.open()
-  printWindow.document.write(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${title}</title>
-  <style>${dispatchPrintStyle}</style>
-</head>
-<body>
-  <div class="dispatch-print-area">${innerHtml}</div>
-</body>
-</html>`)
+  printWindow.document.write(buildDispatchPrintHtml(innerHtml, title))
   printWindow.document.close()
   printWindow.focus()
 
-  await new Promise(resolve => window.setTimeout(resolve, 300))
-  printWindow.print()
+  return new Promise<void>(resolve => {
+    window.setTimeout(() => {
+      printWindow.print()
+      resolve()
+    }, 300)
+  })
+}
+
+export async function openDispatchPrintWindow(innerHtml: string, title = '加工单打印') {
+  if (!innerHtml.trim()) {
+    throw new Error('未找到加工单内容，请重新打开预览后再打印')
+  }
+
+  const printedByCLodop = await tryPrintWithCLodop(innerHtml, title)
+  if (printedByCLodop) return
+
+  await openBrowserDispatchPrintWindow(innerHtml, title)
 }

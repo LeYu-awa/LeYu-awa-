@@ -1023,39 +1023,13 @@ const handleCellInputChange = (row: PlanRow, dateISO: string, val: string) => {
   
   // 过滤非数字字符，只允许正整数
   const qtyStr = val.replace(/[^\d]/g, '')
-  let qty = Number(qtyStr)
-  
+  const qty = Number(qtyStr)
+
   if (!qtyStr || qty <= 0) {
     delete draftAssignments[cellKey]
     return
   }
 
-  // 业务逻辑：校验总排产数量不能超过计划总数
-  const totalQty = effectivePlanQuantity.value || 0
-  
-  // 计算当前已排产总量（不含当前修改的这个单元格）
-  let currentOtherTotal = 0
-  
-  displayTaskMap.value.forEach(assignment => {
-    const isCurrentCell = assignment.sequence === row.sequence && 
-                          assignment.plan_date === dateISO && 
-                          assignment.shift === row.shift && 
-                          assignment.machine_name === row.machineName
-    
-    if (assignment.sequence === row.sequence && !isCurrentCell && assignment.dispatch_status !== 'unplanned') {
-      currentOtherTotal += Number(assignment.plan_quantity) || 0
-    }
-  })
-
-  const remaining = totalQty - currentOtherTotal
-  if (qty > remaining) {
-    ElMessage.warning(`输入数量超出剩余可排产数 (${remaining})，已自动调整。`)
-    qty = Math.max(0, remaining)
-    if (qty === 0) {
-      delete draftAssignments[cellKey]
-      return
-    }
-  }
 
   draftAssignments[cellKey] = {
     key: cellKey,

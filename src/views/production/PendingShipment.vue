@@ -158,34 +158,36 @@
             <div class="delivery-meta-item">送货日期：<span>{{ note.deliveryDate }}</span></div>
             <div class="delivery-meta-item">送货单号：<span>{{ note.documentNo }}</span></div>
             <div class="delivery-meta-item">明细数量：<span>{{ note.items.length }} 条</span></div>
+            <div class="delivery-meta-item">合计数量：<span>{{ note.totalQuantity }}</span></div>
+            <div class="delivery-meta-item">总金额：<span>{{ formatAmount(note.totalAmount) }}</span></div>
           </div>
           <table class="delivery-table">
             <thead>
               <tr>
                 <th>序号</th>
-                <th>收货单位</th>
                 <th>客户合同编号</th>
                 <th>客户物料编码</th>
                 <th>产品名称</th>
                 <th>规格</th>
                 <th>单位</th>
                 <th>数量</th>
+                <th>金额</th>
                 <th>备注</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(item, index) in note.items" :key="`${note.documentNo}-${index}`">
                 <td>{{ index + 1 }}</td>
-                <td>{{ item.customerName || '-' }}</td>
                 <td>{{ item.customerContractNo || item.contractNo || '-' }}</td>
                 <td>{{ item.customerMaterialCode || '-' }}</td>
                 <td>{{ item.productName }}</td>
                 <td>{{ item.productSpec }}</td>
                 <td>{{ item.unit || '片' }}</td>
                 <td>{{ item.quantity }}</td>
+                <td>{{ formatAmount(item.amount) }}</td>
                 <td>{{ item.remark || '' }}</td>
               </tr>
-              <tr v-for="emptyIndex in Math.max(0, 9 - note.items.length)" :key="`${note.documentNo}-empty-${emptyIndex}`" class="empty-row">
+              <tr v-for="emptyIndex in Math.max(0, 8 - note.items.length)" :key="`${note.documentNo}-empty-${emptyIndex}`" class="empty-row">
                 <td>{{ note.items.length + emptyIndex }}</td>
                 <td>&nbsp;</td>
                 <td>&nbsp;</td>
@@ -194,6 +196,12 @@
                 <td>&nbsp;</td>
                 <td>&nbsp;</td>
                 <td>&nbsp;</td>
+                <td>&nbsp;</td>
+              </tr>
+              <tr class="delivery-summary-row">
+                <td colspan="6">合计</td>
+                <td>{{ note.totalQuantity }}</td>
+                <td>{{ formatAmount(note.totalAmount) }}</td>
                 <td>&nbsp;</td>
               </tr>
             </tbody>
@@ -235,6 +243,8 @@ type ShipmentRow = {
   productSpec: string
   unit: string
   quantity: number
+  unitPrice: number
+  amount: number
   remark?: string
 }
 
@@ -244,6 +254,8 @@ type DeliveryNote = {
   receiverName: string
   deliveryDate: string
   shipper: string
+  totalQuantity: number
+  totalAmount: number
   items: ShipmentRow[]
 }
 
@@ -264,6 +276,8 @@ const selectedDateDisplay = computed(() => selectedDate.value ? dayjs(selectedDa
 const visibleDeliveryNotes = computed(() => deliveryNotes.value)
 
 const sumQuantity = (rows: ShipmentRow[]) => rows.reduce((total, row) => total + Number(row.quantity || 0), 0)
+const sumAmount = (rows: ShipmentRow[]) => rows.reduce((total, row) => total + Number(row.amount || 0), 0)
+const formatAmount = (value: number) => Number(value || 0).toFixed(2)
 const todayPendingTotalQuantity = computed(() => sumQuantity(todayList.value))
 const todayShippedTotalQuantity = computed(() => sumQuantity(todayShippedList.value))
 
@@ -282,7 +296,9 @@ const normalizeShipmentRow = (item: any): ShipmentRow => ({
   productName: item.productName || '',
   productSpec: item.productSpec || '',
   unit: item.unit || '片',
-  quantity: item.quantity || 0,
+  quantity: Number(item.quantity || 0),
+  unitPrice: Number(item.unitPrice || 0),
+  amount: Number(item.amount || 0),
   remark: item.remark || ''
 })
 
@@ -340,17 +356,23 @@ const applyShipperName = () => {
 }
 
 const buildDeliveryNotes = (rows: ShipmentRow[]) => {
-  const customers = Array.from(new Set(rows.map(row => row.customerName || '未知客户')))
-  const customerName = customers.length === 1 ? customers[0] || '未知客户' : '多客户汇总'
-  const receiverName = customers.length === 1 ? customers[0] || '未知客户' : '见明细收货单位'
+  const normalizedRows = rows.map(row => {
+    const quantity = Number(row.quantity || 0)
+    const unitPrice = Number(row.unitPrice || 0)
+    const amount = Number(row.amount || unitPrice * quantity)
+    return { ...row, quantity, unitPrice, amount }
+  })
+  const customerName = normalizedRows[0]?.customerName || '未知客户'
 
   return [{
     documentNo: buildDocumentNo(0),
     customerName,
-    receiverName,
+    receiverName: customerName,
     deliveryDate: dayjs().format('YYYY-MM-DD'),
     shipper: getShipperName(),
-    items: rows
+    totalQuantity: sumQuantity(normalizedRows),
+    totalAmount: sumAmount(normalizedRows),
+    items: normalizedRows
   }]
 }
 
@@ -398,6 +420,7 @@ const deliveryPrintStyle = `
   .delivery-table th:nth-child(8) { width: 9%; }
   .delivery-table th:nth-child(9) { width: 12%; }
   .delivery-table tbody tr { height: 24px; }
+  .delivery-summary-row td { font-weight: 700; }
   .empty-row td { color: transparent; }
   .delivery-notes-box { display: grid; grid-template-columns: 36px 1fr; margin-top: 8px; border: 1px solid #111827; font-size: 10px; }
   .delivery-notes-label { display: flex; align-items: center; justify-content: center; border-right: 1px solid #111827; font-weight: 700; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 2px; }
@@ -642,6 +665,9 @@ const handleShip = async (row: ShipmentRow) => {
 }
 .delivery-table tbody tr {
   height: 24px;
+}
+.delivery-summary-row td {
+  font-weight: 700;
 }
 .empty-row td {
   color: transparent;

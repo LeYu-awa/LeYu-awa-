@@ -279,6 +279,7 @@ func (r *ProcessTaskRepository) UpdateTaskSchedule(id int, planDate time.Time, p
 	}
 	if planQty > 0 {
 		updates["target_quantity"] = planQty
+		updates["plan_quantity"] = planQty
 	}
 	if strings.TrimSpace(shift) != "" {
 		updates["shift"] = strings.TrimSpace(shift)

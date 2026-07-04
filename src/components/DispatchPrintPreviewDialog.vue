@@ -200,6 +200,18 @@ defineExpose({
 })
 </script>
 
+<style>
+@media print {
+  @page {
+    size: A5 landscape;
+    margin-top: 10mm;
+    margin-left: 8mm;
+    margin-bottom: 10mm;
+    margin-right: 8mm;
+  }
+}
+</style>
+
 <style scoped>
 .dialog-actions {
   display: flex;
@@ -300,16 +312,7 @@ defineExpose({
 }
 
 @media print {
-  /* 1. 强制设定 A5 横向，并精准控制这四个边距 */
-  :global(@page) {
-    size: A5 landscape;
-    margin-top: 10mm;
-    margin-left: 8mm;
-    margin-bottom: 10mm;
-    margin-right: 8mm;
-  }
-
-  /* 2. 隐藏界面其他元素 */
+  /* 1. 隐藏界面其他元素 */
   body * {
     visibility: hidden;
   }

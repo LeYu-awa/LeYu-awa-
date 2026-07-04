@@ -118,16 +118,18 @@ type OrderQuery struct {
 }
 
 type PendingShipmentItem struct {
-	DeliveryDate         string `json:"deliveryDate"`
-	CustomerName         string `json:"customerName"`
-	ProductionOrderNo    string `json:"productionOrderNo"`
-	ContractNo           string `json:"contractNo"`
-	CustomerContractNo   string `json:"customerContractNo"`
-	CustomerMaterialCode string `json:"customerMaterialCode"`
-	ProductName          string `json:"productName"`
-	ProductSpec          string `json:"productSpec"`
-	Unit                 string `json:"unit"`
-	Quantity             int    `json:"quantity"`
+	DeliveryDate         string  `json:"deliveryDate"`
+	CustomerName         string  `json:"customerName"`
+	ProductionOrderNo    string  `json:"productionOrderNo"`
+	ContractNo           string  `json:"contractNo"`
+	CustomerContractNo   string  `json:"customerContractNo"`
+	CustomerMaterialCode string  `json:"customerMaterialCode"`
+	ProductName          string  `json:"productName"`
+	ProductSpec          string  `json:"productSpec"`
+	Unit                 string  `json:"unit"`
+	Quantity             int     `json:"quantity"`
+	UnitPrice            float64 `json:"unitPrice"`
+	Amount               float64 `json:"amount"`
 }
 
 type PendingShipmentResult struct {
@@ -758,6 +760,8 @@ func (s *ProductionOrderService) GetPendingShipment(dateText string) (*PendingSh
 			ProductSpec:          order.Specification,
 			Unit:                 unit,
 			Quantity:             order.Quantity,
+			UnitPrice:            order.Price,
+			Amount:               order.Price * float64(order.Quantity),
 		}
 
 		if isSameDay(order.DeliveryDate, baseDate) {

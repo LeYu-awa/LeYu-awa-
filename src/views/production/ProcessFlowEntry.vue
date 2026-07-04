@@ -728,52 +728,81 @@ const columns = computed(() => {
   }))
 })
 
+const pickProcessValue = (item: any, ...keys: string[]) => {
+  for (const key of keys) {
+    const value = item?.[key]
+    if (value !== undefined && value !== null && String(value).trim() !== '') return value
+  }
+  return ''
+}
+
+const pickProcessArray = (item: any, ...keys: string[]) => {
+  for (const key of keys) {
+    const value = item?.[key]
+    if (Array.isArray(value)) return value
+  }
+  return []
+}
+
 const toProcessRow = (item: any) => ({
-  id: item.process_id,
-  processCode: item.process_code || '',
-  materialCode: item.material_code || '',
-  productType: item.product_type || '',
-  productName: item.product_name || '',
-  customer: item.customer || '',
-  customerMaterialNo: item.customer_material_no || '',
-  spec: item.specification || '',
-  supplier: item.supplier || '',
-  incomingSize: item.incoming_size || '',
-  cutting: item.cutting || '',
-  cuttingTolerance: item.cutting_tolerance || '',
-  shaping: item.shaping || '',
-  shapingTolerance: item.shaping_tolerance || '',
-  rounding: item.rounding || '',
-  roundingTolerance: item.rounding_tolerance || '',
-  carving: item.engraving || '',
-  carvingTolerance: item.engraving_tolerance || '',
-  wireCuttingSpec: item.wire_cut_spec || '',
-  grindingSpec: item.grinding_spec || '',
-  grindingThickness: item.grinding_center_thickness || '',
-  grindingTolerance: item.grinding_tolerance || '',
-  roughPolishingSpec: item.rough_polish_spec || '',
-  polishingThickness: item.polishing_center_thickness || '',
-  roughPolishingTolerance: item.rough_polish_tolerance || '',
-  roughness: item.roughness || '',
-  finePolishingSpec: item.fine_polish_spec || '',
-  finePolishingThickness: item.fine_polish_center_thickness || '',
-  finePolishingTolerance: item.fine_polish_tolerance || '',
-  routes: item.routes || [],
-  param_templates: item.param_templates || [],
-  param_values: item.param_values || []
+  id: pickProcessValue(item, 'process_id', 'processId', 'id'),
+  processCode: pickProcessValue(item, 'process_code', 'processCode'),
+  materialCode: pickProcessValue(item, 'material_code', 'materialCode'),
+  productType: pickProcessValue(item, 'product_type', 'productType'),
+  productName: pickProcessValue(item, 'product_name', 'productName'),
+  customer: pickProcessValue(item, 'customer'),
+  customerMaterialNo: pickProcessValue(item, 'customer_material_no', 'customerMaterialNo'),
+  spec: pickProcessValue(item, 'specification', 'spec'),
+  supplier: pickProcessValue(item, 'supplier'),
+  incomingSize: pickProcessValue(item, 'incoming_size', 'incomingSize'),
+  cutting: pickProcessValue(item, 'cutting'),
+  cuttingTolerance: pickProcessValue(item, 'cutting_tolerance', 'cuttingTolerance'),
+  shaping: pickProcessValue(item, 'shaping'),
+  shapingTolerance: pickProcessValue(item, 'shaping_tolerance', 'shapingTolerance'),
+  rounding: pickProcessValue(item, 'rounding'),
+  roundingTolerance: pickProcessValue(item, 'rounding_tolerance', 'roundingTolerance'),
+  carving: pickProcessValue(item, 'engraving', 'carving'),
+  carvingTolerance: pickProcessValue(item, 'engraving_tolerance', 'carvingTolerance'),
+  wireCuttingSpec: pickProcessValue(item, 'wire_cut_spec', 'wireCuttingSpec'),
+  grindingSpec: pickProcessValue(item, 'grinding_spec', 'grindingSpec'),
+  grindingThickness: pickProcessValue(item, 'grinding_center_thickness', 'grindingThickness'),
+  grindingTolerance: pickProcessValue(item, 'grinding_tolerance', 'grindingTolerance'),
+  roughPolishingSpec: pickProcessValue(item, 'rough_polish_spec', 'roughPolishingSpec'),
+  polishingThickness: pickProcessValue(item, 'polishing_center_thickness', 'polishingThickness'),
+  roughPolishingTolerance: pickProcessValue(item, 'rough_polish_tolerance', 'roughPolishingTolerance'),
+  roughness: pickProcessValue(item, 'roughness'),
+  finePolishingSpec: pickProcessValue(item, 'fine_polish_spec', 'finePolishingSpec'),
+  finePolishingThickness: pickProcessValue(item, 'fine_polish_center_thickness', 'finePolishingThickness'),
+  finePolishingTolerance: pickProcessValue(item, 'fine_polish_tolerance', 'finePolishingTolerance'),
+  routes: pickProcessArray(item, 'routes', 'Routes'),
+  param_templates: pickProcessArray(item, 'param_templates', 'paramTemplates', 'ParamTemplates'),
+  param_values: pickProcessArray(item, 'param_values', 'paramValues', 'ParamValues')
 })
 
-const normalizeProcessCode = (value: string) => value.trim().toLowerCase()
+const normalizeProcessCode = (value: string) => String(value || '').trim().toLowerCase()
+
+const mergeProcessRow = (base: any, detail: any) => {
+  if (!base) return detail
+  if (!detail) return base
+  return {
+    ...base,
+    ...detail,
+    routes: detail.routes?.length ? detail.routes : base.routes || [],
+    param_templates: detail.param_templates?.length ? detail.param_templates : base.param_templates || [],
+    param_values: detail.param_values?.length ? detail.param_values : base.param_values || []
+  }
+}
 
 const fetchProcessByCode = async (processCode: string) => {
   const normalized = normalizeProcessCode(processCode)
   const existed = tableData.value.find(item => normalizeProcessCode(item.processCode) === normalized)
-  if (existed?.routes?.length || existed?.param_templates?.length || existed?.param_values?.length) {
-    return existed
-  }
-  const detailRes: any = await processDetailByCode(processCode)
-  if (detailRes.code === 200 && detailRes.data) {
-    return toProcessRow(detailRes.data)
+  try {
+    const detailRes: any = await processDetailByCode(processCode)
+    if (detailRes.code === 200 && detailRes.data) {
+      return mergeProcessRow(existed, toProcessRow(detailRes.data))
+    }
+  } catch (error) {
+    if (!existed) throw error
   }
   return existed || null
 }
@@ -868,28 +897,125 @@ const routeStepOptions = computed(() => routeRows.value.map(row => row.stepName)
 
 const getParamKey = (item: Pick<ParamTemplateRow, 'step_name' | 'param_field'>) => `${item.step_name}::${item.param_field}`
 
+const baseReuseFields = [
+  'materialCode',
+  'productType',
+  'productName',
+  'customer',
+  'customerMaterialNo',
+  'spec',
+  'supplier',
+  'incomingSize',
+  'cutting',
+  'cuttingTolerance',
+  'shaping',
+  'shapingTolerance',
+  'rounding',
+  'roundingTolerance',
+  'carving',
+  'carvingTolerance',
+  'wireCuttingSpec',
+  'grindingSpec',
+  'grindingThickness',
+  'grindingTolerance',
+  'roughPolishingSpec',
+  'polishingThickness',
+  'roughPolishingTolerance',
+  'roughness',
+  'finePolishingSpec',
+  'finePolishingThickness',
+  'finePolishingTolerance'
+] as const
+
+const paramFieldToBaseField: Record<string, (typeof baseReuseFields)[number]> = {
+  incoming_size: 'incomingSize',
+  cutting: 'cutting',
+  cutting_tolerance: 'cuttingTolerance',
+  shaping: 'shaping',
+  shaping_tolerance: 'shapingTolerance',
+  rounding: 'rounding',
+  rounding_tolerance: 'roundingTolerance',
+  engraving: 'carving',
+  engraving_tolerance: 'carvingTolerance',
+  carving: 'carving',
+  carving_tolerance: 'carvingTolerance',
+  wire_cut_spec: 'wireCuttingSpec',
+  grinding_spec: 'grindingSpec',
+  grinding_center_thickness: 'grindingThickness',
+  grinding_thickness: 'grindingThickness',
+  grinding_tolerance: 'grindingTolerance',
+  rough_polish_spec: 'roughPolishingSpec',
+  rough_polishing_spec: 'roughPolishingSpec',
+  polishing_center_thickness: 'polishingThickness',
+  rough_polish_tolerance: 'roughPolishingTolerance',
+  rough_polishing_tolerance: 'roughPolishingTolerance',
+  roughness: 'roughness',
+  fine_polish_spec: 'finePolishingSpec',
+  fine_polishing_spec: 'finePolishingSpec',
+  fine_polish_center_thickness: 'finePolishingThickness',
+  fine_polishing_thickness: 'finePolishingThickness',
+  fine_polish_tolerance: 'finePolishingTolerance',
+  fine_polishing_tolerance: 'finePolishingTolerance'
+}
+
+const fillEmptyBaseField = (field: (typeof baseReuseFields)[number], value: any) => {
+  const normalized = String(value ?? '').trim()
+  if (!normalized || String(form[field] || '').trim()) return false
+  form[field] = normalized
+  return true
+}
+
+const syncBaseFieldsFromReuse = (source: any = {}) => {
+  let count = 0
+  baseReuseFields.forEach(field => {
+    if (fillEmptyBaseField(field, source?.[field])) count += 1
+  })
+
+  paramTemplates.value.forEach(item => {
+    const field = paramFieldToBaseField[item.param_field]
+    if (!field) return
+    const value = paramValueMap[getParamKey(item)] ?? item.default_value
+    if (fillEmptyBaseField(field, value)) count += 1
+  })
+
+  return count
+}
+
 const fillParamData = (templates: any[], values: any[] = []) => {
-  paramTemplates.value = Array.isArray(templates)
-    ? templates.map((item: any, index: number) => ({
-        step_name: item.step_name || '',
-        param_name: item.param_name || '',
-        param_field: item.param_field || '',
-        param_type: item.param_type || 'text',
-        param_unit: item.param_unit || '',
-        is_required: item.is_required ?? true,
-        sort_order: item.sort_order || index + 1,
-        default_value: item.default_value || '',
-        options: item.options || ''
-      }))
-    : []
+  const sourceTemplates = Array.isArray(templates) && templates.length
+    ? templates
+    : Array.isArray(values)
+      ? values.map((item: any, index: number) => ({
+          ...item,
+          param_name: pickProcessValue(item, 'param_name', 'paramName', 'param_field', 'paramField') || `参数${index + 1}`,
+          param_type: pickProcessValue(item, 'param_type', 'paramType') || 'text',
+          is_required: item.is_required ?? item.isRequired ?? true,
+          sort_order: item.sort_order ?? item.sortOrder ?? index + 1,
+          default_value: pickProcessValue(item, 'default_value', 'defaultValue', 'param_value', 'paramValue')
+        }))
+      : []
+  paramTemplates.value = sourceTemplates.map((item: any, index: number) => ({
+    step_name: String(pickProcessValue(item, 'step_name', 'stepName')).trim(),
+    param_name: String(pickProcessValue(item, 'param_name', 'paramName')).trim(),
+    param_field: String(pickProcessValue(item, 'param_field', 'paramField')).trim(),
+    param_type: String(pickProcessValue(item, 'param_type', 'paramType') || 'text').trim(),
+    param_unit: String(pickProcessValue(item, 'param_unit', 'paramUnit')).trim(),
+    is_required: item.is_required ?? item.isRequired ?? true,
+    sort_order: Number(pickProcessValue(item, 'sort_order', 'sortOrder') || index + 1),
+    default_value: String(pickProcessValue(item, 'default_value', 'defaultValue')).trim(),
+    options: String(pickProcessValue(item, 'options')).trim()
+  }))
   Object.keys(paramValueMap).forEach(key => delete paramValueMap[key])
   paramTemplates.value.forEach(item => {
     paramValueMap[getParamKey(item)] = item.default_value || ''
   })
   if (Array.isArray(values)) {
     values.forEach((item: any) => {
-      const key = `${item.step_name || item.stepName || ''}::${item.param_field || item.paramField || ''}`
-      paramValueMap[key] = item.param_value || item.paramValue || ''
+      const stepName = String(pickProcessValue(item, 'step_name', 'stepName')).trim()
+      const paramField = String(pickProcessValue(item, 'param_field', 'paramField')).trim()
+      if (!stepName || !paramField) return
+      const key = `${stepName}::${paramField}`
+      paramValueMap[key] = String(pickProcessValue(item, 'param_value', 'paramValue', 'value', 'default_value', 'defaultValue')).trim()
     })
   }
 }
@@ -981,16 +1107,24 @@ const loadRouteFromProcess = async () => {
       return
     }
     applyRouteRows(routes)
+    Object.assign(form, {
+      ...source,
+      id: null,
+      processCode: form.processCode,
+      materialCode: form.materialCode
+    })
+    let syncedBaseCount = syncBaseFieldsFromReuse(source)
     if (routeCopyForm.copyParams) {
       if (source?.param_templates?.length || source?.param_values?.length) {
         fillParamData(source.param_templates || [], source.param_values || [])
+        syncedBaseCount = syncBaseFieldsFromReuse(source)
       } else {
         ElMessage.warning('已引用路线，但该工艺暂无可引用参数')
       }
     }
     const routeCount = routeRows.value.length
     const paramCount = routeCopyForm.copyParams ? paramTemplates.value.length : 0
-    ElMessage.success(`已引用 ${routeCount} 条路线${routeCopyForm.copyParams ? `、${paramCount} 个参数` : ''}，可微调后保存或另存`)
+    ElMessage.success(`已引用 ${routeCount} 条路线${routeCopyForm.copyParams ? `、${paramCount} 个参数` : ''}${syncedBaseCount ? `，并反填 ${syncedBaseCount} 个基础字段` : ''}，可微调后保存或另存`)
   } catch (error: any) {
     const msg = error.response?.data?.message || error.message || '引用相近工艺失败'
     ElMessage.error(msg)
@@ -1373,6 +1507,7 @@ const generateTemplatesFromRoute = () => {
     ElMessage.warning('请先维护工艺路线')
     return
   }
+  const existedValues = buildParamValues()
   let order = 1
   const templates: ParamTemplateRow[] = []
   routeRows.value.forEach(row => {
@@ -1380,8 +1515,8 @@ const generateTemplatesFromRoute = () => {
     templates.push(...list)
     order += list.length
   })
-  fillParamData(templates, [])
-  ElMessage.success('已按当前路线生成参数，可继续微调')
+  fillParamData(templates, existedValues)
+  ElMessage.success('已按当前路线生成参数，并保留已填写参数值')
 }
 
 const parseParamOptions = (value?: string) => {
@@ -1474,6 +1609,7 @@ const startQuickReuseFromRow = (row: any) => {
   dialogTitle.value = '复用相近工艺生成新工艺'
   resetForm()
   routeCopyForm.sourceProcessCode = row.processCode || ''
+  routeCopyForm.copyParams = true
   activeTab.value = 'route'
   dialogVisible.value = true
   loadRouteFromProcess()
