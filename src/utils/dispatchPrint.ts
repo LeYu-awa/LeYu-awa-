@@ -88,11 +88,12 @@ export const dispatchPrintStyle = `
   .company-title {
     height: 7.5mm;
     font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-    font-size: 16pt;
+    font-size: 22pt;
     font-weight: 900;
     letter-spacing: 1px;
     text-align: center;
     vertical-align: middle;
+    transform: scaleY(1.35);
     border-top: none !important;
     border-left: none !important;
     border-right: none !important;
@@ -102,8 +103,8 @@ export const dispatchPrintStyle = `
   .doc-title {
     height: 8mm;
     font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-    font-size: 13pt;
-    font-weight: 500;
+    font-size: 18pt;
+    font-weight: 900;
     letter-spacing: 4px;
     text-align: center;
     vertical-align: middle;
