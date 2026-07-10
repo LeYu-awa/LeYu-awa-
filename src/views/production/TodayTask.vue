@@ -1711,14 +1711,14 @@ async function handlePreviewConfirm() {
   }
   printPreviewLoading.value = true
   try {
-    await markPrintedItems(printPreviewList.value)
     await printPreviewRef.value?.print()
+    await markPrintedItems(printPreviewList.value)
     printPreviewVisible.value = false
-    ElMessage.success('派工单已打印')
+    ElMessage.success('派工单RAW打印任务已发送')
     await loadData()
   } catch (error: any) {
     console.error('打印发生错误:', error)
-    ElMessage.error('打印未弹出，请检查浏览器是否拦截了弹窗: ' + (error.message || '未知错误'))
+    ElMessage.error('RAW打印任务发送失败，请检查本地南天打印代理与打印机连接: ' + (error.message || '未知错误'))
   } finally {
     printPreviewLoading.value = false
   }

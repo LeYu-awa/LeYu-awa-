@@ -355,8 +355,8 @@ import { productAvailableStock, productStockOutCreate, productStockOutList, prod
 import { useUserStore } from '@/stores/user'
 import { useDict } from '@/utils/dict'
 import { getProductTypeLabel } from '@/utils/productType'
-import html2pdf from 'html2pdf.js'
 import ExcelJS from 'exceljs'
+import { exportA5LandscapePdfFromHtml, printA5LandscapeHtml } from '@/utils/dispatchPrint'
 import { saveAs } from 'file-saver'
 import dayjs from 'dayjs'
 
@@ -723,29 +723,16 @@ const printDeliveryNotes = async () => {
     return
   }
 
-  const printWindow = window.open('', '_blank', 'width=1100,height=800')
-  if (!printWindow) {
-    ElMessage.warning('浏览器拦截了打印窗口，请允许弹出窗口后重试')
-    return
+  try {
+    await printA5LandscapeHtml({
+      innerHtml: printArea.innerHTML,
+      title: '送货单打印',
+      styles: deliveryPrintStyle,
+      rootClass: 'delivery-print-area'
+    })
+  } catch (error: any) {
+    ElMessage.error(error.message || '打开A5横向打印预览失败')
   }
-
-  printWindow.document.open()
-  printWindow.document.write(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>送货单打印</title>
-  <style>${deliveryPrintStyle}</style>
-</head>
-<body>
-  <div class="delivery-print-area">${printArea.innerHTML}</div>
-</body>
-</html>`)
-  printWindow.document.close()
-  printWindow.focus()
-  setTimeout(() => {
-    printWindow.print()
-  }, 300)
 }
 
 const exportCurrentPdf = async () => {
@@ -754,14 +741,20 @@ const exportCurrentPdf = async () => {
     ElMessage.warning('未找到当前送货单内容')
     return
   }
+
   const currentNote = deliveryNotes.value.find(note => note.documentNo === activeDocumentNo.value)
-  await html2pdf().set({
-    margin: 8,
-    filename: `${currentNote?.documentNo || '送货单'}.pdf`,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true },
-    jsPDF: { unit: 'mm', format: 'a5', orientation: 'landscape' }
-  }).from(target).save()
+  try {
+    await exportA5LandscapePdfFromHtml({
+      innerHtml: target.outerHTML,
+      title: '送货单打印',
+      filename: `${currentNote?.documentNo || '送货单'}.pdf`,
+      styles: deliveryPrintStyle,
+      rootClass: 'delivery-print-area',
+      output: 'save'
+    })
+  } catch (error: any) {
+    ElMessage.error(error.message || '导出A5横向PDF失败')
+  }
 }
 
 const openOutboundDialog = (row: StockOutItem) => {

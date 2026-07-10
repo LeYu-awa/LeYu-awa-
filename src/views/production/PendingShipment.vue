@@ -130,9 +130,32 @@
         <el-input v-model="shipperName" placeholder="请输入实际发货人" clearable class="shipper-input" @input="applyShipperName" />
         <el-button type="primary" plain @click="applyShipperName">应用</el-button>
       </div>
-      <div class="dialog-actions no-print">
-        <el-button type="primary" @click="printDeliveryNotes">打印送货单</el-button>
-        <el-button type="success" @click="exportCurrentPdf">导出当前PDF</el-button>
+      <div class="delivery-print-toolbar no-print">
+        <el-radio-group v-model="deliveryPrintMode" size="small">
+          <el-radio-button label="raw">南天针式打印</el-radio-button>
+          <el-radio-button label="browser">普通打印机</el-radio-button>
+        </el-radio-group>
+        <el-popover placement="bottom-start" :width="390" trigger="click" :teleported="false">
+          <template #reference>
+            <el-button type="warning" plain>打印帮助</el-button>
+          </template>
+          <div class="print-help-content">
+            <strong>打印失败时，请按下面处理：</strong>
+            <ol>
+              <li>本地打印服务未启动：启动或重启 nantian-print-proxy.exe。</li>
+              <li>未找到针式打印机：检查电源、连接线，并安装 Windows 打印机驱动。</li>
+              <li>只有 WPS PDF、Microsoft Print to PDF、OneNote：这些不能用于针式 RAW 打印。</li>
+              <li>安装后将南天针式打印机设为默认打印机；仍无法识别时，请管理员设置 NANTIAN_PRINTER_NAME。</li>
+              <li>使用激光、喷墨等普通打印机，请选择“普通打印机”。</li>
+            </ol>
+          </div>
+        </el-popover>
+        <div class="dialog-actions">
+          <el-button type="primary" @click="printDeliveryNotes">
+            {{ deliveryPrintMode === 'raw' ? '发送针式打印' : '普通打印' }}
+          </el-button>
+          <el-button type="success" @click="exportCurrentPdf">导出当前PDF</el-button>
+        </div>
       </div>
       <el-tabs v-if="deliveryNotes.length > 1" v-model="activeDocumentNo" class="delivery-tabs no-print">
         <el-tab-pane
@@ -229,8 +252,12 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { pendingShipment, markShipment } from '@/api/production'
 import { useUserStore } from '@/stores/user'
-import html2pdf from 'html2pdf.js'
 import dayjs from 'dayjs'
+import {
+  exportA5LandscapePdfFromHtml,
+  printA5LandscapeHtml,
+  printDeliveryRawPrn
+} from '@/utils/dispatchPrint'
 
 type ShipmentRow = {
   deliveryDate: string
@@ -269,6 +296,7 @@ const selectedRows = ref<ShipmentRow[]>([])
 const deliveryNotes = ref<DeliveryNote[]>([])
 const activeDocumentNo = ref('')
 const deliveryDialogVisible = ref(false)
+const deliveryPrintMode = ref<'raw' | 'browser'>('raw')
 const loading = ref(false)
 const shipperName = ref('')
 const selectedDate = ref<string | undefined>(dayjs().format('YYYY-MM-DD'))
@@ -430,36 +458,23 @@ const deliveryPrintStyle = `
   .signature-area div { min-width: 40%; }
 `
 
-const printDeliveryNotes = () => {
+const printDeliveryNotes = async () => {
   const printArea = document.querySelector('.delivery-print-area')
   if (!printArea || !printArea.innerHTML.trim()) {
     ElMessage.warning('未找到送货单内容，请重新打开预览后再打印')
     return
   }
 
-  const printWindow = window.open('', '_blank', 'width=1100,height=800')
-  if (!printWindow) {
-    ElMessage.warning('浏览器拦截了打印窗口，请允许弹出窗口后重试')
-    return
+  try {
+    await printA5LandscapeHtml({
+      innerHtml: printArea.innerHTML,
+      title: '送货单打印',
+      styles: deliveryPrintStyle,
+      rootClass: 'delivery-print-area'
+    })
+  } catch (error: any) {
+    ElMessage.error(error.message || '打开A5横向打印预览失败')
   }
-
-  printWindow.document.open()
-  printWindow.document.write(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>送货单打印</title>
-  <style>${deliveryPrintStyle}</style>
-</head>
-<body>
-  <div class="delivery-print-area">${printArea.innerHTML}</div>
-</body>
-</html>`)
-  printWindow.document.close()
-  printWindow.focus()
-  setTimeout(() => {
-    printWindow.print()
-  }, 300)
 }
 
 const exportCurrentPdf = async () => {
@@ -468,14 +483,20 @@ const exportCurrentPdf = async () => {
     ElMessage.warning('未找到当前送货单内容')
     return
   }
+
   const currentNote = deliveryNotes.value.find(note => note.documentNo === activeDocumentNo.value)
-  await html2pdf().set({
-    margin: 8,
-    filename: `${currentNote?.documentNo || '送货单'}.pdf`,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true },
-    jsPDF: { unit: 'mm', format: 'a5', orientation: 'landscape' }
-  }).from(target).save()
+  try {
+    await exportA5LandscapePdfFromHtml({
+      innerHtml: target.outerHTML,
+      title: '送货单打印',
+      filename: `${currentNote?.documentNo || '送货单'}.pdf`,
+      styles: deliveryPrintStyle,
+      rootClass: 'delivery-print-area',
+      output: 'save'
+    })
+  } catch (error: any) {
+    ElMessage.error(error.message || '导出A5横向PDF失败')
+  }
 }
 
 const handleShip = async (row: ShipmentRow) => {

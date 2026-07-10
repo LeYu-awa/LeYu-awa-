@@ -1,13 +1,37 @@
 <template>
-  <el-dialog v-model="dialogVisible" :title="title" width="760px" top="4vh" class="dispatch-print-dialog">
-    <div class="dialog-actions no-print">
-      <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="confirmLoading" @click="emit('confirm')">
-        <el-icon><Printer /></el-icon>
-        {{ confirmText }}
-      </el-button>
+  <el-dialog v-model="dialogVisible" :title="title" width="960px" top="3vh" class="dispatch-print-dialog">
+    <div class="preview-toolbar no-print">
+      <div class="toolbar-left">
+        <el-radio-group v-model="previewMode" size="small">
+          <el-radio-button label="page">页面预览</el-radio-button>
+          <el-radio-button label="prn">针式 PRN 模拟</el-radio-button>
+        </el-radio-group>
+        <el-popover placement="bottom-start" :width="390" trigger="click" :teleported="false">
+          <template #reference>
+            <el-button type="warning" plain size="small">打印帮助</el-button>
+          </template>
+          <div class="print-help-content">
+            <strong>针式打印无法使用时，请按下面处理：</strong>
+            <ol>
+              <li>提示本地打印服务未启动：启动或重启 nantian-print-proxy.exe。</li>
+              <li>提示未找到针式打印机：检查打印机电源和连接线，并安装 Windows 打印机驱动。</li>
+              <li>系统只有 WPS PDF、Microsoft Print to PDF、OneNote：这些是虚拟打印机，不能用于针式 RAW 打印。</li>
+              <li>驱动安装后，将南天针式打印机设为 Windows 默认打印机；仍无法识别时，请管理员设置 NANTIAN_PRINTER_NAME。</li>
+              <li>使用激光、喷墨等普通打印机时，请改用普通浏览器打印。</li>
+            </ol>
+          </div>
+        </el-popover>
+      </div>
+      <div class="dialog-actions">
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="confirmLoading" @click="emit('confirm')">
+          <el-icon><Printer /></el-icon>
+          {{ confirmText }}
+        </el-button>
+      </div>
     </div>
-    <div ref="printAreaRef" class="dispatch-print-area">
+
+    <div v-if="previewMode === 'page'" class="dispatch-print-area">
       <div
         v-for="(item, index) in items"
         :key="`${item.dispatch_id || item.dispatch_no || 'preview'}-${index}`"
@@ -15,15 +39,15 @@
       >
         <table class="processing-order-table">
           <colgroup>
-            <col style="width: 11%" />
-            <col style="width: 13%" />
-            <col style="width: 13%" />
-            <col style="width: 9%" />
-            <col style="width: 11%" />
-            <col style="width: 11%" />
-            <col style="width: 10%" />
-            <col style="width: 11%" />
-            <col style="width: 11%" />
+            <col style="width: 20mm" />
+            <col style="width: 25mm" />
+            <col style="width: 25mm" />
+            <col style="width: 18mm" />
+            <col style="width: 21mm" />
+            <col style="width: 21mm" />
+            <col style="width: 20mm" />
+            <col style="width: 22mm" />
+            <col style="width: 22mm" />
           </colgroup>
           <tbody>
             <tr>
@@ -128,6 +152,57 @@
         </table>
       </div>
     </div>
+
+    <div v-else class="prn-preview-area">
+      <el-alert
+        v-if="prnPreviewState.error"
+        :title="prnPreviewState.error"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+      <template v-else-if="prnPreviewState.preview">
+        <div class="prn-profile">
+          {{ prnPreviewState.preview.printerName }} / {{ prnPreviewState.preview.paper }} /
+          {{ prnPreviewState.preview.printableColumns }}列×{{ prnPreviewState.preview.printableRows }}行 /
+          {{ prnPreviewState.preview.encoding }}
+        </div>
+        <div
+          v-for="page in prnPreviewState.preview.pages"
+          :key="page.pageNumber"
+          class="prn-paper"
+        >
+          <div class="prn-page-number">第 {{ page.pageNumber }} 页</div>
+          <svg
+            class="prn-svg"
+            :viewBox="`0 0 ${NANTIAN_PRN_SVG_WIDTH} ${NANTIAN_PRN_SVG_HEIGHT}`"
+            preserveAspectRatio="xMidYMid meet"
+            role="img"
+            :aria-label="`南天针式打印第${page.pageNumber}页模拟预览`"
+          >
+            <line
+              v-for="(line, lineIndex) in page.borderLines"
+              :key="`line-${lineIndex}`"
+              class="prn-svg-line"
+              :x1="line.x1"
+              :y1="line.y1"
+              :x2="line.x2"
+              :y2="line.y2"
+            />
+            <text
+              v-for="(text, textIndex) in page.texts"
+              :key="`text-${textIndex}`"
+              class="prn-svg-text"
+              :x="text.x"
+              :y="text.y"
+              :font-size="text.fontSize"
+              :font-weight="text.bold ? 700 : 400"
+              :text-anchor="text.anchor"
+            >{{ text.text }}</text>
+          </svg>
+        </div>
+      </template>
+    </div>
   </el-dialog>
 </template>
 
@@ -135,6 +210,7 @@
 import { computed, ref } from 'vue'
 import { Printer } from '@element-plus/icons-vue'
 import {
+  buildDispatchRawPrnText,
   formatDispatchDate,
   formatDispatchDateTime,
   getDispatchDeliveryDate,
@@ -152,8 +228,12 @@ import {
   getInspectionUnqualifiedQty,
   getPrintedAt,
   getProcessingParam,
-  openDispatchPrintWindow,
-  type DispatchPrintPreviewItem
+  NANTIAN_PRN_SVG_HEIGHT,
+  NANTIAN_PRN_SVG_WIDTH,
+  parseNantianDispatchPrn,
+  printDispatchRawPrn,
+  type DispatchPrintPreviewItem,
+  type NantianPrnPreview
 } from '@/utils/dispatchPrint'
 
 const props = withDefaults(defineProps<{
@@ -175,7 +255,7 @@ const emit = defineEmits<{
   (e: 'confirm'): void
 }>()
 
-const printAreaRef = ref<HTMLElement | null>(null)
+const previewMode = ref<'page' | 'prn'>('page')
 
 function getProcessSectionTitle(item: DispatchPrintPreviewItem) {
   const processName = String((item as any).process_name || (item as any).step_name || '').trim()
@@ -187,12 +267,26 @@ const dialogVisible = computed({
   set: value => emit('update:modelValue', value)
 })
 
-async function print() {
-  const printArea = printAreaRef.value
-  if (!printArea) {
-    throw new Error('未找到加工单内容，请重新打开预览后再打印')
+const prnPreviewState = computed<{ preview: NantianPrnPreview | null; error: string }>(() => {
+  if (!props.items.length) {
+    return { preview: null, error: '暂无可预览的派工单' }
   }
-  await openDispatchPrintWindow(printArea.innerHTML, '加工单打印')
+  try {
+    const rawText = buildDispatchRawPrnText(props.items)
+    return { preview: parseNantianDispatchPrn(rawText), error: '' }
+  } catch (error) {
+    return {
+      preview: null,
+      error: error instanceof Error ? error.message : '针式PRN模拟预览生成失败'
+    }
+  }
+})
+
+async function print() {
+  if (props.items.length <= 0) {
+    throw new Error('暂无可打印的派工单')
+  }
+  await printDispatchRawPrn(props.items)
 }
 
 defineExpose({
@@ -204,62 +298,97 @@ defineExpose({
 @media print {
   @page {
     size: A5 landscape;
-    margin-top: 10mm;
-    margin-left: 8mm;
-    margin-bottom: 10mm;
-    margin-right: 8mm;
+    margin: 0;
   }
 }
 </style>
 
 <style scoped>
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.print-help-content {
+  color: #303133;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.print-help-content ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.print-help-content li + li {
+  margin-top: 6px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  margin-bottom: 12px;
 }
 
-.dispatch-print-area {
-  max-height: 70vh;
+.dispatch-print-area,
+.prn-preview-area {
+  max-height: 76vh;
   overflow: auto;
-  padding: 16px 0;
-  background: #f5f7fa;
+  padding: 16px;
+  background: #eef1f5;
+  box-sizing: border-box;
+}
+
+.dispatch-delivery-note,
+.prn-paper {
+  width: 210mm;
+  height: 148mm;
+  min-height: 148mm;
+  margin: 0 auto 16px;
+  padding: 10mm 8mm 8mm;
+  color: #111;
+  box-sizing: border-box;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }
 
 .dispatch-delivery-note {
-  width: 148mm;
-  min-height: 210mm;
-  margin: 0 auto 16px;
-  padding: 4mm 5mm;
-  color: #111;
-  box-sizing: border-box;
   font-family: SimSun, 'Microsoft YaHei', sans-serif;
   page-break-after: always;
-  background: #fff;
-  overflow: hidden;
+}
+
+.dispatch-delivery-note:last-child {
+  page-break-after: auto;
 }
 
 .company-title {
-  height: 7.5mm;
-  font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-  font-size: 22pt;
-  font-weight: 900;
+  height: 7mm;
+  line-height: 7mm;
+  font-family: SimSun, 'Microsoft YaHei', sans-serif;
+  font-size: 16pt;
+  font-weight: 700;
   letter-spacing: 1px;
   text-align: center;
   vertical-align: middle;
-  transform: scaleY(1.35);
-  border-top: none !important;
-  border-left: none !important;
-  border-right: none !important;
-  border-bottom: none !important;
+  border: none !important;
 }
 
 .doc-title {
-  height: 8mm;
-  font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-  font-size: 18pt;
-  font-weight: 900;
+  height: 7mm;
+  line-height: 7mm;
+  font-family: SimSun, 'Microsoft YaHei', sans-serif;
+  font-size: 14pt;
+  font-weight: 700;
   letter-spacing: 4px;
   text-align: center;
   vertical-align: middle;
@@ -268,15 +397,12 @@ defineExpose({
   border-right: none !important;
 }
 
-.processing-order-table .doc-title {
-  height: 8mm;
-}
-
 .processing-order-table {
-  width: 100%;
+  width: 194mm;
   border-collapse: collapse;
   table-layout: fixed;
   color: #111;
+  font-family: SimSun, 'Microsoft YaHei', sans-serif;
   font-size: 9pt;
   text-align: center;
 }
@@ -287,6 +413,7 @@ defineExpose({
   padding: 0.6mm;
   border: 1px solid #111;
   box-sizing: border-box;
+  overflow-wrap: anywhere;
   word-break: break-all;
   vertical-align: middle;
   font-weight: 400;
@@ -300,6 +427,9 @@ defineExpose({
 
 .processing-order-table .label-cell {
   font-weight: 500;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 
 .processing-order-table .remark-cell {
@@ -310,26 +440,90 @@ defineExpose({
 .processing-order-table .mini-header {
   height: 5.5mm;
   font-size: 9pt;
+  white-space: nowrap;
+}
+
+.prn-profile {
+  width: 210mm;
+  margin: 0 auto 10px;
+  color: #303133;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.prn-paper {
+  position: relative;
+  padding: 2mm 3.4mm;
+}
+
+.prn-page-number {
+  position: absolute;
+  top: 1mm;
+  right: 4mm;
+  z-index: 1;
+  color: #909399;
+  font-size: 10px;
+}
+
+.prn-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  background: #fff;
+}
+
+.prn-svg-line {
+  stroke: #202020;
+  stroke-width: 1px;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: geometricPrecision;
+}
+
+.prn-svg-text {
+  fill: #181818;
+  stroke: #181818;
+  stroke-width: 0.18px;
+  paint-order: stroke fill;
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  font-kerning: none;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  dominant-baseline: central;
+  text-rendering: optimizeLegibility;
+  white-space: pre;
+}
+
+.prn-svg-text.is-company-title {
+  stroke-width: 0.3px;
+  font-family: 'Microsoft YaHei', SimHei, sans-serif;
+  letter-spacing: 1px;
+}
+
+.prn-svg-text.is-document-title {
+  stroke-width: 0.25px;
+  font-family: 'Microsoft YaHei', SimHei, sans-serif;
+  letter-spacing: 2px;
 }
 
 @media print {
-  /* 1. 隐藏界面其他元素 */
-  body * {
+  :global(body *) {
     visibility: hidden;
   }
 
-  /* 3. 仅显示你的单据内容 */
-  .dispatch-print-area, .dispatch-print-area * {
+  .dispatch-print-area,
+  .dispatch-print-area * {
     visibility: visible;
   }
 
-  /* 4. 定位表格到纸张顶端 */
   .dispatch-print-area {
     position: absolute;
     left: 0;
     top: 0;
-    width: 100%;
-    height: 100%;
+    width: 210mm;
     margin: 0;
     padding: 0;
     max-height: none;
@@ -337,16 +531,19 @@ defineExpose({
     background: #fff;
   }
 
-  .no-print {
+  .no-print,
+  .prn-preview-area {
     display: none !important;
   }
 
   .dispatch-delivery-note {
-    width: 148mm;
-    min-height: 210mm;
+    width: 210mm;
+    height: 148mm;
+    min-height: 148mm;
     margin: 0;
-    padding: 4mm 5mm;
+    padding: 10mm 8mm 8mm;
     overflow: hidden;
+    box-shadow: none;
   }
 }
 </style>

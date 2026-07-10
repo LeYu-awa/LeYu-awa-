@@ -275,7 +275,7 @@ async function handlePreviewConfirm() {
     await loadData()
   } catch (error: any) {
     console.error('打印发生错误:', error)
-    ElMessage.error('打印未弹出，请检查浏览器是否拦截了弹窗: ' + (error.message || '未知错误'))
+    ElMessage.error('RAW打印任务发送失败，请检查本地南天打印代理与打印机连接: ' + (error.message || '未知错误'))
   } finally {
     previewLoading.value = false
   }

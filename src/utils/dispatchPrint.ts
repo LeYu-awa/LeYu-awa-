@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import html2pdf from 'html2pdf.js'
 
 export interface DispatchPrintPreviewItem {
   dispatch_id?: number
@@ -55,13 +56,12 @@ export interface DispatchPrintPreviewItem {
 export const dispatchPrintStyle = `
   @page {
     size: A5 landscape;
-    margin-top: 10mm;
-    margin-left: 8mm;
-    margin-bottom: 8mm;
-    margin-right: 8mm;
+    margin: 0;
   }
 
+  html,
   body {
+    width: 210mm;
     margin: 0;
     padding: 0;
     color: #111;
@@ -70,41 +70,47 @@ export const dispatchPrintStyle = `
   }
 
   .dispatch-print-area {
-    width: 100%;
+    width: 210mm;
+    margin: 0;
+    padding: 0;
     background: #fff;
   }
 
-  /* 重点修改：去掉了 min-height: 210mm，让表格自动撑开 */
   .dispatch-delivery-note {
-    width: 100%;
+    width: 210mm;
+    height: 148mm;
+    min-height: 148mm;
     margin: 0;
-    padding: 0;
+    padding: 10mm 8mm 8mm;
     color: #111;
     box-sizing: border-box;
     page-break-after: always;
     background: #fff;
+    overflow: hidden;
+  }
+
+  .dispatch-delivery-note:last-child {
+    page-break-after: auto;
   }
 
   .company-title {
-    height: 7.5mm;
-    font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-    font-size: 22pt;
-    font-weight: 900;
+    height: 7mm;
+    line-height: 7mm;
+    font-family: SimSun, 'Microsoft YaHei', sans-serif;
+    font-size: 16pt;
+    font-weight: 700;
     letter-spacing: 1px;
     text-align: center;
     vertical-align: middle;
-    transform: scaleY(1.35);
-    border-top: none !important;
-    border-left: none !important;
-    border-right: none !important;
-    border-bottom: none !important;
+    border: none !important;
   }
 
   .doc-title {
-    height: 8mm;
-    font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
-    font-size: 18pt;
-    font-weight: 900;
+    height: 7mm;
+    line-height: 7mm;
+    font-family: SimSun, 'Microsoft YaHei', sans-serif;
+    font-size: 14pt;
+    font-weight: 700;
     letter-spacing: 4px;
     text-align: center;
     vertical-align: middle;
@@ -113,15 +119,12 @@ export const dispatchPrintStyle = `
     border-right: none !important;
   }
 
-  .processing-order-table .doc-title {
-    height: 8mm;
-  }
-
   .processing-order-table {
-    width: 100%;
+    width: 194mm;
     border-collapse: collapse;
     table-layout: fixed;
     color: #111;
+    font-family: SimSun, 'Microsoft YaHei', sans-serif;
     font-size: 9pt;
     text-align: center;
   }
@@ -132,6 +135,7 @@ export const dispatchPrintStyle = `
     padding: 0.6mm;
     border: 1px solid #111;
     box-sizing: border-box;
+    overflow-wrap: anywhere;
     word-break: break-all;
     vertical-align: middle;
     font-weight: 400;
@@ -145,6 +149,9 @@ export const dispatchPrintStyle = `
 
   .processing-order-table .label-cell {
     font-weight: 500;
+    white-space: nowrap;
+    word-break: keep-all;
+    overflow-wrap: normal;
   }
 
   .processing-order-table .empty-cell {
@@ -159,6 +166,7 @@ export const dispatchPrintStyle = `
   .processing-order-table .mini-header {
     height: 5.5mm;
     font-size: 9pt;
+    white-space: nowrap;
   }
 
   .processing-order-table .filled-cell {
@@ -411,25 +419,944 @@ export function getPrintedAt(item: DispatchPrintPreviewItem) {
   return item.printed_at || dayjs().format('YYYY-MM-DD HH:mm:ss')
 }
 
-type LodopPrinter = {
-  PRINT_INIT(taskName: string): void
-  SET_PRINT_PAGESIZE(orient: number, width: number, height: number, pageName: string): void
-  ADD_PRINT_HTM(top: number | string, left: number | string, width: number | string, height: number | string, html: string): void
-  PRINT(): void
+export type NantianRawPrintOptions = {
+  printerName?: string
+  proxyUrl?: string
+  jobName?: string
 }
 
-type DispatchPrintGlobal = typeof window & {
-  LODOP?: unknown
-  CLODOP?: unknown
-  getLodop?: () => unknown
+export interface DeliveryRawPrnItem {
+  productionOrderNo?: string
+  contractNo?: string
+  customerContractNo?: string
+  customerMaterialCode?: string
+  materialCode?: string
+  productName?: string
+  productSpec?: string
+  unit?: string
+  quantity?: number
+  unitPrice?: number
+  amount?: number
+  remark?: string
 }
 
-const A5_LANDSCAPE_ORIENTATION = 2
-const A5_PAPER_NAME = 'A5'
-const C_LODOP_LOAD_TIMEOUT_MS = 800
+export interface DeliveryRawPrnNote {
+  documentNo: string
+  customerName: string
+  receiverName?: string
+  deliveryDate: string
+  shipper?: string
+  totalQuantity?: number
+  totalAmount?: number
+  remark?: string
+  items: DeliveryRawPrnItem[]
+}
 
-let cLodopLoadPromise: Promise<LodopPrinter | null> | null = null
-let cLodopUnavailableChecked = false
+export type NantianA5LandscapeProfile = {
+  paperWidthMm: number
+  paperHeightMm: number
+  printableColumns: number
+  printableRows: number
+  pageLengthLines: number
+  encoding: 'GB18030' | 'GBK'
+}
+
+export const NANTIAN_A5_LANDSCAPE_PROFILE: NantianA5LandscapeProfile = {
+  paperWidthMm: 210,
+  paperHeightMm: 148,
+  printableColumns: 120,
+  printableRows: 34,
+  pageLengthLines: 35,
+  encoding: 'GB18030'
+}
+
+const ESC = '\x1B'
+const FS = '\x1C'
+const CRLF = '\r\n'
+const FF = '\x0C'
+const ESC_BOLD_ON = `${ESC}E`
+const ESC_BOLD_OFF = `${ESC}F`
+const ESC_DOUBLE_WIDTH_ON = `${ESC}W${String.fromCharCode(1)}`
+const ESC_DOUBLE_WIDTH_OFF = `${ESC}W${String.fromCharCode(0)}`
+const ESC_DOUBLE_HEIGHT_ON = `${ESC}w${String.fromCharCode(1)}`
+const ESC_DOUBLE_HEIGHT_OFF = `${ESC}w${String.fromCharCode(0)}`
+// GB18030线框字符和竖线均占2个打印列：内容列共100列，10个边界共20列，合计120列。
+const DISPATCH_PRN_COLUMN_WIDTHS = [10, 12, 12, 10, 10, 10, 12, 12, 12]
+const DELIVERY_PRN_COLUMN_WIDTHS = {
+  standard: [6, 18, 18, 20, 20, 8, 14],
+  amount: [6, 16, 16, 18, 16, 8, 10, 12]
+}
+const DELIVERY_PRN_MAX_ITEMS = 9
+const DEFAULT_NANTIAN_PRINT_PROXY_URL = 'http://127.0.0.1:51770'
+
+function getProcessSectionTitle(item: DispatchPrintPreviewItem) {
+  const processName = String((item as any).process_name || (item as any).step_name || '').trim()
+  return processName ? `${processName}加工参数` : '加工参数'
+}
+
+function getTextWidth(text: string) {
+  return Array.from(text).reduce((width, char) => {
+    const code = char.codePointAt(0) || 0
+    if (code <= 0x1f || code === 0x7f) return width
+    return width + (/[^\x00-\xff]/.test(char) ? 2 : 1)
+  }, 0)
+}
+
+function sliceTextByWidth(text: string, maxWidth: number) {
+  let output = ''
+  let width = 0
+  for (const char of Array.from(text)) {
+    const charWidth = getTextWidth(char)
+    if (width + charWidth > maxWidth) break
+    output += char
+    width += charWidth
+  }
+  return output
+}
+
+function fitCellText(value: unknown, width: number, fieldName: string, overflowFields: string[], align: 'left' | 'center' | 'right' = 'center') {
+  const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim()
+  if (getTextWidth(text) > width) {
+    overflowFields.push(`${fieldName}(${getTextWidth(text)}/${width})`)
+  }
+  const fitted = sliceTextByWidth(text, width)
+  const space = width - getTextWidth(fitted)
+  if (align === 'left') return fitted + ' '.repeat(space)
+  if (align === 'right') return ' '.repeat(space) + fitted
+  const left = Math.floor(space / 2)
+  return ' '.repeat(left) + fitted + ' '.repeat(space - left)
+}
+
+function centerLine(text: string, width = NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns) {
+  return fitCellText(text, width, text, [], 'center')
+}
+
+function buildPrnTitleLine(text: string, options: { bold?: boolean; doubleWidth?: boolean; doubleHeight?: boolean }) {
+  const logicalWidth = options.doubleWidth
+    ? Math.floor(NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns / 2)
+    : NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns
+  const prefix = `${options.bold ? ESC_BOLD_ON : ''}${options.doubleWidth ? ESC_DOUBLE_WIDTH_ON : ''}${options.doubleHeight ? ESC_DOUBLE_HEIGHT_ON : ''}`
+  const suffix = `${options.doubleHeight ? ESC_DOUBLE_HEIGHT_OFF : ''}${options.doubleWidth ? ESC_DOUBLE_WIDTH_OFF : ''}${options.bold ? ESC_BOLD_OFF : ''}`
+  return `${prefix}${centerLine(text, logicalWidth)}${suffix}`
+}
+
+function getSpanWidth(startColumn: number, span: number) {
+  return DISPATCH_PRN_COLUMN_WIDTHS
+    .slice(startColumn, startColumn + span)
+    .reduce((sum, width) => sum + width, 0) + (span - 1) * 2
+}
+
+type DispatchPrnCell = {
+  text: unknown
+  span?: number
+  fieldName?: string
+  align?: 'left' | 'center' | 'right'
+}
+
+type DispatchPrnSeparatorLabel = {
+  columnIndex: number
+  text: string
+}
+
+type DispatchPrnRow = {
+  cells: DispatchPrnCell[]
+  skipSeparatorSegmentsAfter?: number[]
+  separatorLabelsAfter?: DispatchPrnSeparatorLabel[]
+}
+
+function getRowBoundaryIndexes(cells: DispatchPrnCell[]) {
+  const boundaries = new Set<number>([0])
+  let columnIndex = 0
+
+  cells.forEach(cell => {
+    columnIndex += cell.span || 1
+    boundaries.add(columnIndex)
+  })
+
+  if (columnIndex !== DISPATCH_PRN_COLUMN_WIDTHS.length) {
+    throw new Error('派工单PRN列配置错误，请检查单元格合并设置')
+  }
+
+  return boundaries
+}
+
+function getBorderJunctionChar(
+  left: boolean,
+  right: boolean,
+  top: boolean,
+  bottom: boolean
+) {
+  const key = `${left ? 1 : 0}${right ? 1 : 0}${top ? 1 : 0}${bottom ? 1 : 0}`
+  const borderChars: Record<string, string> = {
+    '1100': '─',
+    '0011': '│',
+    '0101': '┌',
+    '1101': '┬',
+    '1001': '┐',
+    '0111': '├',
+    '1111': '┼',
+    '1011': '┤',
+    '0110': '└',
+    '1110': '┴',
+    '1010': '┘'
+  }
+
+  if (borderChars[key]) return borderChars[key]
+  if (left || right) return '─'
+  if (top || bottom) return '│'
+  return ' '
+}
+
+function buildRowSeparator(
+  upperCells: DispatchPrnCell[] | null,
+  lowerCells: DispatchPrnCell[] | null,
+  skipSegments: number[] = [],
+  labels: DispatchPrnSeparatorLabel[] = []
+) {
+  const upperBoundaries = upperCells ? getRowBoundaryIndexes(upperCells) : new Set<number>()
+  const lowerBoundaries = lowerCells ? getRowBoundaryIndexes(lowerCells) : new Set<number>()
+  const horizontalSegments = DISPATCH_PRN_COLUMN_WIDTHS.map((_, index) => !skipSegments.includes(index))
+  const labelsByColumn = new Map(labels.map(label => [label.columnIndex, label.text]))
+  let line = ''
+
+  for (let boundaryIndex = 0; boundaryIndex <= DISPATCH_PRN_COLUMN_WIDTHS.length; boundaryIndex += 1) {
+    const left = boundaryIndex > 0 && horizontalSegments[boundaryIndex - 1] === true
+    const right = boundaryIndex < DISPATCH_PRN_COLUMN_WIDTHS.length && horizontalSegments[boundaryIndex] === true
+    const top = upperBoundaries.has(boundaryIndex)
+    const bottom = lowerBoundaries.has(boundaryIndex)
+    const junction = getBorderJunctionChar(left, right, top, bottom)
+    line += junction === ' ' ? '  ' : junction
+
+    if (boundaryIndex < DISPATCH_PRN_COLUMN_WIDTHS.length) {
+      const width = DISPATCH_PRN_COLUMN_WIDTHS[boundaryIndex] || 0
+      const label = labelsByColumn.get(boundaryIndex)
+      line += horizontalSegments[boundaryIndex]
+        ? '─'.repeat(width / 2)
+        : label
+          ? fitCellText(label, width, label, [])
+          : ' '.repeat(width)
+    }
+  }
+
+  return line
+}
+
+function buildTableRow(cells: DispatchPrnCell[], overflowFields: string[]) {
+  getRowBoundaryIndexes(cells)
+  let columnIndex = 0
+  let line = '│'
+
+  cells.forEach(cell => {
+    const span = cell.span || 1
+    const width = getSpanWidth(columnIndex, span)
+    line += fitCellText(cell.text, width, cell.fieldName || String(cell.text || ''), overflowFields, cell.align)
+    line += '│'
+    columnIndex += span
+  })
+
+  return line
+}
+
+function buildDispatchPrnPage(item: DispatchPrintPreviewItem, pageIndex: number, totalPages: number) {
+  const overflowFields: string[] = []
+  const rows: DispatchPrnRow[] = [
+    {
+      cells: [
+        { text: '生产单号' },
+        { text: item.production_order_no || '-', span: 2, fieldName: '生产单号' },
+        { text: '派工单号' },
+        { text: item.dispatch_no || '-', span: 2, fieldName: '派工单号' },
+        { text: '工艺编号' },
+        { text: item.process_code || '-', span: 2, fieldName: '工艺编号' }
+      ]
+    },
+    {
+      cells: [
+        { text: '计划时间' },
+        { text: formatDispatchDate(item.plan_start_at), span: 2, fieldName: '计划时间' },
+        { text: '班次' },
+        { text: item.shift || '-', span: 2, fieldName: '班次' },
+        { text: '打印派工时间' },
+        { text: formatDispatchDateTime(getPrintedAt(item)), span: 2, fieldName: '打印派工时间' }
+      ]
+    },
+    {
+      cells: [
+        { text: '' },
+        { text: '产品名称' },
+        { text: '成品规格' },
+        { text: '计划数量' },
+        { text: '交货日期', span: 2 },
+        { text: '客户代码', span: 3 }
+      ],
+      skipSeparatorSegmentsAfter: [0],
+      separatorLabelsAfter: [{ columnIndex: 0, text: '生产计划' }]
+    },
+    {
+      cells: [
+        { text: '' },
+        { text: item.product_name || '-', fieldName: '产品名称' },
+        { text: item.product_spec || '-', fieldName: '成品规格' },
+        { text: item.plan_qty || 0, fieldName: '计划数量' },
+        { text: getDispatchDeliveryDate(item) || '-', span: 2, fieldName: '交货日期' },
+        { text: getDispatchReceiverName(item) || '-', span: 3, fieldName: '客户代码' }
+      ]
+    },
+    {
+      cells: [
+        { text: getProcessSectionTitle(item), span: 9, fieldName: '加工参数标题' }
+      ]
+    },
+    {
+      cells: [
+        { text: '操作人' },
+        { text: '来料尺寸' },
+        { text: '投入数量' },
+        { text: '中心厚度' },
+        { text: '加工公差', span: 2 },
+        { text: '粗糙度' },
+        { text: '备注', span: 2 }
+      ]
+    },
+    {
+      cells: [
+        { text: item.operator_name || '', fieldName: '操作人' },
+        { text: getProcessingParam(item, 'materialSpec'), fieldName: '来料尺寸' },
+        { text: item.input_qty || item.plan_qty || '', fieldName: '投入数量' },
+        { text: getProcessingParam(item, 'centerThickness'), fieldName: '中心厚度' },
+        { text: getProcessingParam(item, 'machiningTolerance'), span: 2, fieldName: '加工公差' },
+        { text: getProcessingParam(item, 'roughness'), fieldName: '粗糙度' },
+        { text: getDispatchRemark(item), span: 2, fieldName: '加工备注' }
+      ]
+    },
+    {
+      cells: [{ text: '品质检验', span: 9 }]
+    },
+    {
+      cells: [
+        { text: '' },
+        { text: '' },
+        { text: '' },
+        { text: '' },
+        { text: '不良项目记录', span: 5 }
+      ],
+      skipSeparatorSegmentsAfter: [0, 1, 2, 3],
+      separatorLabelsAfter: [
+        { columnIndex: 0, text: '检验数量' },
+        { columnIndex: 1, text: '合格数' },
+        { columnIndex: 2, text: '不合格数' },
+        { columnIndex: 3, text: '合格率' }
+      ]
+    },
+    {
+      cells: [
+        { text: '' },
+        { text: '' },
+        { text: '' },
+        { text: '' },
+        { text: '裂纹' },
+        { text: '划伤' },
+        { text: '缺角' },
+        { text: '破损' },
+        { text: '其它' }
+      ]
+    },
+    {
+      cells: [
+        { text: getInspectionQty(item) || '', fieldName: '检验数量' },
+        { text: getInspectionQualifiedQty(item) || '', fieldName: '合格数' },
+        { text: getInspectionUnqualifiedQty(item) || '', fieldName: '不合格数' },
+        { text: getInspectionPassRate(item), fieldName: '合格率' },
+        { text: getInspectionDefectMark(item, '裂纹'), fieldName: '裂纹' },
+        { text: getInspectionDefectMark(item, '划伤'), fieldName: '划伤' },
+        { text: getInspectionDefectMark(item, '缺角'), fieldName: '缺角' },
+        { text: getInspectionDefectMark(item, '破损'), fieldName: '破损' },
+        { text: getInspectionOtherDefect(item), fieldName: '其它不良' }
+      ]
+    },
+    {
+      cells: [
+        { text: '检验员：' },
+        { text: getInspectionInspector(item), fieldName: '检验员' },
+        { text: '检验日期：' },
+        { text: getInspectionDateOnly(item), span: 2, fieldName: '检验日期' },
+        { text: '录入日期：', span: 2 },
+        { text: getInspectionEntryDateTime(item), span: 2, fieldName: '录入日期' }
+      ]
+    },
+    {
+      cells: [
+        { text: '备注事项' },
+        { text: getInspectionRemark(item), span: 8, fieldName: '备注事项', align: 'left' }
+      ]
+    }
+  ]
+
+  const tableLines: string[] = []
+  const firstRow = rows[0]
+  if (firstRow) {
+    tableLines.push(buildRowSeparator(null, firstRow.cells))
+  }
+
+  rows.forEach((row, rowIndex) => {
+    const nextRow = rows[rowIndex + 1]
+    tableLines.push(buildTableRow(row.cells, overflowFields))
+    tableLines.push(buildRowSeparator(
+      row.cells,
+      nextRow?.cells || null,
+      row.skipSeparatorSegmentsAfter,
+      row.separatorLabelsAfter
+    ))
+  })
+
+  const lines = [
+    buildPrnTitleLine('铜陵智芯半导体有限公司', { bold: true, doubleWidth: true, doubleHeight: true }),
+    '',
+    buildPrnTitleLine('生 产 加 工 单', { bold: true, doubleWidth: true }),
+    '',
+    centerLine(totalPages > 1 ? `第 ${pageIndex + 1} / ${totalPages} 张` : ''),
+    ...tableLines
+  ]
+
+  if (overflowFields.length > 0) {
+    throw new Error(`派工单 ${item.dispatch_no || item.production_order_no || ''} 以下字段超出A5横向单页PRN列宽：${Array.from(new Set(overflowFields)).join('、')}`)
+  }
+
+  if (lines.length > NANTIAN_A5_LANDSCAPE_PROFILE.printableRows) {
+    throw new Error(`派工单 ${item.dispatch_no || item.production_order_no || ''} 超出A5横向单页行数限制：${lines.length}/${NANTIAN_A5_LANDSCAPE_PROFILE.printableRows}`)
+  }
+
+  const remainingRows = NANTIAN_A5_LANDSCAPE_PROFILE.printableRows - lines.length
+  const topPaddingRows = Math.floor(remainingRows / 2)
+  const bottomPaddingRows = remainingRows - topPaddingRows
+  const centeredLines = [
+    ...Array.from({ length: topPaddingRows }, () => ''),
+    ...lines,
+    ...Array.from({ length: bottomPaddingRows }, () => '')
+  ]
+
+  return centeredLines.join(CRLF)
+}
+
+function buildNantianRawDocument(pages: string[]) {
+  const initCommands = [
+    `${ESC}@`,
+    `${FS}&`,
+    `${ESC}g`,
+    `${ESC}2`,
+    `${ESC}C${String.fromCharCode(NANTIAN_A5_LANDSCAPE_PROFILE.pageLengthLines)}`,
+    `${ESC}l${String.fromCharCode(0)}`,
+    `${ESC}Q${String.fromCharCode(NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns)}`,
+    `${ESC}U${String.fromCharCode(1)}`
+  ].join('')
+  const resetCommands = `${ESC}U${String.fromCharCode(0)}${FS}.${ESC}@`
+  return `${initCommands}${pages.map(page => `${page}${FF}`).join('')}${resetCommands}`
+}
+
+export function buildDispatchRawPrnText(items: DispatchPrintPreviewItem[]) {
+  if (!items.length) {
+    throw new Error('暂无可打印的派工单')
+  }
+
+  return buildNantianRawDocument(items.map((item, index) => buildDispatchPrnPage(item, index, items.length)))
+}
+
+function buildDeliveryBorder(widths: number[], position: 'top' | 'middle' | 'bottom') {
+  const chars = position === 'top'
+    ? ['┌', '┬', '┐']
+    : position === 'bottom'
+      ? ['└', '┴', '┘']
+      : ['├', '┼', '┤']
+  return `${chars[0]}${widths.map(width => '─'.repeat(width / 2)).join(chars[1])}${chars[2]}`
+}
+
+function buildDeliveryRow(values: unknown[], widths: number[], aligns: Array<'left' | 'center' | 'right'> = []) {
+  return `│${values.map((value, index) => fitCellText(value, widths[index] || 0, String(value || ''), [], aligns[index] || 'center')).join('│')}│`
+}
+
+function formatDeliveryAmount(value: number) {
+  return Number(value || 0).toFixed(2)
+}
+
+function buildDeliveryPrnPage(note: DeliveryRawPrnNote, pageItems: DeliveryRawPrnItem[], pageIndex: number, pageCount: number) {
+  const showAmount = pageItems.some(item => item.amount != null || item.unitPrice != null) || note.totalAmount != null
+  const widths = showAmount ? DELIVERY_PRN_COLUMN_WIDTHS.amount : DELIVERY_PRN_COLUMN_WIDTHS.standard
+  const headers = showAmount
+    ? ['序号', '订单号', '物料编码', '产品名称', '规格', '单位', '数量', '金额']
+    : ['序号', '订单号', '物料编码', '产品名称', '规格', '单位', '数量']
+  const itemRows = Array.from({ length: DELIVERY_PRN_MAX_ITEMS }, (_, index) => {
+    const item = pageItems[index]
+    if (!item) return buildDeliveryRow(Array.from({ length: headers.length }, () => ''), widths)
+    const quantity = Number(item.quantity || 0)
+    const amount = item.amount != null ? Number(item.amount) : Number(item.unitPrice || 0) * quantity
+    const values: unknown[] = [
+      pageIndex * DELIVERY_PRN_MAX_ITEMS + index + 1,
+      item.customerContractNo || item.contractNo || item.productionOrderNo || '-',
+      item.customerMaterialCode || item.materialCode || '-',
+      item.productName || '-',
+      item.productSpec || '-',
+      item.unit || 'PCS',
+      quantity
+    ]
+    if (showAmount) values.push(formatDeliveryAmount(amount))
+    return buildDeliveryRow(values, widths, ['center', 'center', 'center', 'left', 'left', 'center', 'right', 'right'])
+  })
+  const totalQuantity = note.totalQuantity != null
+    ? Number(note.totalQuantity)
+    : note.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+  const totalAmount = note.totalAmount != null
+    ? Number(note.totalAmount)
+    : note.items.reduce((sum, item) => sum + (item.amount != null ? Number(item.amount) : Number(item.unitPrice || 0) * Number(item.quantity || 0)), 0)
+  const itemRemarks = note.items.map(item => String(item.remark || '').trim()).filter(Boolean)
+  const remark = note.remark || Array.from(new Set(itemRemarks)).join('；') || '-'
+  const summaryValues = showAmount
+    ? ['合计', '', '', '', '', '', totalQuantity, formatDeliveryAmount(totalAmount)]
+    : ['合计', '', '', '', '', '', totalQuantity]
+  const pageLabel = pageCount > 1 ? `第 ${pageIndex + 1}/${pageCount} 页` : ''
+  const tableLines = [
+    buildDeliveryBorder(widths, 'top'),
+    buildDeliveryRow(headers, widths),
+    buildDeliveryBorder(widths, 'middle'),
+    ...itemRows.flatMap((row, index) => [row, buildDeliveryBorder(widths, index === itemRows.length - 1 ? 'middle' : 'middle')]),
+    buildDeliveryRow(summaryValues, widths, ['center', 'center', 'center', 'center', 'center', 'center', 'right', 'right']),
+    buildDeliveryBorder(widths, 'bottom')
+  ]
+  const lines = [
+    buildPrnTitleLine('铜陵智芯半导体有限公司', { bold: true, doubleWidth: true, doubleHeight: true }),
+    buildPrnTitleLine('送 货 单', { bold: true, doubleWidth: true }),
+    `${fitCellText(`送货单号：${note.documentNo || '-'}`, 60, '送货单号', [], 'left')}${fitCellText(`日期：${note.deliveryDate || '-'}`, 60, '日期', [], 'right')}`,
+    `${fitCellText(`客户：${note.customerName || '-'}`, 60, '客户', [], 'left')}${fitCellText(`收货人：${note.receiverName || '-'}`, 60, '收货人', [], 'right')}`,
+    `${fitCellText(`发货人：${note.shipper || '-'}`, 60, '发货人', [], 'left')}${fitCellText(pageLabel, 60, '页码', [], 'right')}`,
+    ...tableLines,
+    fitCellText(`备注：${remark}`, NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns, '备注', [], 'left')
+  ]
+
+  if (lines.length > NANTIAN_A5_LANDSCAPE_PROFILE.printableRows) {
+    throw new Error(`送货单 ${note.documentNo || ''} 内容超出A5横向打印范围`)
+  }
+  return [...lines, ...Array.from({ length: NANTIAN_A5_LANDSCAPE_PROFILE.printableRows - lines.length }, () => '')].join(CRLF)
+}
+
+export function buildDeliveryRawPrnText(notes: DeliveryRawPrnNote[]) {
+  if (!notes.length) {
+    throw new Error('暂无可打印的送货单')
+  }
+
+  const pages = notes.flatMap(note => {
+    const chunks = note.items.length
+      ? Array.from({ length: Math.ceil(note.items.length / DELIVERY_PRN_MAX_ITEMS) }, (_, index) => note.items.slice(index * DELIVERY_PRN_MAX_ITEMS, (index + 1) * DELIVERY_PRN_MAX_ITEMS))
+      : [[]]
+    return chunks.map((items, index) => buildDeliveryPrnPage(note, items, index, chunks.length))
+  })
+  return buildNantianRawDocument(pages)
+}
+
+export type NantianPrnPreviewSegment = {
+  text: string
+  bold: boolean
+  doubleWidth: boolean
+  doubleHeight: boolean
+}
+
+export type NantianPrnPreviewGlyph = {
+  text: string
+  columns: number
+  bold: boolean
+  doubleWidth: boolean
+  doubleHeight: boolean
+}
+
+export type NantianPrnPreviewLine = {
+  text: string
+  segments: NantianPrnPreviewSegment[]
+  glyphs: NantianPrnPreviewGlyph[]
+}
+
+export type NantianPrnPreviewSvgLine = {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+export type NantianPrnPreviewSvgText = {
+  text: string
+  x: number
+  y: number
+  fontSize: number
+  bold: boolean
+  anchor: 'start' | 'middle'
+  variant: 'body' | 'document-title' | 'company-title'
+}
+
+export type NantianPrnPreviewPage = {
+  pageNumber: number
+  lines: NantianPrnPreviewLine[]
+  borderLines: NantianPrnPreviewSvgLine[]
+  texts: NantianPrnPreviewSvgText[]
+  text: string
+}
+
+export type NantianPrnPreview = {
+  printerName: '南天24针'
+  paper: 'A5横向'
+  paperWidthMm: number
+  paperHeightMm: number
+  printableColumns: number
+  printableRows: number
+  encoding: 'GB18030' | 'GBK'
+  pages: NantianPrnPreviewPage[]
+}
+
+const NANTIAN_PRN_SVG_COLUMN_UNIT = 10
+const NANTIAN_PRN_SVG_ROW_UNIT = 25
+export const NANTIAN_PRN_SVG_WIDTH = NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns * NANTIAN_PRN_SVG_COLUMN_UNIT
+export const NANTIAN_PRN_SVG_HEIGHT = NANTIAN_A5_LANDSCAPE_PROFILE.printableRows * NANTIAN_PRN_SVG_ROW_UNIT
+
+const NANTIAN_PRN_BORDER_DIRECTIONS: Record<string, Array<'left' | 'right' | 'top' | 'bottom'>> = {
+  '─': ['left', 'right'],
+  '│': ['top', 'bottom'],
+  '┌': ['right', 'bottom'],
+  '┬': ['left', 'right', 'bottom'],
+  '┐': ['left', 'bottom'],
+  '├': ['right', 'top', 'bottom'],
+  '┼': ['left', 'right', 'top', 'bottom'],
+  '┤': ['left', 'top', 'bottom'],
+  '└': ['right', 'top'],
+  '┴': ['left', 'right', 'top'],
+  '┘': ['left', 'top']
+}
+
+function buildNantianPrnSvgPage(lines: NantianPrnPreviewLine[]) {
+  const borderLines: NantianPrnPreviewSvgLine[] = []
+  const borderLineKeys = new Set<string>()
+  const texts: NantianPrnPreviewSvgText[] = []
+
+  const appendBorderLine = (line: NantianPrnPreviewSvgLine) => {
+    const x1 = Math.min(line.x1, line.x2)
+    const x2 = Math.max(line.x1, line.x2)
+    const y1 = Math.min(line.y1, line.y2)
+    const y2 = Math.max(line.y1, line.y2)
+    const key = `${x1},${y1},${x2},${y2}`
+    if (borderLineKeys.has(key)) return
+    borderLineKeys.add(key)
+    borderLines.push({ x1, y1, x2, y2 })
+  }
+
+  lines.slice(0, NANTIAN_A5_LANDSCAPE_PROFILE.printableRows).forEach((line, rowIndex) => {
+    let column = 0
+    let pendingSpaceColumns = 0
+    let currentText: {
+      text: string
+      startColumn: number
+      columns: number
+      bold: boolean
+      doubleWidth: boolean
+      doubleHeight: boolean
+    } | null = null
+
+    const flushText = () => {
+      if (currentText?.text) {
+        const variant = currentText.doubleHeight
+          ? 'company-title'
+          : currentText.doubleWidth
+            ? 'document-title'
+            : 'body'
+        const isTitle = variant !== 'body'
+
+        texts.push({
+          text: currentText.text,
+          x: isTitle
+            ? NANTIAN_PRN_SVG_WIDTH / 2
+            : currentText.startColumn * NANTIAN_PRN_SVG_COLUMN_UNIT,
+          y: (rowIndex + 0.5) * NANTIAN_PRN_SVG_ROW_UNIT,
+          fontSize: variant === 'company-title' ? 32 : variant === 'document-title' ? 24 : 17,
+          bold: true,
+          anchor: isTitle ? 'middle' : 'start',
+          variant
+        })
+      }
+      currentText = null
+      pendingSpaceColumns = 0
+    }
+
+    for (const glyph of line.glyphs) {
+      if (column >= NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns) break
+
+      const startColumn = column
+      const endColumn = Math.min(
+        NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns,
+        startColumn + glyph.columns
+      )
+      const directions = NANTIAN_PRN_BORDER_DIRECTIONS[glyph.text]
+
+      if (directions) {
+        flushText()
+        const x1 = startColumn * NANTIAN_PRN_SVG_COLUMN_UNIT
+        const x2 = endColumn * NANTIAN_PRN_SVG_COLUMN_UNIT
+        const y1 = rowIndex * NANTIAN_PRN_SVG_ROW_UNIT
+        const y2 = (rowIndex + 1) * NANTIAN_PRN_SVG_ROW_UNIT
+        const centerX = (x1 + x2) / 2
+        const centerY = (y1 + y2) / 2
+
+        if (directions.includes('left')) appendBorderLine({ x1, y1: centerY, x2: centerX, y2: centerY })
+        if (directions.includes('right')) appendBorderLine({ x1: centerX, y1: centerY, x2, y2: centerY })
+        if (directions.includes('top')) appendBorderLine({ x1: centerX, y1, x2: centerX, y2: centerY })
+        if (directions.includes('bottom')) appendBorderLine({ x1: centerX, y1: centerY, x2: centerX, y2 })
+      } else if (glyph.text === ' ') {
+        if (currentText) pendingSpaceColumns += endColumn - startColumn
+      } else {
+        const sameStyle = currentText &&
+          currentText.bold === glyph.bold &&
+          currentText.doubleWidth === glyph.doubleWidth &&
+          currentText.doubleHeight === glyph.doubleHeight
+
+        if (!sameStyle) {
+          flushText()
+          currentText = {
+            text: '',
+            startColumn,
+            columns: 0,
+            bold: glyph.bold,
+            doubleWidth: glyph.doubleWidth,
+            doubleHeight: glyph.doubleHeight
+          }
+        }
+
+        if (currentText) {
+          if (pendingSpaceColumns > 0) {
+            currentText.text += ' '.repeat(Math.max(1, Math.round(
+              pendingSpaceColumns / (glyph.doubleWidth ? 2 : 1)
+            )))
+            currentText.columns += pendingSpaceColumns
+            pendingSpaceColumns = 0
+          }
+          currentText.text += glyph.text
+          currentText.columns += endColumn - startColumn
+        }
+      }
+
+      column = endColumn
+    }
+
+    flushText()
+  })
+
+  return { borderLines, texts }
+}
+
+export function parseNantianDispatchPrn(rawText: string): NantianPrnPreview {
+  if (!rawText) {
+    throw new Error('PRN内容为空，无法生成针式打印预览')
+  }
+
+  let bold = false
+  let doubleWidth = false
+  let doubleHeight = false
+  let currentLine: NantianPrnPreviewSegment[] = []
+  let currentPage: NantianPrnPreviewLine[] = []
+  const parsedPages: NantianPrnPreviewLine[][] = []
+
+  const appendText = (text: string) => {
+    const previous = currentLine[currentLine.length - 1]
+    if (
+      previous &&
+      previous.bold === bold &&
+      previous.doubleWidth === doubleWidth &&
+      previous.doubleHeight === doubleHeight
+    ) {
+      previous.text += text
+      return
+    }
+    currentLine.push({ text, bold, doubleWidth, doubleHeight })
+  }
+
+  const finishLine = () => {
+    const text = currentLine.map(segment => segment.text).join('')
+    const glyphs = currentLine.flatMap(segment => Array.from(segment.text).map(char => ({
+      text: char,
+      columns: getTextWidth(char) * (segment.doubleWidth ? 2 : 1),
+      bold: segment.bold,
+      doubleWidth: segment.doubleWidth,
+      doubleHeight: segment.doubleHeight
+    })))
+    currentPage.push({ text, segments: currentLine, glyphs })
+    currentLine = []
+  }
+
+  const finishPage = () => {
+    if (currentLine.length > 0) finishLine()
+    if (currentPage.some(line => line.text.trim() !== '')) {
+      parsedPages.push(currentPage)
+    }
+    currentPage = []
+  }
+
+  let index = 0
+  while (index < rawText.length) {
+    const current = rawText[index]
+    if (current === undefined) break
+
+    if (current === ESC) {
+      const command = rawText[index + 1] || ''
+      if (command === '@') {
+        bold = false
+        doubleWidth = false
+        doubleHeight = false
+        index += 2
+        continue
+      }
+      if (command === 'E') {
+        bold = true
+        index += 2
+        continue
+      }
+      if (command === 'F') {
+        bold = false
+        index += 2
+        continue
+      }
+      if (command === 'W') {
+        doubleWidth = rawText.charCodeAt(index + 2) !== 0
+        index += 3
+        continue
+      }
+      if (command === 'w') {
+        doubleHeight = rawText.charCodeAt(index + 2) !== 0
+        index += 3
+        continue
+      }
+      index += ['C', 'l', 'Q', 'U'].includes(command) ? 3 : 2
+      continue
+    }
+
+    if (current === FS) {
+      index += 2
+      continue
+    }
+
+    if (current === FF) {
+      finishPage()
+      index += 1
+      continue
+    }
+
+    if (current === '\r' || current === '\n') {
+      finishLine()
+      if (current === '\r' && rawText[index + 1] === '\n') index += 2
+      else index += 1
+      continue
+    }
+
+    appendText(current)
+    index += 1
+  }
+
+  finishPage()
+
+  const pages = parsedPages.map((lines, pageIndex) => {
+    const svgPage = buildNantianPrnSvgPage(lines)
+    return {
+      pageNumber: pageIndex + 1,
+      lines,
+      borderLines: svgPage.borderLines,
+      texts: svgPage.texts,
+      text: lines.map(line => line.text).join(CRLF)
+    }
+  })
+
+  if (!pages.length) {
+    throw new Error('PRN内容未解析到可打印页面')
+  }
+
+  return {
+    printerName: '南天24针',
+    paper: 'A5横向',
+    paperWidthMm: NANTIAN_A5_LANDSCAPE_PROFILE.paperWidthMm,
+    paperHeightMm: NANTIAN_A5_LANDSCAPE_PROFILE.paperHeightMm,
+    printableColumns: NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns,
+    printableRows: NANTIAN_A5_LANDSCAPE_PROFILE.printableRows,
+    encoding: NANTIAN_A5_LANDSCAPE_PROFILE.encoding,
+    pages
+  }
+}
+
+function getNantianPrintProxyUrl(url?: string) {
+  const configured = url || import.meta.env.VITE_NANTIAN_PRINT_PROXY_URL || window.localStorage.getItem('nantianPrintProxyUrl') || DEFAULT_NANTIAN_PRINT_PROXY_URL
+  return String(configured).replace(/\/$/, '')
+}
+
+async function postToNantianPrintProxy(path: string, body: Record<string, unknown>, proxyUrl?: string) {
+  const url = `${getNantianPrintProxyUrl(proxyUrl)}${path}`
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+  } catch {
+    throw new Error(`本地打印代理未连接，请确认南天RAW打印代理已启动：${url}`)
+  }
+
+  const result = await response.json().catch(() => ({})) as { message?: string; error?: string }
+  if (!response.ok) {
+    throw new Error(result.message || result.error || '本地打印代理发送打印任务失败')
+  }
+  return result
+}
+
+export async function printDispatchRawPrn(items: DispatchPrintPreviewItem[], options: NantianRawPrintOptions = {}) {
+  const text = buildDispatchRawPrnText(items)
+  const firstNo = items[0]?.dispatch_no || items[0]?.production_order_no || dayjs().format('YYYYMMDDHHmmss')
+  await postToNantianPrintProxy('/print/raw', {
+    printerName: options.printerName || window.localStorage.getItem('nantianPrinterName') || undefined,
+    jobName: options.jobName || `派工单-${firstNo}`,
+    text,
+    encoding: NANTIAN_A5_LANDSCAPE_PROFILE.encoding
+  }, options.proxyUrl)
+}
+
+export async function printDeliveryRawPrn(notes: DeliveryRawPrnNote[], options: NantianRawPrintOptions = {}) {
+  const text = buildDeliveryRawPrnText(notes)
+  const firstNo = notes[0]?.documentNo || dayjs().format('YYYYMMDDHHmmss')
+  await postToNantianPrintProxy('/print/raw', {
+    printerName: options.printerName || window.localStorage.getItem('nantianPrinterName') || undefined,
+    jobName: options.jobName || `送货单-${firstNo}`,
+    text,
+    encoding: NANTIAN_A5_LANDSCAPE_PROFILE.encoding
+  }, options.proxyUrl)
+}
+
+const A5_LANDSCAPE_WIDTH_MM = 210
+const A5_LANDSCAPE_HEIGHT_MM = 148
+const A5_LANDSCAPE_MEDIA = 'A5 landscape 210mm x 148mm'
+
+type PdfOutputMode = 'open' | 'save'
+
+type JsPdfDocument = {
+  setProperties?: (properties: Record<string, string>) => void
+  setDisplayMode?: (zoom: string, layout: string, pmode: string) => void
+  viewerPreferences?: (preferences: Record<string, unknown>) => void
+  output: (type: 'blob') => Blob
+  save: (filename: string) => void
+}
+
+type Html2PdfWorker = {
+  set(options: Record<string, unknown>): Html2PdfWorker
+  from(element: HTMLElement): Html2PdfWorker
+  toPdf(): Html2PdfWorker
+  get(key: 'pdf'): Promise<JsPdfDocument>
+}
+
+export type A5LandscapePdfOptions = {
+  innerHtml: string
+  title: string
+  filename: string
+  styles: string
+  rootClass: string
+  output?: PdfOutputMode
+}
 
 function escapeHtml(value: string) {
   const escapeMap: Record<string, string> = {
@@ -442,150 +1369,195 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, char => escapeMap[char] || char)
 }
 
-function buildDispatchPrintHtml(innerHtml: string, title: string) {
+function sanitizePdfFilename(filename: string) {
+  const normalized = filename.trim() || `A5横向打印-${dayjs().format('YYYYMMDDHHmmss')}.pdf`
+  return normalized.endsWith('.pdf') ? normalized : `${normalized}.pdf`
+}
+
+const a5LandscapePrintRules = `
+  @page { size: A5 landscape; }
+  @media print {
+    @page { size: A5 landscape; }
+    html, body {
+      width: ${A5_LANDSCAPE_WIDTH_MM}mm;
+      min-width: ${A5_LANDSCAPE_WIDTH_MM}mm;
+      min-height: ${A5_LANDSCAPE_HEIGHT_MM}mm;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+`
+
+function buildA5LandscapeHtml(options: Pick<A5LandscapePdfOptions, 'innerHtml' | 'title' | 'styles' | 'rootClass'>) {
   return `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(title)}</title>
-  <style>${dispatchPrintStyle}</style>
+  <title>${escapeHtml(options.title)}</title>
+  <style>
+${options.styles}
+${a5LandscapePrintRules}
+  </style>
 </head>
 <body>
-  <div class="dispatch-print-area">${innerHtml}</div>
+  <div class="${options.rootClass}" data-pdf-media="${A5_LANDSCAPE_MEDIA}" data-printer-profile="南天24针型打印机-A5横向">${options.innerHtml}</div>
 </body>
 </html>`
 }
 
-function isValidLodopPrinter(value: unknown): value is LodopPrinter {
-  const candidate = value as Partial<LodopPrinter> | null
-  return !!candidate &&
-    typeof candidate.PRINT_INIT === 'function' &&
-    typeof candidate.SET_PRINT_PAGESIZE === 'function' &&
-    typeof candidate.ADD_PRINT_HTM === 'function' &&
-    typeof candidate.PRINT === 'function'
+function createA5LandscapePdfContainer(options: A5LandscapePdfOptions) {
+  const container = document.createElement('div')
+  container.style.position = 'fixed'
+  container.style.left = '0'
+  container.style.top = '0'
+  container.style.width = `${A5_LANDSCAPE_WIDTH_MM}mm`
+  container.style.minHeight = `${A5_LANDSCAPE_HEIGHT_MM}mm`
+  container.style.background = '#fff'
+  container.style.pointerEvents = 'none'
+  container.style.zIndex = '2147483647'
+  container.style.overflow = 'visible'
+  container.setAttribute('data-pdf-media', A5_LANDSCAPE_MEDIA)
+  container.setAttribute('data-printer-profile', '南天24针型打印机-A5横向')
+  container.innerHTML = `
+    <style>${options.styles}${a5LandscapePrintRules}</style>
+    <div class="${options.rootClass}">${options.innerHtml}</div>
+  `
+  document.body.appendChild(container)
+  return container
 }
 
-function getLodopInstance() {
-  if (typeof window === 'undefined') return null
+async function waitForA5LandscapeRenderReady(container: HTMLElement) {
+  await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
+  await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
 
-  const printGlobal = window as DispatchPrintGlobal
-  if (typeof printGlobal.getLodop === 'function') {
-    try {
-      const lodop = printGlobal.getLodop()
-      if (isValidLodopPrinter(lodop)) return lodop
-    } catch { /* C-Lodop 未安装或未启动时回退浏览器打印 */ }
+  if (document.fonts?.ready) {
+    await document.fonts.ready.catch(() => undefined)
   }
 
-  if (isValidLodopPrinter(printGlobal.LODOP)) return printGlobal.LODOP
-  if (isValidLodopPrinter(printGlobal.CLODOP)) return printGlobal.CLODOP
-  return null
+  const images = Array.from(container.querySelectorAll('img'))
+  await Promise.all(images.map(img => {
+    if (img.complete) return Promise.resolve()
+    return new Promise<void>(resolve => {
+      img.onload = () => resolve()
+      img.onerror = () => resolve()
+    })
+  }))
 }
 
-function getCLodopScriptUrls() {
-  if (typeof window === 'undefined') return []
-  if (window.location.protocol === 'https:') {
-    return ['https://localhost.lodop.net:8443/CLodopfuncs.js']
+export function printA5LandscapeHtml(options: Pick<A5LandscapePdfOptions, 'innerHtml' | 'title' | 'styles' | 'rootClass'>) {
+  const innerHtml = options.innerHtml.trim()
+  if (!innerHtml) {
+    throw new Error('未找到打印内容，请重新打开预览后再打印')
   }
-  return [
-    'http://localhost:8000/CLodopfuncs.js',
-    'http://127.0.0.1:8000/CLodopfuncs.js',
-    'http://localhost:18000/CLodopfuncs.js',
-    'http://127.0.0.1:18000/CLodopfuncs.js'
-  ]
-}
 
-function loadCLodopScript(url: string) {
-  return new Promise<boolean>(resolve => {
-    if (typeof document === 'undefined' || typeof window === 'undefined') {
-      resolve(false)
-      return
-    }
-
-    const script = document.createElement('script')
-    let settled = false
-    const finish = (loaded: boolean) => {
-      if (settled) return
-      settled = true
-      window.clearTimeout(timer)
-      script.onload = null
-      script.onerror = null
-      if (!loaded && script.parentNode) {
-        script.parentNode.removeChild(script)
-      }
-      resolve(loaded)
-    }
-    const timer = window.setTimeout(() => finish(false), C_LODOP_LOAD_TIMEOUT_MS)
-
-    script.async = true
-    script.src = url
-    script.onload = () => finish(true)
-    script.onerror = () => finish(false)
-    document.head.appendChild(script)
-  })
-}
-
-async function ensureLodopInstance() {
-  const existed = getLodopInstance()
-  if (existed) return existed
-  if (cLodopUnavailableChecked) return null
-  if (cLodopLoadPromise) return cLodopLoadPromise
-
-  cLodopLoadPromise = (async () => {
-    for (const url of getCLodopScriptUrls()) {
-      const loaded = await loadCLodopScript(url)
-      if (!loaded) continue
-      const lodop = getLodopInstance()
-      if (lodop) return lodop
-    }
-    cLodopUnavailableChecked = true
-    return null
-  })()
-
-  return cLodopLoadPromise
-}
-
-async function tryPrintWithCLodop(innerHtml: string, title: string) {
-  const lodop = await ensureLodopInstance()
-  if (!lodop) return false
-
-  try {
-    lodop.PRINT_INIT(title)
-    lodop.SET_PRINT_PAGESIZE(A5_LANDSCAPE_ORIENTATION, 0, 0, A5_PAPER_NAME)
-    lodop.ADD_PRINT_HTM(0, 0, '100%', '100%', buildDispatchPrintHtml(innerHtml, title))
-    lodop.PRINT()
-    return true
-  } catch (error) {
-    console.warn('C-Lodop 打印失败，已回退浏览器打印', error)
-    return false
-  }
-}
-
-function openBrowserDispatchPrintWindow(innerHtml: string, title: string) {
   const printWindow = window.open('', '_blank', 'width=1100,height=800')
   if (!printWindow) {
     throw new Error('浏览器拦截了打印窗口，请允许弹出窗口后重试')
   }
 
   printWindow.document.open()
-  printWindow.document.write(buildDispatchPrintHtml(innerHtml, title))
+  printWindow.document.write(buildA5LandscapeHtml({ ...options, innerHtml }))
   printWindow.document.close()
-  printWindow.focus()
 
   return new Promise<void>(resolve => {
-    window.setTimeout(() => {
-      printWindow.print()
-      resolve()
-    }, 300)
+    const triggerPrint = () => {
+      window.setTimeout(() => {
+        printWindow.focus()
+        printWindow.print()
+        resolve()
+      }, 300)
+    }
+
+    if (printWindow.document.readyState === 'complete') {
+      triggerPrint()
+    } else {
+      printWindow.onload = triggerPrint
+    }
   })
 }
 
-export async function openDispatchPrintWindow(innerHtml: string, title = '加工单打印') {
-  if (!innerHtml.trim()) {
-    throw new Error('未找到加工单内容，请重新打开预览后再打印')
+function applyA5LandscapePdfMetadata(pdf: JsPdfDocument, title: string) {
+  pdf.setProperties?.({
+    title,
+    subject: `${A5_LANDSCAPE_MEDIA}; Nantian 24-pin printer PDF bridge`,
+    keywords: 'A5 landscape,210mm x 148mm,南天24针型打印机,PDF中转打印,PickTrayByPDFSize',
+    creator: 'ERP A5 landscape PDF print bridge'
+  })
+  pdf.viewerPreferences?.({
+    PrintScaling: 'None',
+    PickTrayByPDFSize: true,
+    Duplex: 'Simplex'
+  })
+  pdf.setDisplayMode?.('fullwidth', 'single', 'UseNone')
+}
+
+function openPdfBlob(pdf: JsPdfDocument, filename: string) {
+  const blobUrl = URL.createObjectURL(pdf.output('blob'))
+  const pdfWindow = window.open(blobUrl, '_blank')
+  if (!pdfWindow) {
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+}
+
+export async function exportA5LandscapePdfFromHtml(options: A5LandscapePdfOptions) {
+  const innerHtml = options.innerHtml.trim()
+  if (!innerHtml) {
+    throw new Error('未找到打印内容，请重新打开预览后再生成PDF')
   }
 
-  const printedByCLodop = await tryPrintWithCLodop(innerHtml, title)
-  if (printedByCLodop) return
+  const filename = sanitizePdfFilename(options.filename)
+  const container = createA5LandscapePdfContainer({ ...options, innerHtml, filename })
 
-  await openBrowserDispatchPrintWindow(innerHtml, title)
+  try {
+    await waitForA5LandscapeRenderReady(container)
+    const worker = html2pdf()
+      .set({
+        margin: 0,
+        filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          windowWidth: Math.round(A5_LANDSCAPE_WIDTH_MM / 25.4 * 96)
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: [A5_LANDSCAPE_WIDTH_MM, A5_LANDSCAPE_HEIGHT_MM],
+          orientation: 'landscape'
+        }
+      })
+      .from(container)
+      .toPdf() as Html2PdfWorker
+
+    const pdf = await worker.get('pdf')
+    applyA5LandscapePdfMetadata(pdf, options.title)
+
+    if ((options.output || 'save') === 'save') {
+      pdf.save(filename)
+      return
+    }
+
+    openPdfBlob(pdf, filename)
+  } finally {
+    document.body.removeChild(container)
+  }
+}
+
+export async function openDispatchPrintWindow(innerHtml: string, title = '加工单打印') {
+  await printA5LandscapeHtml({
+    innerHtml,
+    title,
+    styles: dispatchPrintStyle,
+    rootClass: 'dispatch-print-area'
+  })
 }
