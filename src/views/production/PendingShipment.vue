@@ -247,7 +247,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { pendingShipment, markShipment } from '@/api/production'
@@ -301,7 +301,10 @@ const loading = ref(false)
 const shipperName = ref('')
 const selectedDate = ref<string | undefined>(dayjs().format('YYYY-MM-DD'))
 const selectedDateDisplay = computed(() => selectedDate.value ? dayjs(selectedDate.value).format('YYYY/MM/DD') : '')
-const visibleDeliveryNotes = computed(() => deliveryNotes.value)
+const currentDeliveryNote = computed(() => (
+  deliveryNotes.value.find(note => note.documentNo === activeDocumentNo.value) || deliveryNotes.value[0]
+))
+const visibleDeliveryNotes = computed(() => currentDeliveryNote.value ? [currentDeliveryNote.value] : [])
 
 const sumQuantity = (rows: ShipmentRow[]) => rows.reduce((total, row) => total + Number(row.quantity || 0), 0)
 const sumAmount = (rows: ShipmentRow[]) => rows.reduce((total, row) => total + Number(row.amount || 0), 0)
@@ -428,7 +431,8 @@ const deliveryPrintStyle = `
   @page { size: A5 landscape; margin: 6mm; }
   html, body { margin: 0; padding: 0; color: #111827; font-family: SimSun, 'Microsoft YaHei', sans-serif; background: #fff; }
   .delivery-print-area { background: #fff; padding: 0; }
-  .delivery-note { width: 188mm; min-height: 128mm; margin: 0 auto; padding: 6mm 7mm 5mm; box-sizing: border-box; page-break-after: always; background: #fff; }
+  .delivery-note { width: 188mm; min-height: 128mm; margin: 0 auto; padding: 6mm 7mm 5mm; box-sizing: border-box; page-break-after: always; break-after: page; background: #fff; }
+  .delivery-note:last-child { page-break-after: auto; break-after: auto; }
   .delivery-header { text-align: center; margin-bottom: 10px; }
   .delivery-header h1 { margin: 0 0 6px; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
   .delivery-header h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 8px; }
@@ -459,9 +463,26 @@ const deliveryPrintStyle = `
 `
 
 const printDeliveryNotes = async () => {
+  if (!currentDeliveryNote.value) {
+    ElMessage.warning('未找到当前送货单，无法执行打印')
+    return
+  }
+
+  await nextTick()
+
+  if (deliveryPrintMode.value === 'raw') {
+    try {
+      await printDeliveryRawPrn(deliveryNotes.value)
+      ElMessage.success('南天针式 RAW 打印任务已发送')
+    } catch (error: any) {
+      ElMessage.error(error.message || '南天针式 RAW 打印失败，请检查本地打印代理和打印机连接')
+    }
+    return
+  }
+
   const printArea = document.querySelector('.delivery-print-area')
   if (!printArea || !printArea.innerHTML.trim()) {
-    ElMessage.warning('未找到送货单内容，请重新打开预览后再打印')
+    ElMessage.warning('未找到普通打印内容，请重新打开送货单预览')
     return
   }
 
@@ -473,29 +494,36 @@ const printDeliveryNotes = async () => {
       rootClass: 'delivery-print-area'
     })
   } catch (error: any) {
-    ElMessage.error(error.message || '打开A5横向打印预览失败')
+    ElMessage.error(error.message || '普通打印失败，请检查浏览器弹窗和打印机设置')
   }
 }
 
 const exportCurrentPdf = async () => {
-  const target = document.getElementById(`delivery-note-${activeDocumentNo.value}`)
-  if (!target) {
-    ElMessage.warning('未找到当前送货单内容')
+  const currentNote = currentDeliveryNote.value
+  if (!currentNote) {
+    ElMessage.warning('未找到当前送货单，无法导出 PDF')
     return
   }
 
-  const currentNote = deliveryNotes.value.find(note => note.documentNo === activeDocumentNo.value)
+  await nextTick()
+
+  const printArea = document.querySelector('.delivery-print-area')
+  if (!printArea || !printArea.innerHTML.trim()) {
+    ElMessage.warning('未找到打印内容，无法导出 PDF')
+    return
+  }
+
   try {
     await exportA5LandscapePdfFromHtml({
-      innerHtml: target.outerHTML,
-      title: '送货单打印',
-      filename: `${currentNote?.documentNo || '送货单'}.pdf`,
+      innerHtml: printArea.innerHTML,
+      title: `送货单 ${currentNote.documentNo}`,
+      filename: `${currentNote.documentNo || '送货单'}.pdf`,
       styles: deliveryPrintStyle,
       rootClass: 'delivery-print-area',
       output: 'save'
     })
   } catch (error: any) {
-    ElMessage.error(error.message || '导出A5横向PDF失败')
+    ElMessage.error(error.message || '送货单 PDF 导出失败，请检查当前单据内容')
   }
 }
 

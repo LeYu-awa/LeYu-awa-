@@ -271,11 +271,11 @@ async function handlePreviewConfirm() {
     await printPreviewRef.value.print()
     await markPrinted(printList.value)
     printDialogVisible.value = false
-    ElMessage.success('打印任务已发送，并标记状态')
+    ElMessage.success('打印任务已发送')
     await loadData()
   } catch (error: any) {
     console.error('打印发生错误:', error)
-    ElMessage.error('RAW打印任务发送失败，请检查本地南天打印代理与打印机连接: ' + (error.message || '未知错误'))
+    ElMessage.error('打印失败: ' + (error.message || '未知错误'))
   } finally {
     previewLoading.value = false
   }

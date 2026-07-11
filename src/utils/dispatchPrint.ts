@@ -81,7 +81,7 @@ export const dispatchPrintStyle = `
     height: 148mm;
     min-height: 148mm;
     margin: 0;
-    padding: 10mm 8mm 8mm;
+    padding: 5mm 8mm 6mm;
     color: #111;
     box-sizing: border-box;
     page-break-after: always;
@@ -93,11 +93,11 @@ export const dispatchPrintStyle = `
     page-break-after: auto;
   }
 
-  .company-title {
-    height: 7mm;
-    line-height: 7mm;
+  .processing-order-table .company-title {
+    height: 10mm;
+    line-height: 10mm;
     font-family: SimSun, 'Microsoft YaHei', sans-serif;
-    font-size: 16pt;
+    font-size: 22pt;
     font-weight: 700;
     letter-spacing: 1px;
     text-align: center;
@@ -105,11 +105,11 @@ export const dispatchPrintStyle = `
     border: none !important;
   }
 
-  .doc-title {
-    height: 7mm;
-    line-height: 7mm;
+  .processing-order-table .doc-title {
+    height: 9mm;
+    line-height: 9mm;
     font-family: SimSun, 'Microsoft YaHei', sans-serif;
-    font-size: 14pt;
+    font-size: 18pt;
     font-weight: 700;
     letter-spacing: 4px;
     text-align: center;
@@ -131,20 +131,22 @@ export const dispatchPrintStyle = `
 
   .processing-order-table th,
   .processing-order-table td {
-    height: 6.5mm;
-    padding: 0.6mm;
+    height: 9mm;
+    padding: 0.8mm;
     border: 1px solid #111;
     box-sizing: border-box;
     overflow-wrap: anywhere;
     word-break: break-all;
     vertical-align: middle;
     font-weight: 400;
+    font-size: 10pt;
+    line-height: 1.2;
   }
 
   .processing-order-table .section-title {
-    height: 6mm;
+    height: 8mm;
     font-weight: 500;
-    font-size: 10pt;
+    font-size: 11pt;
   }
 
   .processing-order-table .label-cell {
@@ -154,23 +156,15 @@ export const dispatchPrintStyle = `
     overflow-wrap: normal;
   }
 
-  .processing-order-table .empty-cell {
-    color: transparent;
-  }
-
   .processing-order-table .remark-cell {
     text-align: left;
     padding-left: 2mm;
   }
 
   .processing-order-table .mini-header {
-    height: 5.5mm;
-    font-size: 9pt;
+    height: 7.5mm;
+    font-size: 10pt;
     white-space: nowrap;
-  }
-
-  .processing-order-table .filled-cell {
-    color: #111;
   }
 `
 
@@ -482,10 +476,8 @@ const ESC_DOUBLE_HEIGHT_ON = `${ESC}w${String.fromCharCode(1)}`
 const ESC_DOUBLE_HEIGHT_OFF = `${ESC}w${String.fromCharCode(0)}`
 // GB18030线框字符和竖线均占2个打印列：内容列共100列，10个边界共20列，合计120列。
 const DISPATCH_PRN_COLUMN_WIDTHS = [10, 12, 12, 10, 10, 10, 12, 12, 12]
-const DELIVERY_PRN_COLUMN_WIDTHS = {
-  standard: [6, 18, 18, 20, 20, 8, 14],
-  amount: [6, 16, 16, 18, 16, 8, 10, 12]
-}
+// 9列送货单：序号(6)、客户合同编号(14)、客户物料编码(14)、产品名称(14)、规格(12)、单位(8)、数量(8)、金额(12)、备注(12)=100+10个竖线×2=120列
+const DELIVERY_PRN_COLUMN_WIDTHS = [6, 14, 14, 14, 12, 8, 8, 12, 12]
 const DELIVERY_PRN_MAX_ITEMS = 9
 const DEFAULT_NANTIAN_PRINT_PROXY_URL = 'http://127.0.0.1:51770'
 
@@ -676,8 +668,8 @@ function buildDispatchPrnPage(item: DispatchPrintPreviewItem, pageIndex: number,
         { text: formatDispatchDate(item.plan_start_at), span: 2, fieldName: '计划时间' },
         { text: '班次' },
         { text: item.shift || '-', span: 2, fieldName: '班次' },
-        { text: '打印派工时间' },
-        { text: formatDispatchDateTime(getPrintedAt(item)), span: 2, fieldName: '打印派工时间' }
+        { text: '派工时间' },
+        { text: formatDispatchDateTime(getPrintedAt(item)), span: 2, fieldName: '派工时间' }
       ]
     },
     {
@@ -870,8 +862,20 @@ function buildDeliveryBorder(widths: number[], position: 'top' | 'middle' | 'bot
   return `${chars[0]}${widths.map(width => '─'.repeat(width / 2)).join(chars[1])}${chars[2]}`
 }
 
-function buildDeliveryRow(values: unknown[], widths: number[], aligns: Array<'left' | 'center' | 'right'> = []) {
-  return `│${values.map((value, index) => fitCellText(value, widths[index] || 0, String(value || ''), [], aligns[index] || 'center')).join('│')}│`
+function buildDeliveryRow(
+  values: unknown[],
+  widths: number[],
+  overflowFields: string[],
+  fieldNames: string[] = [],
+  aligns: Array<'left' | 'center' | 'right'> = []
+) {
+  return `│${values.map((value, index) => fitCellText(
+    value,
+    widths[index] || 0,
+    fieldNames[index] || String(value || ''),
+    overflowFields,
+    aligns[index] || 'center'
+  )).join('│')}│`
 }
 
 function formatDeliveryAmount(value: number) {
@@ -879,27 +883,41 @@ function formatDeliveryAmount(value: number) {
 }
 
 function buildDeliveryPrnPage(note: DeliveryRawPrnNote, pageItems: DeliveryRawPrnItem[], pageIndex: number, pageCount: number) {
-  const showAmount = pageItems.some(item => item.amount != null || item.unitPrice != null) || note.totalAmount != null
-  const widths = showAmount ? DELIVERY_PRN_COLUMN_WIDTHS.amount : DELIVERY_PRN_COLUMN_WIDTHS.standard
-  const headers = showAmount
-    ? ['序号', '订单号', '物料编码', '产品名称', '规格', '单位', '数量', '金额']
-    : ['序号', '订单号', '物料编码', '产品名称', '规格', '单位', '数量']
+  const overflowFields: string[] = []
+  const widths = DELIVERY_PRN_COLUMN_WIDTHS
+  const headers = ['序号', '客户合同编号', '客户物料编码', '产品名称', '规格', '单位', '数量', '金额', '备注']
+  const aligns: Array<'left' | 'center' | 'right'> = ['center', 'center', 'center', 'left', 'left', 'center', 'right', 'right', 'left']
   const itemRows = Array.from({ length: DELIVERY_PRN_MAX_ITEMS }, (_, index) => {
     const item = pageItems[index]
-    if (!item) return buildDeliveryRow(Array.from({ length: headers.length }, () => ''), widths)
+    if (!item) {
+      return buildDeliveryRow(Array.from({ length: headers.length }, () => ''), widths, overflowFields)
+    }
+    const itemNumber = pageIndex * DELIVERY_PRN_MAX_ITEMS + index + 1
     const quantity = Number(item.quantity || 0)
     const amount = item.amount != null ? Number(item.amount) : Number(item.unitPrice || 0) * quantity
     const values: unknown[] = [
-      pageIndex * DELIVERY_PRN_MAX_ITEMS + index + 1,
+      itemNumber,
       item.customerContractNo || item.contractNo || item.productionOrderNo || '-',
       item.customerMaterialCode || item.materialCode || '-',
       item.productName || '-',
       item.productSpec || '-',
       item.unit || 'PCS',
-      quantity
+      quantity,
+      formatDeliveryAmount(amount),
+      item.remark || '-'
     ]
-    if (showAmount) values.push(formatDeliveryAmount(amount))
-    return buildDeliveryRow(values, widths, ['center', 'center', 'center', 'left', 'left', 'center', 'right', 'right'])
+    const fieldNames = [
+      `第${itemNumber}条序号`,
+      `第${itemNumber}条客户合同编号`,
+      `第${itemNumber}条客户物料编码`,
+      `第${itemNumber}条产品名称`,
+      `第${itemNumber}条规格`,
+      `第${itemNumber}条单位`,
+      `第${itemNumber}条数量`,
+      `第${itemNumber}条金额`,
+      `第${itemNumber}条备注`
+    ]
+    return buildDeliveryRow(values, widths, overflowFields, fieldNames, aligns)
   })
   const totalQuantity = note.totalQuantity != null
     ? Number(note.totalQuantity)
@@ -909,30 +927,37 @@ function buildDeliveryPrnPage(note: DeliveryRawPrnNote, pageItems: DeliveryRawPr
     : note.items.reduce((sum, item) => sum + (item.amount != null ? Number(item.amount) : Number(item.unitPrice || 0) * Number(item.quantity || 0)), 0)
   const itemRemarks = note.items.map(item => String(item.remark || '').trim()).filter(Boolean)
   const remark = note.remark || Array.from(new Set(itemRemarks)).join('；') || '-'
-  const summaryValues = showAmount
-    ? ['合计', '', '', '', '', '', totalQuantity, formatDeliveryAmount(totalAmount)]
-    : ['合计', '', '', '', '', '', totalQuantity]
+  const summaryValues = ['合计', '', '', '', '', '', totalQuantity, formatDeliveryAmount(totalAmount), '']
   const pageLabel = pageCount > 1 ? `第 ${pageIndex + 1}/${pageCount} 页` : ''
   const tableLines = [
     buildDeliveryBorder(widths, 'top'),
-    buildDeliveryRow(headers, widths),
+    buildDeliveryRow(headers, widths, overflowFields, headers),
     buildDeliveryBorder(widths, 'middle'),
-    ...itemRows.flatMap((row, index) => [row, buildDeliveryBorder(widths, index === itemRows.length - 1 ? 'middle' : 'middle')]),
-    buildDeliveryRow(summaryValues, widths, ['center', 'center', 'center', 'center', 'center', 'center', 'right', 'right']),
+    ...itemRows.flatMap(row => [row, buildDeliveryBorder(widths, 'middle')]),
+    buildDeliveryRow(
+      summaryValues,
+      widths,
+      overflowFields,
+      headers.map(header => `合计${header}`),
+      ['center', 'center', 'center', 'center', 'center', 'center', 'right', 'right', 'center']
+    ),
     buildDeliveryBorder(widths, 'bottom')
   ]
   const lines = [
     buildPrnTitleLine('铜陵智芯半导体有限公司', { bold: true, doubleWidth: true, doubleHeight: true }),
     buildPrnTitleLine('送 货 单', { bold: true, doubleWidth: true }),
-    `${fitCellText(`送货单号：${note.documentNo || '-'}`, 60, '送货单号', [], 'left')}${fitCellText(`日期：${note.deliveryDate || '-'}`, 60, '日期', [], 'right')}`,
-    `${fitCellText(`客户：${note.customerName || '-'}`, 60, '客户', [], 'left')}${fitCellText(`收货人：${note.receiverName || '-'}`, 60, '收货人', [], 'right')}`,
-    `${fitCellText(`发货人：${note.shipper || '-'}`, 60, '发货人', [], 'left')}${fitCellText(pageLabel, 60, '页码', [], 'right')}`,
+    `${fitCellText(`送货单号：${note.documentNo || '-'}`, 60, '送货单号', overflowFields, 'left')}${fitCellText(`日期：${note.deliveryDate || '-'}`, 60, '日期', overflowFields, 'right')}`,
+    `${fitCellText(`客户：${note.customerName || '-'}`, 60, '客户', overflowFields, 'left')}${fitCellText(`收货人：${note.receiverName || '-'}`, 60, '收货人', overflowFields, 'right')}`,
+    `${fitCellText(`发货人：${note.shipper || '-'}`, 60, '发货人', overflowFields, 'left')}${fitCellText(pageLabel, 60, '页码', overflowFields, 'right')}`,
     ...tableLines,
-    fitCellText(`备注：${remark}`, NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns, '备注', [], 'left')
+    fitCellText(`备注：${remark}`, NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns, '备注', overflowFields, 'left')
   ]
 
+  if (overflowFields.length > 0) {
+    throw new Error(`送货单 ${note.documentNo || ''} 以下字段超出A5横向PRN列宽：${Array.from(new Set(overflowFields)).join('、')}`)
+  }
   if (lines.length > NANTIAN_A5_LANDSCAPE_PROFILE.printableRows) {
-    throw new Error(`送货单 ${note.documentNo || ''} 内容超出A5横向打印范围`)
+    throw new Error(`送货单 ${note.documentNo || ''} 内容超出A5横向打印范围：${lines.length}/${NANTIAN_A5_LANDSCAPE_PROFILE.printableRows}行`)
   }
   return [...lines, ...Array.from({ length: NANTIAN_A5_LANDSCAPE_PROFILE.printableRows - lines.length }, () => '')].join(CRLF)
 }
@@ -986,7 +1011,7 @@ export type NantianPrnPreviewSvgText = {
   fontSize: number
   bold: boolean
   anchor: 'start' | 'middle'
-  variant: 'body' | 'document-title' | 'company-title'
+  variant: 'body' | 'delivery-meta' | 'document-title' | 'company-title'
 }
 
 export type NantianPrnPreviewPage = {
@@ -1008,8 +1033,8 @@ export type NantianPrnPreview = {
   pages: NantianPrnPreviewPage[]
 }
 
-const NANTIAN_PRN_SVG_COLUMN_UNIT = 10
-const NANTIAN_PRN_SVG_ROW_UNIT = 25
+const NANTIAN_PRN_SVG_COLUMN_UNIT = 16
+const NANTIAN_PRN_SVG_ROW_UNIT = 40
 export const NANTIAN_PRN_SVG_WIDTH = NANTIAN_A5_LANDSCAPE_PROFILE.printableColumns * NANTIAN_PRN_SVG_COLUMN_UNIT
 export const NANTIAN_PRN_SVG_HEIGHT = NANTIAN_A5_LANDSCAPE_PROFILE.printableRows * NANTIAN_PRN_SVG_ROW_UNIT
 
@@ -1031,6 +1056,7 @@ function buildNantianPrnSvgPage(lines: NantianPrnPreviewLine[]) {
   const borderLines: NantianPrnPreviewSvgLine[] = []
   const borderLineKeys = new Set<string>()
   const texts: NantianPrnPreviewSvgText[] = []
+  const isDeliveryPage = lines.some(line => line.text.includes('送 货 单'))
 
   const appendBorderLine = (line: NantianPrnPreviewSvgLine) => {
     const x1 = Math.min(line.x1, line.x2)
@@ -1057,21 +1083,39 @@ function buildNantianPrnSvgPage(lines: NantianPrnPreviewLine[]) {
 
     const flushText = () => {
       if (currentText?.text) {
+        const isDeliveryMetaRow = isDeliveryPage && /^(送货单号：|客户：|发货人：)/.test(line.text.trimStart())
         const variant = currentText.doubleHeight
           ? 'company-title'
           : currentText.doubleWidth
             ? 'document-title'
-            : 'body'
-        const isTitle = variant !== 'body'
+            : isDeliveryMetaRow
+              ? 'delivery-meta'
+              : 'body'
+        const isTitle = variant === 'company-title' || variant === 'document-title'
+        const baseY = (rowIndex + 0.5) * NANTIAN_PRN_SVG_ROW_UNIT
+        const fontSize = variant === 'company-title'
+          ? (isDeliveryPage ? 52 : 64)
+          : variant === 'document-title'
+            ? (isDeliveryPage ? 36 : 36)
+            : variant === 'delivery-meta'
+              ? 26
+              : (isDeliveryPage ? 24 : 26)
+        const y = variant === 'company-title'
+          ? (isDeliveryPage ? 24 : baseY + 4)
+          : variant === 'document-title'
+            ? (isDeliveryPage ? 68 : baseY + 4)
+            : variant === 'delivery-meta'
+              ? baseY + 2
+              : baseY
 
         texts.push({
           text: currentText.text,
           x: isTitle
             ? NANTIAN_PRN_SVG_WIDTH / 2
             : currentText.startColumn * NANTIAN_PRN_SVG_COLUMN_UNIT,
-          y: (rowIndex + 0.5) * NANTIAN_PRN_SVG_ROW_UNIT,
-          fontSize: variant === 'company-title' ? 32 : variant === 'document-title' ? 24 : 17,
-          bold: true,
+          y,
+          fontSize,
+          bold: currentText.bold || variant === 'delivery-meta',
           anchor: isTitle ? 'middle' : 'start',
           variant
         })
@@ -1106,6 +1150,12 @@ function buildNantianPrnSvgPage(lines: NantianPrnPreviewLine[]) {
       } else if (glyph.text === ' ') {
         if (currentText) pendingSpaceColumns += endColumn - startColumn
       } else {
+        // 固定列文本之间的大段空格表示独立字段，必须按实际列坐标分开渲染。
+        // 否则 SVG 使用比例字体时，日期、收货人等右侧字段会挤到左侧。
+        if (currentText && pendingSpaceColumns >= 4) {
+          flushText()
+        }
+
         const sameStyle = currentText &&
           currentText.bold === glyph.bold &&
           currentText.doubleWidth === glyph.doubleWidth &&
@@ -1145,7 +1195,7 @@ function buildNantianPrnSvgPage(lines: NantianPrnPreviewLine[]) {
   return { borderLines, texts }
 }
 
-export function parseNantianDispatchPrn(rawText: string): NantianPrnPreview {
+export function parseNantianPrn(rawText: string): NantianPrnPreview {
   if (!rawText) {
     throw new Error('PRN内容为空，无法生成针式打印预览')
   }
@@ -1281,6 +1331,10 @@ export function parseNantianDispatchPrn(rawText: string): NantianPrnPreview {
   }
 }
 
+export function parseNantianDispatchPrn(rawText: string): NantianPrnPreview {
+  return parseNantianPrn(rawText)
+}
+
 function getNantianPrintProxyUrl(url?: string) {
   const configured = url || import.meta.env.VITE_NANTIAN_PRINT_PROXY_URL || window.localStorage.getItem('nantianPrintProxyUrl') || DEFAULT_NANTIAN_PRINT_PROXY_URL
   return String(configured).replace(/\/$/, '')
@@ -1409,24 +1463,31 @@ ${a5LandscapePrintRules}
 }
 
 function createA5LandscapePdfContainer(options: A5LandscapePdfOptions) {
-  const container = document.createElement('div')
-  container.style.position = 'fixed'
-  container.style.left = '0'
-  container.style.top = '0'
-  container.style.width = `${A5_LANDSCAPE_WIDTH_MM}mm`
-  container.style.minHeight = `${A5_LANDSCAPE_HEIGHT_MM}mm`
-  container.style.background = '#fff'
-  container.style.pointerEvents = 'none'
-  container.style.zIndex = '2147483647'
-  container.style.overflow = 'visible'
-  container.setAttribute('data-pdf-media', A5_LANDSCAPE_MEDIA)
-  container.setAttribute('data-printer-profile', '南天24针型打印机-A5横向')
-  container.innerHTML = `
-    <style>${options.styles}${a5LandscapePrintRules}</style>
-    <div class="${options.rootClass}">${options.innerHtml}</div>
-  `
-  document.body.appendChild(container)
-  return container
+  const host = document.createElement('div')
+  host.style.position = 'fixed'
+  host.style.left = '-10000px'
+  host.style.top = '0'
+  host.style.width = `${A5_LANDSCAPE_WIDTH_MM}mm`
+  host.style.background = '#fff'
+  host.style.pointerEvents = 'none'
+  host.style.zIndex = '-1'
+  host.style.overflow = 'visible'
+  host.setAttribute('data-pdf-media', A5_LANDSCAPE_MEDIA)
+  host.setAttribute('data-printer-profile', '南天24针型打印机-A5横向')
+
+  const style = document.createElement('style')
+  style.textContent = `${options.styles}${a5LandscapePrintRules}`
+  const source = document.createElement('div')
+  source.className = options.rootClass
+  source.style.position = 'static'
+  source.style.display = 'block'
+  source.style.width = `${A5_LANDSCAPE_WIDTH_MM}mm`
+  source.style.background = '#fff'
+  source.innerHTML = options.innerHtml
+
+  host.append(style, source)
+  document.body.appendChild(host)
+  return { host, source }
 }
 
 async function waitForA5LandscapeRenderReady(container: HTMLElement) {
@@ -1515,29 +1576,44 @@ export async function exportA5LandscapePdfFromHtml(options: A5LandscapePdfOption
   }
 
   const filename = sanitizePdfFilename(options.filename)
-  const container = createA5LandscapePdfContainer({ ...options, innerHtml, filename })
+  const { host, source } = createA5LandscapePdfContainer({ ...options, innerHtml, filename })
 
   try {
-    await waitForA5LandscapeRenderReady(container)
-    const worker = html2pdf()
-      .set({
-        margin: 0,
-        filename,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          windowWidth: Math.round(A5_LANDSCAPE_WIDTH_MM / 25.4 * 96)
-        },
-        jsPDF: {
-          unit: 'mm',
-          format: [A5_LANDSCAPE_WIDTH_MM, A5_LANDSCAPE_HEIGHT_MM],
-          orientation: 'landscape'
-        }
-      })
-      .from(container)
-      .toPdf() as Html2PdfWorker
+    await waitForA5LandscapeRenderReady(source)
+    const rect = source.getBoundingClientRect()
+    const windowWidth = Math.ceil(Math.max(rect.width, source.scrollWidth))
+    const windowHeight = Math.ceil(Math.max(rect.height, source.scrollHeight))
+    if (rect.width <= 0 || rect.height <= 0 || source.scrollWidth <= 0 || source.scrollHeight <= 0) {
+      throw new Error('PDF打印内容渲染尺寸异常，请重新打开预览后再生成PDF')
+    }
+
+    const pdfOptions = {
+      margin: 0,
+      filename,
+      image: { type: 'jpeg', quality: 0.98 },
+      pagebreak: {
+        mode: ['css', 'legacy'],
+        avoid: ['.nantian-prn-pdf-page']
+      },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        windowWidth,
+        windowHeight,
+        scrollX: 0,
+        scrollY: 0
+      },
+      jsPDF: {
+        unit: 'mm',
+        format: [A5_LANDSCAPE_WIDTH_MM, A5_LANDSCAPE_HEIGHT_MM],
+        orientation: 'landscape'
+      }
+    } as Record<string, unknown>
+    const worker = (html2pdf() as unknown as Html2PdfWorker)
+      .set(pdfOptions)
+      .from(source)
+      .toPdf()
 
     const pdf = await worker.get('pdf')
     applyA5LandscapePdfMetadata(pdf, options.title)
@@ -1549,7 +1625,7 @@ export async function exportA5LandscapePdfFromHtml(options: A5LandscapePdfOption
 
     openPdfBlob(pdf, filename)
   } finally {
-    document.body.removeChild(container)
+    host.remove()
   }
 }
 

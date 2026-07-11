@@ -13,11 +13,17 @@
           <div class="print-help-content">
             <strong>针式打印无法使用时，请按下面处理：</strong>
             <ol>
-              <li>提示本地打印服务未启动：启动或重启 nantian-print-proxy.exe。</li>
+              <li>下载打印代理：
+                <el-link type="primary" href="/nantian-print-proxy.exe" :underline="false">
+                  点击下载 nantian-print-proxy.exe
+                </el-link>
+                ，放置到固定目录（如 C:\ERPPrint\），双击启动。
+              </li>
+              <li>提示本地打印服务未启动：确认代理窗口已打开并显示"南天RAW打印代理已启动"。关闭后重新双击运行。</li>
               <li>提示未找到针式打印机：检查打印机电源和连接线，并安装 Windows 打印机驱动。</li>
               <li>系统只有 WPS PDF、Microsoft Print to PDF、OneNote：这些是虚拟打印机，不能用于针式 RAW 打印。</li>
               <li>驱动安装后，将南天针式打印机设为 Windows 默认打印机；仍无法识别时，请管理员设置 NANTIAN_PRINTER_NAME。</li>
-              <li>使用激光、喷墨等普通打印机时，请改用普通浏览器打印。</li>
+              <li>使用激光、喷墨等普通打印机时，请切换到「页面预览」模式后打印。</li>
             </ol>
           </div>
         </el-popover>
@@ -31,7 +37,7 @@
       </div>
     </div>
 
-    <div v-if="previewMode === 'page'" class="dispatch-print-area">
+    <div v-if="previewMode === 'page'" class="dispatch-print-area" ref="pagePrintAreaRef">
       <div
         v-for="(item, index) in items"
         :key="`${item.dispatch_id || item.dispatch_no || 'preview'}-${index}`"
@@ -69,7 +75,7 @@
               <td colspan="2">{{ formatDispatchDate(item.plan_start_at) }}</td>
               <td class="label-cell">班次</td>
               <td colspan="2">{{ item.shift || '-' }}</td>
-              <td class="label-cell">打印派工时间</td>
+              <td class="label-cell">派工时间</td>
               <td colspan="2">{{ formatDispatchDateTime(getPrintedAt(item)) }}</td>
             </tr>
             <tr>
@@ -232,6 +238,8 @@ import {
   NANTIAN_PRN_SVG_WIDTH,
   parseNantianDispatchPrn,
   printDispatchRawPrn,
+  printA5LandscapeHtml,
+  dispatchPrintStyle,
   type DispatchPrintPreviewItem,
   type NantianPrnPreview
 } from '@/utils/dispatchPrint'
@@ -256,6 +264,7 @@ const emit = defineEmits<{
 }>()
 
 const previewMode = ref<'page' | 'prn'>('page')
+const pagePrintAreaRef = ref<HTMLElement | null>(null)
 
 function getProcessSectionTitle(item: DispatchPrintPreviewItem) {
   const processName = String((item as any).process_name || (item as any).step_name || '').trim()
@@ -286,7 +295,21 @@ async function print() {
   if (props.items.length <= 0) {
     throw new Error('暂无可打印的派工单')
   }
-  await printDispatchRawPrn(props.items)
+  if (previewMode.value === 'page') {
+    const printAreaEl = pagePrintAreaRef.value
+    if (!printAreaEl) {
+      throw new Error('页面打印区域未就绪，请稍后重试')
+    }
+    const innerHtml = printAreaEl.innerHTML
+    await printA5LandscapeHtml({
+      innerHtml,
+      title: props.title || '加工单打印',
+      styles: dispatchPrintStyle,
+      rootClass: 'dispatch-print-area'
+    })
+  } else {
+    await printDispatchRawPrn(props.items)
+  }
 }
 
 defineExpose({
@@ -354,7 +377,7 @@ defineExpose({
   height: 148mm;
   min-height: 148mm;
   margin: 0 auto 16px;
-  padding: 10mm 8mm 8mm;
+  padding: 5mm 8mm 6mm;
   color: #111;
   box-sizing: border-box;
   background: #fff;
@@ -371,11 +394,11 @@ defineExpose({
   page-break-after: auto;
 }
 
-.company-title {
-  height: 7mm;
-  line-height: 7mm;
+.processing-order-table .company-title {
+  height: 10mm;
+  line-height: 10mm;
   font-family: SimSun, 'Microsoft YaHei', sans-serif;
-  font-size: 16pt;
+  font-size: 22pt;
   font-weight: 700;
   letter-spacing: 1px;
   text-align: center;
@@ -383,11 +406,11 @@ defineExpose({
   border: none !important;
 }
 
-.doc-title {
-  height: 7mm;
-  line-height: 7mm;
+.processing-order-table .doc-title {
+  height: 9mm;
+  line-height: 9mm;
   font-family: SimSun, 'Microsoft YaHei', sans-serif;
-  font-size: 14pt;
+  font-size: 18pt;
   font-weight: 700;
   letter-spacing: 4px;
   text-align: center;
@@ -409,20 +432,22 @@ defineExpose({
 
 .processing-order-table th,
 .processing-order-table td {
-  height: 6.5mm;
-  padding: 0.6mm;
+  height: 9mm;
+  padding: 0.8mm;
   border: 1px solid #111;
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-all;
   vertical-align: middle;
   font-weight: 400;
+  font-size: 10pt;
+  line-height: 1.2;
 }
 
 .processing-order-table .section-title {
-  height: 6mm;
+  height: 8mm;
   font-weight: 500;
-  font-size: 10pt;
+  font-size: 11pt;
 }
 
 .processing-order-table .label-cell {
@@ -438,8 +463,8 @@ defineExpose({
 }
 
 .processing-order-table .mini-header {
-  height: 5.5mm;
-  font-size: 9pt;
+  height: 7.5mm;
+  font-size: 10pt;
   white-space: nowrap;
 }
 
@@ -454,7 +479,6 @@ defineExpose({
 
 .prn-paper {
   position: relative;
-  padding: 2mm 3.4mm;
 }
 
 .prn-page-number {
@@ -541,7 +565,7 @@ defineExpose({
     height: 148mm;
     min-height: 148mm;
     margin: 0;
-    padding: 10mm 8mm 8mm;
+    padding: 5mm 8mm 6mm;
     overflow: hidden;
     box-shadow: none;
   }
