@@ -44,6 +44,12 @@ backend/tmp_backend_stderr.log
 .runlogs/
 .npm-cache/
 
+# IDE directories
+.trae/
+
+# Debug artifacts
+.dbg/
+
 # Other projects
 django/
 mysql/
